@@ -29,9 +29,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang lld libc++-dev libc++abi-dev
+      # Cache only the dependencies, keyed on what pins them, so that the cache is
+      # saved once per toolchain or dependency change instead of once per commit.
+      # Kukw's own build outputs are small and are rebuilt on every run.
+      - name: Cache Lake dependencies
+        uses: actions/cache@v6
+        with:
+          path: .lake/packages
+          key: lake-packages-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}
       - name: Build
         uses: leanprover/lean-action@v1
         with:
+          use-github-cache: false
           build: true
           test: false
           lint: false
