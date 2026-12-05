@@ -24,7 +24,8 @@ Kukw exists to remove ambiguity from requirements by asking questions. Agents wo
 ### Specs and proofs
 
 - Never weaken a spec, property or theorem statement to make model checking or a proof pass. If the spec looks wrong, report it and ask.
-- Do not add `sorry`, `admit` or `axiom` unless the user asks for it. When you do, track it as described in [CONTRIBUTING.md](CONTRIBUTING.md#rules-for-specs-and-proofs).
+- Never add an `axiom`. State assumptions explicitly in the spec instead (see [CONTRIBUTING.md](CONTRIBUTING.md#rules-for-specs-and-proofs)).
+- Do not add `sorry` or `admit` unless the user asks for it. When you do, track it as described in [CONTRIBUTING.md](CONTRIBUTING.md#rules-for-specs-and-proofs).
 - Do not change the meaning of a requirement that has reached `stage: clarified` or later without the user's approval.
 - Keep trace links up to date: specs, proofs, implementations and tests reference the requirement they serve.
 
@@ -32,7 +33,7 @@ Kukw exists to remove ambiguity from requirements by asking questions. Agents wo
 
 - Never push to `main`. Work in a topic branch (see [CONTRIBUTING.md](CONTRIBUTING.md#branches)).
 - Commit, push, and write to GitHub only when the user asks. Writing to GitHub includes opening, updating, merging or closing pull requests; creating, editing, commenting on or closing Issues; changing labels, milestones or sub-issues; and creating releases.
-- Write commit messages and pull request titles as described in [CONTRIBUTING.md](CONTRIBUTING.md#commits): one line, plus a `Co-Authored-By:` trailer for the agent.
+- Write commit messages as described in [CONTRIBUTING.md](CONTRIBUTING.md#commits): one line, followed by a `Co-Authored-By:` trailer for the agent. Pull request titles are the same single line, without the trailer.
 
 ### Documentation
 

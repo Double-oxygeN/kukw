@@ -30,8 +30,8 @@ A change to this goal is recorded as a [decision](docs/decisions/).
 Set up the project and take one small requirement through the whole cycle by hand.
 
 - Lean 4 project scaffold: Lake package, Veil dependency, toolchain aligned with Veil ([decision 0001](docs/decisions/0001-align-lean-toolchain-with-veil.md)).
-- CI on GitHub Actions: build, tests, the toolchain check, and a check that every `sorry`, `admit` and `axiom` is tracked.
-- First version of the **requirement format** for clarified requirements: stable IDs, a tracked location in the repository, fields for trace links, and a reference to the Issue the requirement came from.
+- CI on GitHub Actions: build, tests, the toolchain check, and a check that every `sorry` and `admit` is tracked and that there is no `axiom`.
+- First version of the **requirement format** for clarified requirements: stable IDs, a tracked location in the repository, fields for trace links, the decided formal level, and a reference to the Issue the requirement came from.
 - Directory layout for requirements, specs, proofs, implementation and tests, and the role of `.kukw/`.
 - One requirement of Kukw itself taken through every step of the cycle by hand, with all trace links written down.
 - A `kukw` executable with a minimal command (for example `kukw --version`) to establish the release flow.
@@ -57,7 +57,7 @@ Each one ends when its condition is met, and its entry is then removed.
 
 | Arrangement | Ends when |
 | --- | --- |
-| **No requirement format.** There is no in-repository format for clarified requirements yet. Clarified requirements stay in their Issue, labeled `stage: clarified`. | The requirement format of v0.1 is defined. Existing clarified requirements are then moved into the repository. |
+| **No requirement format.** There is no in-repository format for clarified requirements yet. Clarified requirements stay in their Issue, labeled `stage: clarified`, and their decided formal level is kept up to date in the Issue's "Intended formalization depth" field. | The requirement format of v0.1 is defined. Existing clarified requirements are then moved into the repository. |
 | **No Lean project.** There is no build, test or CI. | The Lean project scaffold and the CI of v0.1 are merged. |
 
 <a id="revisit"></a>
