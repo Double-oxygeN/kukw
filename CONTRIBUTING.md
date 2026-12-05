@@ -215,8 +215,9 @@ The diff shows the details, and the pull request explains the reasons.
 Decisions about the architecture, the formats or the tools of Kukw that choose one option among alternatives are recorded as Architecture Decision Records (ADRs) in [docs/decisions/](docs/decisions/), following [MADR 4.0](https://adr.github.io/madr/) (see [decision 0000](docs/decisions/0000-use-markdown-architectural-decision-records.md)).
 A change to the v1.0 goal is also recorded in a decision record.
 
-A change to the rules in this file, in [AGENTS.md](AGENTS.md) or in the templates does not need a decision record.
+A change to the rules in this file, in [AGENTS.md](AGENTS.md) or in the Issue and pull request templates does not need a decision record, unless it also makes a decision described above (for example, it supersedes an accepted record).
 The change itself is the record, and the description of its pull request gives the reason.
+When a decision record is required, the rules are updated in the same pull request.
 
 Decision records:
 
