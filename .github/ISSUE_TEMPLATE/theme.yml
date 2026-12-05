@@ -1,0 +1,27 @@
+name: Theme
+description: Group related work. Attach the work as sub-issues.
+title: "[Theme] "
+labels: ["type: theme"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A theme has no milestone, no version number and no fixed order.
+        Its sub-issues are scheduled individually when milestones are planned, and the theme may be split, merged or closed at any time.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should be possible once this theme is done?
+    validations:
+      required: true
+  - type: textarea
+    id: content
+    attributes:
+      label: Typical content
+      description: Work that is expected to belong to this theme. Attach concrete Issues as sub-issues.
+  - type: textarea
+    id: open-questions
+    attributes:
+      label: Open questions
+      description: "Questions that must be decided for this theme. Large ones become separate Issues labeled `needs: decision`."

@@ -1,0 +1,41 @@
+name: Bug report
+description: Report behavior that is wrong or unexpected, whether or not it contradicts a written requirement or spec.
+title: "[Bug] "
+labels: ["type: bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Observed behavior, including error messages.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What was expected
+      description: Expected behavior. Reference the requirement or spec if one exists.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Kukw version or commit, Lean toolchain, OS.
+  - type: dropdown
+    id: cause
+    attributes:
+      label: Suspected cause
+      description: Where is the mismatch? This guides whether we go back to clarification or fix the implementation.
+      options:
+        - Unknown
+        - The requirement is wrong or incomplete
+        - The spec does not match the requirement
+        - The implementation does not match the spec
+        - The tests do not match the spec

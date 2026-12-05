@@ -1,0 +1,51 @@
+name: Requirement
+description: Propose new or changed behavior of Kukw.
+title: "[Req] "
+labels: ["type: requirement", "stage: draft"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A requirement describes *what* Kukw must do or satisfy, not *how*.
+        It does not need to be complete: open points are clarified in the comments of this Issue.
+  - type: textarea
+    id: statement
+    attributes:
+      label: Requirement
+      description: What must Kukw do or satisfy? Use "Kukw shall ..." where possible.
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation
+      description: Why is this needed? Who benefits?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: How can we tell that the requirement is met? Leave open points as questions.
+  - type: textarea
+    id: open-questions
+    attributes:
+      label: Open questions
+      description: Known ambiguities or decisions that are still needed.
+  - type: dropdown
+    id: formalization
+    attributes:
+      label: Intended formalization depth
+      description: How far should this requirement go? This can be changed during clarification.
+      options:
+        - Undecided
+        - None (clarified, not formalized)
+        - Specified (formal spec only)
+        - Model-checked (Veil)
+        - Proved (Lean 4)
+    validations:
+      required: true
+  - type: textarea
+    id: related
+    attributes:
+      label: Related requirements and Issues

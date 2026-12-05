@@ -1,0 +1,75 @@
+# Kukw Roadmap
+
+This file collects the time-bound information of the project: the goal for v1.0, the current milestone (and the next milestone, from the time it is planned until it becomes the current milestone), the current state, interim arrangements that apply until a stated condition is met, and decisions to revisit at a stated point.
+Other documents link to the sections below instead of repeating their content.
+
+- How milestones are planned and changed is described in [CONTRIBUTING.md](CONTRIBUTING.md#planning).
+- Themes and open questions are managed as GitHub Issues (see [CONTRIBUTING.md](CONTRIBUTING.md#where-information-lives)).
+
+<a id="v1-goal"></a>
+
+## Goal for v1.0
+
+v1.0 is reached when all of the following are true:
+
+1. At least one new feature of Kukw has gone through the full cycle **using Kukw itself**, up to a Lean proof:
+   requirement → clarification → Veil spec → model checking → Lean proof → implementation → tests → validation.
+2. The clarification of Kukw's own requirements is supported by agents driven by Kukw.
+3. CI verifies, for every requirement in this repository, that its status is consistent, that every trace link resolves, and that it has reached the formal level decided during clarification before it counts as implemented.
+4. Kukw supports at least **two target languages**: Lean 4 and one language outside the Lean ecosystem.
+5. Kukw can be introduced into an existing project without formalizing all of it.
+6. A user guide covers installation, adoption into an existing project, and the full cycle.
+
+Together, goals 1 to 3 mean that Kukw has reached bootstrapping level B3 (see [docs/vision.md](docs/vision.md#bootstrapping)).
+A change to this goal is recorded in a [decision record](docs/decisions/).
+
+<a id="current-milestone"></a>
+
+## Current milestone: v0.1 — Walking skeleton
+
+Set up the project and take one small requirement through the whole cycle by hand.
+
+- Lean 4 project scaffold: Lake package, Veil dependency, toolchain aligned with Veil ([decision 0001](docs/decisions/0001-align-lean-toolchain-with-veil.md)).
+- CI on GitHub Actions: build, tests, the toolchain check, and a check that every `sorry` and `admit` is tracked and that there is no `axiom`.
+- First version of the **requirement format** for clarified requirements: stable IDs, a tracked location in the repository, fields for trace links, the decided formal level, and a reference to the Issue the requirement came from.
+- Directory layout for requirements, specs, proofs, implementation and tests, and the role of `.kukw/`.
+- One requirement of Kukw itself taken through every step of the cycle by hand, with all trace links written down.
+- A `kukw` executable with a minimal command (for example `kukw --version`) to establish the release flow.
+
+Exit criteria: the first requirement is traced end to end, and CI is green.
+
+<a id="current-state"></a>
+
+## Current state
+
+| Item | Current value |
+| --- | --- |
+| Bootstrapping level | B0: the Kukw cycle is followed by hand. |
+| Requirement IDs | A requirement is referred to by the number of its Issue (for example `#123`). |
+| CI checks | None. There is no CI yet, so changes are checked by review only. |
+
+<a id="interim-arrangements"></a>
+
+## Interim arrangements
+
+These arrangements fill gaps that exist only because Kukw is not finished yet.
+Each one ends when its condition is met, and its entry is then removed.
+
+| Arrangement | Ends when |
+| --- | --- |
+| **No requirement format.** There is no in-repository format for clarified requirements yet. Clarified requirements stay in their Issue, labeled `stage: clarified`, and their decided formal level is kept up to date in the Issue's "Intended formalization depth" field. | The requirement format of v0.1 is defined. Existing clarified requirements are then moved into the repository. |
+| **No Lean project.** There is no build, test or CI. | The Lean project scaffold and the CI of v0.1 are merged. |
+
+<a id="revisit"></a>
+
+## Decisions to revisit
+
+These are current rules that are expected to be reconsidered at a certain point.
+When the point is reached, the question is opened as an Issue, and any change is made as described in [CONTRIBUTING.md](CONTRIBUTING.md#decisions).
+
+| Current rule | Revisit when |
+| --- | --- |
+| Requirement status is tracked with the `stage:` and `formal:` labels of the requirement Issue ([CONTRIBUTING.md](CONTRIBUTING.md#moving-information-from-a-to-b)). | Kukw can track the status of its own requirements: consider moving status tracking into the repository. |
+| Unclarified requirements, themes and open questions are managed as GitHub Issues ([CONTRIBUTING.md](CONTRIBUTING.md#where-information-lives)). | Kukw can manage its own requirements: consider moving them into the repository. |
+| Decisions are recorded in MADR 4.0 format ([decision 0000](docs/decisions/0000-use-markdown-architectural-decision-records.md)). | Kukw can track decisions itself: consider migrating the records into Kukw's own format. |
+| The Lean toolchain follows the pinned Veil revision ([decision 0001](docs/decisions/0001-align-lean-toolchain-with-veil.md)). | Kukw's needs diverge from Veil's release cycle. |

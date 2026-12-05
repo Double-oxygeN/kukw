@@ -1,0 +1,21 @@
+name: Task
+description: Infrastructure, refactoring, documentation or research work.
+title: "[Task] "
+labels: ["type: task"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What needs to be done, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Definition of done
+      description: How do we know the task is complete?
+  - type: textarea
+    id: related
+    attributes:
+      label: Related Issues

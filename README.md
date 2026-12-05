@@ -2,6 +2,17 @@
 
 **Kukw** (or Ḵ'úkw; the Tlingit name for the Great Grey Owl) is a framework that promotes development based on requirements analysis and formalized specifications.
 
+With the support of AI agents, Kukw helps to clarify requirements by asking questions, formalize them, verify them with model checking ([Veil](https://github.com/verse-lab/veil)) and proofs (Lean 4), and derive implementations and tests in any target language from the verified specifications.
+Kukw is developed with Kukw itself.
+
+## Documentation
+
+- [Vision](docs/vision.md): purpose, the Kukw cycle and principles
+- [Roadmap](ROADMAP.md): v1.0 goal, current milestone and interim arrangements
+- [Contributing](CONTRIBUTING.md): development workflow and rules
+- [Decision records](docs/decisions/) (MADR 4.0)
+- [AGENTS.md](AGENTS.md): rules for AI agents
+
 ## License
 
 Apache License, Version 2.0
