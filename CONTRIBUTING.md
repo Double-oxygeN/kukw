@@ -192,7 +192,7 @@ The diff shows the details, and the pull request explains the reasons.
 
 - **Never weaken a spec to make a check pass.** If a counterexample, a failed proof or a failing test suggests that the requirement or the spec is wrong, go back to clarification. If the implementation is wrong, fix the implementation.
 - **No `axiom` in Kukw's own code.** Assumptions, such as assumptions about the environment, are stated explicitly in the spec, so that they stay linked to the requirement.
-- **Every `sorry` and `admit` in Kukw's own code is tracked.** It is tracked when a comment on the same line, or a comment-only line directly above it, contains `TODO(#123)`, where `#123` is an open Issue that describes what is missing. If several Issues are needed, list them as `TODO(#123, #456)`; all of them must be open. One Issue may track several related occurrences. Untracked occurrences are not merged into `main`.
+- **Every `sorry` and `admit` in Kukw's own code is tracked.** A direct use of `sorryAx` counts as a `sorry`. An occurrence is tracked when a comment on the same line, or a comment-only line directly above it, contains `TODO(#123)`, where `#123` is an open Issue that describes what is missing. If the comment above spans several lines, `TODO(...)` goes on its last line. If several Issues are needed, list them as `TODO(#123, #456)`; all of them must be open. One Issue may track several related occurrences. Untracked occurrences are not merged into `main`.
 
   ```lean
   theorem foo : P := by

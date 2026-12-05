@@ -63,6 +63,15 @@ class CheckSorryAxiomTest(unittest.TestCase):
     def test_several_issues_one_closed(self) -> None:
         self.assert_reports("def x : Nat := sorry -- TODO(#1, #3)\n", [1])
 
+    def test_todo_on_last_line_of_comment_above(self) -> None:
+        self.assert_reports("theorem t : True := by\n  -- This needs a lemma.\n  -- TODO(#1): prove it\n  sorry\n", [])
+
+    def test_todo_on_earlier_line_of_comment_above_does_not_count(self) -> None:
+        self.assert_reports("theorem t : True := by\n  -- TODO(#1): prove it;\n  -- this needs a lemma.\n  sorry\n", [4])
+
+    def test_todo_on_first_line_of_block_comment_above_does_not_count(self) -> None:
+        self.assert_reports("theorem t : True := by\n  /- TODO(#1): prove it;\n     this needs a lemma. -/\n  sorry\n", [4])
+
     def test_comment_two_lines_above_does_not_count(self) -> None:
         self.assert_reports("-- TODO(#1)\n\ndef x : Nat := sorry\n", [3])
 
@@ -80,6 +89,12 @@ class CheckSorryAxiomTest(unittest.TestCase):
 
     def test_missing_issue(self) -> None:
         self.assert_reports("def x : Nat := sorry -- TODO(#5)\n", [1])
+
+    def test_untracked_sorry_ax(self) -> None:
+        self.assert_reports("def x : Nat := sorryAx Nat false\n", [1])
+
+    def test_tracked_sorry_ax(self) -> None:
+        self.assert_reports("def x : Nat := sorryAx Nat false -- TODO(#1)\n", [])
 
     def test_axiom(self) -> None:
         self.assert_reports("axiom a : False\n", [1])
@@ -108,8 +123,20 @@ class CheckSorryAxiomTest(unittest.TestCase):
     def test_code_in_interpolated_string(self) -> None:
         self.assert_reports('def s : String := s!"{(sorry : Nat)} sorry"\n', [1])
 
+    def test_code_in_interpolated_string_with_space(self) -> None:
+        self.assert_reports('def s : String := s! "{(sorry : Nat)}"\n', [1])
+
+    def test_code_in_string_interpolated_by_a_macro(self) -> None:
+        self.assert_reports('def f : MetaM Unit := throwError "a {(sorry : Nat)} b"\n', [1])
+
+    def test_keywords_in_string_outside_braces(self) -> None:
+        self.assert_reports('def s : String := "sorry {x} admit {y.sorry} axiom"\n', [])
+
+    def test_brace_in_plain_string_does_not_hide_code(self) -> None:
+        self.assert_reports('def s : String := "use { here"\ndef x : Nat := sorry\n', [2])
+
     def test_similar_identifiers(self) -> None:
-        source = "#print axioms foo\ndef sorry' := sorryAx Nat\ndef x := Foo.sorry\ndef n := `sorry\ndef m := «sorry»\n"
+        source = "#print axioms foo\ndef sorry' := 0\ndef x := Foo.sorry\ndef n := `sorry\ndef m := «sorry»\n"
         self.assert_reports(source, [])
 
     def test_identifier_with_prime_before_char(self) -> None:

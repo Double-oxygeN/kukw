@@ -4,13 +4,16 @@
 This implements the rules for specs and proofs in CONTRIBUTING.md
 (CONTRIBUTING.md#rules-for-specs-and-proofs):
 
-- A `sorry` or `admit` is tracked when a comment on the same line, or on the
-  line directly above, contains `TODO(#123)` or `TODO(#123, #456)`, and every
-  referenced number is an open Issue (not a pull request).
+- A `sorry`, `admit` or `sorryAx` is tracked when a comment on the same line,
+  or on a comment-only line directly above, contains `TODO(#123)` or
+  `TODO(#123, #456)`, and every referenced number is an open Issue (not a pull
+  request). For a comment of several lines above, only its last line counts.
 - There is no `axiom`.
 
-Occurrences inside comments, string literals and character literals are
-ignored. Only whole tokens count, so `sorryAx` or `axioms` do not match.
+Occurrences inside comments, character literals and the text of string
+literals are ignored. Only whole tokens count, so `sorry'` or `axioms` do not
+match. The `{...}` parts of every string are checked, also of strings that
+are not interpolated, so that code in an interpolation is never missed.
 
 By default, all Lean files tracked by git are checked. Issue states are read
 from GitHub with `gh api`; the repository is taken from `GITHUB_REPOSITORY`,
@@ -29,9 +32,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-KEYWORDS = ("sorry", "admit", "axiom")
+KEYWORDS = ("sorry", "admit", "sorryAx", "axiom")
+# A keyword as a whole token inside the `{...}` part of a string.
+KEYWORD_RE = re.compile(r"(?<![\w'!?.`«])(sorryAx|sorry|admit|axiom)(?![\w'!?])")
 TODO_RE = re.compile(r"TODO\((#\d+(?:,\s*#\d+)*)\)")
-INTERPOLATED_PREFIXES = ("s!", "m!", "f!")
+# The text before the opening quote of an interpolated string, such as `s!` or `m! `.
+INTERPOLATED_RE = re.compile(r"(?:^|[^\w'!?.])[smf]!\s*$")
 
 
 @dataclass
@@ -98,6 +104,27 @@ def lex(text: str) -> list[Line]:
                 j += 1
         return n
 
+    def scan_braces(start: int, end: int) -> None:
+        """Find keywords in the `{...}` parts of the string body `text[start:end]`."""
+        depth = 0
+        segment = start
+        j = start
+        while j < end:
+            c = text[j]
+            if c == "\\":
+                j += 2
+                continue
+            if c == "{":
+                if depth == 0:
+                    segment = j + 1
+                depth += 1
+            elif c == "}" and depth > 0:
+                depth -= 1
+                if depth == 0:
+                    for m in KEYWORD_RE.finditer(text, segment, j):
+                        lines[row + text.count("\n", i, m.start())].tokens.append(m.group(1))
+            j += 1
+
     pending = 0
     while i < n:
         c = text[i]
@@ -145,12 +172,14 @@ def lex(text: str) -> list[Line]:
                 end = text.find(close, i + m.end())
                 advance_to(n if end == -1 else end + len(close))
             else:
-                interpolated = text[max(0, i - 2):i] in INTERPOLATED_PREFIXES
+                interpolated = INTERPOLATED_RE.search(text, max(0, i - 64), i) is not None
                 end = read_string(i + 1, interpolated)
                 if end is None:
                     interp_stack.append(brace_depth)
                     advance_to(pending)
                 else:
+                    # Macros such as `throwError` also interpolate a plain string.
+                    scan_braces(i + 1, end - 1)
                     advance_to(end)
         elif c == "'" and (i == 0 or not is_ident_rest(text[i - 1])):
             lines[row].has_code = True
@@ -208,7 +237,7 @@ def check_file(path: str, text: str, issue_state: Callable[[int], str | None]) -
             if not refs and index > 0 and not lines[index - 1].has_code:
                 refs = todo_refs(lines[index - 1].comments)
             if not refs:
-                findings.append(Finding(path, number, f"`{token}` is not tracked: add a comment `TODO(#123)` on the same line or the line directly above, referencing an open Issue"))
+                findings.append(Finding(path, number, f"`{token}` is not tracked: add a comment `TODO(#123)` on the same line, or on a comment-only line directly above (the last line of a comment of several lines), referencing an open Issue"))
                 continue
             for ref in dict.fromkeys(refs):
                 problem = issue_state(ref)
