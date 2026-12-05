@@ -1,0 +1,14 @@
+name = "kukw"
+defaultTargets = ["Kukw", "kukw"]
+
+[[require]]
+name = "veil"
+git = "https://github.com/verse-lab/veil.git"
+rev = "v4.35.0"
+
+[[lean_lib]]
+name = "Kukw"
+
+[[lean_exe]]
+name = "kukw"
+root = "Main"

@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  toolchain:
+    name: Toolchain matches Veil
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check lean-toolchain against the pinned Veil revision
+        run: scripts/check-toolchain.sh
+
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      # Veil depends on lean-cvc5, which compiles its FFI with clang and libc++.
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld libc++-dev libc++abi-dev
+      # Cache only the dependencies, keyed on what pins them, so that the cache is
+      # saved once per toolchain or dependency change instead of once per commit.
+      # Kukw's own build outputs are small and are rebuilt on every run.
+      - name: Cache Lake dependencies
+        uses: actions/cache@v6
+        with:
+          path: .lake/packages
+          key: lake-packages-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}
+      - name: Build
+        uses: leanprover/lean-action@v1
+        with:
+          use-github-cache: false
+          build: true
+          test: false
+          lint: false
+      - name: Run kukw --version
+        run: lake exe kukw --version

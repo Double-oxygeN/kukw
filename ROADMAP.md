@@ -46,7 +46,7 @@ Exit criteria: the first requirement is traced end to end, and CI is green.
 | --- | --- |
 | Bootstrapping level | B0: the Kukw cycle is followed by hand. |
 | Requirement IDs | A requirement is referred to by the number of its Issue (for example `#123`). |
-| CI checks | None. There is no CI yet, so changes are checked by review only. |
+| CI checks | The [CI workflow](.github/workflows/ci.yml) builds the Lean package, runs `kukw --version`, and checks that `lean-toolchain` matches the pinned Veil revision ([decision 0001](docs/decisions/0001-align-lean-toolchain-with-veil.md)). Everything else is checked by review only. |
 
 <a id="interim-arrangements"></a>
 
@@ -58,7 +58,7 @@ Each one ends when its condition is met, and its entry is then removed.
 | Arrangement | Ends when |
 | --- | --- |
 | **No requirement format.** There is no in-repository format for clarified requirements yet. Clarified requirements stay in their Issue, labeled `stage: clarified`, and their decided formal level is kept up to date in the Issue's "Intended formalization depth" field. | The requirement format of v0.1 is defined. Existing clarified requirements are then moved into the repository. |
-| **No Lean project.** There is no build, test or CI. | The Lean project scaffold and the CI of v0.1 are merged. |
+| **Incomplete CI.** There are no tests, and the rule that every `sorry` and `admit` is tracked and that there is no `axiom` is checked by review only. | The tests and the `sorry`, `admit` and `axiom` check of v0.1 run in CI. |
 
 <a id="revisit"></a>
 

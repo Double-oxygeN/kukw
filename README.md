@@ -13,6 +13,19 @@ Kukw is developed with Kukw itself.
 - [Decision records](docs/decisions/) (MADR 4.0)
 - [AGENTS.md](AGENTS.md): rules for AI agents
 
+## Build
+
+Kukw is a Lean 4 package built with Lake.
+
+1. Install Lean through [elan](https://github.com/leanprover/elan). It installs the toolchain named in `lean-toolchain`.
+2. Install `clang` and `libc++`, which the Veil dependency needs (see the [Veil build instructions](https://github.com/verse-lab/veil#build)).
+3. Build and run:
+
+   ```bash
+   lake build
+   lake exe kukw --version
+   ```
+
 ## License
 
 Apache License, Version 2.0
