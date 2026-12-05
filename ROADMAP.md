@@ -21,7 +21,7 @@ v1.0 is reached when all of the following are true:
 6. A user guide covers installation, adoption into an existing project, and the full cycle.
 
 Together, goals 1 to 3 mean that Kukw has reached bootstrapping level B3 (see [docs/vision.md](docs/vision.md#bootstrapping)).
-A change to this goal is recorded as a [decision](docs/decisions/).
+A change to this goal is recorded in a [decision record](docs/decisions/).
 
 <a id="current-milestone"></a>
 
@@ -65,7 +65,7 @@ Each one ends when its condition is met, and its entry is then removed.
 ## Decisions to revisit
 
 These are current rules that are expected to be reconsidered at a certain point.
-When the point is reached, the question is opened as an Issue, and any change is made to the stable documents and recorded as a [decision](docs/decisions/).
+When the point is reached, the question is opened as an Issue, and any change is made as described in [CONTRIBUTING.md](CONTRIBUTING.md#decisions).
 
 | Current rule | Revisit when |
 | --- | --- |

@@ -8,7 +8,7 @@ date: 2026-12-05
 ## Context and Problem Statement
 
 Kukw is a framework for requirements-driven development, and it is developed with its own approach.
-The reasons behind decisions about architecture, process and formats must stay available to future contributors, both humans and AI agents.
+The reasons behind decisions about architecture, formats and tools must stay available to future contributors, both humans and AI agents.
 How should these decisions be recorded?
 
 ## Decision Drivers

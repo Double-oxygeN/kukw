@@ -25,7 +25,7 @@ Rules:
 - Category C information is written only in [ROADMAP.md](ROADMAP.md).
   Other documents link to its sections, never to individual entries in them.
   When an interim arrangement ends, its entry is removed, and the stable documents need no change.
-  When a decision to revisit is reconsidered, any resulting change to the stable documents is made like any other rule change.
+  When a decision to revisit is reconsidered, any resulting change is made as described in [Decisions](#decisions).
 - Category A information is not copied into the repository. Documents only say where on GitHub to find it.
 
 <a id="moving-information-from-a-to-b"></a>
@@ -72,7 +72,7 @@ flowchart LR
     review -. "add / split / drop themes" .-> themes
 ```
 
-- **v1.0 goal.** Defined in [ROADMAP.md](ROADMAP.md#v1-goal). A change to it is recorded as a decision.
+- **v1.0 goal.** Defined in [ROADMAP.md](ROADMAP.md#v1-goal). A change to it is recorded in a decision record.
 - **Current milestone.** The milestone being worked on is planned in detail. It has a version number, a scope and exit criteria. It is described in [ROADMAP.md](ROADMAP.md#current-milestone) and exists as a GitHub Milestone.
 - **Themes.** Planned work is grouped into themes. A theme is an Issue labeled `type: theme`, and the work that belongs to it is attached as sub-issues. Themes have no milestone, no version number and no fixed order, and they may be added, split, merged or closed at any time. Sub-issues of a theme are scheduled individually (see [Milestones](#milestones)).
 - **Planning the next milestone.** When the current milestone is about to be completed, the next one is planned: its scope is taken from one or more themes based on feedback from the current one, and it gets the next version number. A GitHub Milestone is created for it, and the plan is proposed in a pull request that adds a "Next milestone" section to [ROADMAP.md](ROADMAP.md), next to the current milestone. When the current milestone is closed and released, the "Next milestone" section replaces the "Current milestone" section.
@@ -212,7 +212,13 @@ The diff shows the details, and the pull request explains the reasons.
 
 ## Decisions
 
-Decisions that affect the architecture, the process, or the formats used by Kukw are recorded as Architecture Decision Records (ADRs) in [docs/decisions/](docs/decisions/), following [MADR 4.0](https://adr.github.io/madr/) (see [decision 0000](docs/decisions/0000-use-markdown-architectural-decision-records.md)).
+Decisions about the architecture, the formats or the tools of Kukw that choose one option among alternatives are recorded as Architecture Decision Records (ADRs) in [docs/decisions/](docs/decisions/), following [MADR 4.0](https://adr.github.io/madr/) (see [decision 0000](docs/decisions/0000-use-markdown-architectural-decision-records.md)).
+A change to the v1.0 goal is also recorded in a decision record.
+
+A change to the rules in this file, in [AGENTS.md](AGENTS.md) or in the templates does not need a decision record.
+The change itself is the record, and the description of its pull request gives the reason.
+
+Decision records:
 
 - Copy [the template](docs/decisions/adr-template.md) to `docs/decisions/NNNN-title-with-dashes.md`, using the next free number.
 - Propose the record in a pull request with `status: proposed`.
