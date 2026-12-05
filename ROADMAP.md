@@ -46,7 +46,7 @@ Exit criteria: the first requirement is traced end to end, and CI is green.
 | --- | --- |
 | Bootstrapping level | B0: the Kukw cycle is followed by hand. |
 | Requirement IDs | A requirement is referred to by the number of its Issue (for example `#123`). |
-| CI checks | The [CI workflow](.github/workflows/ci.yml) builds the Lean package, runs `kukw --version`, runs the tests (`lake test`), checks that `lean-toolchain` matches the pinned Veil revision ([decision 0001](docs/decisions/0001-align-lean-toolchain-with-veil.md)), and checks that every `sorry` and `admit` is tracked and that there is no `axiom` ([rules for specs and proofs](CONTRIBUTING.md#rules-for-specs-and-proofs)). Everything else is checked by review only. |
+| CI checks | The [CI workflow](.github/workflows/ci.yml) builds the Lean package, runs `kukw --version`, runs the tests (`lake test`), checks that `lean-toolchain` matches the pinned Veil revision ([decision 0001](docs/decisions/0001-align-lean-toolchain-with-veil.md)), and checks that every `sorry`, `admit` and `sorryAx` has a `TODO(#123)` comment and that there is no `axiom` ([rules for specs and proofs](CONTRIBUTING.md#rules-for-specs-and-proofs)). Whether the referenced Issues are open is checked in review: the check lists every tracked occurrence with its Issues in its job summary. Everything else is checked by review only. |
 
 <a id="interim-arrangements"></a>
 

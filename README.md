@@ -32,7 +32,7 @@ Kukw is a Lean 4 package built with Lake.
    lake test
    scripts/check-toolchain.sh
    python3 scripts/check-sorry-axiom-test.py
-   scripts/check-sorry-axiom.py   # needs the GitHub CLI `gh`, logged in
+   scripts/check-sorry-axiom.py
    ```
 
 ## License

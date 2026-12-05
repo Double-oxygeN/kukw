@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Check that every `sorry` and `admit` is tracked and that there is no `axiom`.
+"""Check that every `sorry` and `admit` has a `TODO(#...)` comment and that there is no `axiom`.
 
 This implements the rules for specs and proofs in CONTRIBUTING.md
 (CONTRIBUTING.md#rules-for-specs-and-proofs):
 
-- A `sorry`, `admit` or `sorryAx` is tracked when a comment on the same line,
-  or on a comment-only line directly above, contains `TODO(#123)` or
-  `TODO(#123, #456)`, and every referenced number is an open Issue (not a pull
-  request). For a comment of several lines above, only its last line counts.
+- Every `sorry`, `admit` and `sorryAx` has a comment `TODO(#123)` or
+  `TODO(#123, #456)` on the same line, or on a comment-only line directly
+  above. For a comment of several lines above, only its last line counts.
 - There is no `axiom`.
+
+Whether the referenced Issues are open is not checked here: that needs access
+to GitHub. Instead, every tracked occurrence is listed, on standard output and,
+in GitHub Actions, in the job summary, so that it can be checked in review.
 
 Occurrences inside comments, character literals and the text of string
 literals are ignored. Only whole tokens count, so `sorry'` or `axioms` do not
@@ -18,22 +21,18 @@ the code token before it is `s!`, `m!`, `f!`, `throwError`, `println!` or the
 for the keywords, for macros such as `throwErrorAt ref "..."`; there, a keyword
 after a nested string literal inside `{...}` is missed.
 
-By default, all Lean files tracked by git are checked. Issue states are read
-from GitHub with `gh api`; the repository is taken from `GITHUB_REPOSITORY`,
-or from `gh repo view` when that is not set.
+By default, all Lean files tracked by git are checked.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import re
 import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
 
 KEYWORDS = ("sorry", "admit", "sorryAx", "axiom")
 # A keyword as a whole token inside the `{...}` part of a string.
@@ -247,8 +246,19 @@ class Finding:
     message: str
 
 
-def check_file(path: str, text: str, issue_state: Callable[[int], str | None]) -> list[Finding]:
+@dataclass
+class Tracked:
+    """A `sorry`, `admit` or `sorryAx` with a `TODO(...)` comment."""
+
+    path: str
+    line: int
+    token: str
+    issues: list[int]
+
+
+def check_file(path: str, text: str) -> tuple[list[Finding], list[Tracked]]:
     findings: list[Finding] = []
+    tracked: list[Tracked] = []
     lines = lex(text)
     for index, line in enumerate(lines):
         number = index + 1
@@ -262,80 +272,40 @@ def check_file(path: str, text: str, issue_state: Callable[[int], str | None]) -
             if not refs:
                 findings.append(Finding(path, number, f"`{token}` is not tracked: add a comment `TODO(#123)` on the same line, or on a comment-only line directly above (the last line of a comment of several lines), referencing an open Issue"))
                 continue
-            for ref in dict.fromkeys(refs):
-                problem = issue_state(ref)
-                if problem is not None:
-                    findings.append(Finding(path, number, f"`{token}` is tracked by #{ref}, but {problem}"))
-    return findings
+            tracked.append(Tracked(path, number, token, list(dict.fromkeys(refs))))
+    return findings, tracked
 
 
-class GitHubIssues:
-    """Looks up Issues with `gh api` and caches the result."""
-
-    def __init__(self, repo: str | None) -> None:
-        self.repo = repo
-        self.cache: dict[int, str | None] = {}
-
-    def __call__(self, number: int) -> str | None:
-        if number not in self.cache:
-            self.cache[number] = self.lookup(number)
-        return self.cache[number]
-
-    def lookup(self, number: int) -> str | None:
-        if self.repo is None:
-            self.repo = os.environ.get("GITHUB_REPOSITORY") or run_gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).strip()
-        try:
-            result = subprocess.run(["gh", "api", f"repos/{self.repo}/issues/{number}"], capture_output=True, text=True)
-        except FileNotFoundError:
-            raise SystemExit("error: the GitHub CLI `gh` is required to check Issue states")
-        if result.returncode != 0:
-            if "Not Found" in result.stdout + result.stderr:
-                return "it does not exist"
-            raise SystemExit(f"error: could not read #{number} from GitHub: {result.stderr.strip()}")
-        issue = json.loads(result.stdout)
-        if "pull_request" in issue:
-            return "it is a pull request, not an Issue"
-        if issue.get("state") != "open":
-            return "the Issue is closed"
-        return None
+def report_text(tracked: list[Tracked], file_count: int) -> str:
+    if not tracked:
+        return f"There is no sorry, admit or sorryAx in {file_count} Lean file(s)."
+    rows = [f"  {t.path}:{t.line}  {t.token}  {', '.join(f'#{n}' for n in t.issues)}" for t in tracked]
+    return "Tracked sorry, admit and sorryAx (check in review that each Issue is open):\n" + "\n".join(rows)
 
 
-class IssueStatesFile:
-    """Reads Issue states from a JSON file, for testing this script.
+def report_markdown(tracked: list[Tracked], file_count: int, issue_url: str | None) -> str:
+    """The report for the GitHub Actions job summary."""
+    lines = ["## Tracked `sorry`, `admit` and `sorryAx`", ""]
+    if not tracked:
+        lines.append(f"There is no `sorry`, `admit` or `sorryAx` in {file_count} Lean file(s).")
+        return "\n".join(lines) + "\n"
 
-    The file maps Issue numbers to "open", "closed" or "pull_request".
-    """
+    def link(number: int) -> str:
+        return f"[#{number}]({issue_url}/{number})" if issue_url else f"#{number}"
 
-    def __init__(self, path: str) -> None:
-        with open(path, encoding="utf-8") as f:
-            self.states = {int(k): v for k, v in json.load(f).items()}
-
-    def __call__(self, number: int) -> str | None:
-        state = self.states.get(number)
-        if state is None:
-            return "it does not exist"
-        if state == "pull_request":
-            return "it is a pull request, not an Issue"
-        if state != "open":
-            return "the Issue is closed"
-        return None
-
-
-def run_gh(args: list[str]) -> str:
-    try:
-        result = subprocess.run(["gh", *args], capture_output=True, text=True)
-    except FileNotFoundError:
-        raise SystemExit("error: the GitHub CLI `gh` is required to check Issue states")
-    if result.returncode != 0:
-        raise SystemExit(f"error: gh {' '.join(args)} failed: {result.stderr.strip()}")
-    return result.stdout
+    lines += [
+        "Check in review that every Issue below is open and describes what is missing.",
+        "",
+        "| Location | Token | Issues |",
+        "| --- | --- | --- |",
+    ]
+    lines += [f"| `{t.path}:{t.line}` | `{t.token}` | {', '.join(link(n) for n in t.issues)} |" for t in tracked]
+    return "\n".join(lines) + "\n"
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("files", nargs="*", help="Lean files to check (default: all Lean files tracked by git)")
-    parser.add_argument("--repo", help="GitHub repository as OWNER/NAME (default: GITHUB_REPOSITORY or the current repository)")
-    parser.add_argument("--issue-states", metavar="FILE", help=argparse.SUPPRESS)
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parent.parent
@@ -345,15 +315,26 @@ def main() -> int:
         out = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "*.lean"], capture_output=True, text=True, check=True).stdout
         files = [str(root / f) for f in out.split("\0") if f]
 
-    issue_state = IssueStatesFile(args.issue_states) if args.issue_states else GitHubIssues(args.repo)
     findings: list[Finding] = []
+    tracked: list[Tracked] = []
     for file in files:
         path = Path(file)
         try:
             display = str(path.resolve().relative_to(root))
         except ValueError:
             display = file
-        findings.extend(check_file(display, path.read_text(encoding="utf-8"), issue_state))
+        file_findings, file_tracked = check_file(display, path.read_text(encoding="utf-8"))
+        findings.extend(file_findings)
+        tracked.extend(file_tracked)
+
+    print(report_text(tracked, len(files)), flush=True)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        server = os.environ.get("GITHUB_SERVER_URL")
+        repo = os.environ.get("GITHUB_REPOSITORY")
+        issue_url = f"{server}/{repo}/issues" if server and repo else None
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write(report_markdown(tracked, len(files), issue_url))
 
     for f in findings:
         print(f"::error file={f.path},line={f.line}::{f.message}", flush=True)

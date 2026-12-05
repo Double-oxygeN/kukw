@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Tests for check-sorry-axiom.py.
 
-Each case writes a Lean fixture to a temporary directory, runs the check on it
-with fixed Issue states, and compares the lines it reports. The fixtures are
-never written into the repository, so they are not part of the real check.
+Each case writes a Lean fixture to a temporary directory, runs the check on it,
+and compares the lines it reports, or the report of tracked occurrences. The
+fixtures are never written into the repository, so they are not part of the
+real check.
 """
 
 from __future__ import annotations
 
-import json
+import os
 import re
 import subprocess
 import sys
@@ -17,21 +18,28 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent / "check-sorry-axiom.py"
-ISSUES = {"1": "open", "2": "open", "3": "closed", "4": "pull_request"}
+
+
+def run_script(source: str, env: dict[str, str]) -> tuple[subprocess.CompletedProcess[str], str]:
+    """Run the check on `source`; return the result and the job summary it wrote."""
+    with tempfile.TemporaryDirectory() as tmp:
+        lean = Path(tmp) / "Fixture.lean"
+        lean.write_text(source, encoding="utf-8")
+        summary = Path(tmp) / "summary.md"
+        summary.touch()
+        clean = {k: v for k, v in os.environ.items() if not k.startswith("GITHUB_")}
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), str(lean)],
+            capture_output=True,
+            text=True,
+            env={**clean, "GITHUB_STEP_SUMMARY": str(summary), **env},
+        )
+        return result, summary.read_text(encoding="utf-8")
 
 
 def run_check(source: str) -> tuple[int, list[int]]:
     """Return the exit code and the reported line numbers."""
-    with tempfile.TemporaryDirectory() as tmp:
-        lean = Path(tmp) / "Fixture.lean"
-        lean.write_text(source, encoding="utf-8")
-        states = Path(tmp) / "issues.json"
-        states.write_text(json.dumps(ISSUES), encoding="utf-8")
-        result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--issue-states", str(states), str(lean)],
-            capture_output=True,
-            text=True,
-        )
+    result, _ = run_script(source, {})
     lines = [int(m.group(1)) for m in re.finditer(r"^::error file=[^,]*,line=(\d+)::", result.stdout, re.M)]
     return result.returncode, lines
 
@@ -60,9 +68,6 @@ class CheckSorryAxiomTest(unittest.TestCase):
     def test_several_issues(self) -> None:
         self.assert_reports("def x : Nat := sorry -- TODO(#1, #2)\n", [])
 
-    def test_several_issues_one_closed(self) -> None:
-        self.assert_reports("def x : Nat := sorry -- TODO(#1, #3)\n", [1])
-
     def test_todo_on_last_line_of_comment_above(self) -> None:
         self.assert_reports("theorem t : True := by\n  -- This needs a lemma.\n  -- TODO(#1): prove it\n  sorry\n", [])
 
@@ -80,15 +85,6 @@ class CheckSorryAxiomTest(unittest.TestCase):
 
     def test_reference_without_todo_does_not_count(self) -> None:
         self.assert_reports("def x : Nat := sorry -- see #1\n", [1])
-
-    def test_closed_issue(self) -> None:
-        self.assert_reports("def x : Nat := sorry -- TODO(#3)\n", [1])
-
-    def test_pull_request(self) -> None:
-        self.assert_reports("def x : Nat := sorry -- TODO(#4)\n", [1])
-
-    def test_missing_issue(self) -> None:
-        self.assert_reports("def x : Nat := sorry -- TODO(#5)\n", [1])
 
     def test_untracked_sorry_ax(self) -> None:
         self.assert_reports("def x : Nat := sorryAx Nat false\n", [1])
@@ -156,6 +152,33 @@ class CheckSorryAxiomTest(unittest.TestCase):
 
     def test_identifier_with_prime_before_char(self) -> None:
         self.assert_reports("def f' := 0\ntheorem t : True := by\n  sorry\n", [3])
+
+
+class ReportTest(unittest.TestCase):
+    SOURCE = "theorem t : True := by\n  -- TODO(#1)\n  sorry\ndef x : Nat := sorryAx Nat false -- TODO(#2, #3)\n"
+
+    def test_summary_links_issues(self) -> None:
+        result, summary = run_script(self.SOURCE, {"GITHUB_SERVER_URL": "https://github.example", "GITHUB_REPOSITORY": "owner/repo"})
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("| `Fixture.lean:3` | `sorry` | [#1](https://github.example/owner/repo/issues/1) |", self._normalize(summary))
+
+    def test_summary_without_repository_has_plain_numbers(self) -> None:
+        _, summary = run_script(self.SOURCE, {})
+        self.assertIn("| `Fixture.lean:4` | `sorryAx` | #2, #3 |", self._normalize(summary))
+
+    def test_summary_without_occurrences(self) -> None:
+        _, summary = run_script("def x : Nat := 0\n", {})
+        self.assertIn("There is no `sorry`, `admit` or `sorryAx` in 1 Lean file(s).", summary)
+
+    def test_stdout_lists_occurrences(self) -> None:
+        result, _ = run_script(self.SOURCE, {})
+        self.assertRegex(result.stdout, r"Fixture\.lean:3  sorry  #1\n")
+        self.assertRegex(result.stdout, r"Fixture\.lean:4  sorryAx  #2, #3\n")
+
+    @staticmethod
+    def _normalize(summary: str) -> str:
+        """Strip the temporary directory from the locations."""
+        return re.sub(r"`[^`|]*/(Fixture\.lean:\d+)`", r"`\1`", summary)
 
 
 if __name__ == "__main__":
