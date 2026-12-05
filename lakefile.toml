@@ -1,5 +1,6 @@
 name = "kukw"
 defaultTargets = ["Kukw", "kukw"]
+testDriver = "KukwTest"
 
 [[require]]
 name = "veil"
@@ -8,6 +9,10 @@ rev = "v4.35.0"
 
 [[lean_lib]]
 name = "Kukw"
+
+[[lean_lib]]
+name = "KukwTest"
+globs = ["KukwTest.+"]
 
 [[lean_exe]]
 name = "kukw"
