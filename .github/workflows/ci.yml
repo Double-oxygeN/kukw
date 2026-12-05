@@ -20,7 +20,7 @@ jobs:
         run: scripts/check-toolchain.sh
 
   sorry-axiom:
-    name: Sorry and admit are tracked, no axiom
+    name: Sorry and admit have a TODO comment, no axiom
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7

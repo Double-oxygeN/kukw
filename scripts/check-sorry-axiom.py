@@ -341,7 +341,7 @@ def main() -> int:
     if findings:
         print(f"{len(findings)} problem(s) found in {len(files)} Lean file(s)", file=sys.stderr)
         return 1
-    print(f"No untracked sorry or admit, and no axiom, in {len(files)} Lean file(s)")
+    print(f"Every sorry, admit and sorryAx has a TODO(#...) comment, and there is no axiom, in {len(files)} Lean file(s)")
     return 0
 
 
