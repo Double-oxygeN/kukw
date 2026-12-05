@@ -15,8 +15,8 @@ Information is separated by how often it changes.
 
 | Category | What | Where |
 | --- | --- | --- |
-| A: Fluid | Unclarified requirements, themes, open questions, bugs, tasks, and their status | GitHub: Issues, sub-issues, labels, milestones |
-| B: Stable | Vision, rules, decisions, clarified requirements, specs, proofs | This repository: [docs/vision.md](docs/vision.md), this file, [AGENTS.md](AGENTS.md), [docs/decisions/](docs/decisions/), templates, and the requirement and spec files |
+| A: Fluid | Unclarified requirements, themes, open questions, bugs, tasks, and their status; decisions that are not recorded in a decision record (see [Moving information from A to B](#moving-information-from-a-to-b)) | GitHub: Issues, sub-issues, labels, milestones, pull request descriptions |
+| B: Stable | Vision, rules, decision records, clarified requirements, specs, proofs | This repository: [docs/vision.md](docs/vision.md), this file, [AGENTS.md](AGENTS.md), [docs/decisions/](docs/decisions/), templates, and the requirement and spec files |
 | C: Time-bound | The v1.0 goal, the current milestone, the current state, interim arrangements, decisions to revisit | [ROADMAP.md](ROADMAP.md) only |
 
 Rules:
@@ -124,10 +124,10 @@ For example, a requirement whose decided formal level is "model-checked" and tha
 
 ### Milestones
 
-The open GitHub Milestones are the current milestone, `v1.0`, and, while it is being planned, the next milestone.
+The open GitHub Milestones are the current milestone, `v1.0`, and the next milestone from the time it is planned until it becomes the current milestone.
 
 - Issues planned for the current milestone are assigned to it.
-- While the next milestone is being planned, the Issues chosen for it are assigned to it.
+- From the time the next milestone is planned until it becomes the current milestone, the Issues chosen for it are assigned to it.
 - Issues are assigned to `v1.0` only when it is decided that they are done in the v1.0 release itself. Work that the v1.0 goal needs but that may be done in an earlier milestone has no milestone until it is scheduled.
 - Theme Issues never have a milestone. Their sub-issues are assigned as above.
 - All other Issues have no milestone. Planned work is attached to a theme as a sub-issue; bugs and one-off tasks may stand alone.

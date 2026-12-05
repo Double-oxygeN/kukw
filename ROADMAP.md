@@ -1,6 +1,6 @@
 # Kukw Roadmap
 
-This file collects the time-bound information of the project: the goal for v1.0, the current milestone (and, while it is being planned, the next milestone), the current state, interim arrangements that apply until a stated condition is met, and decisions to revisit at a stated point.
+This file collects the time-bound information of the project: the goal for v1.0, the current milestone (and the next milestone, from the time it is planned until it becomes the current milestone), the current state, interim arrangements that apply until a stated condition is met, and decisions to revisit at a stated point.
 Other documents link to the sections below instead of repeating their content.
 
 - How milestones are planned and changed is described in [CONTRIBUTING.md](CONTRIBUTING.md#planning).
