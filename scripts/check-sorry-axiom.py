@@ -168,6 +168,7 @@ def lex(text: str) -> list[Line]:
             end = read_string(i + 1, interpolated=True)
             if end is None:
                 interp_stack.append(brace_depth)
+                last = "{"
                 advance_to(pending)
             else:
                 last = '"'
@@ -186,6 +187,7 @@ def lex(text: str) -> list[Line]:
                 end = read_string(i + 1, interpolated)
                 if end is None:
                     interp_stack.append(brace_depth)
+                    last = "{"
                     advance_to(pending)
                 else:
                     if not interpolated:

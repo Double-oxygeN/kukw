@@ -135,6 +135,12 @@ class CheckSorryAxiomTest(unittest.TestCase):
     def test_nested_string_in_trace_interpolation(self) -> None:
         self.assert_reports('def f : CoreM Unit := do\n  trace[Meta.debug] "a {g "x" (sorry : Nat)} b"\n', [2])
 
+    def test_string_first_in_interpolation_is_not_interpolated(self) -> None:
+        self.assert_reports('def s : String := s!"{"{" ++ toString (sorry : Nat)}"\n', [1])
+
+    def test_string_first_in_later_interpolation_is_not_interpolated(self) -> None:
+        self.assert_reports('def s : String := s!"{x} {"{" ++ toString (sorry : Nat)}"\n', [1])
+
     def test_comment_ending_in_prefix_does_not_interpolate(self) -> None:
         self.assert_reports('def u : String := id -- like s!\n  "{"\ndef x : Nat := sorry\n', [3])
 
