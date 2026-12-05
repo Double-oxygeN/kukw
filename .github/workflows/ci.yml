@@ -19,6 +19,22 @@ jobs:
       - name: Check lean-toolchain against the pinned Veil revision
         run: scripts/check-toolchain.sh
 
+  sorry-axiom:
+    name: Sorry and admit are tracked, no axiom
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      # Reads the state of the Issues that track each sorry and admit.
+      issues: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test the check
+        run: python3 scripts/check-sorry-axiom-test.py
+      - name: Check sorry, admit and axiom
+        run: scripts/check-sorry-axiom.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   build:
     name: Build
     runs-on: ubuntu-24.04
@@ -46,3 +62,5 @@ jobs:
           lint: false
       - name: Run kukw --version
         run: lake exe kukw --version
+      - name: Test
+        run: lake test

@@ -26,6 +26,14 @@ Kukw is a Lean 4 package built with Lake.
    lake exe kukw --version
    ```
 
+4. Run the tests and the checks that CI runs:
+
+   ```bash
+   lake test
+   scripts/check-toolchain.sh
+   scripts/check-sorry-axiom.py   # needs the GitHub CLI `gh`, logged in
+   ```
+
 ## License
 
 Apache License, Version 2.0
