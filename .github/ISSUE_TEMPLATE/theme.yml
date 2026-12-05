@@ -1,13 +1,13 @@
 name: Theme
-description: Group related work beyond the current milestone. Attach the work as sub-issues.
+description: Group related work. Attach the work as sub-issues.
 title: "[Theme] "
 labels: ["type: theme"]
 body:
   - type: markdown
     attributes:
       value: |
-        A theme has no version number and no fixed order.
-        It is picked up when a milestone is planned, and it may be split, merged or closed at any time.
+        A theme has no milestone, no version number and no fixed order.
+        Its sub-issues are scheduled individually when milestones are planned, and the theme may be split, merged or closed at any time.
   - type: textarea
     id: goal
     attributes:

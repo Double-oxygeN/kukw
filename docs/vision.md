@@ -31,48 +31,51 @@ flowchart LR
     run["Running & validation"]
 
     req --> clar --> spec --> mc --> proof --> impl --> run
-    clar -. "not formalized" .-> impl
-    mc -. "proof not needed" .-> impl
+    clar -. "formal level: none" .-> impl
+    spec -. "formal level: specified" .-> impl
+    mc -. "formal level: model-checked" .-> impl
     run -- feedback --> req
-    mc -. counterexample .-> clar
-    proof -. failed proof .-> clar
-    impl -. failing test .-> clar
+    mc -. "counterexample" .-> clar
+    proof -. "failed proof" .-> clar
+    impl -. "failing test<br/>(requirement or spec wrong)" .-> clar
 ```
 
-| Stage | Input | Output | Main actor |
+| Step | Input | Output | Main actor |
 | --- | --- | --- | --- |
 | Requirements | Stakeholder intent, existing docs or code | Requirement records with stable IDs | Human |
 | Clarification | Requirement records | Answered questions, refined requirements, recorded decisions | Agent asks, human answers |
 | Formal spec | Refined requirements | Veil models of the system and its properties | Agent drafts, human reviews |
 | Model checking | Veil models | Checked models or counterexamples | Tool (Veil) |
 | Proof | Model-checked specs | Lean 4 proofs of the properties | Agent drafts, Lean checks |
-| Implementation & tests | Verified specs | Code and tests in the target language, linked to the spec | Agent drafts, human reviews |
+| Implementation & tests | Clarified requirements, and their specs where they exist | Code and tests in the target language, linked to the requirement and its spec | Agent drafts, human reviews |
 | Validation & feedback | Running system | Observations that become new or changed requirements | Human |
 
 A counterexample from model checking, a failed proof, or a failing test is not just an error.
 It is evidence that the requirement, the spec, or the implementation is wrong.
-In each case the response is to **go back to clarification**, not to weaken the spec until it passes.
+If the requirement or the spec is wrong, the response is to **go back to clarification**.
+If the implementation is wrong, the response is to fix the implementation.
+In no case is the spec weakened until it passes.
 
 ## Principles
 
 ### 1. Incremental, not waterfall
 
 Requirements do not need to be complete before work starts.
-A requirement moves through the cycle as soon as it is clear enough, and feedback from finished parts shapes the requirements that are still open.
-Each requirement has its own stage, so different parts of a project can be at different stages at the same time.
+A requirement moves through the steps of the cycle as soon as it is clear enough, and feedback from finished parts shapes the requirements that are still open.
+Each requirement progresses on its own, so different parts of a project can be at different stages at the same time.
 
 ### 2. Formalize what matters, when it matters
 
 Formalization is a cost, so Kukw does not require all of a project to be formalized.
 Teams choose which requirements to formalize and how far to take them.
-A requirement may stop at "clarified", at "model-checked", or go all the way to "proved".
+The formal level decided for a requirement may be "none" (clarified, but not formalized), "specified", "model-checked", or "proved".
 The framework keeps this explicit, so that it is always visible which guarantees exist and which do not.
 
 ### 3. Adoptable by existing projects
 
 Kukw can be introduced into an existing codebase at any time.
 Existing behavior is captured as requirements only where it is needed, starting from the parts that change or carry the most risk.
-Code without a specification is allowed and stays visible as "unspecified".
+Code that is not linked to any requirement is allowed, and it stays visible as such.
 
 ### 4. Language-agnostic targets
 
@@ -101,16 +104,16 @@ Machine checkers (Veil, Lean, test runners) are the final judges of correctness,
 ## Bootstrapping
 
 Kukw is developed with Kukw.
-Where the tooling does not support a stage yet, the same cycle is followed by hand, using the formats the tooling will later read.
+Where the tooling does not support a step yet, the same cycle is followed by hand, using the formats the tooling will later read.
 The levels below describe how far Kukw supports its own development.
-The current level and the level targeted for v1.0 are stated in [ROADMAP.md](../ROADMAP.md).
+The current level is stated in the [current state](../ROADMAP.md#current-state), and the level targeted for v1.0 in the [v1.0 goal](../ROADMAP.md#v1-goal).
 
 | Level | Description |
 | --- | --- |
 | B0: Manual | The cycle is followed by hand. Requirements, specs and trace links are written in the agreed formats. |
 | B1: Tracked | Kukw reads its own requirements and specs and reports their status and trace links. |
 | B2: Assisted | Agents, driven by Kukw, take part in clarification, formalization, proof and implementation of Kukw itself. |
-| B3: Self-hosting | New Kukw features go through the full cycle with Kukw, and this is enforced in CI. |
+| B3: Self-hosting | Every new Kukw feature goes through the cycle with Kukw, up to the formal level decided during clarification, and CI enforces this. |
 
 ## Terminology
 
@@ -122,6 +125,7 @@ The current level and the level targeted for v1.0 are stated in [ROADMAP.md](../
 | Property | A statement about a spec that must hold, such as an invariant or a temporal property. |
 | Target project | A project whose development is supported by Kukw. Kukw itself is one. |
 | Adapter | The component that connects Kukw to a target language: code layout, test runner and test generation. |
-| Stage | How far a single requirement has progressed toward delivery (draft, clarified, implemented, validated). |
-| Formal level | The strongest formal guarantee a requirement has reached (none, specified, model-checked, proved). It is tracked separately from the stage, because not every requirement is formalized. |
+| Step | One activity of the Kukw cycle, such as clarification or model checking. |
+| Stage | How far a single requirement has progressed toward delivery: draft, clarified, implemented, validated. |
+| Formal level | The strongest formal guarantee of a requirement: none, specified, model-checked, proved. It is tracked separately from the stage, because not every requirement is formalized. The level a requirement should reach is decided during clarification. |
 | `.kukw/` | Local working state and cache of Kukw. It is not tracked by git. Requirements and specs are stored in tracked locations instead. |

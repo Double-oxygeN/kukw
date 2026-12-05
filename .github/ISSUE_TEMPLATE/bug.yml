@@ -1,5 +1,5 @@
 name: Bug report
-description: Report behavior that differs from a requirement or spec.
+description: Report behavior that is wrong or unexpected, whether or not it contradicts a written requirement or spec.
 title: "[Bug] "
 labels: ["type: bug"]
 body:

@@ -6,7 +6,7 @@ The main language is Lean 4, and this project also proceeds with development by 
 ## Read first
 
 - [docs/vision.md](docs/vision.md): purpose, the Kukw cycle, principles and terminology.
-- [ROADMAP.md](ROADMAP.md): the v1.0 goal, the current milestone, interim arrangements that complete the rules elsewhere until their end condition is met, and decisions to revisit.
+- [ROADMAP.md](ROADMAP.md): the v1.0 goal, the current milestone, the current state, interim arrangements, and decisions to revisit.
 - [CONTRIBUTING.md](CONTRIBUTING.md): where information lives, planning, Issues, labels, branches, commits and pull requests. Agents follow it like any contributor.
 - GitHub Issues: themes, open questions, unclarified requirements and the status of requirements. Read them with `gh` (for example `gh issue list --label "type: theme"`).
 - [docs/decisions/](docs/decisions/): decisions that are already made (MADR 4.0). Do not reopen them without a new decision record.
@@ -19,19 +19,20 @@ Kukw exists to remove ambiguity from requirements by asking questions. Agents wo
 
 - If a requirement, Issue or instruction is ambiguous, ask the user before acting on an interpretation.
 - When you make an assumption that the user did not confirm, state it explicitly in the pull request or reply.
-- Record decisions in the related Issue or in a decision record, not only in a conversation.
+- Make sure that decisions end up where [CONTRIBUTING.md](CONTRIBUTING.md#moving-information-from-a-to-b) says they belong, not only in a conversation. Propose the record to the user; writing it to GitHub follows the rules below.
 
 ### Specs and proofs
 
 - Never weaken a spec, property or theorem statement to make model checking or a proof pass. If the spec looks wrong, report it and ask.
-- Do not add `sorry`, `admit` or `axiom` unless the user asks for it. If one is added, reference a tracking Issue in a comment next to it.
+- Do not add `sorry`, `admit` or `axiom` unless the user asks for it. When you do, track it as described in [CONTRIBUTING.md](CONTRIBUTING.md#rules-for-specs-and-proofs).
 - Do not change the meaning of a requirement that has reached `stage: clarified` or later without the user's approval.
 - Keep trace links up to date: specs, proofs, implementations and tests reference the requirement they serve.
 
 ### Git and GitHub
 
-- Never push to `main`. Work in a topic branch and open a pull request (see [CONTRIBUTING.md](CONTRIBUTING.md#branches)).
-- Commit, push, or create GitHub objects (Issues, labels, milestones, releases) only when the user asks.
+- Never push to `main`. Work in a topic branch (see [CONTRIBUTING.md](CONTRIBUTING.md#branches)).
+- Commit, push, and write to GitHub only when the user asks. Writing to GitHub includes opening, updating, merging or closing pull requests; creating, editing, commenting on or closing Issues; changing labels, milestones or sub-issues; and creating releases.
+- Write commit messages and pull request titles as described in [CONTRIBUTING.md](CONTRIBUTING.md#commits): one line, plus a `Co-Authored-By:` trailer for the agent.
 
 ### Documentation
 
@@ -41,9 +42,10 @@ Kukw exists to remove ambiguity from requirements by asking questions. Agents wo
 
 ### Before finishing
 
-- Run the checks that apply to your change (see [CONTRIBUTING.md](CONTRIBUTING.md#required-checks) and the [interim arrangements](ROADMAP.md#interim-arrangements)).
+- Run the checks that apply to your change (see [CONTRIBUTING.md](CONTRIBUTING.md#required-checks) and the [current state](ROADMAP.md#current-state)).
 - Report results faithfully: say which checks failed or were skipped.
 
 ## When docs and code disagree
 
-Follow the conventions in the existing code, and point out the inconsistency in your final reply.
+When documentation and existing code disagree about conventions (naming, layout, style), follow the conventions in the existing code, and point out the inconsistency in your final reply.
+When code disagrees with a requirement, a spec or a decision record, treat it as a possible bug: do not change either side on your own, report it and ask.

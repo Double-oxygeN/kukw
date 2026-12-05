@@ -39,7 +39,8 @@ body:
       description: How far should this requirement go? This can be changed during clarification.
       options:
         - Undecided
-        - Clarified only (no formal spec)
+        - None (clarified, not formalized)
+        - Specified (formal spec only)
         - Model-checked (Veil)
         - Proved (Lean 4)
     validations:

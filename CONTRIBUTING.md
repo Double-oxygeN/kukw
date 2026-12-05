@@ -17,12 +17,13 @@ Information is separated by how often it changes.
 | --- | --- | --- |
 | A: Fluid | Unclarified requirements, themes, open questions, bugs, tasks, and their status | GitHub: Issues, sub-issues, labels, milestones |
 | B: Stable | Vision, rules, decisions, clarified requirements, specs, proofs | This repository: [docs/vision.md](docs/vision.md), this file, [AGENTS.md](AGENTS.md), [docs/decisions/](docs/decisions/), templates, and the requirement and spec files |
-| C: Time-bound | The v1.0 goal, the current milestone, interim arrangements | [ROADMAP.md](ROADMAP.md) only |
+| C: Time-bound | The v1.0 goal, the current milestone, the current state, interim arrangements, decisions to revisit | [ROADMAP.md](ROADMAP.md) only |
 
 Rules:
 
 - Category B documents do not contain time-bound statements (such as "until v0.1" or "once X exists"). They link to the relevant section of [ROADMAP.md](ROADMAP.md) instead.
 - Category C information is written only in [ROADMAP.md](ROADMAP.md).
+  Other documents link to its sections, never to individual entries in them.
   When an interim arrangement ends, its entry is removed, and the stable documents need no change.
   When a decision to revisit is reconsidered, any resulting change to the stable documents is made like any other rule change.
 - Category A information is not copied into the repository. Documents only say where on GitHub to find it.
@@ -47,9 +48,9 @@ flowchart LR
     q -- "decided" --> dr
 ```
 
-- **Requirements.** When a requirement reaches `stage: clarified`, its content moves into the repository, whether or not it will be formalized. The requirement file refers to the Issue it came from. From then on, the repository is the source of truth for the content. See [interim arrangements](ROADMAP.md#interim-requirement-format) for how this works before the requirement format exists.
-- **Status.** The status of a requirement is tracked with the `stage:` and `formal:` labels of its Issue, also after its content has moved into the repository. The Issue stays open until the requirement reaches its final stage.
-- **Open questions.** When an open question is decided, the decision is recorded in [docs/decisions/](docs/decisions/) and the Issue is closed with a link to the record.
+- **Requirements.** When a requirement reaches `stage: clarified`, its content moves into the repository, whether or not it will be formalized. The requirement file refers to the Issue it came from. From then on, the repository is the source of truth for the content. See the [interim arrangements](ROADMAP.md#interim-arrangements) for any gaps in this process.
+- **Status.** The status of a requirement is tracked with the `stage:` and `formal:` labels of its Issue, also after its content has moved into the repository. The Issue is closed when the requirement has `stage: validated` and has reached the formal level decided during clarification.
+- **Open questions.** When an open question is decided, the decision is recorded in a decision record if it falls under [Decisions](#decisions), and in the Issue otherwise. The Issue is then closed with a link to where the decision is recorded.
 
 <a id="planning"></a>
 
@@ -72,17 +73,17 @@ flowchart LR
 
 - **v1.0 goal.** Defined in [ROADMAP.md](ROADMAP.md#v1-goal). A change to it is recorded as a decision.
 - **Current milestone.** Exactly one milestone is planned in detail at a time. It has a version number, a scope and exit criteria. It is described in [ROADMAP.md](ROADMAP.md#current-milestone) and exists as a GitHub Milestone.
-- **Themes.** All other planned work is grouped into themes. A theme is an Issue labeled `type: theme`, and the work that belongs to it is attached as sub-issues. Themes have no version number and no fixed order, and they may be added, split, merged or closed at any time.
+- **Themes.** Planned work is grouped into themes. A theme is an Issue labeled `type: theme`, and the work that belongs to it is attached as sub-issues. Themes have no milestone, no version number and no fixed order, and they may be added, split, merged or closed at any time. Sub-issues of a theme are scheduled individually (see [Milestones](#milestones)).
 - **Planning the next milestone.** When the current milestone is about to be completed, the next one is planned: its scope is taken from one or more themes based on feedback from the current one, and it gets the next version number. The plan is proposed in a pull request that updates [ROADMAP.md](ROADMAP.md), and a GitHub Milestone is created for it.
-- **The whole cycle from the start.** Every milestone leaves the whole Kukw cycle runnable, even if some stages are done by hand. Milestones automate or deepen stages; they do not add stages one after another.
+- **The whole cycle from the start.** Every milestone leaves the whole Kukw cycle runnable, even if some steps are done by hand. Milestones automate or deepen steps; they do not add steps one after another.
 - **Dogfooding gate.** A milestone is done only when its features have been used on Kukw's own requirements.
 
 ## Workflow overview
 
 Kukw is developed with its own cycle (see [docs/vision.md](docs/vision.md#the-kukw-cycle)).
-How much of it is supported by Kukw itself depends on the current [bootstrapping level](ROADMAP.md#interim-bootstrapping-level).
+How much of it is supported by Kukw itself depends on the bootstrapping level stated in the [current state](ROADMAP.md#current-state).
 
-1. **Open an Issue.** New behavior starts as a requirement Issue. Defects are bug Issues. Other work is a task Issue.
+1. **Open an Issue.** New behavior starts as a requirement Issue. Wrong or unexpected behavior is a bug Issue. Other work is a task Issue.
 2. **Clarify.** Discuss open points in the Issue until the requirement is clear. Then move it into the repository (see [above](#moving-information-from-a-to-b)).
 3. **Work in a branch** and open a pull request that links the Issue.
 4. **Review and merge.** A maintainer review and passing checks are required.
@@ -96,9 +97,9 @@ Small fixes (typos, broken links) may skip the Issue.
 | Type | Use for | Template |
 | --- | --- | --- |
 | Requirement | New or changed behavior of Kukw | `Requirement` |
-| Bug | Behavior that differs from a requirement or spec | `Bug report` |
+| Bug | Behavior that is wrong or unexpected, whether or not it contradicts a written requirement or spec | `Bug report` |
 | Task | Infrastructure, refactoring, documentation, research | `Task` |
-| Theme | A group of related work beyond the current milestone | `Theme` |
+| Theme | A group of related work, attached as sub-issues | `Theme` |
 
 An open question is an Issue of any type labeled `needs: decision`.
 
@@ -108,41 +109,50 @@ An open question is an Issue of any type labeled `needs: decision`.
 | --- | --- |
 | `type:` | Kind of Issue. Exactly one per Issue. |
 | `stage:` | How far a requirement has progressed toward delivery: `draft`, `clarified`, `implemented`, `validated`. Only on requirement Issues. Exactly one. |
-| `formal:` | The strongest formal guarantee a requirement has reached: `specified`, `model-checked`, `proved`. Only on requirement Issues. At most one; no label means "not formalized". |
+| `formal:` | The formal level a requirement has reached: `specified`, `model-checked`, `proved`. Only on requirement Issues. At most one; no label means the formal level is "none". |
 | `area:` | Part of the project affected. The list of areas is maintained on GitHub. |
 | `needs:`, `blocked` | What is needed to move on. |
+| `duplicate`, `invalid`, `wontfix` | Why an Issue was closed without being done. |
+| `good first issue`, `help wanted` | Issues suited for new contributors, or where help is welcome. |
 
-Delivery progress and formal guarantees are tracked separately, because a requirement does not have to be formalized to be implemented.
+Delivery progress and formal level are tracked separately, because a requirement does not have to be formalized to be implemented.
 How far a requirement should be formalized is decided during clarification.
 For example, a requirement labeled `stage: implemented` and `formal: model-checked` is implemented, and its spec has passed model checking but has not been proved.
 
+<a id="milestones"></a>
+
 ### Milestones
 
-Only the current milestone and `v1.0` exist as GitHub Milestones.
+Only the current milestone and `v1.0` are open GitHub Milestones.
 
 - Issues planned for the current milestone are assigned to it.
 - Issues that are required for the v1.0 goal but not yet scheduled are assigned to `v1.0`.
-- All other Issues have no milestone. They are attached to a theme as sub-issues.
+- Theme Issues never have a milestone. Their sub-issues are assigned as above.
+- All other Issues have no milestone. Planned work is attached to a theme as a sub-issue; bugs and one-off tasks may stand alone.
 
 <a id="branches"></a>
 
 ## Branches
 
 - `main` is always releasable. Nobody pushes to it directly. All changes are merged through pull requests.
-- Topic branches are named `<type>/<issue-number>-<short-description>`, for example `feat/12-requirement-format`.
+- Topic branches are named `<type>/<issue-number>-<short-description>`, for example `feat/123-requirement-format`, or `<type>/<short-description>` when there is no Issue.
   Use the same `<type>` values as commit messages (see below).
+
+<a id="commits"></a>
 
 ## Commits
 
-Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/):
+A commit message is a single line that describes the change.
+The diff shows the details, and the pull request explains the reasons.
 
 ```text
-<type>(<optional scope>): <summary in imperative mood>
-
-<optional body: what and why>
-
-<optional footer: Refs #12, BREAKING CHANGE: ...>
+<type>(<optional scope>)<optional !>: <summary in imperative mood>
 ```
+
+- The line follows [Conventional Commits](https://www.conventionalcommits.org/). Keep it within 72 characters.
+- A breaking change is marked with `!` after the type or scope, for example `feat(cli)!: rename the status command`.
+- There is no body. The only footer allowed is a `Co-Authored-By:` trailer, which is added when the change was written together with someone else, including an AI agent. When a pull request is squash-merged in the GitHub web interface, GitHub inserts these trailers from the branch's commits.
+- If a change cannot be described in one line, consider splitting it.
 
 | Type | Use for |
 | --- | --- |
@@ -157,13 +167,12 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 | `ci` | CI configuration |
 | `chore` | Other maintenance |
 
-Commits written with an AI agent carry a `Co-Authored-By:` trailer for the agent.
-
 ## Pull requests
 
 - One pull request addresses one Issue, or one coherent part of it.
-- The title follows the commit message format. Pull requests are squash-merged, and the title becomes the commit message on `main`.
-- Link the Issue (`Closes #12` or `Refs #12`).
+- Pull requests are squash-merged. The title becomes the commit message on `main`, so it follows the [commit message rules](#commits). Commits on the branch should follow them too.
+- The description explains what changed and why. It is the place for anything that does not fit into the title.
+- Link the Issue. Use `Closes #123` for bugs, tasks, and the pull request that completes a requirement. Use `Refs #123` otherwise, so that a requirement Issue stays open while its status is tracked.
 - Fill in the pull request template, including the traceability section.
 - Update the `stage:` and `formal:` labels of the requirement Issue when the pull request moves it forward.
 
@@ -171,15 +180,17 @@ Commits written with an AI agent carry a `Co-Authored-By:` trailer for the agent
 
 ### Required checks
 
-- All CI checks pass. Which checks exist at the moment is described in the [interim arrangements](ROADMAP.md#interim-arrangements) and in the CI configuration.
-- A review by a maintainer. If the author is a maintainer and there is no other maintainer, the author reviews and merges the pull request; otherwise, approval by a maintainer other than the author is required.
+- All CI checks pass. Which checks exist is stated in the [current state](ROADMAP.md#current-state).
+- A review by a maintainer. Maintainers are the people with write access to this repository. If the author is a maintainer and there is no other maintainer, the author reviews and merges the pull request; otherwise, approval by a maintainer other than the author is required.
 - Pull requests produced mainly by an AI agent are always reviewed by a human before merging.
+
+<a id="rules-for-specs-and-proofs"></a>
 
 ### Rules for specs and proofs
 
-- **Never weaken a spec to make a check pass.** If a counterexample or a failed proof suggests that the spec is wrong, go back to clarification.
-- No `sorry`, `admit` or new `axiom` on `main`, unless it is listed in a tracking Issue and marked in the code with a comment that references that Issue.
-- Specs, proofs, implementations and tests reference the ID of the requirement they serve. See the [interim arrangements](ROADMAP.md#interim-requirement-format) for the current ID scheme.
+- **Never weaken a spec to make a check pass.** If a counterexample, a failed proof or a failing test suggests that the requirement or the spec is wrong, go back to clarification. If the implementation is wrong, fix the implementation.
+- **Every `sorry`, `admit` and `axiom` in Kukw's own code is tracked.** It is tracked when a comment next to it references an open Issue that describes what is missing. One Issue may track several related occurrences. Untracked occurrences are not merged into `main`.
+- Specs, proofs, implementations and tests reference the ID of the requirement they serve. The current ID scheme is stated in the [current state](ROADMAP.md#current-state).
 
 ## Coding conventions
 
@@ -192,19 +203,25 @@ Commits written with an AI agent carry a `Co-Authored-By:` trailer for the agent
 - Documentation is written in Markdown.
 - Diagrams in Markdown are written in [Mermaid](https://mermaid.js.org/) code blocks (`` ```mermaid ``), not as ASCII art or images, so that they can be reviewed as text and rendered by GitHub.
 - Sections that other documents link to carry an explicit anchor (`<a id="..."></a>`), so that links survive changes to the heading text.
+- Examples use clearly fictional Issue numbers, such as `#123`, rather than numbers of real Issues.
+
+<a id="decisions"></a>
 
 ## Decisions
 
 Decisions that affect the architecture, the process, or the formats used by Kukw are recorded as Architecture Decision Records (ADRs) in [docs/decisions/](docs/decisions/), following [MADR 4.0](https://adr.github.io/madr/) (see [decision 0000](docs/decisions/0000-use-markdown-architectural-decision-records.md)).
 
 - Copy [the template](docs/decisions/adr-template.md) to `docs/decisions/NNNN-title-with-dashes.md`, using the next free number.
-- Propose the record in a pull request with `status: proposed`, and set it to `accepted` before merging.
+- Propose the record in a pull request with `status: proposed`.
+- If the proposal is accepted, set `status: accepted` in the pull request; the record takes effect when the pull request is merged.
+- If the proposal is rejected, either merge it with `status: rejected` to keep the reasoning, or close the pull request.
 - An accepted record is not changed in substance. A new record supersedes it, and the old record's status is set to `superseded by ADR-NNNN`.
 - A decision record describes the situation at the time it was made, so it may contain time-bound facts.
+- A record that names a condition for revisiting it is listed in the decisions to revisit in [ROADMAP.md](ROADMAP.md#revisit).
 
 ## Versioning and releases
 
-- Kukw uses [Semantic Versioning](https://semver.org/). Before v1.0, minor versions may contain breaking changes.
+- Kukw uses [Semantic Versioning](https://semver.org/). While the major version is 0, minor versions may contain breaking changes.
 - Releases are tagged `vX.Y.Z` on `main` and published as GitHub Releases with release notes.
 - A milestone is closed and released when its exit criteria in [ROADMAP.md](ROADMAP.md#current-milestone) are met.
 

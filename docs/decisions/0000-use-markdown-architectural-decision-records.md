@@ -59,6 +59,6 @@ Decision records are stored in `docs/decisions/`, follow [the template](adr-temp
 
 ## More Information
 
-* Records are numbered sequentially (`NNNN-title-with-dashes.md`) and proposed in pull requests. A record is accepted when its pull request is merged.
+* Records are numbered sequentially (`NNNN-title-with-dashes.md`) and proposed in pull requests with `status: proposed`. An accepted proposal is set to `status: accepted` in its pull request and takes effect when the pull request is merged.
 * An accepted record is not changed in substance. A new record supersedes it, and the old record's status is set to `superseded by ADR-NNNN`.
 * Once Kukw can track decisions itself, migrating these records into Kukw's own format will be decided in a new record.

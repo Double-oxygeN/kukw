@@ -2,7 +2,7 @@
 
 <!-- What does this pull request change, and why? -->
 
-Closes #
+<!-- Link the Issue: "Closes #123" for bugs, tasks and the pull request that completes a requirement; "Refs #123" otherwise. -->
 
 ## Traceability
 
@@ -16,12 +16,12 @@ Closes #
 
 ## Checklist
 
-- [ ] The title follows [Conventional Commits](https://www.conventionalcommits.org/).
+- [ ] The title follows the [commit message rules](https://github.com/Double-oxygeN/kukw/blob/main/CONTRIBUTING.md#commits): one line, Conventional Commits.
 - [ ] CI passes.
 - [ ] No spec, property or theorem was weakened to make a check pass.
-- [ ] No new `sorry`, `admit` or `axiom`, or each one references a tracking Issue.
+- [ ] Every `sorry`, `admit` and `axiom` is tracked (see [the rules](https://github.com/Double-oxygeN/kukw/blob/main/CONTRIBUTING.md#rules-for-specs-and-proofs)).
 - [ ] Documentation is updated, or no update is needed.
-- [ ] Decisions made in this pull request are recorded in the Issue or in an ADR.
+- [ ] Decisions made in this pull request are recorded where [CONTRIBUTING.md](https://github.com/Double-oxygeN/kukw/blob/main/CONTRIBUTING.md#moving-information-from-a-to-b) says.
 
 ## Notes for reviewers
 
