@@ -51,6 +51,7 @@ flowchart LR
 - **Requirements.** When a requirement reaches `stage: clarified`, its content moves into the repository, whether or not it will be formalized. The requirement file refers to the Issue it came from, and it records the formal level decided during clarification. From then on, the repository is the source of truth for the content. See the [interim arrangements](ROADMAP.md#interim-arrangements) for any gaps in this process.
 - **Status.** The status of a requirement is tracked with the `stage:` and `formal:` labels of its Issue, also after its content has moved into the repository. A maintainer closes the Issue by hand when the requirement has `stage: validated` and has reached its decided formal level.
 - **Open questions.** When an open question is decided, the decision is recorded in a decision record if it falls under [Decisions](#decisions), and in the Issue otherwise. The Issue is then closed with a link to where the decision is recorded.
+- **Decisions in pull requests.** A decision made while working on or reviewing a pull request, and not coming from an open-question Issue, is recorded in a decision record if it falls under [Decisions](#decisions), and in the pull request description (or in the linked Issue) otherwise. Review threads alone are not a record.
 
 <a id="planning"></a>
 
@@ -72,9 +73,9 @@ flowchart LR
 ```
 
 - **v1.0 goal.** Defined in [ROADMAP.md](ROADMAP.md#v1-goal). A change to it is recorded as a decision.
-- **Current milestone.** Exactly one milestone is planned in detail at a time. It has a version number, a scope and exit criteria. It is described in [ROADMAP.md](ROADMAP.md#current-milestone) and exists as a GitHub Milestone.
+- **Current milestone.** The milestone being worked on is planned in detail. It has a version number, a scope and exit criteria. It is described in [ROADMAP.md](ROADMAP.md#current-milestone) and exists as a GitHub Milestone.
 - **Themes.** Planned work is grouped into themes. A theme is an Issue labeled `type: theme`, and the work that belongs to it is attached as sub-issues. Themes have no milestone, no version number and no fixed order, and they may be added, split, merged or closed at any time. Sub-issues of a theme are scheduled individually (see [Milestones](#milestones)).
-- **Planning the next milestone.** When the current milestone is about to be completed, the next one is planned: its scope is taken from one or more themes based on feedback from the current one, and it gets the next version number. A GitHub Milestone is created for it, and the plan is proposed in a pull request that updates [ROADMAP.md](ROADMAP.md).
+- **Planning the next milestone.** When the current milestone is about to be completed, the next one is planned: its scope is taken from one or more themes based on feedback from the current one, and it gets the next version number. A GitHub Milestone is created for it, and the plan is proposed in a pull request that adds a "Next milestone" section to [ROADMAP.md](ROADMAP.md), next to the current milestone. When the current milestone is closed and released, the "Next milestone" section replaces the "Current milestone" section.
 - **The whole cycle from the start.** Every milestone leaves the whole Kukw cycle runnable, even if some steps are done by hand. Milestones automate or deepen steps; they do not add steps one after another.
 - **Dogfooding gate.** A milestone is done only when its features have been used on Kukw's own requirements.
 
@@ -108,7 +109,7 @@ An open question is an Issue of any type labeled `needs: decision`.
 | Group | Meaning |
 | --- | --- |
 | `type:` | Kind of Issue. Exactly one per Issue. |
-| `stage:` | How far a requirement has progressed toward delivery: `draft`, `clarified`, `implemented`, `validated`. Only on requirement Issues. Exactly one. |
+| `stage:` | How far a requirement has progressed toward delivery: `draft`, `clarified`, `implemented`, `validated`. Only on requirement Issues. Exactly one. `implemented` is set only when implementation and tests exist and the requirement has reached its decided formal level. |
 | `formal:` | The formal level a requirement has reached: `specified`, `model-checked`, `proved`. Only on requirement Issues. At most one; no label means the formal level is "none". |
 | `area:` | Part of the project affected. The list of areas is maintained on GitHub. |
 | `needs:`, `blocked` | What is needed to move on. |
@@ -117,7 +118,7 @@ An open question is an Issue of any type labeled `needs: decision`.
 
 Delivery progress and formal level are tracked separately, because a requirement does not have to be formalized to be implemented.
 How far a requirement should be formalized is decided during clarification.
-For example, a requirement labeled `stage: implemented` and `formal: model-checked` is implemented, and its spec has passed model checking but has not been proved.
+For example, a requirement whose decided formal level is "model-checked" and that is labeled `stage: implemented` and `formal: model-checked` has a spec that passed model checking, and it is implemented without a proof.
 
 <a id="milestones"></a>
 
@@ -126,6 +127,7 @@ For example, a requirement labeled `stage: implemented` and `formal: model-check
 The open GitHub Milestones are the current milestone, `v1.0`, and, while it is being planned, the next milestone.
 
 - Issues planned for the current milestone are assigned to it.
+- While the next milestone is being planned, the Issues chosen for it are assigned to it.
 - Issues are assigned to `v1.0` only when it is decided that they are done in the v1.0 release itself. Work that the v1.0 goal needs but that may be done in an earlier milestone has no milestone until it is scheduled.
 - Theme Issues never have a milestone. Their sub-issues are assigned as above.
 - All other Issues have no milestone. Planned work is attached to a theme as a sub-issue; bugs and one-off tasks may stand alone.
