@@ -129,6 +129,15 @@ class CheckSorryAxiomTest(unittest.TestCase):
     def test_code_in_string_interpolated_by_a_macro(self) -> None:
         self.assert_reports('def f : MetaM Unit := throwError "a {(sorry : Nat)} b"\n', [1])
 
+    def test_nested_string_in_macro_interpolation(self) -> None:
+        self.assert_reports('def f : MetaM Unit := throwError "a {g "x" (sorry : Nat)} b"\n', [1])
+
+    def test_nested_string_in_trace_interpolation(self) -> None:
+        self.assert_reports('def f : CoreM Unit := do\n  trace[Meta.debug] "a {g "x" (sorry : Nat)} b"\n', [2])
+
+    def test_comment_ending_in_prefix_does_not_interpolate(self) -> None:
+        self.assert_reports('def u : String := id -- like s!\n  "{"\ndef x : Nat := sorry\n', [3])
+
     def test_keywords_in_string_outside_braces(self) -> None:
         self.assert_reports('def s : String := "sorry {x} admit {y.sorry} axiom"\n', [])
 

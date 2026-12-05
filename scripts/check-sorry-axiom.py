@@ -12,8 +12,11 @@ This implements the rules for specs and proofs in CONTRIBUTING.md
 
 Occurrences inside comments, character literals and the text of string
 literals are ignored. Only whole tokens count, so `sorry'` or `axioms` do not
-match. The `{...}` parts of every string are checked, also of strings that
-are not interpolated, so that code in an interpolation is never missed.
+match. A string is lexed as interpolated, with its `{...}` parts as code, when
+the code token before it is `s!`, `m!`, `f!`, `throwError`, `println!` or the
+`]` of `trace[...]`. The `{...}` parts of every other string are also searched
+for the keywords, for macros such as `throwErrorAt ref "..."`; there, a keyword
+after a nested string literal inside `{...}` is missed.
 
 By default, all Lean files tracked by git are checked. Issue states are read
 from GitHub with `gh api`; the repository is taken from `GITHUB_REPOSITORY`,
@@ -36,8 +39,10 @@ KEYWORDS = ("sorry", "admit", "sorryAx", "axiom")
 # A keyword as a whole token inside the `{...}` part of a string.
 KEYWORD_RE = re.compile(r"(?<![\w'!?.`«])(sorryAx|sorry|admit|axiom)(?![\w'!?])")
 TODO_RE = re.compile(r"TODO\((#\d+(?:,\s*#\d+)*)\)")
-# The text before the opening quote of an interpolated string, such as `s!` or `m! `.
-INTERPOLATED_RE = re.compile(r"(?:^|[^\w'!?.])[smf]!\s*$")
+# Code tokens after which a string literal is interpolated. `trace]` stands for
+# the `]` that closes `trace[...]` or `trace_goal[...]`.
+INTERPOLATING_TOKENS = ("s!", "m!", "f!", "throwError", "println!", "trace]")
+TRACE_MACROS = ("trace", "trace_goal")
 
 
 @dataclass
@@ -72,6 +77,9 @@ def lex(text: str) -> list[Line]:
     # waiting for its `{...}` code part to end.
     interp_stack: list[int] = []
     brace_depth = 0
+    # The last code token, ignoring comments, and the token before each open `[`.
+    last = ""
+    bracket_stack: list[str] = []
 
     def advance_to(j: int) -> None:
         nonlocal i, row
@@ -162,6 +170,7 @@ def lex(text: str) -> list[Line]:
                 interp_stack.append(brace_depth)
                 advance_to(pending)
             else:
+                last = '"'
                 advance_to(end)
         elif c == '"' or (c == "r" and re.match(r'r#*"', text[i:i + 64])):
             lines[row].has_code = True
@@ -170,24 +179,29 @@ def lex(text: str) -> list[Line]:
                 assert m is not None
                 close = '"' + m.group(1)
                 end = text.find(close, i + m.end())
+                last = '"'
                 advance_to(n if end == -1 else end + len(close))
             else:
-                interpolated = INTERPOLATED_RE.search(text, max(0, i - 64), i) is not None
+                interpolated = last.split(".")[-1] in INTERPOLATING_TOKENS
                 end = read_string(i + 1, interpolated)
                 if end is None:
                     interp_stack.append(brace_depth)
                     advance_to(pending)
                 else:
-                    # Macros such as `throwError` also interpolate a plain string.
-                    scan_braces(i + 1, end - 1)
+                    if not interpolated:
+                        # Other macros, such as `throwErrorAt`, may interpolate it too.
+                        scan_braces(i + 1, end - 1)
+                    last = '"'
                     advance_to(end)
         elif c == "'" and (i == 0 or not is_ident_rest(text[i - 1])):
             lines[row].has_code = True
             m = re.match(r"'(\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)|[^\\'\n])'", text[i:])
+            last = "'"
             i += m.end() if m else 1
         elif c == "«":
             lines[row].has_code = True
             end = text.find("»", i)
+            last = "«»"
             advance_to(n if end == -1 else end + 1)
         elif is_ident_start(c):
             lines[row].has_code = True
@@ -198,6 +212,7 @@ def lex(text: str) -> list[Line]:
             # A name literal such as `sorry is not a use of the keyword.
             if word in KEYWORDS and not (i > 0 and text[i - 1] == "`"):
                 lines[row].tokens.append(word)
+            last = word
             i = j
         else:
             lines[row].has_code = True
@@ -205,6 +220,12 @@ def lex(text: str) -> list[Line]:
                 brace_depth += 1
             elif c == "}":
                 brace_depth -= 1
+            if c == "[":
+                bracket_stack.append(last)
+            if c == "]" and bracket_stack and bracket_stack.pop().split(".")[-1] in TRACE_MACROS:
+                last = "trace]"
+            else:
+                last = c
             i += 1
     return lines
 
