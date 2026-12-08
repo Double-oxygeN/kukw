@@ -79,7 +79,7 @@ public def main (args : List String) : IO UInt32 := do
 * Good, because the links of specs go to properties and actions, so it is visible which part of a model formalizes which requirement.
 * Good, because the comment form needs nothing from Kukw and can be written in any language that has line comments.
 * Good, because every link is written next to its artifact.
-* Bad, because the links of implementation and tests are not checked when they are built. A wrong ID is found only by review or by a check that reads the source text.
+* Bad, because the links of implementation and tests are not checked when they are built. A wrong ID is found only by review or by a check that reads the source text, which is planned in [#29](https://github.com/Double-oxygeN/kukw/issues/29).
 * Bad, because the two forms differ, so Kukw reads links from the Lean environment for specs and from the source text for code.
 * Bad, because the command name `formalizes` becomes a keyword in every file that imports `Kukw.TraceLink`, and cannot be used as an identifier there.
 * Neutral, because each link to a test names one declaration or command, so a test module with many checks of the same requirement repeats the comment.
