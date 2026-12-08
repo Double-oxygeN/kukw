@@ -160,7 +160,7 @@ The diff shows the details, and the pull request explains the reasons.
 | --- | --- |
 | `feat` | New behavior |
 | `fix` | Bug fix |
-| `spec` | Requirements, Veil specs, properties |
+| `spec` | Requirements, specs, properties |
 | `proof` | Lean proofs |
 | `test` | Tests |
 | `docs` | Documentation |
@@ -195,7 +195,7 @@ Kukw is laid out like any other target project, as decided in [decision 0003](do
 | Path | Holds |
 | --- | --- |
 | `formal/Requirements/` | Kukw's own clarified requirements, one module per requirement area (see [Writing a requirement](#writing-a-requirement)). |
-| `formal/Specs/` | Kukw's own specs. Each module holds one Veil model, its properties, its model checks and the proofs of its properties, and is named after what it models, not after a requirement area. |
+| `formal/Specs/` | Kukw's own specs. Each module holds one Veil model, its properties, its model checks and the proofs of its properties, or the Lean definitions of one part of the system and the theorems about them ([decision 0006](docs/decisions/0006-formalize-in-lean-without-veil-what-needs-no-transition-system.md)), and is named after what it models, not after a requirement area. |
 | `Kukw/` | The implementation, which projects that depend on Kukw use. |
 | `Main.lean` | The `kukw` executable. |
 | `KukwTest/` | The tests. A module tests the module of `Kukw/` of the same name. |
@@ -206,7 +206,7 @@ Kukw is laid out like any other target project, as decided in [decision 0003](do
 - A new module in `formal/Requirements/` or `formal/Specs/` is imported from the root module of its library, `formal/Requirements.lean` or `formal/Specs.lean`. Every module in these directories is built, and so checked, by `lake build` in `formal/` and by CI.
 - Every Lean file uses Lean's module system: it starts with `module`, marks what other modules use as `public`, and marks code that runs while elaborating as `meta`. A test that evaluates code with `#guard` or `run_cmd` also imports what it tests with `meta import`, in addition to the import it otherwise needs (`public import` for a file that uses the requirement commands). What both commands and the `kukw` command read, such as an environment extension, is not `meta`, and is kept in a module of its own, such as `Kukw/Requirement/Basic.lean`, which the module of the commands imports with `public meta import`, so that the commands also run in the modules that import it.
 - `Requirements` imports from Kukw only the commands that declare requirements, and does not import Veil.
-- `Specs` imports Veil with `public import Veil`, the requirements it links to, and from Kukw only what Kukw provides for writing specs, such as `Kukw.TraceLink`. A spec does not import the implementation it models.
+- A module of `Specs` that holds a Veil model imports Veil with `public import Veil`. `Specs` imports the requirements it links to, and from Kukw only what Kukw provides for writing specs, such as `Kukw.TraceLink`. A spec does not import the implementation it models.
 - The root package does not depend on `formal/`. Kukw's implementation and tests link to its requirements with trace links (see [Writing trace links](#writing-trace-links)), not by importing them.
 
 <a id="writing-a-requirement"></a>

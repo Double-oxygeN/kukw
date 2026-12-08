@@ -37,7 +37,7 @@ requirement REQ_002 where
   title := "Withdraw a requirement and keep its ID"
   formalLevel := .proved
   acceptance := [
-    "A requirement is withdrawn by replacing its declaration with a withdrawal of the same ID in the module of its area. The doc comment of the withdrawal gives the reason; a withdrawal without a reason is an error.",
+    "A requirement is withdrawn by replacing its declaration with a withdrawal of the same ID in the module of its area; a withdrawal in another module is an error. The doc comment of the withdrawal gives the reason; a withdrawal without a reason is an error.",
     "Declaring a requirement whose ID is withdrawn is an error, also in another module. Withdrawing an ID that is already withdrawn is an error. An ID cannot be both declared and withdrawn.",
     "A withdrawal names an ID of a declared area, in the same form as the ID of a requirement.",
     "A trace link to a withdrawn requirement with `formalizes` is an error.",
