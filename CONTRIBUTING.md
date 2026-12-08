@@ -48,7 +48,7 @@ flowchart LR
     q -- "decided" --> dr
 ```
 
-- **Requirements.** When a requirement reaches `stage: clarified`, its content moves into the repository, whether or not it will be formalized. The requirement file refers to the Issue it came from, and it records the formal level decided during clarification. From then on, the repository is the source of truth for the content. See the [interim arrangements](ROADMAP.md#interim-arrangements) for any gaps in this process.
+- **Requirements.** When a requirement reaches `stage: clarified`, its content moves into the repository, whether or not it will be formalized (see [Writing a requirement](#writing-a-requirement)). The pull request that adds the requirement links the Issue it was clarified from, and the requirement records the formal level decided during clarification. From then on, the repository is the source of truth for the content. See the [interim arrangements](ROADMAP.md#interim-arrangements) for any gaps in this process.
 - **Status.** The status of a requirement is tracked with the `stage:` and `formal:` labels of its Issue, also after its content has moved into the repository. A maintainer closes the Issue by hand when the requirement has `stage: validated` and has reached its decided formal level.
 - **Open questions.** When an open question is decided, the decision is recorded in a decision record if it falls under [Decisions](#decisions), and in the Issue otherwise. The Issue is then closed with a link to where the decision is recorded.
 - **Decisions in pull requests.** A decision made while working on or reviewing a pull request, and not coming from an open-question Issue, is recorded in a decision record if it falls under [Decisions](#decisions), and in the pull request description (or in the linked Issue) otherwise. Review threads alone are not a record.
@@ -186,6 +186,28 @@ The diff shows the details, and the pull request explains the reasons.
 - A review by a maintainer. Maintainers are the people with write access to this repository. If the author is a maintainer and there is no other maintainer, the author reviews and merges the pull request; otherwise, approval by a maintainer other than the author is required.
 - Pull requests produced mainly by an AI agent are always reviewed by a human before merging.
 
+<a id="writing-a-requirement"></a>
+
+### Writing a requirement
+
+Clarified requirements are Lean declarations, as decided in [decision 0002](docs/decisions/0002-write-requirements-as-lean-declarations.md).
+
+- Each requirement area has one module, `KukwRequirements/<Area>.lean`. It declares the area with `requirement_area` and then its requirements with `requirement`. A new area module is imported from `KukwRequirements.lean`. Requirement areas are independent of the `area:` labels on GitHub.
+- The ID of a requirement is the prefix of its area, an underscore, and the next free number of the area, starting at `001` and padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`. An ID is never changed or reused, and a requirement stays in the module of its prefix. A requirement that is not clarified yet has no ID and is referred to by the number of its Issue, such as `#123`.
+- The doc comment is the statement of the requirement. `formalLevel` is the formal level decided during clarification. `acceptance` lists the acceptance criteria, if there are any.
+- The statement and the acceptance criteria explain the requirement on their own. What was learned during clarification is written into them; the questions themselves are not recorded. Write only what the requirement demands, and keep it short. If a requirement becomes complex, try to split it into simpler requirements.
+- The requirement holds no status and no links to its artifacts. Its status is kept in the labels of its Issue (see [above](#moving-information-from-a-to-b)), and artifacts link to the requirement.
+
+```lean
+/-- Kukw shall print its version with `kukw --version`. -/
+requirement CORE_001 where
+  title := "Show the version"
+  formalLevel := .none
+  acceptance := [
+    "`kukw --version` prints `kukw` followed by the version on standard output."
+  ]
+```
+
 <a id="rules-for-specs-and-proofs"></a>
 
 ### Rules for specs and proofs
@@ -201,7 +223,7 @@ The diff shows the details, and the pull request explains the reasons.
 
   def bar : Nat := sorry -- TODO(#123, #456)
   ```
-- Specs, proofs, implementations and tests reference the ID of the requirement they serve. The current ID scheme is stated in the [current state](ROADMAP.md#current-state).
+- Specs, proofs, implementations and tests reference the ID of the requirement they serve (see [Writing a requirement](#writing-a-requirement)).
 
 ## Coding conventions
 

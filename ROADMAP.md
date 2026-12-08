@@ -31,7 +31,7 @@ Set up the project and take one small requirement through the whole cycle by han
 
 - Lean 4 project scaffold: Lake package, Veil dependency, toolchain aligned with Veil ([decision 0001](docs/decisions/0001-align-lean-toolchain-with-veil.md)).
 - CI on GitHub Actions: build, tests, the toolchain check, and a check that every `sorry` and `admit` is tracked and that there is no `axiom`.
-- First version of the **requirement format** for clarified requirements: stable IDs, a tracked location in the repository, fields for trace links, the decided formal level, and a reference to the Issue the requirement came from.
+- First version of the **requirement format** for clarified requirements: stable IDs that artifacts link to, a tracked location in the repository, and the decided formal level.
 - Directory layout for requirements, specs, proofs, implementation and tests, and the role of `.kukw/`.
 - One requirement of Kukw itself taken through every step of the cycle by hand, with all trace links written down.
 - A `kukw` executable with a minimal command (for example `kukw --version`) to establish the release flow.
@@ -45,8 +45,7 @@ Exit criteria: the first requirement is traced end to end, and CI is green.
 | Item | Current value |
 | --- | --- |
 | Bootstrapping level | B0: the Kukw cycle is followed by hand. |
-| Requirement IDs | A requirement is referred to by the number of its Issue (for example `#123`). |
-| CI checks | The [CI workflow](.github/workflows/ci.yml) builds the Lean package, runs `kukw --version`, runs the tests (`lake test`), checks that `lean-toolchain` matches the pinned Veil revision ([decision 0001](docs/decisions/0001-align-lean-toolchain-with-veil.md)), and checks that every `sorry`, `admit` and `sorryAx` has a `TODO(#123)` comment and that there is no `axiom` ([rules for specs and proofs](CONTRIBUTING.md#rules-for-specs-and-proofs)). Whether the referenced Issues are open is checked in review: the check lists every tracked occurrence with its Issues in its job summary. Everything else is checked by review only. |
+| CI checks | The [CI workflow](.github/workflows/ci.yml) builds the Lean package, including Kukw's own requirements, whose IDs and areas are checked when they are built ([decision 0002](docs/decisions/0002-write-requirements-as-lean-declarations.md)), runs `kukw --version`, runs the tests (`lake test`), checks that `lean-toolchain` matches the pinned Veil revision ([decision 0001](docs/decisions/0001-align-lean-toolchain-with-veil.md)), and checks that every `sorry`, `admit` and `sorryAx` has a `TODO(#123)` comment and that there is no `axiom` ([rules for specs and proofs](CONTRIBUTING.md#rules-for-specs-and-proofs)). Whether the referenced Issues are open is checked in review: the check lists every tracked occurrence with its Issues in its job summary. Everything else is checked by review only. |
 
 <a id="interim-arrangements"></a>
 
@@ -55,9 +54,7 @@ Exit criteria: the first requirement is traced end to end, and CI is green.
 These arrangements fill gaps that exist only because Kukw is not finished yet.
 Each one ends when its condition is met, and its entry is then removed.
 
-| Arrangement | Ends when |
-| --- | --- |
-| **No requirement format.** There is no in-repository format for clarified requirements yet. Clarified requirements stay in their Issue, labeled `stage: clarified`, and their decided formal level is kept up to date in the Issue's "Intended formalization depth" field. | The requirement format of v0.1 is defined. Existing clarified requirements are then moved into the repository. |
+There are no interim arrangements at the moment.
 
 <a id="revisit"></a>
 
