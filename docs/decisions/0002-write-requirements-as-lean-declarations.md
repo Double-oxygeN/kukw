@@ -15,11 +15,12 @@ Target projects follow different processes.
 In the simplest case, an agent asks a developer for their requirements directly, and a requirement is written down only once it is clarified.
 Kukw itself keeps requirements that are not clarified yet as GitHub Issues, but this is part of Kukw's own process, not of the format.
 
-[docs/vision.md](../vision.md) already decides three things that the format follows:
+This record decides two things that [docs/vision.md](../vision.md) is updated to state (see [More Information](#more-information)):
 
 * A requirement gets its stable ID when it is clarified ([the Kukw cycle](../vision.md#the-kukw-cycle)).
 * Clarified requirements and specs are written in Lean 4 and Veil, whatever language the target project is implemented in, so that the relation from requirements to the design is checked by machine, and review is focused on whether a formalized requirement captures the intent and whether the implementation follows the verified model (principle 4).
-* Every artifact links back to the requirement it serves (principle 5).
+
+It also follows principle 5 of the vision: every artifact links back to the requirement it serves.
 
 How is a clarified requirement written, how is it identified, and where does this repository keep it?
 

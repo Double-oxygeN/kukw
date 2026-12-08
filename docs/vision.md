@@ -43,7 +43,7 @@ flowchart LR
 | Step | Input | Output | Main actor |
 | --- | --- | --- | --- |
 | Requirements | Stakeholder intent, existing docs or code | Requirements in natural language | Human |
-| Clarification | Requirements in natural language | Clarified requirements with stable IDs, recorded decisions | Agent asks, human answers |
+| Clarification | Requirements in natural language | Clarified requirements with stable IDs | Agent asks, human answers |
 | Formal spec | Clarified requirements | Veil models of the system and its properties | Agent drafts, human reviews |
 | Model checking | Veil models | Checked models or counterexamples | Tool (Veil) |
 | Proof | Model-checked specs | Lean 4 proofs of the properties | Agent drafts, Lean checks |
