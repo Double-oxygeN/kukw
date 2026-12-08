@@ -193,11 +193,11 @@ action declare (a : area) (n : num) (f : file) {
 
 -- The ID `(a, n)` is withdrawn in the module `f`, where its area is declared:
 -- the withdrawal is added to `f`, and the declaration of its requirement, if
--- there is one, is removed from the module that has it. The withdrawal is rejected in a module that does not declare the
--- area, and for an ID that is withdrawn in a module that a module seeing `f`
--- also sees. `formalizes` rejects a link to a withdrawn requirement, so the
--- links to it are removed before, with `unlink`. An ID that is not declared can
--- also be withdrawn.
+-- there is one, is removed from the module that has it. The withdrawal is
+-- rejected in a module that does not declare the area, and for an ID that is
+-- withdrawn in a module that a module seeing `f` also sees. `formalizes`
+-- rejects a link to a withdrawn requirement, so the links to it are removed
+-- before, with `unlink`. An ID that is not declared can also be withdrawn.
 action withdraw (a : area) (n : num) (f : file) {
   require area_in a f
   require ∀ x g, sees x f ∧ sees x g → ¬ wd_in a n g
