@@ -245,10 +245,10 @@ A requirement does not link to its artifacts.
   formalizes CORE_001 with single_leader
   ```
 
-- **Implementation** (`Kukw/`, `Main.lean`) and **tests** (`KukwTest/`) link with a comment `-- Kukw: implements <ID>` or `-- Kukw: tests <ID>` on a comment-only line directly above the declaration or command they link, above its doc comment if it has one. Several IDs are separated by commas, and several such lines may stand above the same declaration or command. These links are not checked when the code is built, so review checks that their IDs are declared in `formal/Requirements/`.
+- **Implementation** (`Kukw/`, `Main.lean`) and **tests** (`KukwTest/`) link with a comment `-- kukw: implements <ID>` or `-- kukw: tests <ID>` on a comment-only line directly above the declaration or command they link, above its doc comment if it has one. The marker `kukw:` is matched without regard to case, and this repository always writes it in lower case. Several IDs are separated by commas, and several such lines may stand above the same declaration or command. These links are not checked when the code is built, so review checks that their IDs are declared in `formal/Requirements/`.
 
   ```lean
-  -- Kukw: implements CORE_001
+  -- kukw: implements CORE_001
   /-- Entry point of the `kukw` command. -/
   public def main (args : List String) : IO UInt32 := do
   ```

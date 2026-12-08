@@ -58,17 +58,18 @@ formalizes CORE_001 with single_leader
 The implementation and the tests link to a requirement with a comment on a comment-only line directly above the declaration or command they link, above its doc comment if it has one:
 
 ```lean
--- Kukw: implements CORE_001
+-- kukw: implements CORE_001
 /-- Entry point of the `kukw` command. -/
 public def main (args : List String) : IO UInt32 := do
 ```
 
 ```lean
--- Kukw: tests CORE_001, CORE_002
+-- kukw: tests CORE_001, CORE_002
 #guard ...
 ```
 
-* The comment is `Kukw:`, the kind of the link, and one or more requirement IDs separated by commas.
+* The comment is the marker `kukw:`, the kind of the link, and one or more requirement IDs separated by commas.
+  The marker is matched without regard to case, so `kukw:`, `Kukw:` and `KUKW:` are the same marker.
   The kind is `implements` for the implementation and `tests` for the tests.
 * Several such lines may stand above the same declaration or command.
 * The IDs are written in the same form as in the requirements, so that they can be searched for in the text.
@@ -102,7 +103,7 @@ The option described in [Decision Outcome](#decision-outcome).
 ### Comments everywhere
 
 ```lean
--- Kukw: specifies CORE_001
+-- kukw: specifies CORE_001
 safety [single_leader] leader N ∧ leader M → N = M
 ```
 
