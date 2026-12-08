@@ -5,11 +5,8 @@ public import Lean
 /-!
 # Requirements
 
-The format of clarified requirements, as decided in
-[decision 0002](../docs/decisions/0002-write-requirements-as-lean-declarations.md).
-
-A requirement area is declared once with `requirement_area`, and a requirement
-with `requirement`:
+A requirement area is declared once with `requirement_area`, and a clarified
+requirement with `requirement`:
 
 ```lean
 /-- The core of Kukw. -/
@@ -24,16 +21,8 @@ requirement CORE_001 where
   ]
 ```
 
-The ID of a requirement is the name of its declaration. It consists of the
-prefix of a declared area, an underscore, and a number padded with leading zeros
-to three digits, such as `CORE_001` or `CORE_1000`.
-The doc comment is the statement of the requirement. It explains the requirement
-on its own: the questions asked during clarification are not recorded with it.
-
-The commands work in files with and without Lean's module system. The
-declarations they make are public, with their values exposed, so that other
-modules, such as specs, can refer to them and read them. A `module` file that
-uses the commands imports this module with `public import`.
+The declarations they make are public, with their values exposed. A `module`
+file that uses the commands imports this module with `public import`.
 -/
 
 public section

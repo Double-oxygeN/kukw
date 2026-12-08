@@ -254,6 +254,7 @@ requirement CORE_001 where
 - Lean 4 code follows the naming conventions of the Lean 4 core library and Mathlib.
 - The Lean toolchain in `lean-toolchain` matches the pinned Veil revision. See [decision 0001](docs/decisions/0001-align-lean-toolchain-with-veil.md).
 - Public definitions have doc comments.
+- Comments in source code, scripts and workflows explain the code. They do not refer to decision records or repeat what those records decide.
 
 ## Documentation conventions
 

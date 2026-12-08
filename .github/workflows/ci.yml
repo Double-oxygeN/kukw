@@ -59,7 +59,6 @@ jobs:
         run: lake exe kukw --version
       - name: Test
         run: lake test
-      # The formal package shares the dependencies of the root package (decision 0003).
       - name: Build the formal package
         working-directory: formal
         run: lake build

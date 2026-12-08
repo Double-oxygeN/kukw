@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 # Checks that `lean-toolchain` is identical to the `lean-toolchain` of the Veil
-# revision pinned in `lake-manifest.json`, as required by decision 0001
-# (docs/decisions/0001-align-lean-toolchain-with-veil.md), and that the formal
-# package in `formal/` uses the same toolchain and the same dependency revisions
-# as the root package, as required by decision 0003
-# (docs/decisions/0003-keep-requirements-and-specs-in-a-formal-package.md).
+# revision pinned in `lake-manifest.json`, and that `formal/` has the same
+# toolchain and git dependencies as the root package.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -37,7 +34,7 @@ fi
 echo "formal/lean-toolchain matches lean-toolchain"
 
 # The formal package has the same git dependencies as the root package, with the
-# same revisions (decision 0003).
+# same revisions.
 revs='[.packages[] | select(.type == "git") | {name, rev}] | sort_by(.name)'
 root_revs=$(jq -c "$revs" lake-manifest.json)
 formal_revs=$(jq -c "$revs" formal/lake-manifest.json)
