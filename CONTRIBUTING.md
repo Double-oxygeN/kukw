@@ -206,8 +206,8 @@ Kukw is laid out like any other target project, as decided in [decision 0003](do
 - A new module in `formal/Requirements/` or `formal/Specs/` is imported from the root module of its library, `formal/Requirements.lean` or `formal/Specs.lean`. Every module in these directories is built, and so checked, by `lake build` in `formal/` and by CI.
 - Every Lean file uses Lean's module system: it starts with `module`, marks what other modules use as `public`, and marks code that runs while elaborating as `meta`. A test that evaluates code with `#guard` or `run_cmd` also imports what it tests with `meta import`, in addition to the import it otherwise needs (`public import` for a file that uses the requirement commands).
 - `Requirements` imports from Kukw only the commands that declare requirements, and does not import Veil.
-- `Specs` imports Veil with `public import Veil`, the requirements it links to, and from Kukw only what Kukw provides for writing specs. A spec does not import the implementation it models.
-- The root package does not depend on `formal/`. Kukw's implementation and tests link to its requirements with trace links, not by importing them.
+- `Specs` imports Veil with `public import Veil`, the requirements it links to, and from Kukw only what Kukw provides for writing specs, such as `Kukw.TraceLink`. A spec does not import the implementation it models.
+- The root package does not depend on `formal/`. Kukw's implementation and tests link to its requirements with trace links (see [Writing trace links](#writing-trace-links)), not by importing them.
 
 <a id="writing-a-requirement"></a>
 
@@ -219,7 +219,7 @@ Clarified requirements are Lean declarations, as decided in [decision 0002](docs
 - The ID of a requirement is the prefix of its area, an underscore, and the next free number of the area, starting at `001` and padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`. An ID is never changed or reused, and a requirement stays in the module of its prefix. A requirement that is not clarified yet has no ID and is referred to by the number of its Issue, such as `#123`.
 - The doc comment is the statement of the requirement. `formalLevel` is the formal level decided during clarification. `acceptance` lists the acceptance criteria, if there are any.
 - The statement and the acceptance criteria explain the requirement on their own. What was learned during clarification is written into them; the questions themselves are not recorded. Write only what the requirement demands, and keep it short. If a requirement becomes complex, try to split it into simpler requirements.
-- The requirement holds no status and no links to its artifacts. Its status is kept in the labels of its Issue (see [above](#moving-information-from-a-to-b)), and artifacts link to the requirement.
+- The requirement holds no status and no links to its artifacts. Its status is kept in the labels of its Issue (see [above](#moving-information-from-a-to-b)), and artifacts link to the requirement (see [Writing trace links](#writing-trace-links)).
 
 ```lean
 /-- Kukw shall print its version with `kukw --version`. -/
@@ -230,6 +230,28 @@ requirement CORE_001 where
     "`kukw --version` prints `kukw` followed by the version on standard output."
   ]
 ```
+
+<a id="writing-trace-links"></a>
+
+### Writing trace links
+
+Specs, implementations and tests link to the requirements they serve, as decided in [decision 0004](docs/decisions/0004-link-specs-with-a-command-and-lean-code-with-comments.md).
+A requirement does not link to its artifacts.
+
+- **Specs** link the declarations that formalize a requirement, such as the properties and actions of a Veil model, with the `formalizes` command of `Kukw.TraceLink`, written after the declarations it names. Lean checks the requirement and the declarations when `formal/` is built. Model checks and proofs are linked through the properties they check.
+
+  ```lean
+  safety [single_leader] leader N ∧ leader M → N = M
+  formalizes CORE_001 with single_leader
+  ```
+
+- **Implementation** (`Kukw/`, `Main.lean`) and **tests** (`KukwTest/`) link with a comment `-- Kukw: implements <ID>` or `-- Kukw: tests <ID>` on a comment-only line directly above the declaration or command they link, above its doc comment if it has one. Several IDs are separated by commas, and several such lines may stand above the same declaration or command. These links are not checked when the code is built, so review checks that their IDs are declared in `formal/Requirements/`.
+
+  ```lean
+  -- Kukw: implements CORE_001
+  /-- Entry point of the `kukw` command. -/
+  public def main (args : List String) : IO UInt32 := do
+  ```
 
 <a id="rules-for-specs-and-proofs"></a>
 
@@ -247,7 +269,7 @@ requirement CORE_001 where
 
   def bar : Nat := sorry -- TODO(#123, #456)
   ```
-- Specs, proofs, implementations and tests reference the ID of the requirement they serve (see [Writing a requirement](#writing-a-requirement)).
+- Specs, proofs, implementations and tests link to the requirement they serve (see [Writing trace links](#writing-trace-links)).
 
 ## Coding conventions
 
