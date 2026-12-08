@@ -14,7 +14,7 @@ Lean can tell which axioms a declaration depends on, but a project may also cont
 
 Which declarations must not depend on `sorryAx`, where does the check find out, and how is it run?
 
-The status of a requirement, including the formal level it has reached, is not part of the requirement ([decision 0002](0002-write-requirements-as-lean-declarations.md)); in this repository, it is kept in the labels of its Issue.
+The status of a requirement, including the formal level it has reached, is not part of the requirement ([decision 0002](0002-write-requirements-as-lean-declarations.md)), and is kept outside the requirement files, such as in an issue tracker.
 The requirement holds the formal level decided during clarification (`formalLevel`).
 Specs link the properties and the actions of a Veil model to the requirements they formalize, and theorems proved by hand, with `formalizes` ([decision 0004](0004-link-specs-with-a-command-and-lean-code-with-comments.md)).
 Veil adds the proofs of the verification conditions of a model to the environment as theorems only with `#gen_theorems`, such as `M.act_p` for an action `act` and a property `p` of a model `M`.
@@ -22,7 +22,7 @@ It also adds many other theorems to the namespace of the model, such as equation
 
 ## Decision Drivers
 
-* A check of Kukw works the same way for every target project: it assumes nothing that holds only in this repository, such as GitHub or an implementation in Lean.
+* A check of Kukw works the same way for every target project, Kukw included: it assumes nothing that not every project has, such as an issue tracker or an implementation in Lean.
 * The check fails when a requirement that is to be proved has no complete proof, not only when a proof contains a `sorry`, so that it does not pass because there is nothing to check.
 * A spec can be merged before its proofs are complete, unless the requirement it formalizes is to be proved.
 * The check is cheap enough to run on every pull request.
@@ -83,7 +83,7 @@ The tests of Kukw check, with a Veil model and with declarations added for the t
 ### Those whose status says they reached "proved"
 
 * Good, because a spec with an incomplete proof can be merged, as long as the status does not claim "proved".
-* Bad, because the status is kept outside the repository, on GitHub in this repository, so the check depends on how a project keeps it, and needs a mapping from requirements to where their status is.
+* Bad, because the status is kept outside the requirement files, such as in an issue tracker, so the check depends on how a project keeps it, and needs a mapping from requirements to where their status is.
 
 ### None; the declarations that depend on `sorryAx` are only listed
 
