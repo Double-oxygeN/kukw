@@ -27,7 +27,7 @@ Kukw exists to remove ambiguity from requirements by asking questions. Agents wo
 - Never add an `axiom`. State assumptions explicitly in the spec instead (see [CONTRIBUTING.md](CONTRIBUTING.md#rules-for-specs-and-proofs)).
 - Do not add `sorry` or `admit` unless the user asks for it. When you do, track it as described in [CONTRIBUTING.md](CONTRIBUTING.md#rules-for-specs-and-proofs).
 - Do not change the meaning of a requirement that has reached `stage: clarified` or later without the user's approval.
-- Keep trace links up to date: specs, proofs, implementations and tests reference the requirement they serve.
+- Keep trace links up to date: specs, proofs, implementations and tests link to the requirement they serve (see [CONTRIBUTING.md](CONTRIBUTING.md#writing-trace-links)).
 
 ### Git and GitHub
 
