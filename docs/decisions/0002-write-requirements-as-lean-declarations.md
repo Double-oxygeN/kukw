@@ -73,6 +73,8 @@ Trace links:
 
 ### How this repository uses the format
 
+The location of Kukw's own requirements described in this section is replaced by [decision 0003](0003-keep-requirements-and-specs-in-a-formal-package.md).
+
 * Each area has one module, `KukwRequirements/<Area>.lean`, that declares the area and all of its requirements.
   The modules belong to the library `KukwRequirements`, separate from the library `Kukw`, and the root module `KukwRequirements.lean` imports every area module.
   The library builds every module in `KukwRequirements/`, also one that the root module does not import yet.

@@ -1,5 +1,5 @@
 name = "kukw"
-defaultTargets = ["Kukw", "KukwRequirements", "KukwSpecs", "kukw"]
+defaultTargets = ["Kukw", "kukw"]
 testDriver = "KukwTest"
 
 [[require]]
@@ -9,15 +9,6 @@ rev = "v4.35.0"
 
 [[lean_lib]]
 name = "Kukw"
-
-[[lean_lib]]
-name = "KukwRequirements"
-globs = ["KukwRequirements", "KukwRequirements.+"]
-
-[[lean_lib]]
-name = "KukwSpecs"
-globs = ["KukwSpecs", "KukwSpecs.+"]
-leanOptions = { weak.veil.smt.trust = false, weak.veil.violationIsError = true }
 
 [[lean_lib]]
 name = "KukwTest"

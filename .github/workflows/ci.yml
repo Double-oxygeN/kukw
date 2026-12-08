@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: Check lean-toolchain against the pinned Veil revision
+      - name: Check lean-toolchain against the pinned Veil revision and formal/
         run: scripts/check-toolchain.sh
 
   sorry-axiom:
@@ -47,7 +47,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .lake/packages
-          key: lake-packages-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}
+          key: lake-packages-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'formal/lake-manifest.json') }}
       - name: Build
         uses: leanprover/lean-action@v1
         with:
@@ -59,3 +59,7 @@ jobs:
         run: lake exe kukw --version
       - name: Test
         run: lake test
+      # The formal package shares the dependencies of the root package (decision 0003).
+      - name: Build the formal package
+        working-directory: formal
+        run: lake build

@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Checks that `lean-toolchain` is identical to the `lean-toolchain` of the Veil
 # revision pinned in `lake-manifest.json`, as required by decision 0001
-# (docs/decisions/0001-align-lean-toolchain-with-veil.md).
+# (docs/decisions/0001-align-lean-toolchain-with-veil.md), and that the formal
+# package in `formal/` uses the same toolchain and the same dependency revisions
+# as the root package, as required by decision 0003
+# (docs/decisions/0003-keep-requirements-and-specs-in-a-formal-package.md).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -25,3 +28,21 @@ if [ "$expected" != "$actual" ]; then
   exit 1
 fi
 echo "lean-toolchain matches Veil $rev: $actual"
+
+formal=$(cat formal/lean-toolchain)
+if [ "$formal" != "$actual" ]; then
+  echo "::error file=formal/lean-toolchain::formal/lean-toolchain is '$formal', but lean-toolchain is '$actual'"
+  exit 1
+fi
+echo "formal/lean-toolchain matches lean-toolchain"
+
+# Every git dependency of the root package has the same revision in formal/.
+revs='[.packages[] | select(.type == "git") | {name, rev}] | sort_by(.name)'
+root_revs=$(jq -c "$revs" lake-manifest.json)
+formal_revs=$(jq -c "$revs" formal/lake-manifest.json)
+if [ "$root_revs" != "$formal_revs" ]; then
+  echo "::error file=formal/lake-manifest.json::The dependency revisions of formal/ differ from lake-manifest.json; run 'lake update' in formal/"
+  diff <(jq "$revs" lake-manifest.json) <(jq "$revs" formal/lake-manifest.json) || true
+  exit 1
+fi
+echo "The dependency revisions of formal/ match lake-manifest.json"
