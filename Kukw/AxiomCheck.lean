@@ -157,7 +157,7 @@ def Result.report (result : Result) : String := Id.run do
     for thm in req.withSorry do
       lines := lines.push s!"error: {req.requirementId} is to be proved, but its proof {privateToUserName thm} depends on sorryAx"
   for (requirementId, proof) in result.proved do
-    lines := lines.push s!"{requirementId} is proved by {names proof}, which depend on no sorryAx."
+    lines := lines.push s!"{requirementId} is proved by {names proof}, without sorryAx."
   if result.isOk then
     lines := lines.push "No problems found."
   return "\n".intercalate lines.toList ++ "\n"
