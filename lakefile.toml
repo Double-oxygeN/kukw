@@ -1,5 +1,5 @@
 name = "kukw"
-defaultTargets = ["Kukw", "kukw"]
+defaultTargets = ["Kukw", "KukwRequirements", "kukw"]
 testDriver = "KukwTest"
 
 [[require]]
@@ -9,6 +9,9 @@ rev = "v4.35.0"
 
 [[lean_lib]]
 name = "Kukw"
+
+[[lean_lib]]
+name = "KukwRequirements"
 
 [[lean_lib]]
 name = "KukwTest"

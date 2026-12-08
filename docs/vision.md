@@ -42,9 +42,9 @@ flowchart LR
 
 | Step | Input | Output | Main actor |
 | --- | --- | --- | --- |
-| Requirements | Stakeholder intent, existing docs or code | Requirement records with stable IDs | Human |
-| Clarification | Requirement records | Answered questions, refined requirements, recorded decisions | Agent asks, human answers |
-| Formal spec | Refined requirements | Veil models of the system and its properties | Agent drafts, human reviews |
+| Requirements | Stakeholder intent, existing docs or code | Requirements in natural language | Human |
+| Clarification | Requirements in natural language | Clarified requirements with stable IDs, recorded decisions | Agent asks, human answers |
+| Formal spec | Clarified requirements | Veil models of the system and its properties | Agent drafts, human reviews |
 | Model checking | Veil models | Checked models or counterexamples | Tool (Veil) |
 | Proof | Model-checked specs | Lean 4 proofs of the properties | Agent drafts, Lean checks |
 | Implementation & tests | Clarified requirements, and their specs where they exist | Code and tests in the target language, linked to the requirement and its spec | Agent drafts, human reviews |
@@ -79,8 +79,11 @@ Code that is not linked to any requirement is allowed, and it stays visible as s
 
 ### 4. Language-agnostic targets
 
-Specifications and proofs live in Lean 4 and Veil.
+Clarified requirements and specs are written in Lean 4 and Veil, whatever language the target project is implemented in.
+This lets Kukw check by machine that a model satisfies the properties that formalize its requirements, which specifications in natural language cannot offer.
+Review is then focused on two questions: whether a formalized requirement captures the intent, and whether the implementation follows the verified model.
 Implementations and tests are produced in whatever language the target project uses.
+Agents write them with the verified model as a reference, and traceability keeps them linked to it.
 Target languages are supported through adapters, so new languages can be added without changing the core.
 
 ### 5. Traceability
@@ -91,7 +94,8 @@ When a requirement changes, Kukw can tell which downstream artifacts are now sta
 ### 6. Questions over guesses
 
 When a requirement is ambiguous, Kukw and its agents ask instead of assuming.
-Answers are recorded with the requirement, so the reasoning behind a spec is never lost.
+Questions and answers are the means by which ambiguity is removed while a requirement is clarified and formalized, so that the requirement states exactly what is intended.
+This precision is what verification relies on: a model check or a proof against a statement that does not capture the intent can pass vacuously and let unwanted behavior through.
 
 ### 7. Humans decide, agents assist
 
@@ -115,11 +119,13 @@ The current level is stated in the [current state](../ROADMAP.md#current-state),
 | B2: Assisted | Agents, driven by Kukw, take part in clarification, formalization, proof and implementation of Kukw itself. |
 | B3: Self-hosting | Every new Kukw feature goes through the cycle with Kukw, up to the formal level decided during clarification, and CI enforces this. |
 
+<a id="terminology"></a>
+
 ## Terminology
 
 | Term | Meaning |
 | --- | --- |
-| Requirement | A statement of what the system must do or satisfy, written in natural language, with a stable ID. |
+| Requirement | A statement of what the system must do or satisfy, written in natural language. It gets a stable ID when it is clarified. |
 | Clarification | A question about a requirement and its recorded answer. |
 | Specification (spec) | A formal description of a requirement, written in Veil or Lean 4. |
 | Property | A statement about a spec that must hold, such as an invariant or a temporal property. |
