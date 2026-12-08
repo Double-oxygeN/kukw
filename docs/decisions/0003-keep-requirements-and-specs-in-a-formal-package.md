@@ -129,7 +129,7 @@ This repository follows the same layout. Kukw is the project, and its implementa
   Its `lean-toolchain` and the revisions in its `lake-manifest.json` are the same as those of the root package.
 * Every Lean file of the root package uses Lean's module system too, because the formal package imports `Kukw.Requirement`, and so that one set of rules applies to the whole repository.
 * The package `kukw` does not require the formal package, so the library `Kukw` cannot import Kukw's own requirements or specs, and projects that depend on Kukw never build them.
-* This replaces the location of Kukw's own requirements decided in [decision 0002](0002-write-requirements-as-lean-declarations.md) under "How this repository uses the format": the library `KukwRequirements` becomes the library `Requirements` of `formal/`.
+* This replaces the location of Kukw's own requirements decided in [decision 0002](0002-write-requirements-as-lean-declarations.md), the library `KukwRequirements` named in that record: it becomes the library `Requirements` of `formal/`.
 
 ### Consequences
 
