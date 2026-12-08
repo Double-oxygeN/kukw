@@ -14,18 +14,24 @@ depend on, and finds what the rules for proofs do not allow:
   (`propext`, `Classical.choice` and `Quot.sound`) and `sorryAx`, such as
   `Lean.ofReduceBool` from `native_decide`, or an `axiom` of the project.
 * A requirement whose decided formal level is "proved", and that a spec links
-  to with `formalizes`, has no complete proof.
+  to with `formalizes`, links a declaration that is neither a theorem nor a
+  property, or has no complete proof.
 
-The proof of a linked declaration is the declaration itself if it is a theorem.
-Otherwise it is the set of theorems of the model it belongs to: a declaration
-`M.p`, such as a property or an action of a Veil model `M`, belongs to the model
-`M`, and the theorems of the model are the theorems in the namespace `M`. They
-are checked together, because the invariants of a model are proved together.
-A linked declaration that is not a theorem has a proof only if a theorem of its
-model is about it (see `isAbout`), such as the theorems `M.act_p` that Veil's
-`#gen_theorems` adds for the verification conditions of a property `M.p`.
-A proof that depends on `sorryAx` is not complete. A requirement that no spec
-links to yet is not checked.
+A requirement to be proved links only what is proved: theorems, and properties,
+which are declarations whose value is a proposition (see `isProperty`), such as
+the properties of a Veil model. An action of a Veil model is not a property: it
+has no proof of its own, and appears in proofs only through the properties it
+preserves.
+
+The proof of a linked theorem is the theorem itself. The proof of a linked
+property is the set of theorems of the model it belongs to: a property `M.p`,
+such as a property of a Veil model `M`, belongs to the model `M`, and the
+theorems of the model are the theorems in the namespace `M`. They are checked
+together, because the invariants of a model are proved together. A property has
+a proof only if a theorem of its model is about it (see `isAbout`), such as the
+theorems `M.act_p` that Veil's `#gen_theorems` adds for the verification
+conditions of `M.p`. A proof that depends on `sorryAx` is not complete. A
+requirement that no spec links to yet is not checked.
 
 Below the formal level "proved", `sorryAx` is allowed, so that a spec can be
 merged before its proofs are complete.
@@ -57,7 +63,9 @@ structure AxiomUse where
 structure UnprovedRequirement where
   /-- The ID of the requirement. -/
   requirementId : Name
-  /-- The linked declarations that are not theorems and that no theorem of their model is about. -/
+  /-- The linked declarations that are neither theorems nor properties, such as actions of a Veil model. -/
+  notProvable : Array Name := #[]
+  /-- The linked properties that no theorem of their model is about. -/
   withoutTheorems : Array Name
   /-- The theorems of its proof that depend on `sorryAx`. -/
   withSorry : Array Name
@@ -107,10 +115,17 @@ def isInCurrentModule (env : Environment) (decl : Name) : Bool :=
   (env.getModuleIdxFor? decl).isNone
 
 /--
+Whether `info` is a property: a declaration that is not a theorem and whose
+value is a proposition, after its parameters, such as a property of a Veil model.
+-/
+def isProperty (info : ConstantInfo) : Bool :=
+  !info.isTheorem && info.type.getForallBody.consumeMData.isProp
+
+/--
 Whether the statement of the theorem `thm` is about the declaration `decl`: it
-uses `decl` or a declaration in the namespace of `decl`, such as `M.act.ext` for
-an action `M.act` of a Veil model. A theorem in the namespace of `decl`, such as
-the equation lemma `M.p.eq_1`, only describes `decl` and is not about it.
+uses `decl` or a declaration in the namespace of `decl`. A theorem in the
+namespace of `decl`, such as the equation lemma `M.p.eq_1`, only describes
+`decl` and is not about it.
 -/
 def isAbout (env : Environment) (decl thm : Name) : Bool :=
   let decl := privateToUserName decl
@@ -153,10 +168,14 @@ def check (env : Environment) (isChecked : Name → Bool) : Result := Id.run do
     let linked := (links.filter (·.requirementId == requirementId)).map (·.decl)
     if linked.isEmpty then continue
     let mut proof : NameSet := {}
+    let mut notProvable := #[]
     let mut withoutTheorems := #[]
     for decl in linked do
       if (env.find? decl).any (·.isTheorem) then
         proof := proof.insert decl
+        continue
+      unless (env.find? decl).any isProperty do
+        notProvable := notProvable.push decl
         continue
       let model := (privateToUserName decl).getPrefix
       let modelTheorems := if model.isAnonymous then #[] else
@@ -167,10 +186,10 @@ def check (env : Environment) (isChecked : Name → Bool) : Result := Id.run do
     let proofTheorems := proof.toArray.qsort Name.lt
     let withSorry := proofTheorems.filter fun thm =>
       ((axioms.find? thm).getD (.ofList (axiomsOf env thm).toList)).contains ``sorryAx
-    if withoutTheorems.isEmpty && withSorry.isEmpty then
+    if notProvable.isEmpty && withoutTheorems.isEmpty && withSorry.isEmpty then
       proved := proved.push (requirementId, proofTheorems)
     else
-      unproved := unproved.push { requirementId, withoutTheorems, withSorry }
+      unproved := unproved.push { requirementId, notProvable, withoutTheorems, withSorry }
   return { declCount := decls.size, disallowedAxioms, proved, unproved }
 
 /-- The report of `result`, in lines of text. -/
@@ -180,8 +199,10 @@ def Result.report (result : Result) : String := Id.run do
   for use in result.disallowedAxioms do
     lines := lines.push s!"error: {privateToUserName use.decl} depends on {names use.axioms}, which is not one of Lean's standard axioms"
   for req in result.unproved do
+    for decl in req.notProvable do
+      lines := lines.push s!"error: {req.requirementId} is to be proved, but it links {privateToUserName decl}, which is neither a theorem nor a property"
     for decl in req.withoutTheorems do
-      lines := lines.push s!"error: {req.requirementId} is to be proved, but {privateToUserName decl} is not a theorem and no theorem of its model is about it"
+      lines := lines.push s!"error: {req.requirementId} is to be proved, but no theorem of the model of its property {privateToUserName decl} is about it"
     for thm in req.withSorry do
       lines := lines.push s!"error: {req.requirementId} is to be proved, but its proof {privateToUserName thm} depends on sorryAx"
   for (requirementId, proof) in result.proved do

@@ -30,7 +30,7 @@ requirement AXIOM_001 where
 /-- The system shall elect a leader only when there is none. -/
 requirement AXIOM_002 where
   title := "Elect only without a leader"
-  formalLevel := .proved
+  formalLevel := .modelChecked
 
 /-- The system shall do something that no spec formalizes yet. -/
 requirement AXIOM_003 where
@@ -117,14 +117,15 @@ meta def elabText (cmd : String) : CommandElabM Unit := do
   | .error msg => throwError msg
 
 -- A requirement to be proved is proved when the theorems of its model are about
--- the linked declarations and do not depend on `sorryAx`, or when the linked
--- declaration is a theorem. A requirement that no spec links to is not checked.
+-- the linked properties and do not depend on `sorryAx`, or when the linked
+-- declaration is a theorem. A requirement that no spec links to is not checked,
+-- and a requirement below "proved" may link an action.
 run_cmd do
   let result ← checkThisModule
   unless result.isOk do
     throwError "unexpected problems:\n{result.report}"
   let proved := result.proved.map (·.1)
-  unless proved == #[`AXIOM_001, `AXIOM_002, `AXIOM_004] do
+  unless proved == #[`AXIOM_001, `AXIOM_004] do
     throwError "unexpected proved requirements: {proved}"
   let userNames (decls : Array Name) := decls.map privateToUserName
   unless result.proved.any fun (id, proof) => id == `AXIOM_004 && userNames proof == #[`HandProof.holds] do
@@ -132,7 +133,7 @@ run_cmd do
   unless result.proved.all fun (_, proof) => !proof.isEmpty do
     throwError "a proved requirement has no theorems: {repr result.proved}"
 
--- A theorem of the model that depends on `sorryAx` makes the proofs of all
+-- A theorem of the model that depends on `sorryAx` makes the proofs of the
 -- requirements that link into the model incomplete.
 /-- warning: declaration uses `sorry` -/
 #guard_msgs in
@@ -140,8 +141,7 @@ run_cmd withoutModifyingEnv do
   addTheoremWithSorry `AxiomTest.unfinished
   let result ← checkThisModule
   let expected : Array UnprovedRequirement := #[
-    { requirementId := `AXIOM_001, withoutTheorems := #[], withSorry := #[`AxiomTest.unfinished] },
-    { requirementId := `AXIOM_002, withoutTheorems := #[], withSorry := #[`AxiomTest.unfinished] }
+    { requirementId := `AXIOM_001, withoutTheorems := #[], withSorry := #[`AxiomTest.unfinished] }
   ]
   unless result.unproved == expected && result.disallowedAxioms.isEmpty do
     throwError "unexpected result: {repr result}"
@@ -173,6 +173,19 @@ run_cmd withoutModifyingEnv do
   let unproved := result.unproved.map fun req =>
     (req.requirementId, req.withoutTheorems.map privateToUserName, req.withSorry)
   unless unproved == #[(`AXIOM_006, #[`Bare.p], #[])] do
+    throwError "unexpected result: {repr result}"
+
+-- A requirement to be proved links only theorems and properties, not an action,
+-- even if the model has theorems about the action.
+run_cmd withoutModifyingEnv do
+  elabText "/-- The system shall do something that links an action. -/\n\
+    requirement AXIOM_008 where title := \"Links an action\"; formalLevel := .proved"
+  elabText "formalizes AXIOM_008 with AxiomTest.single_leader, AxiomTest.elect"
+  elabText "formalizes AXIOM_008 with UnprovenTest.keep"
+  let result ← checkThisModule
+  let unproved := result.unproved.map fun req =>
+    (req.requirementId, req.notProvable.map privateToUserName, req.withoutTheorems, req.withSorry)
+  unless unproved == #[(`AXIOM_008, #[`AxiomTest.elect, `UnprovenTest.keep], #[], #[])] do
     throwError "unexpected result: {repr result}"
 
 -- A model that is checked with `#check_invariants` alone has no theorem about its
