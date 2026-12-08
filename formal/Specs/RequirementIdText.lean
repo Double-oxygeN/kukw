@@ -11,6 +11,9 @@ numbers and strings. The model `RequirementIds` treats numbers as an abstract
 total order; this module fixes them as the natural numbers from `1`, and gives
 the text that `kukw next-id` prints. The implementation is tested against these
 functions.
+
+Which acceptance criterion of `REQ_001` each theorem formalizes is listed in the
+module doc of `Specs.RequirementIds`.
 -/
 
 public section

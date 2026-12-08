@@ -14,11 +14,12 @@ shows for an area. It formalizes `REQ_001` and `REQ_002`, together with
 
 Each transition is one change to the modules that leaves every module building
 without errors. A withdrawal may change two modules: it adds the withdrawal to
-the module of the area and removes the declaration from the module that has it. Lean rejects a module that imports two declarations of the same
-name, and the commands of Kukw reject an area, a requirement or a withdrawal
-that conflicts with what the module sees. So a change is a transition only if no
-module that sees the changed module also sees a conflicting declaration: each
-action requires this.
+the module of the area and removes the declaration from the module that has it.
+Lean rejects a module that imports two declarations of the same name, and the
+commands of Kukw reject an area, a requirement or a withdrawal that conflicts
+with what the module sees. So a change is a transition only if no module that
+sees the changed module also sees a conflicting declaration: each action
+requires this.
 
 - `area` is the type of requirement areas, and `num` the type of the numbers of
   IDs, in a total order. An ID is an area and a number. The next number of an
@@ -191,8 +192,8 @@ action declare (a : area) (n : num) (f : file) {
 }
 
 -- The ID `(a, n)` is withdrawn in the module `f`, where its area is declared:
--- the declaration of its requirement, if there is one, is replaced by the
--- withdrawal. The withdrawal is rejected in a module that does not declare the
+-- the withdrawal is added to `f`, and the declaration of its requirement, if
+-- there is one, is removed from the module that has it. The withdrawal is rejected in a module that does not declare the
 -- area, and for an ID that is withdrawn in a module that a module seeing `f`
 -- also sees. `formalizes` rejects a link to a withdrawn requirement, so the
 -- links to it are removed before, with `unlink`. An ID that is not declared can
