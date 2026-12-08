@@ -1,0 +1,40 @@
+module
+
+public import Kukw.Requirement
+public import KukwTest.Requirement
+meta import Kukw.Requirement
+
+/-!
+Tests for `Kukw.Requirement.Basic`: the requirements and withdrawals read across
+modules, and the commands that check them against the modules a module imports.
+The area `TEST`, its requirements and the withdrawn `TEST_005` are declared in
+`KukwTest.Requirement`, which this module imports.
+-/
+
+open Kukw
+
+-- kukw: tests REQ_002
+-- The requirements and withdrawals of an imported module are read.
+run_cmd do
+  let env ← Lean.getEnv
+  unless (withdrawnRequirementIds env).contains `TEST_005 do
+    Lean.throwError "the withdrawal TEST_005 of the imported module is not read"
+  unless (requirementIds env).contains `TEST_001 do
+    Lean.throwError "the requirement TEST_001 of the imported module is not read"
+
+-- kukw: tests REQ_002
+/-- error: requirement 'TEST_005' is withdrawn: its ID is never declared again -/
+#guard_msgs in
+/-- Kukw shall do something with an ID withdrawn in another module. -/
+requirement TEST_005 where
+  title := "x"
+  formalLevel := .none
+
+-- kukw: tests REQ_002
+/-- error: requirement 'TEST_006' must be withdrawn in the module that declares its area 'TEST', KukwTest.Requirement -/
+#guard_msgs in
+/-- Withdrawn outside the module of its area. -/
+withdrawn_requirement TEST_006
+
+-- The form of requirement IDs, read by the `kukw` command as well as by the commands.
+#guard isValidAreaPrefix "CORE" && isValidAreaPrefix "A2" && !isValidAreaPrefix "Core" && !isValidAreaPrefix ""

@@ -5,8 +5,9 @@ public import Lean
 /-!
 # Requirements: data
 
-The structures of requirements and requirement areas, and the environment
-extensions that record which of them are declared. The commands that declare
+The structures of requirements, requirement areas and withdrawals, the form of
+requirement IDs, and the environment extensions that record which of them are
+declared. The commands that declare
 them are in `Kukw.Requirement`.
 
 The extensions and the functions that read them are not `meta`, so that a
@@ -59,6 +60,41 @@ structure Requirement where
   acceptance : List String := []
   deriving Repr, Inhabited
 
+/--
+A withdrawn requirement. It is declared with the `withdrawn_requirement` command
+in the module of its area, in place of the requirement, so that its ID stays
+recorded and is never declared again.
+-/
+structure WithdrawnRequirement where
+  /-- The ID of the requirement, such as `CORE_002`. It is the name of the declaration. -/
+  id : Name
+  /-- Why the requirement was withdrawn. It is the doc comment of the declaration. -/
+  reason : String
+  deriving Repr, Inhabited
+
+/-- Whether `s` is a valid area prefix: an upper-case letter, followed by upper-case letters and digits. -/
+def isValidAreaPrefix (s : String) : Bool :=
+  match s.toList with
+  | c :: cs => c.isUpper && cs.all fun c => c.isUpper || c.isDigit
+  | [] => false
+
+/--
+Splits a requirement ID such as `CORE_001` into its area prefix `CORE` and its number `001`.
+Returns `none` if the ID does not have this form: the number must be padded with
+leading zeros to exactly three digits, or have more digits and no leading zero.
+Numbers start at `001`, so `000` is rejected.
+-/
+def splitRequirementId? (s : String) : Option (String × String) :=
+  match s.splitOn "_" with
+  | [area, number] =>
+    if isValidAreaPrefix area && number.all Char.isDigit
+        && (number.length == 3 || (number.length > 3 && !number.startsWith "0"))
+        && number != "000" then
+      some (area, number)
+    else
+      none
+  | _ => none
+
 /-- The prefixes of the declared requirement areas. -/
 initialize requirementAreaExt : SimplePersistentEnvExtension Name NameSet ←
   registerSimplePersistentEnvExtension {
@@ -74,6 +110,14 @@ initialize requirementExt : SimplePersistentEnvExtension (Name × FormalLevel) (
     addEntryFn := fun map (id, level) => map.insert id level
     addImportedFn := fun modules =>
       modules.foldl (fun map entries => entries.foldl (fun map (id, level) => map.insert id level) map) {}
+  }
+
+/-- The IDs of the withdrawn requirements. -/
+initialize withdrawnRequirementExt : SimplePersistentEnvExtension Name NameSet ←
+  registerSimplePersistentEnvExtension {
+    name := `Kukw.withdrawnRequirementExt
+    addEntryFn := NameSet.insert
+    addImportedFn := fun modules => modules.foldl (fun set entries => entries.foldl NameSet.insert set) {}
   }
 
 /-- The entries of `ext` in all modules of `env`: the imported ones, then the current one. -/
@@ -93,6 +137,10 @@ def requirementFormalLevels (env : Environment) : NameMap FormalLevel :=
 /-- The IDs of the requirements declared in `env`. -/
 def requirementIds (env : Environment) : NameSet :=
   (requirementFormalLevels env).foldl (fun set id _ => set.insert id) {}
+
+/-- The IDs of the requirements withdrawn in `env`. -/
+def withdrawnRequirementIds (env : Environment) : NameSet :=
+  (allEntries withdrawnRequirementExt env).foldl NameSet.insert {}
 
 end Kukw
 

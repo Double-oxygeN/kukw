@@ -32,6 +32,12 @@ Kukw is a Lean 4 package built with Lake.
    (cd formal && lake build)
    ```
 
+   After building them, `kukw next-id` prints the ID to give to the next requirement of an area:
+
+   ```bash
+   (cd formal && lake exe kukw next-id REQ)
+   ```
+
 5. Run the tests and the checks that CI runs:
 
    ```bash

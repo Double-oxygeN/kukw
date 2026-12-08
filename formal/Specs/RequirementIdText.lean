@@ -9,8 +9,8 @@ public import Requirements.Req
 The number of the next ID and how an ID is written, as Lean functions on natural
 numbers and strings. The model `RequirementIds` treats numbers as an abstract
 total order; this module fixes them as the natural numbers from `1`, and gives
-the text that `kukw next-id` prints. The implementation is tested against these
-functions.
+the text that `kukw next-id` prints. The tests of the implementation check the
+claim of each theorem with representative values.
 
 Which acceptance criterion of `REQ_001` each theorem formalizes is listed in the
 module doc of `Specs.RequirementIds`.

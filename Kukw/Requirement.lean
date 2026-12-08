@@ -34,29 +34,6 @@ namespace Kukw
 
 open Lean Elab Command
 
-/-- Whether `s` is a valid area prefix: an upper-case letter, followed by upper-case letters and digits. -/
-meta def isValidAreaPrefix (s : String) : Bool :=
-  match s.toList with
-  | c :: cs => c.isUpper && cs.all fun c => c.isUpper || c.isDigit
-  | [] => false
-
-/--
-Splits a requirement ID such as `CORE_001` into its area prefix `CORE` and its number `001`.
-Returns `none` if the ID does not have this form: the number must be padded with
-leading zeros to exactly three digits, or have more digits and no leading zero.
-Numbers start at `001`, so `000` is rejected.
--/
-meta def splitRequirementId? (s : String) : Option (String × String) :=
-  match s.splitOn "_" with
-  | [area, number] =>
-    if isValidAreaPrefix area && number.all Char.isDigit
-        && (number.length == 3 || (number.length > 3 && !number.startsWith "0"))
-        && number != "000" then
-      some (area, number)
-    else
-      none
-  | _ => none
-
 /--
 The formal level of the requirement declared as `id`, read from the value of its
 declaration. Returns `none` if the declaration failed to elaborate, which is
@@ -115,6 +92,7 @@ meta def elabRequirementArea : CommandElab := fun stx => do
       { name := $(quote name), description := $(quote description) }))
   modifyEnv (requirementAreaExt.addEntry · name)
 
+-- kukw: implements REQ_002
 @[command_elab requirementCmd, inherit_doc requirementCmd]
 meta def elabRequirement : CommandElab := fun stx => do
   let `($doc:docComment requirement $id:ident $body:whereStructInst) := stx
@@ -131,6 +109,8 @@ meta def elabRequirement : CommandElab := fun stx => do
     throwErrorAt id "requirement area '{area}' is not declared: declare it with `requirement_area {area}`"
   if (requirementIds env).contains name then
     throwErrorAt id "requirement '{name}' is already declared"
+  if (withdrawnRequirementIds env).contains name then
+    throwErrorAt id "requirement '{name}' is withdrawn: its ID is never declared again"
   let statement := (← getDocStringText doc).trimAscii.toString
   if statement.isEmpty then
     throwErrorAt doc "a requirement needs its statement in the doc comment"
@@ -142,6 +122,46 @@ meta def elabRequirement : CommandElab := fun stx => do
   let some formalLevel ← liftTermElabM <| evalFormalLevel? name
     | return
   modifyEnv (requirementExt.addEntry · (name, formalLevel))
+
+/--
+Withdraws a clarified requirement. It replaces the declaration of the
+requirement, in the module that declares its area, and its doc comment gives
+the reason. The ID stays recorded: a requirement with this ID is never declared
+again, and `formalizes` does not link to it. A withdrawal is never removed.
+
+```lean
+/-- Replaced by CORE_005, which covers both cases. -/
+withdrawn_requirement CORE_002
+```
+-/
+syntax (name := withdrawnRequirementCmd) docComment "withdrawn_requirement " ident : command
+
+-- kukw: implements REQ_002
+@[command_elab withdrawnRequirementCmd, inherit_doc withdrawnRequirementCmd]
+meta def elabWithdrawnRequirement : CommandElab := fun stx => do
+  let `($doc:docComment withdrawn_requirement $id:ident) := stx
+    | throwUnsupportedSyntax
+  let name := id.getId
+  let some (area, _) := (if name.isAtomic then splitRequirementId? name.toString else none)
+    | throwErrorAt id "invalid requirement ID '{name}': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000"
+  let env ← getEnv
+  unless (requirementAreas env).contains (.mkSimple area) do
+    throwErrorAt id "requirement area '{area}' is not declared: declare it with `requirement_area {area}`"
+  if let some idx := env.getModuleIdxFor? (`Kukw.RequirementArea ++ .mkSimple area) then
+    throwErrorAt id "requirement '{name}' must be withdrawn in the module that declares its area '{area}', {env.header.moduleNames[idx.toNat]!}"
+  if (withdrawnRequirementIds env).contains name then
+    throwErrorAt id "requirement '{name}' is already withdrawn"
+  if (requirementIds env).contains name then
+    throwErrorAt id "requirement '{name}' is declared: replace its declaration with the withdrawal"
+  let reason := (← getDocStringText doc).trimAscii.toString
+  if reason.isEmpty then
+    throwErrorAt doc "a withdrawn requirement needs the reason in the doc comment"
+  let declId := mkIdentFrom id (`_root_ ++ name)
+  elabCommand (← `(
+    $doc:docComment
+    @[expose] public def $declId : Kukw.WithdrawnRequirement :=
+      { id := $(quote name), reason := $(quote reason) }))
+  modifyEnv (withdrawnRequirementExt.addEntry · name)
 
 end Kukw
 
