@@ -34,19 +34,48 @@ Assumptions, which Kukw cannot detect when they are broken:
 - A requirement leaves its module only by being withdrawn, so there is no action
   that removes a declaration without a withdrawal.
 
-Left to the implementation and its tests, because the model has no modules, no
-builds, no text and no output:
+## Acceptance criteria
 
-- `REQ_001`: how the number is written (`001`, `1000`); that `kukw next-id`
-  reads the modules that the root module imports, as they were last built (the
-  state of the model is the last build); that it prints the ID alone on
-  standard output and exits with status 0; and that it fails with an error on
-  standard error and exit status 1 for an area that is not declared, which the
-  model only shows as `show_next` not being possible.
-- `REQ_002`: the reason in the doc comment of a withdrawal; that a withdrawal is
-  written in the module of its area, in the same form as an ID; that a withdrawn
-  ID is rejected also in another module; and links in `-- kukw:` comments,
-  which are not checked by Kukw (only `formalizes` is modeled, as `linked`).
+Each criterion of the requirements, numbered in the order of its `acceptance`,
+and the properties that formalize it. What a property cannot state, because the
+model has no modules, no builds, no text and no output, is left to the
+implementation and its tests.
+
+`REQ_001`:
+
+- Statement, a used ID is never shown again: `next_id_unused`.
+- Criterion 1, it reads the modules that the root module imports, as they were
+  last built: tests. The state of the model is the last build.
+- Criterion 2, it prints the ID alone on standard output and exits with status
+  0: tests.
+- Criterion 3, the highest number used plus one, gaps not filled:
+  `next_id_is_next`.
+- Criterion 4, `001` if no ID is used: `next_id_is_next` (the least number); how
+  it is written: tests.
+- Criterion 5, three digits and `1000` after `999`: tests.
+- Criterion 6, an area that is not declared is an error:
+  `next_id_in_declared_area`; the message on standard error and exit status 1:
+  tests.
+
+`REQ_002`:
+
+- Statement, a withdrawn ID is never declared again: `never_redeclared`.
+- Criterion 1, a withdrawal replaces the declaration: `declared_or_withdrawn`;
+  that it is written in the module of its area with a reason, and that a
+  withdrawal without a reason is an error: tests.
+- Criterion 2, declaring a withdrawn ID is an error: `never_redeclared`, also in
+  another module: tests; withdrawing an ID twice is an error:
+  `valid_withdrawal`; an ID is not both declared and withdrawn:
+  `declared_or_withdrawn`.
+- Criterion 3, a withdrawal names an ID of a declared area: `valid_withdrawal`;
+  in the form of an ID: tests.
+- Criterion 4, a `formalizes` link to a withdrawn requirement is an error:
+  `link_declared`. Links in `-- kukw:` comments are not checked by Kukw.
+- Criterion 5, withdrawn IDs count for the next ID: `next_id_unused`,
+  `next_id_is_next`.
+
+The invariants `used_recorded` and `recorded_used` are not criteria: the
+properties rely on them.
 -/
 
 veil module RequirementIds
@@ -73,6 +102,8 @@ individual shown_used : Bool
 -- Ghost: `kukw next-id` showed a number that is not the least number greater
 -- than every number used in the area.
 individual shown_not_next : Bool
+-- Ghost: `kukw next-id` showed an ID of an area that is not declared.
+individual shown_undeclared : Bool
 -- Ghost: an ID was withdrawn although it was already withdrawn or its area is
 -- not declared.
 individual invalid_withdrawal : Bool
@@ -88,6 +119,7 @@ after_init {
   redeclared := false
   shown_used := false
   shown_not_next := false
+  shown_undeclared := false
   invalid_withdrawal := false
 }
 
@@ -148,20 +180,29 @@ action show_next (a : area) (n : num) {
   if (∃ m, used a m ∧ le n m) ∨
       (∃ k, (∀ m, used a m → (le m k ∧ m ≠ k)) ∧ le k n ∧ k ≠ n) then
     shown_not_next := true
+  if ¬ area_declared a then
+    shown_undeclared := true
 }
 
--- REQ_001: the ID that `kukw next-id` shows was never declared or withdrawn.
+-- REQ_001 statement, REQ_002 criterion 5: the ID that `kukw next-id` shows was
+-- never declared or withdrawn.
 safety [next_id_unused] shown_used = false
--- REQ_001: the number that `kukw next-id` shows is the least number greater than
--- every number used in the area, so gaps are not filled.
+-- REQ_001 criteria 3 and 4, REQ_002 criterion 5: the number that `kukw next-id`
+-- shows is the least number greater than every number used in the area, so gaps
+-- are not filled.
 safety [next_id_is_next] shown_not_next = false
--- REQ_002: an ID that was declared or withdrawn is never declared again.
+-- REQ_001 criterion 6: `kukw next-id` shows no ID for an area that is not declared.
+safety [next_id_in_declared_area] shown_undeclared = false
+-- REQ_002 statement and criterion 2: an ID that was declared or withdrawn is
+-- never declared again.
 safety [never_redeclared] redeclared = false
--- REQ_002: an ID is not both declared and withdrawn.
+-- REQ_002 criteria 1 and 2: an ID is not both declared and withdrawn.
 safety [declared_or_withdrawn] ¬ (declared A N ∧ withdrawn A N)
--- REQ_002: a link names a requirement that is declared, so not withdrawn.
+-- REQ_002 criterion 4: a link names a requirement that is declared, so not
+-- withdrawn.
 safety [link_declared] linked A N → declared A N
--- REQ_002: an ID is withdrawn only once, and only in a declared area.
+-- REQ_002 criteria 2 and 3: an ID is withdrawn only once, and only in a declared
+-- area.
 safety [valid_withdrawal] invalid_withdrawal = false
 -- The IDs that were used are exactly those that are declared or withdrawn:
 -- nothing is removed without a trace. The properties above rely on them.
@@ -183,6 +224,10 @@ formalizes REQ_001 with
   withdraw_next_id_unused, link_next_id_unused, unlink_next_id_unused, show_next_next_id_unused,
   initializer_next_id_is_next, declare_area_next_id_is_next, declare_next_id_is_next,
   withdraw_next_id_is_next, link_next_id_is_next, unlink_next_id_is_next, show_next_next_id_is_next,
+  initializer_next_id_in_declared_area, declare_area_next_id_in_declared_area,
+  declare_next_id_in_declared_area, withdraw_next_id_in_declared_area,
+  link_next_id_in_declared_area, unlink_next_id_in_declared_area,
+  show_next_next_id_in_declared_area,
   initializer_never_redeclared, declare_area_never_redeclared, declare_never_redeclared,
   withdraw_never_redeclared, link_never_redeclared, unlink_never_redeclared,
   show_next_never_redeclared,
@@ -203,6 +248,10 @@ formalizes REQ_002 with
   withdraw_next_id_unused, link_next_id_unused, unlink_next_id_unused, show_next_next_id_unused,
   initializer_next_id_is_next, declare_area_next_id_is_next, declare_next_id_is_next,
   withdraw_next_id_is_next, link_next_id_is_next, unlink_next_id_is_next, show_next_next_id_is_next,
+  initializer_next_id_in_declared_area, declare_area_next_id_in_declared_area,
+  declare_next_id_in_declared_area, withdraw_next_id_in_declared_area,
+  link_next_id_in_declared_area, unlink_next_id_in_declared_area,
+  show_next_next_id_in_declared_area,
   initializer_never_redeclared, declare_area_never_redeclared, declare_never_redeclared,
   withdraw_never_redeclared, link_never_redeclared, unlink_never_redeclared,
   show_next_never_redeclared,
