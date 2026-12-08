@@ -9,27 +9,25 @@ date: 2026-12-08
 
 The Kukw cycle produces requirements, specs, model checks, proofs, implementations and tests (see [docs/vision.md](../vision.md#the-kukw-cycle)).
 [Decision 0002](0002-write-requirements-as-lean-declarations.md) writes clarified requirements as Lean declarations in every target project, also when the code of the project is written in another language, and does not fix how these modules are laid out in a project.
-For this repository, it places Kukw's own requirements in the library `KukwRequirements` of the same Lake package as the implementation, and leaves the rest of the directory layout to [#21](https://github.com/Double-oxygeN/kukw/issues/21), together with the role of `.kukw/`.
 
-Kukw is developed with Kukw, following the cycle by hand where the tooling does not support a step yet, in the formats the tooling will later read (see [bootstrapping](../vision.md#bootstrapping)).
-A layout that only Kukw uses would not exercise what other target projects will do.
-Most target projects are not written in Lean, so their requirements and specs cannot live in a Lean package of their implementation: they need a Lean package of their own.
+Kukw is developed with Kukw (see [bootstrapping](../vision.md#bootstrapping)), so its layout is the layout of any target project.
+A project that is not written in Lean has no Lean package for its implementation, so its requirements and specs need a Lean package of their own.
 
 A spec is a Veil model of a part of a system, together with the properties that formalize its requirements.
 Veil checks a model and proves its properties with commands written in the same `veil module … end` block as the model: `#model_check` and `sat trace` or `unsat trace` for model checking, and `#check_invariants` and `prove_veil_invariant_goal` for proofs.
 All of them run when the module is built.
 Veil runs `#model_check` compiled only in a file that uses Lean's module system (it starts with `module`), and falls back to a slower interpreter with a warning otherwise.
 A file that uses the module system can import only files that use it too.
-By default, `#check_invariants` trusts the results of the SMT solver and closes the goals it sends there with a `sorry`, which the source-text check for `sorry` does not see.
+By default, `#check_invariants` trusts the results of the SMT solver and closes the goals it sends there with a `sorry`, which does not appear in the source text.
 
-Where do the requirements, specs, model checks and proofs of a target project live, how does this repository follow the same layout, and what is `.kukw/`?
+Where do the requirements, specs, model checks and proofs of a target project live, and what is `.kukw/`?
 
 ## Decision Drivers
 
 * Kukw is laid out like any other target project, so that developing Kukw exercises what other projects do (bootstrapping).
 * The layout works for a project in any language, and can be added to an existing project (principles 3 and 4 of the vision).
 * Kukw can find the requirements and specs of a project without knowing how that project is organized.
-* Projects that depend on Kukw do not receive Kukw's own requirements or specs.
+* Projects that depend on a project do not receive its requirements or specs.
 * The tools are used the way they are meant to be: a Veil model and its checks stay together, and model checks run compiled.
 * CI checks every spec, model check and proof on every change, and a proof is not counted unless Lean checked it.
 
@@ -51,7 +49,7 @@ Every target project keeps its requirements and specs in a Lake package of its o
 | Path in `formal/` | Holds |
 | --- | --- |
 | `lakefile.toml`, `lean-toolchain`, `lake-manifest.json` | The configuration of the formal package. It depends on Kukw, which also provides Veil. |
-| `Requirements.lean`, `Requirements/` | The library `Requirements`: the clarified requirements of the project, one module `Requirements/<Area>.lean` per requirement area, declared as described in [decision 0002](0002-write-requirements-as-lean-declarations.md). The root module imports every area module. |
+| `Requirements.lean`, `Requirements/` | The library `Requirements`: the clarified requirements of the project, one module `Requirements/<Area>.lean` per requirement area, declared as described in [decision 0002](0002-write-requirements-as-lean-declarations.md). A requirement stays in the module of its area prefix. The root module imports every area module. |
 | `Specs.lean`, `Specs/` | The library `Specs`: the specs of the project. The root module imports every spec module. |
 
 * `Requirements` and `Specs` are the default targets of the formal package, and each builds every module in its directory, also one that its root module does not import yet.
@@ -65,8 +63,8 @@ Every target project keeps its requirements and specs in a Lake package of its o
 * The library `Specs` sets the option `veil.smt.trust` to `false` for all its modules, so that Veil reconstructs a Lean proof from every result of the SMT solver instead of trusting it.
   It also sets `veil.violationIsError` to `true`, Veil's default, so that a failed model check or proof is an error, not an info message, and fails the build.
   A spec does not change either option.
-  A goal that cannot be reconstructed is proved by hand with `prove_veil_invariant_goal`, or left as a `sorry` that is tracked as described in the [rules for specs and proofs](../../CONTRIBUTING.md#rules-for-specs-and-proofs).
-  This follows the maintainer's definition of the formal level "proved": a proof that is complete without trusting an SMT solver and without any axiom other than Lean's standard ones (`propext`, `Classical.choice`, `Quot.sound`).
+  A goal that cannot be reconstructed is proved by hand with `prove_veil_invariant_goal`, or left as a `sorry`.
+* A requirement reaches the formal level "proved" only with proofs that are complete without trusting an SMT solver and without any axiom other than Lean's standard ones (`propext`, `Classical.choice`, `Quot.sound`).
 * How a spec, a model check or a proof links to the requirement it serves is decided in [#11](https://github.com/Double-oxygeN/kukw/issues/11) and [#17](https://github.com/Double-oxygeN/kukw/issues/17).
 
 ### Lean's module system
@@ -84,7 +82,6 @@ flowchart BT
     kukw["Kukw (with Veil)"]
     req["Requirements"]
     specs["Specs"]
-    impl["Implementation and tests of the project"]
 
     req --> kukw
     specs --> kukw
@@ -109,28 +106,6 @@ An arrow points from a library to a library it may import.
 * `.kukw/` is the directory at the root of the project where Kukw keeps its local working state and cache, as described in the [terminology](../vision.md#terminology).
   It is ignored by git, and nothing tracked is stored in it.
 
-### This repository
-
-This repository follows the same layout. Kukw is the project, and its implementation is written in Lean.
-
-| Path | Holds |
-| --- | --- |
-| `formal/` | Kukw's own formal package, as described above. |
-| `lakefile.toml`, `Kukw.lean`, `Kukw/` | The Lake package `kukw` with the library `Kukw`, the implementation of Kukw, which projects that depend on Kukw use. |
-| `Main.lean` | The executable `kukw`. |
-| `KukwTest/` | The tests, run by `lake test`. A module tests the module of `Kukw/` of the same name. The executable is tested by CI running it. |
-| `scripts/` | Scripts that CI runs. |
-| `docs/` | The vision and the decision records. |
-| `.github/` | Issue and pull request templates and the CI workflows. |
-| `.kukw/` | Local working state and cache of Kukw. Ignored by git. |
-
-* The formal package requires the package `kukw` with `path = ".."`, as another project requires Kukw from its repository.
-  It shares the dependencies of the root package (`packagesDir = "../.lake/packages"`), so that Veil and the other dependencies are fetched and built once.
-  Its `lean-toolchain` and the revisions in its `lake-manifest.json` are the same as those of the root package.
-* Every Lean file of the root package uses Lean's module system too, because the formal package imports `Kukw.Requirement`, and so that one set of rules applies to the whole repository.
-* The package `kukw` does not require the formal package, so the library `Kukw` cannot import Kukw's own requirements or specs, and projects that depend on Kukw never build them.
-* This replaces the location of Kukw's own requirements decided in [decision 0002](0002-write-requirements-as-lean-declarations.md), the library `KukwRequirements` named in that record: it becomes the library `Requirements` of `formal/`.
-
 ### Consequences
 
 * Good, because Kukw and every other target project have the same layout, so developing Kukw exercises what other projects do.
@@ -139,19 +114,18 @@ This repository follows the same layout. Kukw is the project, and its implementa
 * Good, because requirements stay free of Veil, so they can be built without building Veil.
 * Good, because every spec, model check and proof is built by CI, model checks run compiled, and the results of the SMT solver are checked by Lean, not trusted.
 * Good, because a Veil model and its checks stay in one block, as Veil expects, and a counterexample or a failed proof is reported next to the model.
-* Bad, because this repository has two Lake packages: CI builds both, and the toolchain and the dependency revisions of the formal package have to be kept in step with those of the root package.
-* Bad, because the Lean code and tests of Kukw cannot import Kukw's own requirements, so they link to them with trace links, as the code of any other project does.
+* Bad, because a project written in Lean has two Lake packages, and its code cannot import its requirements, so it links to them with trace links, as the code of any other project does.
+* Bad, because changes that add requirements to the same area edit the same file and may conflict. Two changes that take the same number usually show up as such a conflict.
 * Bad, because the build takes longer with every spec, since model checks and proofs run on every build of a changed spec module, and reconstructing proofs is slower than trusting the solver.
-* Bad, because the module system adds rules to every Lean file: what other modules use is marked `public`, code that runs while elaborating is marked `meta`, and tests that evaluate code with `#guard` or `run_cmd` also import what they test with `meta import`.
-* Bad, because the model check and the proof of a spec are not separate files, so the traceability table of a pull request points to declarations or commands inside the spec module, not to files of their own.
-* Bad, because a `sorry` or an axiom that a tactic or a command adds is not found by the source-text check, and a spec module could still set the options above itself, to trust the solver or to turn failed checks into info messages. Both are checked in review; checking for added `sorry`s and axioms in CI is planned in [#26](https://github.com/Double-oxygeN/kukw/issues/26).
+* Bad, because the module system adds rules to every Lean file of the formal package, such as marking what other modules use as `public`.
+* Bad, because the model check and the proof of a spec are not separate files, so trace links to them point to declarations or commands inside the spec module, not to files of their own.
+* Bad, because a `sorry` or an axiom that a tactic or a command adds does not appear in the source text, and a spec module could still set the options above itself, to trust the solver or to turn failed checks into info messages. Checking the axioms of the declarations by machine is planned in [#26](https://github.com/Double-oxygeN/kukw/issues/26).
 * Neutral, because the fixed module names `Requirements` and `Specs` must be unique among the packages of a build. No dependency of Kukw has modules of these names at the time of writing.
 
 ### Confirmation
 
-CI builds the formal package of this repository with `veil.smt.trust` set to `false` and `veil.violationIsError` set to `true`, so a spec whose model check fails, or whose proof Lean does not accept, fails CI.
-The toolchain check compares the `lean-toolchain` and the dependency revisions of the formal package with those of the root package.
-The tests in `KukwTest/Requirement.lean` check that the declarations made by the requirement commands are public, with their values exposed.
+The library `Specs` sets `veil.smt.trust` to `false` and `veil.violationIsError` to `true`, so building the formal package fails when a model check fails or Lean does not accept a proof.
+The tests of Kukw check that the declarations made by the requirement commands are public, with their values exposed.
 Review checks that new files are placed, import and use the module system as described above.
 
 ## Pros and Cons of the Options
@@ -174,7 +148,7 @@ lakefile.toml        (libraries <Project>, <Project>Requirements, <Project>Specs
 ```
 
 * Good, because a project written in Lean has one Lake package.
-* Bad, because a project in another language has no Lean package for its implementation and needs a package of its own anyway, so Kukw, written in Lean, would be laid out differently from most projects.
+* Bad, because a project in another language has no Lean package for its implementation and needs a package of its own anyway, so projects written in Lean would be laid out differently from the others.
 * Bad, because nothing but review keeps the implementation from importing the requirements and specs.
 * Bad, because the names of the libraries differ between projects.
 
@@ -186,9 +160,11 @@ lakefile.toml        (libraries <Project>, <Project>Requirements, <Project>Specs
 
 ### Further choices
 
-* **Name of the directory.** `kukw/` was also considered. It was not chosen, because it would clash with `Kukw/` on file systems that ignore case, such as the default ones of macOS and Windows, and it is easily confused with `.kukw/`.
-* **Module names.** Names with the name of the project, such as `KukwRequirements`, were also considered, so that they are unique across packages.
+* **Name of the directory.** `kukw/` was also considered. It was not chosen, because it is easily confused with `.kukw/`, and on file systems that ignore case, such as the default ones of macOS and Windows, it clashes with a directory `Kukw/`.
+* **Module names.** Names with the name of the project, such as `<Project>Requirements`, were also considered, so that they are unique across packages.
   Fixed names were chosen, so that Kukw finds them in every project without a configuration.
+* **One module per requirement area.** One file per requirement was also considered.
+  One module per area was chosen, so that the requirements of an area can be read together.
 * **Naming spec modules.** Naming them after the requirement area, such as `Specs/<Area>/…`, was also considered, so that specs are found the same way as requirements.
   It was not chosen, because one model may serve requirements of several areas, and the area would then need a rule of its own.
 * **Specs, model checks and proofs in separate libraries.** Libraries for each step of the cycle, such as `Specs`, `ModelChecks` and `Proofs`, were also considered, so that each step has its own files.
@@ -201,13 +177,7 @@ lakefile.toml        (libraries <Project>, <Project>Requirements, <Project>Specs
   It was not chosen, because Veil then runs model checks in its slower interpreter and warns on every build.
 * **Where the options are set.** Setting `veil.smt.trust` and `veil.violationIsError` in each spec module was also considered.
   Setting them for the library was chosen, so that a new spec cannot forget them.
-* **Dependencies of the formal package in this repository.** Letting the formal package fetch and build its own copy of the dependencies was also considered, as a separate project would.
-  Sharing them with the root package was chosen, because the two packages use the same revisions and building Veil twice doubles the build time.
-
 ## More Information
 
-This record does not cover proofs that relate an implementation to a spec, such as a proof that the implementation in `Kukw/` refines a model.
+This record does not cover proofs that relate an implementation to a spec, such as a proof that an implementation refines a model.
 Where they live is decided when a requirement needs one, in a new decision record.
-
-The library `Kukw` imports Veil through `Kukw.VeilCheck` only so that building `Kukw` also builds Veil.
-The formal package gets Veil through its dependency on the package `kukw`, so whether this module is still needed is left to a separate change.
