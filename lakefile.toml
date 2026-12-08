@@ -17,7 +17,7 @@ globs = ["KukwRequirements", "KukwRequirements.+"]
 [[lean_lib]]
 name = "KukwSpecs"
 globs = ["KukwSpecs", "KukwSpecs.+"]
-leanOptions = { weak.veil.smt.trust = false }
+leanOptions = { weak.veil.smt.trust = false, weak.veil.violationIsError = true }
 
 [[lean_lib]]
 name = "KukwTest"

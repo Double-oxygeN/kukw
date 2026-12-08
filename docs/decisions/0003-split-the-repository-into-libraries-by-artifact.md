@@ -82,8 +82,10 @@ So `lake build`, and CI with it, runs every model check and every proof.
   A module is named after what it models, such as `KukwSpecs/RequirementRegistry.lean`, not after a requirement area, because one model may serve requirements of several areas.
 * The root module `KukwSpecs.lean` imports every spec module.
 * The library `KukwSpecs` sets the option `veil.smt.trust` to `false` for all its modules, so that Veil reconstructs a Lean proof from every result of the SMT solver instead of trusting it.
+  It also sets `veil.violationIsError` to `true`, Veil's default, so that a failed model check or proof is an error, not an info message, and fails the build.
+  A spec does not change either option.
   A goal that cannot be reconstructed is proved by hand with `prove_veil_invariant_goal`, or left as a `sorry` that is tracked as described in the [rules for specs and proofs](../../CONTRIBUTING.md#rules-for-specs-and-proofs).
-  This follows the maintainer's definition of the formal level "proved": a proof that is complete without trusting an SMT solver and without any axiom.
+  This follows the maintainer's definition of the formal level "proved": a proof that is complete without trusting an SMT solver and without any axiom other than Lean's standard ones (`propext`, `Classical.choice`, `Quot.sound`).
 * How a spec, a model check or a proof links to the requirement it serves is decided in [#11](https://github.com/Double-oxygeN/kukw/issues/11).
 
 ### Implementation and tests
@@ -136,14 +138,14 @@ An arrow points from a library to a library it may import.
 * Good, because the results of the SMT solver are checked by Lean, not trusted.
 * Good, because the path of a file shows which kind of artifact it is.
 * Bad, because the build of the package takes longer with every spec, since model checks and proofs run on every build of a changed spec module, and reconstructing proofs is slower than trusting the solver.
-* Bad, because the module system adds rules to every Lean file: what other modules use is marked `public`, code that runs while elaborating is marked `meta`, and tests that evaluate code with `#guard` import what they test also with `meta import`.
+* Bad, because the module system adds rules to every Lean file: what other modules use is marked `public`, code that runs while elaborating is marked `meta`, and tests that evaluate code with `#guard` or `run_cmd` also import what they test with `meta import`.
 * Bad, because the model check and the proof of a spec are not separate files, so the traceability table of a pull request points to declarations or commands inside the spec module, not to files of their own.
 * Neutral, because the import rules are checked by review only.
-* Bad, because a `sorry` or an axiom that a tactic or a command adds is not found by the source-text check, so a spec module could still trust the solver by setting the option itself. Checking this in CI is planned in [#26](https://github.com/Double-oxygeN/kukw/issues/26).
+* Bad, because a `sorry` or an axiom that a tactic or a command adds is not found by the source-text check, and a spec module could still set the options above itself, to trust the solver or to turn failed checks into info messages. Both are checked in review; checking for added `sorry`s and axioms in CI is planned in [#26](https://github.com/Double-oxygeN/kukw/issues/26).
 
 ### Confirmation
 
-CI builds every module of `KukwSpecs` with `veil.smt.trust` set to `false`, so a spec whose model check fails, or whose proof Lean does not accept, fails CI.
+CI builds every module of `KukwSpecs` with `veil.smt.trust` set to `false` and `veil.violationIsError` set to `true`, so a spec whose model check fails, or whose proof Lean does not accept, fails CI.
 The tests in `KukwTest/Requirement.lean` check that the declarations made by the requirement commands are public, with their values exposed.
 Review checks that new files are placed, import and use the module system as described above.
 
@@ -189,8 +191,8 @@ KukwProofs/RequirementRegistry.lean
   It was not chosen, because every spec, model check and proof has to be checked on every change.
 * **Specs without the module system.** Writing specs, and so everything they import, without the module system was also considered, to keep the files simpler.
   It was not chosen, because Veil then runs model checks in its slower interpreter and warns on every build.
-* **Where SMT trust is turned off.** Setting `veil.smt.trust` in each spec module was also considered.
-  Setting it for the library was chosen, so that a new spec cannot forget it.
+* **Where the options are set.** Setting `veil.smt.trust` and `veil.violationIsError` in each spec module was also considered.
+  Setting them for the library was chosen, so that a new spec cannot forget them.
 
 ## More Information
 
