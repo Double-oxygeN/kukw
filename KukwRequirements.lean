@@ -1,4 +1,6 @@
-import Kukw.Requirement
+module
+
+public import Kukw.Requirement
 
 /-!
 # Kukw's own requirements

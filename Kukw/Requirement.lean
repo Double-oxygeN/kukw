@@ -1,4 +1,6 @@
-import Lean
+module
+
+public import Lean
 
 /-!
 # Requirements
@@ -27,7 +29,14 @@ prefix of a declared area, an underscore, and a number padded with leading zeros
 to three digits, such as `CORE_001` or `CORE_1000`.
 The doc comment is the statement of the requirement. It explains the requirement
 on its own: the questions asked during clarification are not recorded with it.
+
+The commands work in files with and without Lean's module system. The
+declarations they make are public, with their values exposed, so that other
+modules, such as specs, can refer to them and read them. A `module` file that
+uses the commands imports this module with `public import`.
 -/
+
+public section
 
 namespace Kukw
 
@@ -72,7 +81,7 @@ structure Requirement where
   deriving Repr, Inhabited
 
 /-- Registers an environment extension `name` that holds a set of names, collected across imported modules. -/
-private def registerNameSetExtension (name : Name) : IO (SimplePersistentEnvExtension Name NameSet) :=
+private meta def registerNameSetExtension (name : Name) : IO (SimplePersistentEnvExtension Name NameSet) :=
   registerSimplePersistentEnvExtension {
     name
     addEntryFn := NameSet.insert
@@ -80,23 +89,23 @@ private def registerNameSetExtension (name : Name) : IO (SimplePersistentEnvExte
   }
 
 /-- The prefixes of the declared requirement areas. -/
-initialize requirementAreaExt : SimplePersistentEnvExtension Name NameSet ←
+meta initialize requirementAreaExt : SimplePersistentEnvExtension Name NameSet ←
   registerNameSetExtension `Kukw.requirementAreaExt
 
 /-- The IDs of the declared requirements. -/
-initialize requirementExt : SimplePersistentEnvExtension Name NameSet ←
+meta initialize requirementExt : SimplePersistentEnvExtension Name NameSet ←
   registerNameSetExtension `Kukw.requirementExt
 
 /-- The prefixes of the requirement areas declared in `env`. -/
-def requirementAreas (env : Environment) : NameSet :=
+meta def requirementAreas (env : Environment) : NameSet :=
   requirementAreaExt.getState env
 
 /-- The IDs of the requirements declared in `env`. -/
-def requirementIds (env : Environment) : NameSet :=
+meta def requirementIds (env : Environment) : NameSet :=
   requirementExt.getState env
 
 /-- Whether `s` is a valid area prefix: an upper-case letter, followed by upper-case letters and digits. -/
-def isValidAreaPrefix (s : String) : Bool :=
+meta def isValidAreaPrefix (s : String) : Bool :=
   match s.toList with
   | c :: cs => c.isUpper && cs.all fun c => c.isUpper || c.isDigit
   | [] => false
@@ -107,7 +116,7 @@ Returns `none` if the ID does not have this form: the number must be padded with
 leading zeros to exactly three digits, or have more digits and no leading zero.
 Numbers start at `001`, so `000` is rejected.
 -/
-def splitRequirementId? (s : String) : Option (String × String) :=
+meta def splitRequirementId? (s : String) : Option (String × String) :=
   match s.splitOn "_" with
   | [area, number] =>
     if isValidAreaPrefix area && number.all Char.isDigit
@@ -144,7 +153,7 @@ requirement CORE_001 where
 syntax (name := requirementCmd) docComment "requirement " ident Parser.Command.whereStructInst : command
 
 @[command_elab requirementAreaCmd, inherit_doc requirementAreaCmd]
-def elabRequirementArea : CommandElab := fun stx => do
+meta def elabRequirementArea : CommandElab := fun stx => do
   let `($doc:docComment requirement_area $area:ident) := stx
     | throwUnsupportedSyntax
   let name := area.getId
@@ -156,12 +165,12 @@ def elabRequirementArea : CommandElab := fun stx => do
   let declId := mkIdentFrom area (`_root_.Kukw.RequirementArea ++ name)
   elabCommand (← `(
     $doc:docComment
-    def $declId : Kukw.RequirementArea :=
+    @[expose] public def $declId : Kukw.RequirementArea :=
       { name := $(quote name), description := $(quote description) }))
   modifyEnv (requirementAreaExt.addEntry · name)
 
 @[command_elab requirementCmd, inherit_doc requirementCmd]
-def elabRequirement : CommandElab := fun stx => do
+meta def elabRequirement : CommandElab := fun stx => do
   let `($doc:docComment requirement $id:ident $body:whereStructInst) := stx
     | throwUnsupportedSyntax
   let `(Parser.Command.whereStructInst| where $[$fields];* $[$whereDecls?:whereDecls]?) := body
@@ -182,8 +191,10 @@ def elabRequirement : CommandElab := fun stx => do
   let declId := mkIdentFrom id (`_root_ ++ name)
   elabCommand (← `(
     $doc:docComment
-    def $declId : Kukw.Requirement :=
+    @[expose] public def $declId : Kukw.Requirement :=
       { id := $(quote name), statement := $(quote statement), $[$fields],* }))
   modifyEnv (requirementExt.addEntry · name)
 
 end Kukw
+
+end

@@ -202,10 +202,11 @@ The repository is split into Lean libraries by kind of artifact, as decided in [
 | `scripts/` | Scripts that CI runs. |
 | `.kukw/` | Local working state and cache of Kukw. Ignored by git; nothing tracked is stored in it. |
 
+- Every Lean file uses Lean's module system: it starts with `module`, marks what other modules use as `public`, and marks code that runs while elaborating as `meta`. A test that evaluates code with `#guard` imports what it tests with both `import` and `meta import`.
 - A new module in `KukwRequirements/` or `KukwSpecs/` is imported from the root module of its library, `KukwRequirements.lean` or `KukwSpecs.lean`. Every module in these directories is built, and so checked, by `lake build` and CI.
 - `Kukw` and `Main.lean` import neither `KukwRequirements`, `KukwSpecs` nor `KukwTest`, so that projects that depend on Kukw do not receive Kukw's own requirements and specs.
 - `KukwRequirements` imports from `Kukw` only the commands that declare requirements, and does not import Veil.
-- `KukwSpecs` imports Veil, the requirements it links to, and from `Kukw` only what Kukw provides for writing specs. A spec does not import the implementation it models.
+- `KukwSpecs` imports Veil with `public import Veil`, the requirements it links to, and from `Kukw` only what Kukw provides for writing specs. A spec does not import the implementation it models.
 - `KukwTest` may import every library.
 
 <a id="writing-a-requirement"></a>
@@ -214,7 +215,7 @@ The repository is split into Lean libraries by kind of artifact, as decided in [
 
 Clarified requirements are Lean declarations, as decided in [decision 0002](docs/decisions/0002-write-requirements-as-lean-declarations.md).
 
-- Each requirement area has one module, `KukwRequirements/<Area>.lean`. It declares the area with `requirement_area` and then its requirements with `requirement`. A new area module is imported from `KukwRequirements.lean`. Requirement areas are independent of the `area:` labels on GitHub.
+- Each requirement area has one module, `KukwRequirements/<Area>.lean`. It starts with `module` and `public import Kukw.Requirement`, and declares the area with `requirement_area` and then its requirements with `requirement`. A new area module is imported from `KukwRequirements.lean`. Requirement areas are independent of the `area:` labels on GitHub.
 - The ID of a requirement is the prefix of its area, an underscore, and the next free number of the area, starting at `001` and padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`. An ID is never changed or reused, and a requirement stays in the module of its prefix. A requirement that is not clarified yet has no ID and is referred to by the number of its Issue, such as `#123`.
 - The doc comment is the statement of the requirement. `formalLevel` is the formal level decided during clarification. `acceptance` lists the acceptance criteria, if there are any.
 - The statement and the acceptance criteria explain the requirement on their own. What was learned during clarification is written into them; the questions themselves are not recorded. Write only what the requirement demands, and keep it short. If a requirement becomes complex, try to split it into simpler requirements.
@@ -236,6 +237,7 @@ requirement CORE_001 where
 
 - **Never weaken a spec to make a check pass.** If a counterexample, a failed proof or a failing test suggests that the requirement or the spec is wrong, go back to clarification. If the implementation is wrong, fix the implementation.
 - **No `axiom` in Kukw's own code.** Assumptions, such as assumptions about the environment, are stated explicitly in the spec, so that they stay linked to the requirement.
+- **A proof is checked by Lean.** A requirement reaches the formal level "proved" (`formal: proved`) only when the proofs of its properties are complete without trusting an SMT solver and without any axiom other than Lean's standard ones (`propext`, `Classical.choice`, `Quot.sound`). The library `KukwSpecs` sets `veil.smt.trust` to `false`, so that Veil reconstructs a Lean proof from every result of the SMT solver; a spec does not set it back. A goal that cannot be reconstructed is proved by hand, or left as a tracked `sorry` (see below), and the requirement has not reached "proved" while it is there.
 - **Every `sorry` and `admit` in Kukw's own code is tracked.** A direct use of `sorryAx` counts as a `sorry`. An occurrence is tracked when a comment on the same line, or a comment-only line directly above it, contains `TODO(#123)`, where `#123` is an open Issue that describes what is missing. If the comment above spans several lines, `TODO(...)` goes on its last line. If several Issues are needed, list them as `TODO(#123, #456)`; all of them must be open. One Issue may track several related occurrences. Untracked occurrences are not merged into `main`. The reviewer of a pull request checks that the Issues referenced by every occurrence in the repository are open, not only those of the occurrences the pull request adds.
 
   ```lean
