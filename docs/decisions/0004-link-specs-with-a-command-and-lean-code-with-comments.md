@@ -86,7 +86,7 @@ public def main (args : List String) : IO UInt32 := do
 
 ### Confirmation
 
-The tests of Kukw check that `formalizes` records its links with the full names of the declarations, inside a Veil model, and that it rejects a requirement or a declaration that does not exist.
+The tests of Kukw check that `formalizes` records its links with the full names of the declarations, inside a Veil model and for a requirement declared in an imported module, and that it rejects a requirement or a declaration that does not exist.
 Review checks that specs, implementation and tests link to the requirements they serve as described above.
 
 ## Pros and Cons of the Options

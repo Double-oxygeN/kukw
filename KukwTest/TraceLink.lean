@@ -2,6 +2,7 @@ module
 
 public import Veil
 public import Kukw.TraceLink
+public import KukwTest.Requirement
 meta import Kukw.TraceLink
 
 /-!
@@ -44,6 +45,8 @@ action elect (n : node) {
 safety [single_leader] leader N ∧ leader M → N = M
 formalizes LINK_001 with single_leader
 formalizes LINK_002 with elect, single_leader
+-- A requirement declared in an imported module is linked in the same way.
+formalizes TEST_001 with single_leader
 
 #gen_spec
 
@@ -55,7 +58,8 @@ run_cmd do
   let expected : Array TraceLink := #[
     { requirementId := `LINK_001, decl := `LinkTest.single_leader },
     { requirementId := `LINK_002, decl := `LinkTest.elect },
-    { requirementId := `LINK_002, decl := `LinkTest.single_leader }
+    { requirementId := `LINK_002, decl := `LinkTest.single_leader },
+    { requirementId := `TEST_001, decl := `LinkTest.single_leader }
   ]
   for link in expected do
     unless links.contains link do
