@@ -238,7 +238,7 @@ requirement CORE_001 where
 Specs, implementations and tests link to the requirements they serve, as decided in [decision 0004](docs/decisions/0004-link-specs-with-a-command-and-lean-code-with-comments.md).
 A requirement does not link to its artifacts.
 
-- **Specs** link the declarations that formalize a requirement, such as the properties and actions of a Veil model, with the `formalizes` command of `Kukw.TraceLink`, written after the declarations it names. Lean checks the requirement and the declarations when `formal/` is built. Model checks and proofs are linked through the properties they check.
+- **Specs** link the declarations that formalize a requirement, such as the properties and actions of a Veil model, with the `formalizes` command of `Kukw.TraceLink`, written after the declarations it names. Lean checks the requirement and the declarations when `formal/` is built. Below the formal level "proved", model checks and proofs are linked through the properties they check.
 
   ```lean
   safety [single_leader] leader N ∧ leader M → N = M
