@@ -17,10 +17,11 @@ Which declarations must not depend on `sorryAx`, where does the check find out, 
 The status of a requirement, including the formal level it has reached, is not part of the requirement ([decision 0002](0002-write-requirements-as-lean-declarations.md)), and is kept outside the requirement files, such as in an issue tracker.
 The requirement holds the formal level decided during clarification (`formalLevel`).
 Specs link the properties and the actions of a Veil model to the requirements they formalize, and theorems proved by hand, with `formalizes` ([decision 0004](0004-link-specs-with-a-command-and-lean-code-with-comments.md)).
-Veil adds the proofs of the verification conditions of a model to the environment as theorems only with `#gen_theorems`, such as `M.act_p` for an action `act` and a property `p` of a model `M`.
+Veil adds the proofs of the verification conditions of a model to the environment as theorems only with `#gen_theorems`, such as `M.initializer_p` and `M.act_p` for the initializer, an action `act` and a property `p` of a model `M`.
 It also adds many other theorems to the namespace of the model, such as equation lemmas, whether or not the properties are proved.
-Some of them use the actions of the model, such as the equation lemma of the definition that combines all actions into the next step.
+They mention the properties, the actions, and other definitions of the model whose value is a proposition, such as its initial condition, its transition relation and its ghost relations.
 An action is a transition of the system, not a statement: it has no proof of its own, and appears in proofs only as part of the verification conditions of the properties it preserves.
+The record of which properties a Veil model has is kept where only code that runs while elaborating can read it.
 
 ## Decision Drivers
 
@@ -37,16 +38,12 @@ Which requirements must have proofs without `sorryAx`:
 * Those whose status says they reached "proved", which is kept outside the repository
 * None; the declarations that depend on `sorryAx` are only listed
 
-What a requirement to be proved may link:
+What a requirement to be proved is linked to, and what counts as its proof:
 
-* Only theorems and properties
-* Any declaration; an action needs no proof of its own
-
-What counts as the proof of a linked property:
-
-* The theorems of the model it belongs to
-* The theorems whose names contain its name, such as `M.act_p` for `M.p`
-* The linked declaration only
+* Only the theorems that prove it, which are its proof
+* Properties, whose proof is the theorems of their model that are about them
+* Any declaration; the proof is the theorems of the models it belongs to
+* The linked declarations, which are the proof whatever they are
 
 How the check is run:
 
@@ -55,21 +52,17 @@ How the check is run:
 
 ## Decision Outcome
 
-Chosen options: "Those with the decided formal level 'proved'", "Only theorems and properties", "The theorems of the model it belongs to", and "A subcommand of the `kukw` command", because they need nothing outside the repository, they fail when a proof is missing, the links of a requirement to be proved point to what is proved, and they give every target project the same entry point.
+Chosen options: "Those with the decided formal level 'proved'", "Only the theorems that prove it, which are its proof", and "A subcommand of the `kukw` command", because they need nothing outside the repository, they fail when a proof is missing without guessing which theorems are a proof, the links of a requirement to be proved point to exactly what is proved, and they give every target project the same entry point.
 
 * `kukw check-axioms <module>...` imports the given modules, which must be built, and checks the declarations of these modules and of the modules below them that they import, and the requirements declared in the imported modules. A module that none of the given modules imports is not checked, so a project names every module that its root modules do not import. The command exits with status 1 if it finds a problem.
 * No checked declaration depends on an axiom other than Lean's standard ones and `sorryAx`. Such a declaration is reported where it brings in the axiom itself, not where it depends on it through another checked declaration.
-* Every requirement with the decided formal level "proved" that a spec links to links only theorems and properties, and has a complete proof:
-  * A property is a declaration that is not a theorem and whose value, after its parameters, is a proposition, such as a property of a Veil model. An action of a Veil model is not a property, and a link to it is an error.
-  * A linked theorem is its own proof.
-  * A linked property `M.p` belongs to the model `M`. Its proof is the set of theorems in the namespace `M`, which are checked together because the invariants of a model are proved together. At least one of them is about `M.p`: its statement uses `M.p` or a declaration in the namespace `M.p`, and it is not itself in the namespace `M.p`, as an equation lemma of `M.p` is. With Veil, `#gen_theorems` adds such theorems.
-  * No theorem of the proof depends on `sorryAx`.
+* Every requirement with the decided formal level "proved" that a spec links to is linked only to theorems, and none of them depends on `sorryAx`. The linked theorems are its proof. A link to a property, an action or any other definition is an error. With Veil, the theorems are those that `#gen_theorems` adds for the verification conditions of the properties that formalize the requirement, or theorems proved by hand. The axioms of a theorem include those of every declaration it depends on, so a `sorry` anywhere in the proof is found.
 * A requirement that no spec links to yet is not checked, and a requirement below "proved" may have proofs that depend on `sorryAx`.
 
 This narrows two decisions for requirements to be proved:
 
 * [Decision 0003](0003-keep-requirements-and-specs-in-a-formal-package.md) lets a goal that cannot be reconstructed be left as a `sorry`. In the proofs of a requirement to be proved, such a goal is proved by hand before the spec is linked to the requirement.
-* [Decision 0004](0004-link-specs-with-a-command-and-lean-code-with-comments.md) lets `formalizes` link any declaration, such as the actions of a Veil model. A requirement to be proved is linked only to theorems and properties; a behavior that it describes is stated as a property of the model.
+* [Decision 0004](0004-link-specs-with-a-command-and-lean-code-with-comments.md) lets `formalizes` link any declaration, such as the properties and actions of a Veil model, and links model checks and proofs through the properties they check. A requirement to be proved is linked only to the theorems that prove it; a behavior that it describes is stated as a property of the model, whose verification conditions are proved.
 
 ### Consequences
 
@@ -78,14 +71,14 @@ This narrows two decisions for requirements to be proved:
 * Good, because the check reuses the axioms that Lean records for each exported declaration when it builds a module, so it is fast.
 * Bad, because a spec that links to a requirement to be proved cannot be merged with an incomplete proof. Its model and its proof are merged together.
 * Bad, because a spec that is checked with `#check_invariants` alone has no theorems, so it must also use `#gen_theorems`.
-* Bad, because the links of a requirement to be proved do not show which actions of the model it concerns.
-* Bad, because the check confirms that some theorem of the model is about each linked property, not that the theorems prove the property. That they do is checked in review, and Veil's `veil.violationIsError` makes a failed proof an error.
-* Bad, because a `sorryAx` in another part of a model also fails the requirements that link into it.
+* Bad, because the links of a requirement to be proved name one theorem for each verification condition, such as one for the initializer and one for each action, instead of the property.
+* Bad, because the links of a requirement to be proved do not show which properties and actions of the model it concerns, except through the statements of the theorems.
+* Bad, because the check does not confirm that the linked theorems prove the whole requirement, such as that a theorem is linked for every action. That is checked in review.
 * Neutral, because the check does not compare the decided formal level with the status of the requirement.
 
 ### Confirmation
 
-The tests of Kukw check, with a Veil model and with declarations added for the test, that the check accepts complete proofs and theorems linked directly, and that it reports an axiom of the project, `native_decide`, a proof that depends on `sorryAx`, a linked property that no theorem is about, also in a model checked with `#check_invariants` alone, and a linked action.
+The tests of Kukw check, with Veil models and with declarations added for the test, that the check accepts the theorems that `#gen_theorems` adds and a theorem proved by hand, and that it reports an axiom of the project, `native_decide`, a linked theorem that depends on `sorryAx` directly or through another theorem, and links to a property, an action and the initial condition of a model, also of a model checked with `#check_invariants` alone.
 
 ## Pros and Cons of the Options
 
@@ -104,28 +97,26 @@ The tests of Kukw check, with a Veil model and with declarations added for the t
 * Good, because it never blocks a merge.
 * Bad, because it leaves the formal level "proved" to review, which is what the check is for.
 
-### Only theorems and properties
+### Only the theorems that prove it, which are its proof
 
-* Good, because every link of a requirement to be proved points to something that is proved.
-* Good, because theorems that a model has whether or not anything is proved, such as the equation lemmas that use its actions, are not taken for the proof of an action.
-* Bad, because the links of a requirement to be proved do not show which actions it concerns.
+* Good, because nothing is guessed: the check looks only at what the spec names as the proof.
+* Good, because it works for any Lean code, not only for Veil models.
+* Bad, because the links name one theorem for each verification condition, and whether they cover the requirement is checked in review.
 
-### Any declaration; an action needs no proof of its own
+### Properties, whose proof is the theorems of their model that are about them
 
-* Good, because the links show which actions a requirement concerns, whatever its formal level.
-* Bad, because a reader may take a link to an action for a proof about it.
+A theorem is about a property when its statement uses the property and it is not an equation lemma of the property.
 
-### The theorems of the model it belongs to
+* Good, because the link names the property, which states the requirement.
+* Bad, because which declarations are properties and which theorems prove them has to be guessed from their types and statements. A definition whose value is a proposition, such as the initial condition, the transition relation or a ghost relation of a Veil model, has equation lemmas that mention it whether or not anything is proved, so a link to it passes without a proof.
+* Bad, because the record of which declarations are properties of a Veil model cannot be read by the `kukw` command.
 
-* Good, because the verification conditions of a model are proved together, and a theorem about one property may depend on the others.
-* Bad, because a `sorryAx` anywhere in the model fails every requirement that links into it.
+### Any declaration; the proof is the theorems of the models it belongs to
 
-### The theorems whose names contain its name
+* Good, because the links can show the properties and the actions that a requirement concerns.
+* Bad, because an action has no proof of its own, and the equation lemmas that mention an action make a link to it pass without a proof.
 
-* Good, because it is precise for a single property.
-* Bad, because it depends on Veil's names, and it misses the verification conditions of the other properties that its proof depends on.
-
-### The linked declaration only
+### The linked declarations, which are the proof whatever they are
 
 * Good, because it is simple.
 * Bad, because a property is a definition, so the check finds nothing to fail on and always passes.
