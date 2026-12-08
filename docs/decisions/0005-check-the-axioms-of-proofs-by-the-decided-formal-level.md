@@ -50,13 +50,15 @@ How the check is run:
 
 Chosen options: "Those with the decided formal level 'proved'", "The theorems of the model it belongs to", and "A subcommand of the `kukw` command", because they need nothing outside the repository, they fail when a proof is missing, and they give every target project the same entry point.
 
-* `kukw check-axioms <module>...` imports the given modules, which must be built, and checks the declarations of these modules and of the modules below them, and the requirements declared in them. It exits with status 1 if it finds a problem.
+* `kukw check-axioms <module>...` imports the given modules, which must be built, and checks the declarations of these modules and of the modules below them that they import, and the requirements declared in them. A module that none of the given modules imports is not checked, so a project names every module that its root modules do not import. The command exits with status 1 if it finds a problem.
 * No checked declaration depends on an axiom other than Lean's standard ones and `sorryAx`. Such a declaration is reported where it brings in the axiom itself, not where it depends on it through another checked declaration.
 * Every requirement with the decided formal level "proved" that a spec links to has a complete proof:
   * A linked theorem is its own proof.
   * A linked declaration `M.x` that is not a theorem, such as a property or an action of a Veil model `M`, belongs to the model `M`. Its proof is the set of theorems in the namespace `M`, which are checked together because the invariants of a model are proved together. At least one of them is about `M.x`: its statement uses `M.x` or a declaration in the namespace `M.x`, and it is not itself in the namespace `M.x`, as an equation lemma of `M.x` is. With Veil, `#gen_theorems` adds such theorems.
   * No theorem of the proof depends on `sorryAx`.
 * A requirement that no spec links to yet is not checked, and a requirement below "proved" may have proofs that depend on `sorryAx`.
+
+This narrows [decision 0003](0003-keep-requirements-and-specs-in-a-formal-package.md), which lets a goal that cannot be reconstructed be left as a `sorry`: in the proofs of a requirement to be proved, such a goal is proved by hand before the spec is linked to the requirement.
 
 ### Consequences
 

@@ -62,9 +62,12 @@ jobs:
       - name: Build the formal package
         working-directory: formal
         run: lake build
-      # The test modules have no root module, so each of them is named.
+      # The check covers only the modules it imports. The test modules have no
+      # root module, and the libraries of formal/ build every module in their
+      # directories, also one that their root module does not import yet, so
+      # each of these modules is named.
       - name: Check the axioms of the root package and its tests
         run: lake exe kukw check-axioms Kukw Main $(git ls-files 'KukwTest/*.lean' | sed 's|/|.|g; s|\.lean$||')
       - name: Check the axioms of the formal package
         working-directory: formal
-        run: lake exe kukw check-axioms Requirements Specs
+        run: lake exe kukw check-axioms Requirements Specs $(git ls-files 'Requirements/*.lean' 'Specs/*.lean' | sed 's|/|.|g; s|\.lean$||')
