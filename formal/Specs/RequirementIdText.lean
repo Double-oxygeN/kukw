@@ -68,7 +68,7 @@ theorem isDigit_of_mem_numberText {n : Nat} {c : Char} (h : c ∈ (numberText n)
   · decide
   · exact Nat.isDigit_of_mem_toDigits (by decide) (by decide) h
 
-/-- The text of a number reads back as the number: different numbers have different texts. -/
+/-- The digits of the text of a number, read as a decimal number, give the number: the zeros are leading. -/
 theorem ofDigitChars_numberText (n : Nat) : Nat.ofDigitChars 10 (numberText n).toList 0 = n := by
   simp [numberText, numberDigits, Nat.ofDigitChars_append, Nat.ofDigitChars_replicate_zero,
     Nat.ofDigitChars_ten_toDigits]
@@ -93,12 +93,15 @@ theorem numberText_of_le {n : Nat} (h : 100 ≤ n) : numberText n = toString n :
   simp [numberText, numberDigits, h3]
   exact Nat.repr_eq_ofList_toDigits.symm
 
+/-- `1` is written `001`. -/
 theorem numberText_one : numberText 1 = "001" := by
   rw [← String.toList_inj]
   simp [numberText, numberDigits, Nat.toDigits_eq_ite]
+/-- `999` is written `999`. -/
 theorem numberText_999 : numberText 999 = "999" := by
   rw [← String.toList_inj]
   simp [numberText, numberDigits, Nat.toDigits_eq_ite]
+/-- `1000`, the number after `999`, is written `1000`. -/
 theorem numberText_1000 : numberText 1000 = "1000" := by
   rw [← String.toList_inj]
   simp [numberText, numberDigits, Nat.toDigits_eq_ite]

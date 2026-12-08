@@ -12,8 +12,9 @@ in the Lean modules of its formal package, and of the ID that `kukw next-id`
 shows for an area. It formalizes `REQ_001` and `REQ_002`, together with
 `Specs.RequirementIdText`, which gives the numbers and the text of IDs.
 
-Each transition is one change to a module that leaves every module building
-without errors. Lean rejects a module that imports two declarations of the same
+Each transition is one change to the modules that leaves every module building
+without errors. A withdrawal may change two modules: it adds the withdrawal to
+the module of the area and removes the declaration from the module that has it. Lean rejects a module that imports two declarations of the same
 name, and the commands of Kukw reject an area, a requirement or a withdrawal
 that conflicts with what the module sees. So a change is a transition only if no
 module that sees the changed module also sees a conflicting declaration: each
@@ -67,12 +68,13 @@ a model of Kukw does not describe.
 - Criterion 3, the highest number used plus one, gaps not filled:
   `next_id_is_next`, and `lt_nextNumber` and `nextNumber_le` for the numbers
   from `1`.
-- Criterion 4, `001` if no ID is used: `nextNumber_nil`, `numberText_one` and
-  `idText_nextNumber_nil`.
+- Criterion 4, `001` if no ID is used: `next_id_is_next` (the least number),
+  `nextNumber_nil`, `numberText_one` and `idText_nextNumber_nil`.
 - Criterion 5, three digits and `1000` after `999`: `length_numberText_of_lt`,
-  `numberText_of_le`, `numberText_999`, `numberText_1000`, and
-  `isDigit_of_mem_numberText` and `numberText_injective` (only digits, one text
-  per number).
+  `numberText_of_le`, `numberText_999`, `numberText_1000`,
+  `isDigit_of_mem_numberText` (only digits), `ofDigitChars_numberText` (the
+  digits read back as the number, so the zeros are leading) and
+  `numberText_injective` (one text per number).
 - Criterion 6, an area that is not declared is an error:
   `next_id_in_declared_area`; the message on standard error and exit status 1:
   tests.
@@ -193,7 +195,7 @@ action declare (a : area) (n : num) (f : file) {
 -- withdrawal. The withdrawal is rejected in a module that does not declare the
 -- area, and for an ID that is withdrawn in a module that a module seeing `f`
 -- also sees. `formalizes` rejects a link to a withdrawn requirement, so the
--- links to it are removed in the same change. An ID that is not declared can
+-- links to it are removed before, with `unlink`. An ID that is not declared can
 -- also be withdrawn.
 action withdraw (a : area) (n : num) (f : file) {
   require area_in a f
@@ -250,7 +252,8 @@ safety [never_redeclared] redeclared = false
 -- REQ_002 statement and criteria 1 and 2: an ID is not both declared and
 -- withdrawn, in the same or in different modules.
 safety [declared_or_withdrawn] ¬ (decl_in A N F ∧ wd_in A N G)
--- REQ_002 criterion 1: a withdrawal is in a module that declares its area.
+-- REQ_002 statement and criterion 1: a withdrawal is in a module that declares
+-- its area.
 safety [withdrawal_in_area_module] wd_in A N F → area_in A F
 -- REQ_002 criterion 4: a link names a requirement that is declared, so not
 -- withdrawn.

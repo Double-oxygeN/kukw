@@ -10,7 +10,7 @@ It helps teams, with the support of AI agents, to
 
 1. analyze requirements and remove ambiguity from them,
 2. formalize them into specifications,
-3. verify those specifications, first by model checking and then by proof,
+3. verify those specifications, by model checking where a spec is a model, and by proof,
 4. derive implementations and tests from the verified specifications, and
 5. feed what is learned from running the result back into the requirements.
 
@@ -44,9 +44,9 @@ flowchart LR
 | --- | --- | --- | --- |
 | Requirements | Stakeholder intent, existing docs or code | Requirements in natural language | Human |
 | Clarification | Requirements in natural language | Clarified requirements with stable IDs | Agent asks, human answers |
-| Formal spec | Clarified requirements | Veil models of the system and its properties | Agent drafts, human reviews |
+| Formal spec | Clarified requirements | Veil models of the system and its properties, or Lean definitions and theorems | Agent drafts, human reviews |
 | Model checking | Veil models | Checked models or counterexamples | Tool (Veil) |
-| Proof | Model-checked specs | Lean 4 proofs of the properties | Agent drafts, Lean checks |
+| Proof | Model-checked Veil models, and Lean specs | Lean 4 proofs of the properties | Agent drafts, Lean checks |
 | Implementation & tests | Clarified requirements, and their specs where they exist | Code and tests in the target language, linked to the requirement and its spec | Agent drafts, human reviews |
 | Validation & feedback | Running system | Observations that become new or changed requirements | Human |
 

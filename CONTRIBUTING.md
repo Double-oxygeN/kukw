@@ -160,7 +160,7 @@ The diff shows the details, and the pull request explains the reasons.
 | --- | --- |
 | `feat` | New behavior |
 | `fix` | Bug fix |
-| `spec` | Requirements, Veil specs, properties |
+| `spec` | Requirements, specs, properties |
 | `proof` | Lean proofs |
 | `test` | Tests |
 | `docs` | Documentation |
