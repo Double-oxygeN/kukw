@@ -126,7 +126,7 @@ The current level is stated in the [current state](../ROADMAP.md#current-state),
 | Term | Meaning |
 | --- | --- |
 | Requirement | A statement of what the system must do or satisfy, written in natural language. It gets a stable ID when it is clarified. |
-| Clarification | A question about a requirement and its recorded answer. |
+| Clarification | A question about a requirement and its answer. |
 | Specification (spec) | A formal description of a requirement, written in Veil or Lean 4. |
 | Property | A statement about a spec that must hold, such as an invariant or a temporal property. |
 | Target project | A project whose development is supported by Kukw. Kukw itself is one. |

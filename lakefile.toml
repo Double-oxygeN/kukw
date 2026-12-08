@@ -12,6 +12,7 @@ name = "Kukw"
 
 [[lean_lib]]
 name = "KukwRequirements"
+globs = ["KukwRequirements", "KukwRequirements.+"]
 
 [[lean_lib]]
 name = "KukwTest"

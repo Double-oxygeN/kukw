@@ -57,11 +57,12 @@ Requirements:
 IDs:
 
 * A requirement gets its ID when it is clarified, that is, when it is declared.
-* The ID is a Lean identifier made of the prefix of an area, an underscore, and a number of at least three digits, such as `CORE_001`.
+* The ID is a Lean identifier made of the prefix of an area, an underscore, and a number padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`.
+  Each number has only this one form, so that `CORE_001` and `CORE_0001` cannot both be declared.
   It is the name of the declaration, and it is written in the same form everywhere, in Lean and in other languages.
 * Numbers are assigned in sequence within an area.
-* Each project declares its own areas with the `requirement_area` command.
-* The commands reject an ID of another form, an ID whose area is not declared, and an ID that is already declared.
+* Each project declares its own areas with the `requirement_area` command, whose doc comment describes the area.
+* The commands reject an ID of another form, an ID whose area is not declared, an ID or an area that is already declared, also in another module, and a requirement without a statement.
 
 Trace links:
 
@@ -73,6 +74,7 @@ Trace links:
 
 * Each area has one module, `KukwRequirements/<Area>.lean`, that declares the area and all of its requirements.
   The modules belong to the library `KukwRequirements`, separate from the library `Kukw`, and the root module `KukwRequirements.lean` imports every area module.
+  The library builds every module in `KukwRequirements/`, also one that the root module does not import yet.
 * The areas are independent of the `area:` labels on GitHub.
 * The pull request that adds a requirement links the Issue it was clarified from, so the intent behind the requirement can be traced through the pull request, and the Issue can refer to the requirement.
 * The status of a requirement is tracked with the labels of its Issue (see [CONTRIBUTING.md](../../CONTRIBUTING.md#moving-information-from-a-to-b)).
@@ -81,7 +83,7 @@ Trace links:
 ### Consequences
 
 * Good, because a reference to a requirement from Lean code that imports the requirements, such as properties, models, proofs and tests, is a reference to a declaration, which the compiler checks.
-* Good, because the commands check the form, the area and the uniqueness of every ID when the requirements are built, so CI catches mistakes in them.
+* Good, because the commands check the form, the area and the uniqueness of every ID, and the uniqueness of every area, when the requirements are built, so CI catches mistakes in them.
 * Good, because the links to a requirement are recorded only once, at the artifact.
 * Good, because Kukw's own requirements and those of other target projects are written and read in the same way.
 * Bad, because reading requirements needs Lean, and a target project keeps a Lean package for its requirements, even when its code is in another language and none of its requirements is formalized.
@@ -93,7 +95,7 @@ Trace links:
 ### Confirmation
 
 The tests in `KukwTest/Requirement.lean` check the commands, including the rejection of malformed IDs, undeclared areas and duplicate IDs.
-CI builds the library `KukwRequirements`, so a requirement that the commands reject fails CI.
+CI builds every module of the library `KukwRequirements`, so a requirement that the commands reject fails CI.
 Review checks that new requirements follow the rest of this record.
 
 ## Pros and Cons of the Options

@@ -23,7 +23,8 @@ requirement CORE_001 where
 ```
 
 The ID of a requirement is the name of its declaration. It consists of the
-prefix of a declared area, an underscore, and a number of at least three digits.
+prefix of a declared area, an underscore, and a number padded with leading zeros
+to three digits, such as `CORE_001` or `CORE_1000`.
 The doc comment is the statement of the requirement. It explains the requirement
 on its own: the questions asked during clarification are not recorded with it.
 -/
@@ -43,6 +44,18 @@ inductive FormalLevel where
   /-- The properties of the spec are proved in Lean. -/
   | proved
   deriving Repr, DecidableEq, Inhabited
+
+/--
+A requirement area. It is declared with the `requirement_area` command, as
+`Kukw.RequirementArea.<prefix>`, so that Lean rejects an area that is declared
+in two modules when both are imported.
+-/
+structure RequirementArea where
+  /-- The prefix of the IDs of the requirements of the area, such as `CORE`. -/
+  name : Name
+  /-- What the area covers. It is the doc comment of the declaration. -/
+  description : String
+  deriving Repr, Inhabited
 
 /-- A clarified requirement. It is declared with the `requirement` command. -/
 structure Requirement where
@@ -90,12 +103,14 @@ def isValidAreaPrefix (s : String) : Bool :=
 
 /--
 Splits a requirement ID such as `CORE_001` into its area prefix `CORE` and its number `001`.
-Returns `none` if the ID does not have this form, or if the number has fewer than three digits.
+Returns `none` if the ID does not have this form: the number must be padded with
+leading zeros to exactly three digits, or have more digits and no leading zero.
 -/
 def splitRequirementId? (s : String) : Option (String × String) :=
   match s.splitOn "_" with
   | [area, number] =>
-    if isValidAreaPrefix area && number.length ≥ 3 && number.all Char.isDigit then
+    if isValidAreaPrefix area && number.all Char.isDigit
+        && (number.length == 3 || (number.length > 3 && !number.startsWith "0")) then
       some (area, number)
     else
       none
@@ -114,8 +129,8 @@ syntax (name := requirementAreaCmd) docComment "requirement_area " ident : comma
 
 /--
 Declares a clarified requirement. The doc comment is its statement, and the
-name is its ID, made of the prefix of a declared area and a number of at least
-three digits.
+name is its ID, made of the prefix of a declared area and a number padded with
+leading zeros to three digits.
 
 ```lean
 /-- Kukw shall print its version with `kukw --version`. -/
@@ -128,13 +143,19 @@ syntax (name := requirementCmd) docComment "requirement " ident Parser.Command.w
 
 @[command_elab requirementAreaCmd, inherit_doc requirementAreaCmd]
 def elabRequirementArea : CommandElab := fun stx => do
-  let `($_doc:docComment requirement_area $area:ident) := stx
+  let `($doc:docComment requirement_area $area:ident) := stx
     | throwUnsupportedSyntax
   let name := area.getId
   unless name.isAtomic && isValidAreaPrefix name.toString do
     throwErrorAt area "invalid area prefix '{name}': use an upper-case letter followed by upper-case letters and digits, such as CORE"
   if (requirementAreas (← getEnv)).contains name then
     throwErrorAt area "requirement area '{name}' is already declared"
+  let description := (← getDocStringText doc).trimAscii.toString
+  let declId := mkIdentFrom area (`_root_.Kukw.RequirementArea ++ name)
+  elabCommand (← `(
+    $doc:docComment
+    def $declId : Kukw.RequirementArea :=
+      { name := $(quote name), description := $(quote description) }))
   modifyEnv (requirementAreaExt.addEntry · name)
 
 @[command_elab requirementCmd, inherit_doc requirementCmd]
@@ -147,13 +168,15 @@ def elabRequirement : CommandElab := fun stx => do
     throwErrorAt whereDecls "a requirement does not take local definitions"
   let name := id.getId
   let some (area, _) := (if name.isAtomic then splitRequirementId? name.toString else none)
-    | throwErrorAt id "invalid requirement ID '{name}': use an area prefix, an underscore and a number of at least three digits, such as CORE_001"
+    | throwErrorAt id "invalid requirement ID '{name}': use an area prefix, an underscore and a number padded with leading zeros to three digits, such as CORE_001 or CORE_1000"
   let env ← getEnv
   unless (requirementAreas env).contains (.mkSimple area) do
     throwErrorAt id "requirement area '{area}' is not declared: declare it with `requirement_area {area}`"
   if (requirementIds env).contains name then
     throwErrorAt id "requirement '{name}' is already declared"
   let statement := (← getDocStringText doc).trimAscii.toString
+  if statement.isEmpty then
+    throwErrorAt doc "a requirement needs its statement in the doc comment"
   let declId := mkIdentFrom id (`_root_ ++ name)
   elabCommand (← `(
     $doc:docComment

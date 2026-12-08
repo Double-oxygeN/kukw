@@ -33,6 +33,10 @@ requirement TEST_1000 where
 #guard TEST_001.acceptance == ["Something is done.", "Nothing else is done."]
 #guard TEST_1000.acceptance == []
 
+-- The area is declared with its description.
+#guard RequirementArea.TEST.name == `TEST
+#guard RequirementArea.TEST.description == "A fictional area for tests."
+
 -- The area and the requirements are registered.
 run_cmd do
   let env ← Lean.getEnv
@@ -46,6 +50,8 @@ run_cmd do
 #guard splitRequirementId? "CORE_001" == some ("CORE", "001")
 #guard splitRequirementId? "A2_1234" == some ("A2", "1234")
 #guard splitRequirementId? "CORE_01" == none
+#guard splitRequirementId? "CORE_0001" == none
+#guard splitRequirementId? "CORE_01000" == none
 #guard splitRequirementId? "Core_001" == none
 #guard splitRequirementId? "CORE_00a" == none
 #guard splitRequirementId? "CORE_X_001" == none
@@ -62,14 +68,28 @@ requirement_area TEST
 /-- Not upper case. -/
 requirement_area Test
 
-/-- error: invalid requirement ID 'TEST_01': use an area prefix, an underscore and a number of at least three digits, such as CORE_001 -/
+/-- error: invalid requirement ID 'TEST_01': use an area prefix, an underscore and a number padded with leading zeros to three digits, such as CORE_001 or CORE_1000 -/
 #guard_msgs in
 /-- Too few digits. -/
 requirement TEST_01 where
   title := "x"
   formalLevel := .none
 
-/-- error: invalid requirement ID 'Foo.TEST_002': use an area prefix, an underscore and a number of at least three digits, such as CORE_001 -/
+/-- error: invalid requirement ID 'TEST_0002': use an area prefix, an underscore and a number padded with leading zeros to three digits, such as CORE_001 or CORE_1000 -/
+#guard_msgs in
+/-- Padded to more than three digits. -/
+requirement TEST_0002 where
+  title := "x"
+  formalLevel := .none
+
+/-- error: a requirement needs its statement in the doc comment -/
+#guard_msgs in
+/--   -/
+requirement TEST_002 where
+  title := "x"
+  formalLevel := .none
+
+/-- error: invalid requirement ID 'Foo.TEST_002': use an area prefix, an underscore and a number padded with leading zeros to three digits, such as CORE_001 or CORE_1000 -/
 #guard_msgs in
 /-- Not atomic. -/
 requirement Foo.TEST_002 where

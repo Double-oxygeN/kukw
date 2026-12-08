@@ -31,7 +31,7 @@ Set up the project and take one small requirement through the whole cycle by han
 
 - Lean 4 project scaffold: Lake package, Veil dependency, toolchain aligned with Veil ([decision 0001](docs/decisions/0001-align-lean-toolchain-with-veil.md)).
 - CI on GitHub Actions: build, tests, the toolchain check, and a check that every `sorry` and `admit` is tracked and that there is no `axiom`.
-- First version of the **requirement format** for clarified requirements: stable IDs, a tracked location in the repository, fields for trace links, the decided formal level, and a reference to the Issue the requirement came from.
+- First version of the **requirement format** for clarified requirements: stable IDs that artifacts link to, a tracked location in the repository, and the decided formal level.
 - Directory layout for requirements, specs, proofs, implementation and tests, and the role of `.kukw/`.
 - One requirement of Kukw itself taken through every step of the cycle by hand, with all trace links written down.
 - A `kukw` executable with a minimal command (for example `kukw --version`) to establish the release flow.
