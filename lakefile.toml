@@ -1,5 +1,5 @@
 name = "kukw"
-defaultTargets = ["Kukw", "KukwRequirements", "kukw"]
+defaultTargets = ["Kukw", "KukwRequirements", "KukwSpecs", "kukw"]
 testDriver = "KukwTest"
 
 [[require]]
@@ -13,6 +13,10 @@ name = "Kukw"
 [[lean_lib]]
 name = "KukwRequirements"
 globs = ["KukwRequirements", "KukwRequirements.+"]
+
+[[lean_lib]]
+name = "KukwSpecs"
+globs = ["KukwSpecs", "KukwSpecs.+"]
 
 [[lean_lib]]
 name = "KukwTest"

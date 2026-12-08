@@ -186,6 +186,28 @@ The diff shows the details, and the pull request explains the reasons.
 - A review by a maintainer. Maintainers are the people with write access to this repository. If the author is a maintainer and there is no other maintainer, the author reviews and merges the pull request; otherwise, approval by a maintainer other than the author is required.
 - Pull requests produced mainly by an AI agent are always reviewed by a human before merging.
 
+<a id="repository-layout"></a>
+
+### Repository layout
+
+The repository is split into Lean libraries by kind of artifact, as decided in [decision 0003](docs/decisions/0003-split-the-repository-into-libraries-by-artifact.md).
+
+| Path | Holds |
+| --- | --- |
+| `KukwRequirements/` | Kukw's own clarified requirements, one module per requirement area (see [Writing a requirement](#writing-a-requirement)). |
+| `KukwSpecs/` | Kukw's own specs. Each module holds one Veil model, its properties, its model checks and the proofs of its properties, and is named after what it models, not after a requirement area. |
+| `Kukw/` | The implementation, which projects that depend on Kukw use. |
+| `Main.lean` | The `kukw` executable. |
+| `KukwTest/` | The tests. A module tests the module of `Kukw/` of the same name. |
+| `scripts/` | Scripts that CI runs. |
+| `.kukw/` | Local working state and cache of Kukw. Ignored by git; nothing tracked is stored in it. |
+
+- A new module in `KukwRequirements/` or `KukwSpecs/` is imported from the root module of its library, `KukwRequirements.lean` or `KukwSpecs.lean`. Every module in these directories is built, and so checked, by `lake build` and CI.
+- `Kukw` and `Main.lean` import neither `KukwRequirements`, `KukwSpecs` nor `KukwTest`, so that projects that depend on Kukw do not receive Kukw's own requirements and specs.
+- `KukwRequirements` imports from `Kukw` only the commands that declare requirements, and does not import Veil.
+- `KukwSpecs` imports Veil, the requirements it links to, and from `Kukw` only what Kukw provides for writing specs. A spec does not import the implementation it models.
+- `KukwTest` may import every library.
+
 <a id="writing-a-requirement"></a>
 
 ### Writing a requirement
