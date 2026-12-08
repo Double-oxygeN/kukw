@@ -105,12 +105,14 @@ def isValidAreaPrefix (s : String) : Bool :=
 Splits a requirement ID such as `CORE_001` into its area prefix `CORE` and its number `001`.
 Returns `none` if the ID does not have this form: the number must be padded with
 leading zeros to exactly three digits, or have more digits and no leading zero.
+Numbers start at `001`, so `000` is rejected.
 -/
 def splitRequirementId? (s : String) : Option (String × String) :=
   match s.splitOn "_" with
   | [area, number] =>
     if isValidAreaPrefix area && number.all Char.isDigit
-        && (number.length == 3 || (number.length > 3 && !number.startsWith "0")) then
+        && (number.length == 3 || (number.length > 3 && !number.startsWith "0"))
+        && number != "000" then
       some (area, number)
     else
       none
@@ -168,7 +170,7 @@ def elabRequirement : CommandElab := fun stx => do
     throwErrorAt whereDecls "a requirement does not take local definitions"
   let name := id.getId
   let some (area, _) := (if name.isAtomic then splitRequirementId? name.toString else none)
-    | throwErrorAt id "invalid requirement ID '{name}': use an area prefix, an underscore and a number padded with leading zeros to three digits, such as CORE_001 or CORE_1000"
+    | throwErrorAt id "invalid requirement ID '{name}': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000"
   let env ← getEnv
   unless (requirementAreas env).contains (.mkSimple area) do
     throwErrorAt id "requirement area '{area}' is not declared: declare it with `requirement_area {area}`"

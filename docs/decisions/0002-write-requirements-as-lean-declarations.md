@@ -60,7 +60,7 @@ IDs:
 * The ID is a Lean identifier made of the prefix of an area, an underscore, and a number padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`.
   Each number has only this one form, so that `CORE_001` and `CORE_0001` cannot both be declared.
   It is the name of the declaration, and it is written in the same form everywhere, in Lean and in other languages.
-* Numbers are assigned in sequence within an area.
+* Numbers are assigned in sequence within an area, starting at `001`.
 * Each project declares its own areas with the `requirement_area` command, whose doc comment describes the area.
 * The commands reject an ID of another form, an ID whose area is not declared, an ID or an area that is already declared, also in another module, and a requirement without a statement.
 
