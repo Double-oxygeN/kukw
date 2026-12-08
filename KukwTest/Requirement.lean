@@ -1,4 +1,7 @@
-import Kukw.Requirement
+module
+
+public import Kukw.Requirement
+meta import Kukw.Requirement
 
 /-!
 Tests for the `requirement_area` and `requirement` commands.
@@ -44,7 +47,17 @@ run_cmd do
     Lean.throwError "area TEST is not registered"
   for id in [`TEST_001, `TEST_1000] do
     unless (requirementIds env).contains id do
-      Lean.throwError "requirement {id} is not registered"
+      Lean.throwError m!"requirement {id} is not registered"
+
+-- The area and the requirements are public, with their values exposed, so that
+-- other modules, such as specs, can refer to them and read them.
+run_cmd do
+  let env := (← Lean.getEnv).setExporting true
+  for id in [`Kukw.RequirementArea.TEST, `TEST_001, `TEST_1000] do
+    let some info := env.find? id
+      | Lean.throwError m!"declaration {id} is not public"
+    unless info.hasValue do
+      Lean.throwError m!"the value of declaration {id} is not exposed"
 
 -- ID parsing.
 #guard splitRequirementId? "CORE_001" == some ("CORE", "001")

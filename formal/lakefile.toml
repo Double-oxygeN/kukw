@@ -1,0 +1,16 @@
+name = "formal"
+packagesDir = "../.lake/packages"
+defaultTargets = ["Requirements", "Specs"]
+
+[[require]]
+name = "kukw"
+path = ".."
+
+[[lean_lib]]
+name = "Requirements"
+globs = ["Requirements", "Requirements.+"]
+
+[[lean_lib]]
+name = "Specs"
+globs = ["Specs", "Specs.+"]
+leanOptions = { weak.veil.smt.trust = false, weak.veil.violationIsError = true }

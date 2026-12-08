@@ -26,7 +26,13 @@ Kukw is a Lean 4 package built with Lake.
    lake exe kukw --version
    ```
 
-4. Run the tests and the checks that CI runs:
+4. Build Kukw's own requirements and specs, which live in a Lean package of their own in `formal/` (see [decision 0003](docs/decisions/0003-keep-requirements-and-specs-in-a-formal-package.md)). Building them runs their model checks and proofs:
+
+   ```bash
+   (cd formal && lake build)
+   ```
+
+5. Run the tests and the checks that CI runs:
 
    ```bash
    lake test

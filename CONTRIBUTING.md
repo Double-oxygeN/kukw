@@ -186,13 +186,36 @@ The diff shows the details, and the pull request explains the reasons.
 - A review by a maintainer. Maintainers are the people with write access to this repository. If the author is a maintainer and there is no other maintainer, the author reviews and merges the pull request; otherwise, approval by a maintainer other than the author is required.
 - Pull requests produced mainly by an AI agent are always reviewed by a human before merging.
 
+<a id="repository-layout"></a>
+
+### Repository layout
+
+Kukw is laid out like any other target project, as decided in [decision 0003](docs/decisions/0003-keep-requirements-and-specs-in-a-formal-package.md): its requirements and specs live in a Lean package of their own in `formal/`, and its implementation and tests live in the Lake package at the root.
+
+| Path | Holds |
+| --- | --- |
+| `formal/Requirements/` | Kukw's own clarified requirements, one module per requirement area (see [Writing a requirement](#writing-a-requirement)). |
+| `formal/Specs/` | Kukw's own specs. Each module holds one Veil model, its properties, its model checks and the proofs of its properties, and is named after what it models, not after a requirement area. |
+| `Kukw/` | The implementation, which projects that depend on Kukw use. |
+| `Main.lean` | The `kukw` executable. |
+| `KukwTest/` | The tests. A module tests the module of `Kukw/` of the same name. |
+| `scripts/` | Scripts that CI runs. |
+| `.kukw/` | Local working state and cache of Kukw. Ignored by git; nothing tracked is stored in it. |
+
+- `formal/` is a Lake package that requires the root package with `path = ".."` and shares its dependencies. Build it with `lake build` in `formal/`. Its `lean-toolchain` and the revisions in its `lake-manifest.json` are the same as those of the root package: after changing them in the root package, run `lake update` in `formal/` too.
+- A new module in `formal/Requirements/` or `formal/Specs/` is imported from the root module of its library, `formal/Requirements.lean` or `formal/Specs.lean`. Every module in these directories is built, and so checked, by `lake build` in `formal/` and by CI.
+- Every Lean file uses Lean's module system: it starts with `module`, marks what other modules use as `public`, and marks code that runs while elaborating as `meta`. A test that evaluates code with `#guard` or `run_cmd` also imports what it tests with `meta import`, in addition to the import it otherwise needs (`public import` for a file that uses the requirement commands).
+- `Requirements` imports from Kukw only the commands that declare requirements, and does not import Veil.
+- `Specs` imports Veil with `public import Veil`, the requirements it links to, and from Kukw only what Kukw provides for writing specs. A spec does not import the implementation it models.
+- The root package does not depend on `formal/`. Kukw's implementation and tests link to its requirements with trace links, not by importing them.
+
 <a id="writing-a-requirement"></a>
 
 ### Writing a requirement
 
 Clarified requirements are Lean declarations, as decided in [decision 0002](docs/decisions/0002-write-requirements-as-lean-declarations.md).
 
-- Each requirement area has one module, `KukwRequirements/<Area>.lean`. It declares the area with `requirement_area` and then its requirements with `requirement`. A new area module is imported from `KukwRequirements.lean`. Requirement areas are independent of the `area:` labels on GitHub.
+- Each requirement area has one module, `formal/Requirements/<Area>.lean`. It starts with `module` and `public import Kukw.Requirement`, and declares the area with `requirement_area` and then its requirements with `requirement`. A new area module is imported from `formal/Requirements.lean`. Requirement areas are independent of the `area:` labels on GitHub.
 - The ID of a requirement is the prefix of its area, an underscore, and the next free number of the area, starting at `001` and padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`. An ID is never changed or reused, and a requirement stays in the module of its prefix. A requirement that is not clarified yet has no ID and is referred to by the number of its Issue, such as `#123`.
 - The doc comment is the statement of the requirement. `formalLevel` is the formal level decided during clarification. `acceptance` lists the acceptance criteria, if there are any.
 - The statement and the acceptance criteria explain the requirement on their own. What was learned during clarification is written into them; the questions themselves are not recorded. Write only what the requirement demands, and keep it short. If a requirement becomes complex, try to split it into simpler requirements.
@@ -214,6 +237,7 @@ requirement CORE_001 where
 
 - **Never weaken a spec to make a check pass.** If a counterexample, a failed proof or a failing test suggests that the requirement or the spec is wrong, go back to clarification. If the implementation is wrong, fix the implementation.
 - **No `axiom` in Kukw's own code.** Assumptions, such as assumptions about the environment, are stated explicitly in the spec, so that they stay linked to the requirement.
+- **A proof is checked by Lean.** A requirement reaches the formal level "proved" (`formal: proved`) only when the proofs of its properties are complete without trusting an SMT solver and without any axiom other than Lean's standard ones (`propext`, `Classical.choice`, `Quot.sound`). The library `Specs` in `formal/` sets `veil.smt.trust` to `false`, so that Veil reconstructs a Lean proof from every result of the SMT solver, and `veil.violationIsError` to `true`, so that a failed model check or proof is an error; a spec does not change either option. A goal that cannot be reconstructed is proved by hand, or left as a tracked `sorry` (see below), and the requirement has not reached "proved" while it is there.
 - **Every `sorry` and `admit` in Kukw's own code is tracked.** A direct use of `sorryAx` counts as a `sorry`. An occurrence is tracked when a comment on the same line, or a comment-only line directly above it, contains `TODO(#123)`, where `#123` is an open Issue that describes what is missing. If the comment above spans several lines, `TODO(...)` goes on its last line. If several Issues are needed, list them as `TODO(#123, #456)`; all of them must be open. One Issue may track several related occurrences. Untracked occurrences are not merged into `main`. The reviewer of a pull request checks that the Issues referenced by every occurrence in the repository are open, not only those of the occurrences the pull request adds.
 
   ```lean
@@ -230,6 +254,7 @@ requirement CORE_001 where
 - Lean 4 code follows the naming conventions of the Lean 4 core library and Mathlib.
 - The Lean toolchain in `lean-toolchain` matches the pinned Veil revision. See [decision 0001](docs/decisions/0001-align-lean-toolchain-with-veil.md).
 - Public definitions have doc comments.
+- Comments in source code, scripts and workflows explain the code. They do not refer to decision records or repeat what those records decide.
 
 ## Documentation conventions
 
@@ -257,6 +282,7 @@ Decision records:
 - If the proposal is rejected, either merge it with `status: rejected` to keep the reasoning, or close the pull request.
 - An accepted record is not changed in substance. A new record supersedes it, and the old record's status is set to `superseded by ADR-NNNN`.
 - A decision record describes the situation at the time it was made, so it may contain time-bound facts.
+- A decision record decides about Kukw itself or for every target project, Kukw included. It contains nothing that only describes how this repository applies Kukw to itself, such as the names of its requirement areas, the contents of its `formal/` or its CI steps for them. Those are rules in this file, and the pull request that makes them gives the reasons. Removing such parts from an accepted record does not change it in substance.
 - A record that names a condition for revisiting it is listed in the decisions to revisit in [ROADMAP.md](ROADMAP.md#revisit).
 
 ## Versioning and releases

@@ -1,4 +1,7 @@
+module
+
 import Kukw.Version
+meta import Kukw.Version
 
 /-!
 Tests for `Kukw.version`.
