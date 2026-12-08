@@ -2,7 +2,7 @@ module
 
 public import Lean
 public import Kukw.Requirement.Basic
-meta import Kukw.Requirement.Basic
+public meta import Kukw.Requirement.Basic
 
 /-!
 # Requirements

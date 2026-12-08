@@ -71,6 +71,31 @@ formalizes AXIOM_002 with elect
 
 end AxiomTest
 
+-- A model that is checked, but whose proofs are not added as theorems.
+veil module UnprovenTest
+
+type node
+relation r : node → Bool
+
+#gen_state
+
+after_init {
+  r N := false
+}
+
+action keep {
+  pure ()
+}
+
+invariant [r_excluded] r N ∨ ¬ r N
+
+#gen_spec
+
+#guard_msgs (drop info) in
+#check_invariants
+
+end UnprovenTest
+
 /-- A theorem proved by hand. -/
 theorem HandProof.holds : True := trivial
 formalizes AXIOM_004 with HandProof.holds
@@ -148,6 +173,18 @@ run_cmd withoutModifyingEnv do
   let unproved := result.unproved.map fun req =>
     (req.requirementId, req.withoutTheorems.map privateToUserName, req.withSorry)
   unless unproved == #[(`AXIOM_006, #[`Bare.p], #[])] do
+    throwError "unexpected result: {repr result}"
+
+-- A model that is checked with `#check_invariants` alone has no theorem about its
+-- properties, although Veil adds other theorems to its namespace.
+run_cmd withoutModifyingEnv do
+  elabText "/-- The system shall do something that is checked but not proved. -/\n\
+    requirement AXIOM_007 where title := \"Checked only\"; formalLevel := .proved"
+  elabText "formalizes AXIOM_007 with UnprovenTest.r_excluded"
+  let result ← checkThisModule
+  let unproved := result.unproved.map fun req =>
+    (req.requirementId, req.withoutTheorems.map privateToUserName, req.withSorry)
+  unless unproved == #[(`AXIOM_007, #[`UnprovenTest.r_excluded], #[])] do
     throwError "unexpected result: {repr result}"
 
 -- An axiom of the project is reported, and so is a declaration that brings in an

@@ -3,8 +3,8 @@ module
 public import Lean
 public import Kukw.Requirement
 public import Kukw.TraceLink.Basic
-meta import Kukw.Requirement.Basic
-meta import Kukw.TraceLink.Basic
+public meta import Kukw.Requirement.Basic
+public meta import Kukw.TraceLink.Basic
 
 /-!
 # Trace links from specs
