@@ -82,9 +82,10 @@ a model of Kukw does not describe.
 - Statement, a withdrawn requirement loses its content and its ID stays
   recorded, so that the ID is never declared again: `declared_or_withdrawn`,
   `never_redeclared`, `withdrawal_in_area_module`.
-- Criterion 1, a withdrawal replaces the declaration in the module of its area:
-  `declared_or_withdrawn`, `withdrawal_in_area_module`; that it has a reason,
-  and that a withdrawal without a reason is an error: tests.
+- Criterion 1, a withdrawal replaces the declaration in the module of its area,
+  and one in another module is an error: `declared_or_withdrawn`,
+  `withdrawal_in_area_module`; that it has a reason, and that a withdrawal
+  without a reason is an error: tests.
 - Criterion 2, declaring a withdrawn ID is an error, also in another module:
   `never_redeclared`, `declared_or_withdrawn` over all modules; withdrawing an
   ID twice is an error: `valid_withdrawal`.
