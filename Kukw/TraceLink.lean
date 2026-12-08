@@ -2,6 +2,9 @@ module
 
 public import Lean
 public import Kukw.Requirement
+public import Kukw.TraceLink.Basic
+meta import Kukw.Requirement.Basic
+meta import Kukw.TraceLink.Basic
 
 /-!
 # Trace links from specs
@@ -17,6 +20,7 @@ formalizes CORE_001 with single_leader
 Lean resolves the requirement and the declarations when the spec is built, so a
 link to a requirement or a declaration that does not exist is an error. A
 `module` file that uses the command imports this module with `public import`.
+The links are read with `traceLinks` of `Kukw.TraceLink.Basic`.
 -/
 
 public section
@@ -24,26 +28,6 @@ public section
 namespace Kukw
 
 open Lean Elab Command
-
-/-- A trace link from a declaration of a spec to the requirement that it formalizes. -/
-structure TraceLink where
-  /-- The ID of the requirement, such as `CORE_001`. -/
-  requirementId : Name
-  /-- The declaration that formalizes the requirement, such as a property of a Veil model. -/
-  decl : Name
-  deriving Repr, BEq, Inhabited
-
-/-- The trace links declared with `formalizes`, collected across imported modules. -/
-meta initialize traceLinkExt : SimplePersistentEnvExtension TraceLink (Array TraceLink) ←
-  registerSimplePersistentEnvExtension {
-    name := `Kukw.traceLinkExt
-    addEntryFn := Array.push
-    addImportedFn := fun modules => modules.foldl (· ++ ·) #[]
-  }
-
-/-- The trace links declared in `env`. -/
-meta def traceLinks (env : Environment) : Array TraceLink :=
-  traceLinkExt.getState env
 
 /--
 Links declarations of a spec, such as the properties of a Veil model, to the

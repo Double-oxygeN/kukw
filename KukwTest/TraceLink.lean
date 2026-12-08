@@ -18,7 +18,7 @@ requirement_area LINK
 /-- The system shall have at most one leader. -/
 requirement LINK_001 where
   title := "One leader"
-  formalLevel := .proved
+  formalLevel := .modelChecked
 
 /-- The system shall elect a leader only when there is none. -/
 requirement LINK_002 where

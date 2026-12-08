@@ -2,6 +2,7 @@
 
 This project develops Kukw framework, which promotes development based on requirements analysis and formalized specifications.
 The main language is Lean 4, and this project also proceeds with development by applying its own framework (bootstrapping).
+When Kukw's own mechanisms check this project, they treat it like any other target project and assume nothing that holds only here, such as GitHub or an implementation in Lean.
 
 ## Read first
 
