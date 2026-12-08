@@ -24,13 +24,14 @@ Kukw is written in Lean 4, but the projects it supports may be written in **any 
 flowchart LR
     req["Requirements<br/>(natural language)"]
     clar["Clarification<br/>(Q&A with agent)"]
-    spec["Formal spec<br/>(Veil)"]
+    spec["Formal spec<br/>(Veil or Lean 4)"]
     mc["Model checking<br/>(Veil)"]
     proof["Proof<br/>(Lean 4)"]
     impl["Implementation & tests<br/>(any target language)"]
     run["Running & validation"]
 
     req --> clar --> spec --> mc --> proof --> impl --> run
+    spec -. "Lean spec" .-> proof
     clar -. "formal level: none" .-> impl
     spec -. "formal level: specified" .-> impl
     mc -. "formal level: model-checked" .-> impl
