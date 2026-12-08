@@ -49,6 +49,12 @@ run_cmd do
     unless (requirementIds env).contains id do
       Lean.throwError m!"requirement {id} is not registered"
 
+-- The formal level decided for each requirement is recorded.
+run_cmd do
+  let levels := requirementFormalLevels (← Lean.getEnv)
+  unless levels.find? `TEST_001 == some .modelChecked && levels.find? `TEST_1000 == some .none do
+    Lean.throwError m!"the formal levels are not recorded: {repr levels.toList}"
+
 -- The area and the requirements are public, with their values exposed, so that
 -- other modules, such as specs, can refer to them and read them.
 run_cmd do
@@ -141,3 +147,13 @@ error: Fields missing: `formalLevel`
 /-- Missing the formal level. -/
 requirement TEST_003 where
   title := "x"
+
+/-- A formal level that Lean cannot reduce to one of its values. -/
+public opaque unknownLevel : FormalLevel
+
+/-- error: the formal level of requirement 'TEST_004' is not a constant: write it as `.none`, `.specified`, `.modelChecked` or `.proved` -/
+#guard_msgs in
+/-- Kukw shall do something at a formal level that cannot be read. -/
+requirement TEST_004 where
+  title := "An unknown formal level"
+  formalLevel := unknownLevel

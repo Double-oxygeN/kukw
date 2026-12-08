@@ -1,6 +1,8 @@
 module
 
 public import Lean
+public import Kukw.Requirement.Basic
+public meta import Kukw.Requirement.Basic
 
 /-!
 # Requirements
@@ -22,7 +24,8 @@ requirement CORE_001 where
 ```
 
 The declarations they make are public, with their values exposed. A `module`
-file that uses the commands imports this module with `public import`.
+file that uses the commands imports this module with `public import`. The data
+that the commands record is read with the functions of `Kukw.Requirement.Basic`.
 -/
 
 public section
@@ -30,68 +33,6 @@ public section
 namespace Kukw
 
 open Lean Elab Command
-
-/-- The formal level of a requirement: its strongest formal guarantee. -/
-inductive FormalLevel where
-  /-- Clarified, but not formalized. -/
-  | none
-  /-- A formal spec exists. -/
-  | specified
-  /-- The spec has passed model checking. -/
-  | modelChecked
-  /-- The properties of the spec are proved in Lean. -/
-  | proved
-  deriving Repr, DecidableEq, Inhabited
-
-/--
-A requirement area. It is declared with the `requirement_area` command, as
-`Kukw.RequirementArea.<prefix>`, so that Lean rejects an area that is declared
-in two modules when both are imported.
--/
-structure RequirementArea where
-  /-- The prefix of the IDs of the requirements of the area, such as `CORE`. -/
-  name : Name
-  /-- What the area covers. It is the doc comment of the declaration. -/
-  description : String
-  deriving Repr, Inhabited
-
-/-- A clarified requirement. It is declared with the `requirement` command. -/
-structure Requirement where
-  /-- The stable ID, such as `CORE_001`. It is the name of the declaration. -/
-  id : Name
-  /-- The statement of the requirement, in natural language. It is the doc comment of the declaration. -/
-  statement : String
-  /-- A short title. -/
-  title : String
-  /-- The formal level decided during clarification. -/
-  formalLevel : FormalLevel
-  /-- The acceptance criteria: how to tell that the requirement is met. -/
-  acceptance : List String := []
-  deriving Repr, Inhabited
-
-/-- Registers an environment extension `name` that holds a set of names, collected across imported modules. -/
-private meta def registerNameSetExtension (name : Name) : IO (SimplePersistentEnvExtension Name NameSet) :=
-  registerSimplePersistentEnvExtension {
-    name
-    addEntryFn := NameSet.insert
-    addImportedFn := fun modules => modules.foldl (fun set entries => entries.foldl NameSet.insert set) {}
-  }
-
-/-- The prefixes of the declared requirement areas. -/
-meta initialize requirementAreaExt : SimplePersistentEnvExtension Name NameSet ←
-  registerNameSetExtension `Kukw.requirementAreaExt
-
-/-- The IDs of the declared requirements. -/
-meta initialize requirementExt : SimplePersistentEnvExtension Name NameSet ←
-  registerNameSetExtension `Kukw.requirementExt
-
-/-- The prefixes of the requirement areas declared in `env`. -/
-meta def requirementAreas (env : Environment) : NameSet :=
-  requirementAreaExt.getState env
-
-/-- The IDs of the requirements declared in `env`. -/
-meta def requirementIds (env : Environment) : NameSet :=
-  requirementExt.getState env
 
 /-- Whether `s` is a valid area prefix: an upper-case letter, followed by upper-case letters and digits. -/
 meta def isValidAreaPrefix (s : String) : Bool :=
@@ -115,6 +56,22 @@ meta def splitRequirementId? (s : String) : Option (String × String) :=
     else
       none
   | _ => none
+
+/--
+The formal level of the requirement declared as `id`, read from the value of its
+declaration. Returns `none` if the declaration failed to elaborate, which is
+already reported.
+-/
+meta def evalFormalLevel? (id : Name) : TermElabM (Option FormalLevel) := do
+  if (← getConstInfo id).value?.any (·.hasSyntheticSorry) then
+    return none
+  let level ← Meta.whnfD (mkApp (mkConst ``Requirement.formalLevel) (mkConst id))
+  match level.constName? with
+  | some ``FormalLevel.none => return some .none
+  | some ``FormalLevel.specified => return some .specified
+  | some ``FormalLevel.modelChecked => return some .modelChecked
+  | some ``FormalLevel.proved => return some .proved
+  | _ => throwError "the formal level of requirement '{id}' is not a constant: write it as `.none`, `.specified`, `.modelChecked` or `.proved`"
 
 /--
 Declares a requirement area. Its prefix is used in the IDs of its requirements.
@@ -182,7 +139,9 @@ meta def elabRequirement : CommandElab := fun stx => do
     $doc:docComment
     @[expose] public def $declId : Kukw.Requirement :=
       { id := $(quote name), statement := $(quote statement), $[$fields],* }))
-  modifyEnv (requirementExt.addEntry · name)
+  let some formalLevel ← liftTermElabM <| evalFormalLevel? name
+    | return
+  modifyEnv (requirementExt.addEntry · (name, formalLevel))
 
 end Kukw
 
