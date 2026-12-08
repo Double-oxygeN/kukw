@@ -43,7 +43,10 @@ implementation and its tests.
 
 `REQ_001`:
 
-- Statement, a used ID is never shown again: `next_id_unused`.
+- Statement, the next ID of a declared area: the prefix, an underscore, and the
+  number after the highest number used, counting withdrawn IDs:
+  `next_id_is_next`, `next_id_in_declared_area`, and `next_id_unused` (the ID
+  shown was never used); the form of the ID: tests.
 - Criterion 1, it reads the modules that the root module imports, as they were
   last built: tests. The state of the model is the last build.
 - Criterion 2, it prints the ID alone on standard output and exits with status
@@ -59,7 +62,9 @@ implementation and its tests.
 
 `REQ_002`:
 
-- Statement, a withdrawn ID is never declared again: `never_redeclared`.
+- Statement, a withdrawn requirement loses its content and its ID stays
+  recorded, so that the ID is never declared again: `declared_or_withdrawn`,
+  `never_redeclared`; that the ID is recorded in the module of its area: tests.
 - Criterion 1, a withdrawal replaces the declaration: `declared_or_withdrawn`;
   that it is written in the module of its area with a reason, and that a
   withdrawal without a reason is an error: tests.
@@ -185,18 +190,19 @@ action show_next (a : area) (n : num) {
 }
 
 -- REQ_001 statement, REQ_002 criterion 5: the ID that `kukw next-id` shows was
--- never declared or withdrawn.
+-- never declared or withdrawn. It follows from `next_id_is_next`.
 safety [next_id_unused] shown_used = false
--- REQ_001 criteria 3 and 4, REQ_002 criterion 5: the number that `kukw next-id`
+-- REQ_001 statement and criteria 3 and 4, REQ_002 criterion 5: the number that `kukw next-id`
 -- shows is the least number greater than every number used in the area, so gaps
 -- are not filled.
 safety [next_id_is_next] shown_not_next = false
--- REQ_001 criterion 6: `kukw next-id` shows no ID for an area that is not declared.
+-- REQ_001 statement and criterion 6: `kukw next-id` shows no ID for an area that is not declared.
 safety [next_id_in_declared_area] shown_undeclared = false
 -- REQ_002 statement and criterion 2: an ID that was declared or withdrawn is
 -- never declared again.
 safety [never_redeclared] redeclared = false
--- REQ_002 criteria 1 and 2: an ID is not both declared and withdrawn.
+-- REQ_002 statement and criteria 1 and 2: an ID is not both declared and
+-- withdrawn.
 safety [declared_or_withdrawn] ¬ (declared A N ∧ withdrawn A N)
 -- REQ_002 criterion 4: a link names a requirement that is declared, so not
 -- withdrawn.
