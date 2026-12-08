@@ -282,6 +282,7 @@ Decision records:
 - If the proposal is rejected, either merge it with `status: rejected` to keep the reasoning, or close the pull request.
 - An accepted record is not changed in substance. A new record supersedes it, and the old record's status is set to `superseded by ADR-NNNN`.
 - A decision record describes the situation at the time it was made, so it may contain time-bound facts.
+- A decision record decides for every target project, Kukw included, and contains nothing specific to this repository, such as its directories, libraries or CI. Choices specific to this repository are rules in this file, and the pull request that makes them gives the reasons. Removing such parts from an accepted record does not change it in substance.
 - A record that names a condition for revisiting it is listed in the decisions to revisit in [ROADMAP.md](ROADMAP.md#revisit).
 
 ## Versioning and releases

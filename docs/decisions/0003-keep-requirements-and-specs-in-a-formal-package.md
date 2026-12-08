@@ -95,6 +95,7 @@ An arrow points from a library to a library it may import.
   A spec does not import the implementation it models: the implementation follows the model, not the other way round.
 * The implementation and the tests of the project do not depend on the formal package.
   They live where the language of the project puts them, and link to the requirements with trace links ([#11](https://github.com/Double-oxygeN/kukw/issues/11), [#17](https://github.com/Double-oxygeN/kukw/issues/17)), not by importing them.
+  This narrows [decision 0002](0002-write-requirements-as-lean-declarations.md), whose examples of Lean code that imports the requirements include tests: in this layout, only specs import them.
 
 <a id="location"></a>
 
@@ -177,6 +178,7 @@ lakefile.toml        (libraries <Project>, <Project>Requirements, <Project>Specs
   It was not chosen, because Veil then runs model checks in its slower interpreter and warns on every build.
 * **Where the options are set.** Setting `veil.smt.trust` and `veil.violationIsError` in each spec module was also considered.
   Setting them for the library was chosen, so that a new spec cannot forget them.
+
 ## More Information
 
 This record does not cover proofs that relate an implementation to a spec, such as a proof that an implementation refines a model.
