@@ -1,5 +1,7 @@
 module
 
+public import Specs.RequirementIds
+
 /-!
 # Kukw's own specs
 
