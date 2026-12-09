@@ -25,22 +25,7 @@ A change to this goal is recorded in a [decision record](docs/decisions/).
 
 <a id="current-milestone"></a>
 
-## Current milestone: v0.1 — Walking skeleton
-
-Set up the project and take one small requirement through the whole cycle by hand.
-
-- Lean 4 project scaffold: Lake package, Veil dependency, toolchain aligned with Veil ([decision 0001](docs/decisions/0001-align-lean-toolchain-with-veil.md)).
-- CI on GitHub Actions: build, tests, the toolchain check, and a check that every `sorry` and `admit` is tracked and that there is no `axiom`.
-- First version of the **requirement format** for clarified requirements: stable IDs that artifacts link to, a tracked location in the repository, and the decided formal level.
-- Directory layout for requirements, specs, proofs, implementation and tests, and the role of `.kukw/`.
-- One requirement of Kukw itself taken through every step of the cycle by hand, with all trace links written down.
-- A `kukw` executable with a minimal command (for example `kukw --version`) to establish the release flow.
-
-Exit criteria: the first requirement is traced end to end, and CI is green.
-
-<a id="next-milestone"></a>
-
-## Next milestone: v0.2 — Precise trace links
+## Current milestone: v0.2 — Precise trace links
 
 Make the trace links of a requirement precise and checked by Kukw, and write down how a requirement is validated, from what was learned by taking the first requirements of Kukw through the cycle by hand in v0.1.
 The Issues of this milestone are assigned to the GitHub Milestone [v0.2](https://github.com/Double-oxygeN/kukw/milestone/3).
