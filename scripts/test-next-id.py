@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """Tests of the command `kukw next-id`, run as a user runs it.
 
-Each case writes a fictional formal package to a temporary directory, with
-requirement areas of its own, and runs `lake exe kukw next-id` in it. So the
+Each case writes a fictional project to a temporary directory, with a formal
+package in `formal/` that has requirement areas of its own, and runs the built
+`kukw next-id` at the root of the project. The root of a project is usually not
+a Lake package, so the cases run the built program; one case runs it with
+`lake exe` in Kukw's own package, as README runs it in this repository. So the
 tests do not depend on Kukw's own requirements in `formal/`, and they can be
 run again and again: nothing is written into the repository.
 
 The fixture package requires Kukw by its path and shares the Lake packages of
 the repository (`.lake/packages`), as `formal/` does, so the dependencies are
-not fetched again. Build the repository first (`lake build`).
+not fetched again. The tests build the command `.lake/build/bin/kukw` before
+the cases, so that they test the current sources.
 
 The fixture declares:
 
@@ -27,6 +31,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+KUKW = ROOT / ".lake" / "build" / "bin" / "kukw"
 
 LAKEFILE = """\
 name = "fixture"
@@ -89,11 +94,28 @@ requirement_area HIDDEN
 }
 
 
+def clean_env() -> dict[str, str]:
+    """The environment without the search path and the toolchain of a Lake that runs the tests, and without GitHub's variables."""
+    return {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("LEAN_PATH", "ELAN_TOOLCHAIN") and not k.startswith("GITHUB_")
+    }
+
+
+def setUpModule() -> None:
+    result = subprocess.run(["lake", "build", "kukw"], cwd=ROOT, env=clean_env(), capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"lake build kukw failed:\n{result.stdout}{result.stderr}")
+
+
 class NextIdTest(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.package = Path(tmp.name)
+        self.project = Path(tmp.name)
+        self.package = self.project / "formal"
+        self.package.mkdir()
         (self.package / "lakefile.toml").write_text(
             LAKEFILE.format(packages=ROOT / ".lake" / "packages", root=ROOT), encoding="utf-8"
         )
@@ -104,10 +126,9 @@ class NextIdTest(unittest.TestCase):
             file = self.package / path
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(source, encoding="utf-8")
-        # Resolve the dependencies and build the command, so that the output of
-        # Lake does not mix with the output of the cases. This builds no module
-        # of the fixture.
-        self.lake("exe", "kukw", "--version")
+        # Resolve the dependencies, so that the cases do not depend on whether
+        # they are resolved. This builds no module of the fixture.
+        self.lake("env", "true")
 
     def lake(self, *args: str) -> subprocess.CompletedProcess[str]:
         """Run Lake in the fixture package and fail the case if it fails."""
@@ -116,11 +137,13 @@ class NextIdTest(unittest.TestCase):
         return result
 
     def run_lake(self, *args: str) -> subprocess.CompletedProcess[str]:
-        env = {k: v for k, v in os.environ.items() if k != "LEAN_PATH" and not k.startswith("GITHUB_")}
-        return subprocess.run(["lake", *args], cwd=self.package, capture_output=True, text=True, env=env)
+        return subprocess.run(["lake", *args], cwd=self.package, capture_output=True, text=True, env=clean_env())
 
-    def next_id(self, *args: str) -> subprocess.CompletedProcess[str]:
-        return self.run_lake("exe", "kukw", "next-id", *args)
+    def next_id(self, *args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+        """Run `kukw next-id args` in `cwd`, by default at the root of the project."""
+        return subprocess.run(
+            [str(KUKW), "next-id", *args], cwd=cwd or self.project, capture_output=True, text=True, env=clean_env()
+        )
 
     def build(self) -> None:
         self.lake("build", "Requirements")
@@ -130,9 +153,9 @@ class NextIdTest(unittest.TestCase):
         result = self.next_id(area)
         self.assertEqual((result.returncode, result.stdout), (0, expected + "\n"), result.stderr)
 
-    def assert_fails(self, args: list[str], message: str) -> None:
-        """`kukw next-id args` exits with status 1, prints nothing on standard output, and `message` on standard error."""
-        result = self.next_id(*args)
+    def assert_fails(self, args: list[str], message: str, cwd: Path | None = None) -> None:
+        """`kukw next-id args`, run in `cwd`, exits with status 1, prints nothing on standard output, and `message` on standard error."""
+        result = self.next_id(*args, cwd=cwd)
         self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
         self.assertIn(message, result.stderr)
 
@@ -176,6 +199,30 @@ class NextIdTest(unittest.TestCase):
         self.assert_prints("FIX", "FIX_006")
         self.build()
         self.assert_prints("FIX", "FIX_010")
+
+    # kukw: tests REQ_001
+    def test_run_by_lake_exe_in_another_package(self) -> None:
+        # As README runs it in this repository: `lake exe` in the package of
+        # Kukw passes on its own search path and toolchain. The fixture project
+        # has no `lean-toolchain` at its root, so the toolchain of the
+        # repository is named, as elan would pick it at the root of the
+        # repository.
+        self.build()
+        toolchain = (ROOT / "lean-toolchain").read_text(encoding="utf-8").strip()
+        result = subprocess.run(
+            ["lake", "-d", str(ROOT), "exe", "kukw", "next-id", "FIX"],
+            cwd=self.project, capture_output=True, text=True, env={**clean_env(), "ELAN_TOOLCHAIN": toolchain},
+        )
+        self.assertEqual((result.returncode, result.stdout), (0, "FIX_006\n"), result.stderr)
+
+    # kukw: tests REQ_001
+    def test_not_at_the_root_of_a_project(self) -> None:
+        self.build()
+        src = self.project / "src"
+        src.mkdir()
+        for cwd in [self.package, self.package / "Requirements", src]:
+            with self.subTest(cwd=cwd):
+                self.assert_fails(["FIX"], "Run it at the root of the project.", cwd=cwd)
 
     # kukw: tests REQ_001
     def test_usage(self) -> None:

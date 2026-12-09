@@ -26,17 +26,60 @@ def checkAxioms (modules : List Name) : IO UInt32 := do
   return if result.isOk then 0 else 1
 
 -- kukw: implements REQ_001
+/-- The directory of the formal package, relative to the root of the project. -/
+def formalDir : System.FilePath := "formal"
+
+-- kukw: implements REQ_001
+/-- Whether the working directory has a formal package in `formalDir`. -/
+def hasFormalPackage : IO Bool := do
+  return (← (formalDir / "lakefile.toml").pathExists) || (← (formalDir / "lakefile.lean").pathExists)
+
+-- kukw: implements REQ_001
+/--
+The search path of the formal package in `formalDir`, as `lake env` gives it:
+the build directories of the package and its dependencies, and the library of
+its toolchain. It builds nothing.
+
+`LEAN_PATH` is cleared for `lake`, so that a `kukw` run by `lake exe` in
+another package does not pass on the search path of that package, to which
+`lake env` would add its own. `ELAN_TOOLCHAIN` is cleared, so that elan picks
+the toolchain of `formalDir` when `lake` is elan's proxy. Under `lake exe`, the
+`lake` that runs is that of the toolchain of the other package, which comes
+first in `PATH`; the toolchains of the two packages are expected to match.
+-/
+def formalSearchPath : IO (Except String System.SearchPath) := do
+  let out ← try
+      IO.Process.output {
+        cmd := "lake", args := #["env"], cwd := formalDir,
+        env := #[("LEAN_PATH", none), ("ELAN_TOOLCHAIN", none)] }
+    catch e =>
+      return .error s!"cannot run `lake env` in {formalDir}: {e}"
+  if out.exitCode != 0 then
+    return .error s!"`lake env` failed in {formalDir}:\n{out.stderr}"
+  match (out.stdout.splitOn "\n").find? (·.startsWith "LEAN_PATH=") with
+  | some line => return .ok (System.SearchPath.parse (line.drop "LEAN_PATH=".length).toString)
+  | none => return .error s!"`lake env` in {formalDir} gave no LEAN_PATH"
+
+-- kukw: implements REQ_001
 /--
 Prints the next ID of the requirement area `area`, read from the requirements
-that the root module `Requirements` of the formal package imports, as they were
-last built. Run in the formal package. Returns the exit code.
+that the root module `Requirements` of the formal package in `formalDir`
+imports, as they were last built. Run at the root of the project. Returns the
+exit code.
 -/
 def nextId (area : String) : IO UInt32 := do
-  initSearchPath (← findSysroot)
+  unless ← hasFormalPackage do
+    IO.eprintln s!"kukw next-id: no formal package in {formalDir}/ of the working directory\nRun it at the root of the project."
+    return 1
+  match ← formalSearchPath with
+  | .ok path => searchPathRef.set path
+  | .error message =>
+    IO.eprintln s!"kukw next-id: {message}"
+    return 1
   let env ← try
       importModules #[{ module := `Requirements }] {}
     catch e =>
-      IO.eprintln s!"kukw next-id: cannot read the module Requirements: {e}\nRun it in the formal package after `lake build`."
+      IO.eprintln s!"kukw next-id: cannot read the module Requirements: {e}\nRun `lake build` in {formalDir}/ first."
       return 1
   match Kukw.NextId.nextId env area with
   | .ok id =>

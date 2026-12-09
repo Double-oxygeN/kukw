@@ -52,7 +52,7 @@ Each criterion of the requirements, numbered in the order of its `acceptance`,
 and the properties that formalize it, in this module or in
 `Specs.RequirementIdText`. What is left to the implementation and its tests is
 at the boundary of the model: what `kukw next-id` prints and its exit status,
-when Kukw reads the build, and what Lean does with doc comments and names, which
+where it is run, when Kukw reads the build, and what Lean does with doc comments and names, which
 a model of Kukw does not describe.
 
 `REQ_001`:
@@ -62,8 +62,9 @@ a model of Kukw does not describe.
   `next_id_is_next`, `next_id_in_declared_area`, `next_id_unused` (the ID shown
   was never used), and the form of the ID `idText` with `idText_injective`.
 - Criterion 1, it reads the modules that the root module imports, as they were
-  last built: `next_id_is_next` reads what the root module sees; that it reads
-  the last build and does not build: tests.
+  last built: `next_id_is_next` reads what the root module sees; that it is run
+  at the root of the project and reads `formal/`, that it reads the last build
+  and does not build: tests.
 - Criterion 2, it prints the ID alone on standard output and exits with status
   0: tests.
 - Criterion 3, the highest number used plus one, gaps not filled:
@@ -79,6 +80,8 @@ a model of Kukw does not describe.
 - Criterion 6, an area that is not declared is an error:
   `next_id_in_declared_area`; the message on standard error and exit status 1:
   tests.
+- Criterion 7, a working directory without a formal package in `formal/` is an
+  error: tests.
 
 `REQ_002`:
 
