@@ -111,6 +111,7 @@ Machine checkers (Veil, Lean, test runners) are the final judges of correctness,
 Kukw is developed with Kukw.
 Where the tooling does not support a step yet, the same cycle is followed by hand, using the formats the tooling will later read.
 The levels below describe how far Kukw supports its own development.
+A level is reached when Kukw provides what the level describes for every target project, and Kukw's own development uses it.
 The current level is stated in the [current state](../ROADMAP.md#current-state), and the level targeted for v1.0 in the [v1.0 goal](../ROADMAP.md#v1-goal).
 
 | Level | Description |

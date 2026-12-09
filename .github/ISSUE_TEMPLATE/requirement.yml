@@ -1,7 +1,7 @@
 name: Requirement
 description: Propose new or changed behavior of Kukw.
 title: "[Req] "
-labels: ["type: requirement", "stage: draft"]
+labels: ["type: requirement", "stage: draft", "scope: product"]
 body:
   - type: markdown
     attributes:
