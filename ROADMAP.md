@@ -14,13 +14,13 @@ v1.0 is reached when all of the following are true:
 
 1. At least one new feature of Kukw has gone through the full cycle **using Kukw itself**, up to a Lean proof:
    requirement → clarification → Veil spec → model checking → Lean proof → implementation → tests → validation.
-2. The clarification of Kukw's own requirements is supported by agents driven by Kukw.
-3. CI verifies, for every requirement in this repository, that its status is consistent, that every trace link resolves, and that it has reached the formal level decided during clarification before it counts as implemented.
+2. Kukw provides agents that support the clarification of the requirements of a target project, and the clarification of Kukw's own requirements uses them.
+3. Kukw checks, for every requirement of a target project, that its status is consistent, that every trace link resolves, and that it has reached the formal level decided during clarification before it counts as implemented, and the CI of this repository runs the check on Kukw's own requirements.
 4. Kukw supports at least **two target languages**: Lean 4 and one language outside the Lean ecosystem.
 5. Kukw can be introduced into an existing project without formalizing all of it.
 6. A user guide covers installation, adoption into an existing project, and the full cycle.
 
-Together, goals 1 to 3 mean that Kukw has reached bootstrapping level B3 (see [docs/vision.md](docs/vision.md#bootstrapping)).
+Together, goals 1 to 3 mean that Kukw has reached bootstrapping level B3 (see [docs/vision.md](docs/vision.md#bootstrapping)); goals 2 and 3 are worded for every target project as decided in [decision 0008](docs/decisions/0008-word-the-v1-goal-for-every-target-project.md).
 A change to this goal is recorded in a [decision record](docs/decisions/).
 
 <a id="current-milestone"></a>
