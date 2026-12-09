@@ -59,36 +59,13 @@ jobs:
         run: lake exe kukw --version
       - name: Test
         run: lake test
-      # `kukw next-id` does not build the requirements: before the formal package
-      # is built, it fails with exit status 1 and builds nothing.
-      - name: Run kukw next-id before the formal package is built
-        working-directory: formal
-        run: |
-          status=0
-          lake exe kukw next-id REQ > "$RUNNER_TEMP/next-id-out.txt" 2> "$RUNNER_TEMP/next-id-err.txt" || status=$?
-          cat "$RUNNER_TEMP/next-id-err.txt"
-          test "$status" -eq 1
-          test ! -s "$RUNNER_TEMP/next-id-out.txt"
-          grep -q "cannot read the module Requirements" "$RUNNER_TEMP/next-id-err.txt"
-          test ! -e .lake/build/lib/lean/Requirements.olean
+      # Runs `kukw next-id` in fictional formal packages in temporary directories,
+      # so the checks do not depend on Kukw's own requirements.
+      - name: Test kukw next-id
+        run: python3 scripts/test-next-id.py
       - name: Build the formal package
         working-directory: formal
         run: lake build
-      # `kukw next-id` prints the next ID alone on one line and exits with 0, and
-      # fails with exit status 1 and a message on standard error for an area that
-      # is not declared.
-      - name: Run kukw next-id
-        working-directory: formal
-        run: |
-          lake exe kukw next-id REQ > "$RUNNER_TEMP/next-id.txt"
-          cat "$RUNNER_TEMP/next-id.txt"
-          test "$(wc -l < "$RUNNER_TEMP/next-id.txt")" -eq 1
-          grep -qxE 'REQ_[0-9]{3,}' "$RUNNER_TEMP/next-id.txt"
-          status=0
-          lake exe kukw next-id NOPE > "$RUNNER_TEMP/next-id-out.txt" 2> "$RUNNER_TEMP/next-id-err.txt" || status=$?
-          test "$status" -eq 1
-          test ! -s "$RUNNER_TEMP/next-id-out.txt"
-          grep -q "not declared" "$RUNNER_TEMP/next-id-err.txt"
       # The check covers only the modules it imports. The test modules have no
       # root module, and the libraries of formal/ build every module in their
       # directories, also one that their root module does not import yet, so
@@ -104,15 +81,3 @@ jobs:
       - name: Check the axioms of the formal package
         working-directory: formal
         run: lake exe kukw check-axioms Requirements Specs $(git ls-files 'Requirements/*.lean' 'Specs/*.lean' | sed 's|/|.|g; s|\.lean$||')
-      # `kukw next-id` reads the requirements as they were last built: a withdrawal
-      # added to the source changes the next ID only after the rebuild. This step
-      # changes `formal/` in the CI workspace, so it runs after every other step
-      # that reads `formal/`.
-      - name: Run kukw next-id on the last build
-        working-directory: formal
-        run: |
-          printf '\n/-- Withdrawn in CI to check that kukw next-id reads the last build. -/\nwithdrawn_requirement REQ_900\n' >> Requirements/Req.lean
-          lake exe kukw next-id REQ > "$RUNNER_TEMP/next-id-stale.txt"
-          diff "$RUNNER_TEMP/next-id.txt" "$RUNNER_TEMP/next-id-stale.txt"
-          lake build Requirements
-          test "$(lake exe kukw next-id REQ)" = REQ_901
