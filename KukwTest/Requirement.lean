@@ -4,7 +4,7 @@ public import Kukw.Requirement
 meta import Kukw.Requirement
 
 /-!
-Tests for the `requirement_area` and `requirement` commands.
+Tests for the `requirement_area`, `requirement` and `withdrawn_requirement` commands.
 The area and the requirements are fictional.
 -/
 
@@ -157,3 +157,61 @@ public opaque unknownLevel : FormalLevel
 requirement TEST_004 where
   title := "An unknown formal level"
   formalLevel := unknownLevel
+
+/-! ## Withdrawn requirements -/
+
+-- kukw: tests REQ_002
+/-- Replaced by TEST_001. This ID was never declared, and withdrawing it uses up its number. -/
+withdrawn_requirement TEST_005
+
+-- The withdrawal records the ID and the reason.
+-- kukw: tests REQ_002
+#guard TEST_005.id == `TEST_005 &&
+  TEST_005.reason == "Replaced by TEST_001. This ID was never declared, and withdrawing it uses up its number."
+
+-- The withdrawn ID is registered, and it is not a requirement.
+-- kukw: tests REQ_002
+run_cmd do
+  let env ← Lean.getEnv
+  unless (withdrawnRequirementIds env).contains `TEST_005 do
+    Lean.throwError "TEST_005 is not registered as withdrawn"
+  if (requirementIds env).contains `TEST_005 then
+    Lean.throwError "TEST_005 is registered as a requirement"
+
+-- kukw: tests REQ_002
+/-- error: requirement 'TEST_005' is withdrawn: its ID is never declared again -/
+#guard_msgs in
+/-- Kukw shall do something with a withdrawn ID. -/
+requirement TEST_005 where
+  title := "x"
+  formalLevel := .none
+
+-- kukw: tests REQ_002
+/-- error: requirement 'TEST_005' is already withdrawn -/
+#guard_msgs in
+/-- Withdrawn twice. -/
+withdrawn_requirement TEST_005
+
+-- kukw: tests REQ_002
+/-- error: requirement 'TEST_001' is declared: replace its declaration with the withdrawal -/
+#guard_msgs in
+/-- Withdrawn while it is still declared. -/
+withdrawn_requirement TEST_001
+
+-- kukw: tests REQ_002
+/-- error: a withdrawn requirement needs the reason in the doc comment -/
+#guard_msgs in
+/--   -/
+withdrawn_requirement TEST_006
+
+-- kukw: tests REQ_002
+/-- error: requirement area 'NOPE' is not declared: declare it with `requirement_area NOPE` -/
+#guard_msgs in
+/-- Undeclared area. -/
+withdrawn_requirement NOPE_001
+
+-- kukw: tests REQ_002
+/-- error: invalid requirement ID 'TEST_06': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000 -/
+#guard_msgs in
+/-- Not in the form of an ID. -/
+withdrawn_requirement TEST_06

@@ -40,11 +40,14 @@ formalizes CORE_001 with single_leader, unique_ids
 -/
 syntax (name := formalizesCmd) "formalizes " ident " with " ident,+ : command
 
+-- kukw: implements REQ_002
 @[command_elab formalizesCmd, inherit_doc formalizesCmd]
 meta def elabFormalizes : CommandElab := fun stx => do
   let `(formalizes $req:ident with $decls,*) := stx
     | throwUnsupportedSyntax
   let requirementId ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo req
+  if (withdrawnRequirementIds (← getEnv)).contains requirementId then
+    throwErrorAt req "requirement '{requirementId}' is withdrawn: a spec does not link to it"
   unless (requirementIds (← getEnv)).contains requirementId do
     throwErrorAt req "'{requirementId}' is not a requirement: declare it with `requirement`"
   for declStx in decls.getElems do

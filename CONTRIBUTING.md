@@ -49,7 +49,7 @@ flowchart LR
 ```
 
 - **Requirements.** When a requirement reaches `stage: clarified`, its content moves into the repository, whether or not it will be formalized (see [Writing a requirement](#writing-a-requirement)). The pull request that adds the requirement links the Issue it was clarified from, and the requirement records the formal level decided during clarification. From then on, the repository is the source of truth for the content. See the [interim arrangements](ROADMAP.md#interim-arrangements) for any gaps in this process.
-- **Status.** The status of a requirement is tracked with the `stage:` and `formal:` labels of its Issue, also after its content has moved into the repository. A maintainer closes the Issue by hand when the requirement has `stage: validated` and has reached its decided formal level.
+- **Status.** The status of a requirement is tracked with the `stage:` and `formal:` labels of its Issue, also after its content has moved into the repository. A maintainer closes the Issue by hand when the requirement has `stage: validated` and has reached its decided formal level. When a requirement is withdrawn (see [Writing a requirement](#writing-a-requirement)), a maintainer closes its Issue with the `wontfix` label and a comment that links to the pull request that withdraws it.
 - **Open questions.** When an open question is decided, the decision is recorded in a decision record if it falls under [Decisions](#decisions), and in the Issue otherwise. The Issue is then closed with a link to where the decision is recorded.
 - **Decisions in pull requests.** A decision made while working on or reviewing a pull request, and not coming from an open-question Issue, is recorded in a decision record if it falls under [Decisions](#decisions), and in the pull request description (or in the linked Issue) otherwise. Review threads alone are not a record.
 
@@ -198,8 +198,8 @@ Kukw is laid out like any other target project, as decided in [decision 0003](do
 | `formal/Specs/` | Kukw's own specs. Each module holds one Veil model, its properties, its model checks and the proofs of its properties, or the Lean definitions of one part of the system and the theorems about them ([decision 0006](docs/decisions/0006-formalize-in-lean-without-veil-what-needs-no-transition-system.md)), and is named after what it models, not after a requirement area. |
 | `Kukw/` | The implementation, which projects that depend on Kukw use. |
 | `Main.lean` | The `kukw` executable. |
-| `KukwTest/` | The tests. A module tests the module of `Kukw/` of the same name. |
-| `scripts/` | Scripts that CI runs. |
+| `KukwTest/` | The tests in Lean. A module tests the module of `Kukw/` of the same name. |
+| `scripts/` | Scripts that CI runs, and the tests that run the `kukw` command as a user runs it, such as `scripts/test-next-id.py`. |
 | `.kukw/` | Local working state and cache of Kukw. Ignored by git; nothing tracked is stored in it. |
 
 - `formal/` is a Lake package that requires the root package with `path = ".."` and shares its dependencies. Build it with `lake build` in `formal/`. Its `lean-toolchain` and the revisions in its `lake-manifest.json` are the same as those of the root package: after changing them in the root package, run `lake update` in `formal/` too.
@@ -216,9 +216,10 @@ Kukw is laid out like any other target project, as decided in [decision 0003](do
 Clarified requirements are Lean declarations, as decided in [decision 0002](docs/decisions/0002-write-requirements-as-lean-declarations.md).
 
 - Each requirement area has one module, `formal/Requirements/<Area>.lean`, named after the prefix of the area with only its first letter in upper case, such as `Req.lean` for `REQ`. It starts with `module` and `public import Kukw.Requirement`, and declares the area with `requirement_area` and then its requirements with `requirement`. A new area module is imported from `formal/Requirements.lean`. Requirement areas are independent of the `area:` labels on GitHub.
-- The ID of a requirement is the prefix of its area, an underscore, and the number after the highest number used in the area so far, starting at `001` and padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`. An ID is never changed or reused, and a requirement stays in the module of its prefix. A requirement that is not clarified yet has no ID and is referred to by the number of its Issue, such as `#123`.
+- The ID of a requirement is the prefix of its area, an underscore, and the number after the highest number used in the area so far, counting withdrawn IDs, starting at `001` and padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`. `lake exe kukw next-id <AREA>`, run in `formal/` after `lake build`, prints it. An ID is never changed or reused, and a requirement stays in the module of its prefix. A requirement that is not clarified yet has no ID and is referred to by the number of its Issue, such as `#123`.
 - The doc comment is the statement of the requirement. `formalLevel` is the formal level decided during clarification. `acceptance` lists the acceptance criteria, if there are any.
 - The statement and the acceptance criteria explain the requirement on their own. What was learned during clarification is written into them; the questions themselves are not recorded. Write only what the requirement demands, and keep it short. If a requirement becomes complex, try to split it into simpler requirements.
+- A requirement that is no longer wanted is withdrawn, as decided in [decision 0007](docs/decisions/0007-withdraw-a-requirement-with-a-declaration-that-keeps-its-id.md): its declaration is replaced by `withdrawn_requirement <ID>` in the module of its area, whose doc comment gives the reason, such as `/-- Replaced by CORE_005, which covers both cases. -/`. The links to it are removed in the same pull request, and its Issue is closed as described under [Status](#moving-information-from-a-to-b). A withdrawal is never removed, and a requirement leaves its module only by being withdrawn: Kukw cannot detect a violation of either rule, so review checks them.
 - The requirement holds no status and no links to its artifacts. Its status is kept in the labels of its Issue (see [above](#moving-information-from-a-to-b)), and artifacts link to the requirement (see [Writing trace links](#writing-trace-links)).
 
 ```lean
@@ -252,7 +253,7 @@ A requirement does not link to its artifacts.
   formalizes CORE_002 with initializer_single_leader, elect_single_leader
   ```
 
-- **Implementation** (`Kukw/`, `Main.lean`) and **tests** (`KukwTest/`) link with a comment `-- kukw: implements <ID>` or `-- kukw: tests <ID>` on a comment-only line directly above the declaration or command they link, above its doc comment if it has one. The marker `kukw:` is matched without regard to case, and this repository always writes it in lower case. Several IDs are separated by commas, and several such lines may stand above the same declaration or command. These links are not checked when the code is built, so review checks that their IDs are declared in `formal/Requirements/`.
+- **Implementation** (`Kukw/`, `Main.lean`) and **tests** (`KukwTest/`, and the tests in `scripts/`) link with a comment `-- kukw: implements <ID>` or `-- kukw: tests <ID>` on a comment-only line directly above the declaration or command they link, above its doc comment if it has one. A test written in another language uses the line comment of that language, such as `# kukw: tests REQ_001` directly above a test method in Python. The marker `kukw:` is matched without regard to case, and this repository always writes it in lower case. Several IDs are separated by commas, and several such lines may stand above the same declaration or command. These links are not checked when the code is built, so review checks that their IDs are declared, and not withdrawn, in `formal/Requirements/`.
 
   ```lean
   -- kukw: implements CORE_001

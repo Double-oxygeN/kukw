@@ -59,6 +59,10 @@ jobs:
         run: lake exe kukw --version
       - name: Test
         run: lake test
+      # Runs `kukw next-id` in fictional formal packages in temporary directories,
+      # so the checks do not depend on Kukw's own requirements.
+      - name: Test kukw next-id
+        run: python3 scripts/test-next-id.py
       - name: Build the formal package
         working-directory: formal
         run: lake build
