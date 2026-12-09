@@ -150,7 +150,7 @@ class CheckLinksTest(unittest.TestCase):
         self.assertNotIn("FIX_001.first", result.stdout)
         self.assertNotIn("FIX_001.second", result.stdout)
 
-    # kukw: tests TRACE_003.run_at_root, TRACE_003.exit_status
+    # kukw: tests TRACE_003.run_at_root, TRACE_003.exit_status; checks CriterionLinks.unlinked_eq_nil
     def test_reads_the_last_build(self) -> None:
         self.build()
         with (self.package / "Specs" / "Fix.lean").open("a", encoding="utf-8") as file:

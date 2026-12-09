@@ -105,7 +105,7 @@ formalizes AXIOM_002.elect_without_leader with elect, single_leader
 
 -- A property linked before `#gen_spec` has no verification conditions, so it is
 -- not a proof.
--- kukw: tests TRACE_002.missing_proof
+-- kukw: tests TRACE_002.missing_proof; checks RequirementProofs.not_complete_of_proof_nil
 run_cmd withoutModifyingEnv do
   declareProved "AXIOM_009"
   elabText "formalizes AXIOM_009.c with single_leader"

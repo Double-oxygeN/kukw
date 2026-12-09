@@ -74,7 +74,7 @@ This replaces a part of decision 0004, which stays accepted for the rest: a `kuk
 ### Confirmation
 
 The tests of Kukw check that a `kukw:` comment is read into its kind, its references and its spec declarations, with the marker matched without regard to case, and that a comment of a wrong form is rejected with the reason: an unknown kind, no reference, a reference that is not a requirement ID after `implements` or not a criterion after `tests`, `checks` after `implements`, `follows` after `tests`, a missing name and a second semicolon.
-Review checks that the implementation and the tests that relate to a spec name its declarations, and, until the check of `kukw:` comments exists, that the names exist in the formal package and that `checks` names propositions.
+Review checks that the implementation and the tests that relate to a spec name its declarations, and, until the check of `kukw:` comments exists, that the names exist in the formal package and that `checks` names theorems or properties of a Veil model.
 
 ## Pros and Cons of the Options
 

@@ -91,7 +91,7 @@ public theorem double_one : double 1 = 2 := rfl
 -- The links are recorded with the full names of the criteria and the declarations.
 -- A link to a property records the theorems of the verification conditions of
 -- its model, except the alternatives in the style of transitions.
--- kukw: tests TRACE_001.criterion_resolved, TRACE_002.veil_proof
+-- kukw: tests TRACE_001.criterion_resolved, TRACE_002.veil_proof; checks RequirementProofs.mem_proof
 run_cmd do
   let links := traceLinks (← Lean.getEnv)
   let find (criterion decl : Lean.Name) : Lean.Elab.Command.CommandElabM TraceLink := do
