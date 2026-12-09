@@ -89,7 +89,7 @@ How much of it is supported by Kukw itself depends on the bootstrapping level st
 3. **Work in a branch** and open a pull request that links the Issue.
 4. **Review and merge.** A maintainer review and passing checks are required.
 
-Small fixes (typos, broken links) may skip the Issue.
+Small fixes (typos, broken links) and the pull requests that set the version for a release (see [Making a release](#making-a-release)) may skip the Issue.
 
 ## Issues
 
@@ -328,6 +328,8 @@ Decision records:
 ### Making a release
 
 A maintainer releases version `X.Y.Z` as follows:
+
+The two pull requests below that set the version need no Issue. Their description names the release, or the milestone that it closes.
 
 1. Open a pull request that sets `Kukw.version` to `X.Y.Z`, titled `chore: release vX.Y.Z`, and merge it.
 2. When CI has passed for the commit that squash-merging that pull request added to `main`, tag that commit and push the tag:
