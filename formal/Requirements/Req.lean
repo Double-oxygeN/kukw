@@ -20,12 +20,13 @@ requirement REQ_001 where
   title := "Show the next ID of an area"
   formalLevel := .proved
   acceptance := [
-    "`kukw next-id <AREA>`, run in the formal package of a project, reads the requirements of the modules that the root module `Requirements` imports, as they were last built. It does not build them.",
+    "`kukw next-id <AREA>`, run at the root of a project, reads the requirements of the modules that the root module `Requirements` of the formal package in `formal/` imports, as they were last built. It does not build them.",
     "It prints the next ID of the area `<AREA>`, and nothing else, as one line on standard output, and exits with status 0.",
     "The number is the highest number among the IDs of the area that are declared or withdrawn, plus one. Gaps between numbers are not filled.",
     "If no ID of the area is declared or withdrawn, the number is `001`.",
     "The number is padded with leading zeros to three digits; the number after `999` is `1000`.",
-    "If `<AREA>` is not declared in the modules that it reads, `kukw next-id` prints an error on standard error and exits with status 1."
+    "If `<AREA>` is not declared in the modules that it reads, `kukw next-id` prints an error on standard error and exits with status 1.",
+    "If the working directory has no formal package in `formal/`, such as in `formal/` itself, `kukw next-id` prints on standard error that it is run at the root of the project, prints nothing on standard output, and exits with status 1."
   ]
 
 /--
