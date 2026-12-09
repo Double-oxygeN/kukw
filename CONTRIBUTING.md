@@ -339,9 +339,9 @@ A maintainer releases version `X.Y.Z` as follows:
    ```
 
 3. The tag starts the [release workflow](.github/workflows/release.yml). It checks that the tagged commit is on `main` and that the tag matches the output of `kukw --version` (`scripts/check-release-tag.py`), and then creates the GitHub Release with notes generated from the pull requests merged since the previous release. The release holds the source only, without built binaries (see the [decisions to revisit](ROADMAP.md#revisit)). Edit the notes on GitHub if needed.
-4. Open a pull request that sets `Kukw.version` to `A.B.C-dev`, where `A.B.C` is the version of the next release, titled `chore: start the development of vA.B.C`. When the release closes a milestone, the same pull request replaces the "Current milestone" section of [ROADMAP.md](ROADMAP.md#current-milestone) with the "Next milestone" section (see [Planning](#planning)), and the GitHub Milestone of the released version is closed.
+4. Open a pull request that sets `Kukw.version` to `A.B.C-dev`, where `A.B.C` is the version of the next release, titled `chore: start the development of vA.B.C`. When the release closes a milestone, the same pull request replaces the "Current milestone" section of [ROADMAP.md](ROADMAP.md#current-milestone) with the "Next milestone" section (see [Planning](#planning)), and when it is merged, the maintainer closes the GitHub Milestone of the released version.
 
-If the release workflow fails before it creates the release, delete the tag on GitHub and locally (`git push origin :refs/tags/vX.Y.Z`, `git tag -d vX.Y.Z`), fix the cause in a pull request, and start again from step 2.
+If the release workflow fails before it creates the release, delete the tag on GitHub and locally (`git push origin :refs/tags/vX.Y.Z`, `git tag -d vX.Y.Z`). The workflow runs as it is at the tagged commit, so tagging the same commit again runs it the same way. If the cause is in the repository, fix it in a pull request, and tag the commit that squash-merging that pull request added to `main` instead, as in step 2. If the cause is the tag itself, such as a tag on the wrong commit, tag the right commit.
 
 ## License
 
