@@ -159,7 +159,7 @@ class NextIdTest(unittest.TestCase):
         self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
         self.assertIn(message, result.stderr)
 
-    # kukw: tests REQ_001
+    # kukw: tests REQ_001.reads_last_build
     def test_does_not_build(self) -> None:
         olean = self.package / ".lake" / "build" / "lib" / "lean" / "Requirements.olean"
         self.assert_fails(["FIX"], "cannot read the module Requirements")
@@ -168,30 +168,30 @@ class NextIdTest(unittest.TestCase):
         self.build()
         self.assertTrue(olean.exists())
 
-    # kukw: tests REQ_001, REQ_002
+    # kukw: tests REQ_001.prints_id, REQ_001.highest_plus_one, REQ_002.withdrawn_counted
     def test_counts_withdrawn_ids_and_does_not_fill_gaps(self) -> None:
         self.build()
         self.assert_prints("FIX", "FIX_006")
 
-    # kukw: tests REQ_001
+    # kukw: tests REQ_001.first_is_001
     def test_area_without_requirements(self) -> None:
         self.build()
         self.assert_prints("EMPTY", "EMPTY_001")
 
-    # kukw: tests REQ_001
+    # kukw: tests REQ_001.undeclared_area_error
     def test_area_not_declared(self) -> None:
         self.build()
         for area in ["NOPE", "fix", ""]:
             with self.subTest(area=area):
                 self.assert_fails([area], "not declared")
 
-    # kukw: tests REQ_001
+    # kukw: tests REQ_001.reads_root_imports, REQ_001.undeclared_area_error
     def test_area_in_a_module_that_the_root_module_does_not_import(self) -> None:
         self.build()
         self.assertTrue((self.package / ".lake" / "build" / "lib" / "lean" / "Requirements" / "Hidden.olean").exists())
         self.assert_fails(["HIDDEN"], "not declared")
 
-    # kukw: tests REQ_001, REQ_002
+    # kukw: tests REQ_001.reads_last_build, REQ_002.withdrawn_counted
     def test_reads_the_last_build(self) -> None:
         self.build()
         with (self.package / "Requirements" / "Fix.lean").open("a", encoding="utf-8") as file:
@@ -200,7 +200,7 @@ class NextIdTest(unittest.TestCase):
         self.build()
         self.assert_prints("FIX", "FIX_010")
 
-    # kukw: tests REQ_001
+    # kukw: tests REQ_001.prints_id
     def test_run_by_lake_exe_in_another_package(self) -> None:
         # As README runs it in this repository: `lake exe` in the package of
         # Kukw passes on its own search path and toolchain. The fixture project
@@ -215,7 +215,7 @@ class NextIdTest(unittest.TestCase):
         )
         self.assertEqual((result.returncode, result.stdout), (0, "FIX_006\n"), result.stderr)
 
-    # kukw: tests REQ_001
+    # kukw: tests REQ_001.run_at_root
     def test_not_at_the_root_of_a_project(self) -> None:
         self.build()
         src = self.project / "src"
@@ -224,7 +224,6 @@ class NextIdTest(unittest.TestCase):
             with self.subTest(cwd=cwd):
                 self.assert_fails(["FIX"], "Run it at the root of the project.", cwd=cwd)
 
-    # kukw: tests REQ_001
     def test_usage(self) -> None:
         for args in [[], ["FIX", "EMPTY"]]:
             with self.subTest(args=args):

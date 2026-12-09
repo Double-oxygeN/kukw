@@ -24,19 +24,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: Test the check
-        run: python3 scripts/check-sorry-axiom-test.py
+      # The check is tested with the other scripts in the job `build`.
       # Lists every tracked occurrence in the job summary, for review.
       - name: Check sorry, admit and axiom
         run: scripts/check-sorry-axiom.py
-
-  release-tag:
-    name: Test the check of release tags
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - name: Test the check
-        run: python3 scripts/check-release-tag-test.py
 
   build:
     name: Build
@@ -67,10 +58,12 @@ jobs:
         run: lake exe kukw --version
       - name: Test
         run: lake test
-      # Runs `kukw next-id` at the root of fictional projects in temporary
-      # directories, so the checks do not depend on Kukw's own requirements.
-      - name: Test kukw next-id
-        run: python3 scripts/test-next-id.py
+      # Runs every test of the scripts in `scripts/` in one run: the tests of the
+      # checks that CI runs, and the tests that run `kukw next-id` and
+      # `kukw check-links` at the root of fictional projects in temporary
+      # directories, so that they do not depend on Kukw's own requirements.
+      - name: Test the scripts
+        run: python3 scripts/run-tests.py
       - name: Build the formal package
         working-directory: formal
         run: lake build
@@ -89,3 +82,7 @@ jobs:
       - name: Check the axioms of the formal package
         working-directory: formal
         run: lake exe kukw check-axioms Requirements Specs $(git ls-files 'Requirements/*.lean' 'Specs/*.lean' | sed 's|/|.|g; s|\.lean$||')
+      # Every acceptance criterion of Kukw's own requirements that is marked
+      # formalized is linked from a spec with `formalizes`.
+      - name: Check the links to the criteria of the formal package
+        run: lake exe kukw check-links

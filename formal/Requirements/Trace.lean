@@ -1,0 +1,72 @@
+module
+
+public import Kukw.Requirement
+
+/-!
+# Requirements: trace links
+
+The requirements on how the artifacts of a project link to its requirements and
+their acceptance criteria, and how Kukw checks the links.
+-/
+
+/-- Trace links: how the artifacts of a project link to its requirements and their acceptance criteria, and how Kukw checks the links. -/
+requirement_area TRACE
+
+/--
+Kukw shall let a spec link declarations to an individual acceptance criterion of
+a requirement, and let a link to a theorem proved by hand state the proposition
+that formalizes the criterion.
+-/
+requirement TRACE_001 where
+  title := "Link specs to acceptance criteria"
+  formalLevel := .none
+  acceptance
+    /-- `formalizes <ID>.<name> with <decl>, ...` links the declarations to the criterion. It is an error when the criterion or a declaration does not exist, or when the requirement is withdrawn. -/
+    criterion criterion_resolved
+    /-- `formalizes <ID> with ...`, which names a requirement instead of one of its criteria, is an error. -/
+    criterion requirement_alone_rejected
+    /-- `formalizes <criterion> as <P> with <thm>` is an error unless the type of the theorem `<thm>` is `<P>`, unfolding only reducible definitions, such as `>` for `<`: a proposition that holds only once a definition is computed is an error. One link states one proposition with one theorem; several propositions are written as several links. -/
+    criterion proposition_checked
+    /-- A link to a theorem without `as` is an error. A link to a property of a Veil model takes no `as`. -/
+    criterion proposition_needed
+
+/--
+For a requirement whose decided formal level is "proved", Kukw shall take as the
+proof of a linked property of a Veil model every theorem that `#gen_theorems`
+adds for the verification conditions of its model, and `kukw check-axioms`
+shall fail when this proof or a linked theorem is missing or depends on
+`sorryAx`.
+-/
+requirement TRACE_002 where
+  title := "Find the proofs of a requirement to be proved"
+  formalLevel := .proved
+  acceptance
+    /-- The proof of a property of a Veil model, linked inside the model, is every verification condition that Veil generates for the model, except the alternatives that it does not prove: for the initializer and every action, one for every property and invariant, and one for `doesNotThrow`. -/
+    criterion veil_proof formalized
+    /-- When a theorem of this proof does not exist, such as when `#gen_theorems` is not run before the link, the check fails and names the theorem. A linked property without verification conditions, such as one linked before `#gen_spec`, fails the check. -/
+    criterion missing_proof formalized
+    /-- A link to a declaration that is neither a theorem nor a property of a Veil model linked inside the model, such as an action, a definition, or a property linked outside its model, fails the check. -/
+    criterion not_proof formalized
+    /-- The check fails when a theorem of a proof, or a linked theorem, depends on `sorryAx`. -/
+    criterion sorry_found formalized
+    /-- The proofs of a requirement below "proved" may depend on `sorryAx`. -/
+    criterion below_proved formalized
+    /-- The report names each linked property with the number of theorems of its proof. -/
+    criterion report tested "the report is output, at the boundary of the spec"
+
+/--
+Kukw shall report every acceptance criterion marked as formalized that no
+`formalizes` links to.
+-/
+requirement TRACE_003 where
+  title := "Report criteria to be formalized that no spec links to"
+  formalLevel := .proved
+  acceptance
+    /-- `kukw check-links`, run at the root of a project, reads the requirements and the specs of the modules that the root modules `Requirements` and `Specs` of the formal package in `formal/` import, as they were last built, and does not build them. -/
+    criterion run_at_root tested "where it is run and when it reads the build are at the boundary of the spec"
+    /-- It reports exactly the criteria marked `formalized`, of every declared requirement, that no `formalizes` links to. -/
+    criterion reported formalized
+    /-- It exits with status 1 when it reports a criterion, and with status 0 otherwise. -/
+    criterion exit_status tested "the exit status is at the boundary of the spec"
+    /-- It does not report criteria marked `tested`, which the links of tests cover. -/
+    criterion tested_not_checked formalized

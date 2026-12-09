@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Tests of the command `kukw check-links`, run as a user runs it.
+
+Each case writes a fictional project to a temporary directory, with a formal
+package in `formal/` that has requirements and specs of its own, and runs the
+built `kukw check-links` at the root of the project, as `scripts/test-next-id.py`
+does for `kukw next-id`. Nothing is written into the repository.
+
+The fixture package requires Kukw by its path and shares the Lake packages of
+the repository (`.lake/packages`), as `formal/` does. The tests build the
+command `.lake/build/bin/kukw` before the cases, so that they test the current
+sources.
+
+The fixture declares `FIX_001`, to be proved, with the criteria `first` and
+`third` marked `formalized` and `second` marked `tested`, and a spec that links
+a theorem to `first` only.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+KUKW = ROOT / ".lake" / "build" / "bin" / "kukw"
+
+LAKEFILE = """\
+name = "fixture"
+packagesDir = "{packages}"
+
+[[require]]
+name = "kukw"
+path = "{root}"
+
+[[lean_lib]]
+name = "Requirements"
+globs = ["Requirements", "Requirements.+"]
+
+[[lean_lib]]
+name = "Specs"
+globs = ["Specs", "Specs.+"]
+"""
+
+MODULES = {
+    "Requirements.lean": """\
+module
+
+public import Kukw.Requirement
+public import Requirements.Fix
+""",
+    "Requirements/Fix.lean": """\
+module
+
+public import Kukw.Requirement
+
+/-- A fictional area. -/
+requirement_area FIX
+
+/-- The system shall do three things. -/
+requirement FIX_001 where
+  title := "Three things"
+  formalLevel := .proved
+  acceptance
+    /-- The first thing holds. -/
+    criterion first formalized
+    /-- The second thing is done. -/
+    criterion second tested "what is done is at the boundary of the model"
+    /-- The third thing holds. -/
+    criterion third formalized
+""",
+    "Specs.lean": """\
+module
+
+public import Specs.Fix
+""",
+    "Specs/Fix.lean": """\
+module
+
+public import Kukw.TraceLink
+public import Requirements.Fix
+
+public theorem first_holds : True := trivial
+formalizes FIX_001.first as True with first_holds
+""",
+}
+
+LINK_THIRD = "\npublic theorem third_holds : True := trivial\nformalizes FIX_001.third as True with third_holds\n"
+
+
+def clean_env() -> dict[str, str]:
+    """The environment without the search path and the toolchain of a Lake that runs the tests, and without GitHub's variables."""
+    return {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("LEAN_PATH", "ELAN_TOOLCHAIN") and not k.startswith("GITHUB_")
+    }
+
+
+def setUpModule() -> None:
+    result = subprocess.run(["lake", "build", "kukw"], cwd=ROOT, env=clean_env(), capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"lake build kukw failed:\n{result.stdout}{result.stderr}")
+
+
+class CheckLinksTest(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.project = Path(tmp.name)
+        self.package = self.project / "formal"
+        self.package.mkdir()
+        (self.package / "lakefile.toml").write_text(
+            LAKEFILE.format(packages=ROOT / ".lake" / "packages", root=ROOT), encoding="utf-8"
+        )
+        (self.package / "lean-toolchain").write_text(
+            (ROOT / "lean-toolchain").read_text(encoding="utf-8"), encoding="utf-8"
+        )
+        for path, source in MODULES.items():
+            file = self.package / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(source, encoding="utf-8")
+        # Resolve the dependencies, so that the cases do not depend on whether
+        # they are resolved. This builds no module of the fixture.
+        self.lake("env", "true")
+
+    def lake(self, *args: str) -> subprocess.CompletedProcess[str]:
+        """Run Lake in the fixture package and fail the case if it fails."""
+        result = subprocess.run(["lake", *args], cwd=self.package, capture_output=True, text=True, env=clean_env())
+        self.assertEqual(result.returncode, 0, f"lake {' '.join(args)} failed:\n{result.stdout}{result.stderr}")
+        return result
+
+    def check_links(self, *args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+        """Run `kukw check-links args` in `cwd`, by default at the root of the project."""
+        return subprocess.run(
+            [str(KUKW), "check-links", *args], cwd=cwd or self.project, capture_output=True, text=True, env=clean_env()
+        )
+
+    def build(self) -> None:
+        self.lake("build", "Requirements", "Specs")
+
+    # kukw: tests TRACE_003.reported, TRACE_003.exit_status, TRACE_003.tested_not_checked
+    def test_reports_a_criterion_to_be_formalized_that_no_spec_links_to(self) -> None:
+        self.build()
+        result = self.check_links()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("error: FIX_001.third is marked formalized, but no spec links to it", result.stdout)
+        self.assertNotIn("FIX_001.first", result.stdout)
+        self.assertNotIn("FIX_001.second", result.stdout)
+
+    # kukw: tests TRACE_003.run_at_root, TRACE_003.exit_status
+    def test_reads_the_last_build(self) -> None:
+        self.build()
+        with (self.package / "Specs" / "Fix.lean").open("a", encoding="utf-8") as file:
+            file.write(LINK_THIRD)
+        self.assertEqual(self.check_links().returncode, 1)
+        self.build()
+        result = self.check_links()
+        self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
+        self.assertIn("No problems found.", result.stdout)
+
+    # kukw: tests TRACE_003.run_at_root
+    def test_does_not_build(self) -> None:
+        olean = self.package / ".lake" / "build" / "lib" / "lean" / "Specs.olean"
+        result = self.check_links()
+        self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
+        self.assertIn("cannot read the modules Requirements, Specs", result.stderr)
+        self.assertFalse(olean.exists())
+        # The path checked above is where the build writes the module.
+        self.build()
+        self.assertTrue(olean.exists())
+
+    # kukw: tests TRACE_003.run_at_root
+    def test_not_at_the_root_of_a_project(self) -> None:
+        self.build()
+        for cwd in [self.package, self.package / "Specs"]:
+            with self.subTest(cwd=cwd):
+                result = self.check_links(cwd=cwd)
+                self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
+                self.assertIn("Run it at the root of the project.", result.stderr)
+
+    def test_usage(self) -> None:
+        result = self.check_links("FIX")
+        self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
+        self.assertIn("usage: kukw", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

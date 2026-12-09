@@ -3,6 +3,7 @@ module
 public import Veil
 public import Kukw.TraceLink
 public import KukwTest.Requirement
+public import KukwTest.TraceLink.Imported
 meta import Kukw.TraceLink
 
 /-!
@@ -19,11 +20,19 @@ requirement_area LINK
 requirement LINK_001 where
   title := "One leader"
   formalLevel := .modelChecked
+  acceptance
+    /-- There is at most one leader. -/
+    criterion one_leader formalized
+    /-- A leader is elected only when there is none. -/
+    criterion elect_without_leader formalized
 
-/-- The system shall elect a leader only when there is none. -/
+/-- The successor of a number shall be greater than it. -/
 requirement LINK_002 where
-  title := "Elect only without a leader"
-  formalLevel := .specified
+  title := "Greater successors"
+  formalLevel := .proved
+  acceptance
+    /-- The successor of a number is greater than it. -/
+    criterion greater formalized
 
 veil module LinkTest
 
@@ -41,44 +50,141 @@ action elect (n : node) {
   leader n := true
 }
 
--- A property and an action are linked by their names inside the model.
 safety [single_leader] leader N ∧ leader M → N = M
-formalizes LINK_001 with single_leader
-formalizes LINK_002 with elect, single_leader
--- A requirement declared in an imported module is linked in the same way.
-formalizes TEST_001 with single_leader
+-- A property linked before `#gen_spec` has no verification conditions yet.
+formalizes LINK_001.elect_without_leader with single_leader
 
 #gen_spec
 
+-- A property and an action are linked to a criterion by their names inside the model.
+-- kukw: tests TRACE_001.criterion_resolved
+formalizes LINK_001.one_leader with single_leader
+-- kukw: tests TRACE_001.criterion_resolved
+formalizes LINK_001.elect_without_leader with elect
+-- A criterion of a requirement declared in an imported module is linked in the same way.
+-- kukw: tests TRACE_001.criterion_resolved
+formalizes TEST_001.it_is_done with single_leader
+
 end LinkTest
 
--- The links are recorded with the full names of the declarations.
+/-- A theorem proved by hand. -/
+public theorem lt_succ' (n : Nat) : n < n + 1 := Nat.lt_succ_self n
+
+-- A theorem is linked with the proposition that it proves. Only reducible
+-- definitions are unfolded, such as `>` for `<`; implicit binders, the names of
+-- bound variables and the notation of numbers do not matter.
+-- kukw: tests TRACE_001.proposition_checked
+formalizes LINK_002.greater as ∀ n : Nat, n < Nat.succ n with lt_succ'
+-- kukw: tests TRACE_001.proposition_checked
+formalizes LINK_002.greater as ∀ k : Nat, k + 1 > k with lt_succ'
+
+-- A theorem of an imported module is linked in the same way.
+-- kukw: tests TRACE_001.criterion_resolved, TRACE_001.proposition_checked
+formalizes LINK_002.greater as ∀ n : Nat, n < n + 1 with importedLtSucc
+
+/-- A definition that the proposition of a link does not unfold. -/
+@[expose] public def double (n : Nat) : Nat := n + n
+
+/-- A theorem about the definition. -/
+public theorem double_one : double 1 = 2 := rfl
+
+-- The links are recorded with the full names of the criteria and the declarations.
+-- A link to a property records the theorems of the verification conditions of
+-- its model, except the alternatives in the style of transitions.
+-- kukw: tests TRACE_001.criterion_resolved, TRACE_002.veil_proof
 run_cmd do
   let links := traceLinks (← Lean.getEnv)
-  let expected : Array TraceLink := #[
-    { requirementId := `LINK_001, decl := `LinkTest.single_leader },
-    { requirementId := `LINK_002, decl := `LinkTest.elect },
-    { requirementId := `LINK_002, decl := `LinkTest.single_leader },
-    { requirementId := `TEST_001, decl := `LinkTest.single_leader }
-  ]
-  for link in expected do
-    unless links.contains link do
-      Lean.throwError m!"trace link {repr link} is not recorded"
+  let find (criterion decl : Lean.Name) : Lean.Elab.Command.CommandElabM TraceLink := do
+    let some link := links.find? fun l => l.criterion == criterion && l.decl == decl
+      | Lean.throwError m!"trace link from {decl} to {criterion} is not recorded"
+    return link
+  let link : TraceLink ← find `LINK_001.one_leader `LinkTest.single_leader
+  let proof := (link.modelProof.getD #[]).qsort Lean.Name.lt
+  let expected := #[`LinkTest.elect_doesNotThrow, `LinkTest.elect_single_leader,
+    `LinkTest.initializer_doesNotThrow, `LinkTest.initializer_single_leader].qsort Lean.Name.lt
+  unless link.requirementId == `LINK_001 && proof == expected do
+    Lean.throwError m!"the link to a property does not record its proof: {repr link}"
+  let early : TraceLink ← find `LINK_001.elect_without_leader `LinkTest.single_leader
+  unless early.modelProof == some #[] do
+    Lean.throwError m!"a link before `#gen_spec` records a proof: {repr early}"
+  let actionLink : TraceLink ← find `LINK_001.elect_without_leader `LinkTest.elect
+  unless actionLink.modelProof.isNone && !actionLink.hasProposition do
+    Lean.throwError m!"a link to an action records a proof: {repr actionLink}"
+  let imported : TraceLink ← find `TEST_001.it_is_done `LinkTest.single_leader
+  unless imported.requirementId == `TEST_001 do
+    Lean.throwError m!"the link to an imported criterion is not recorded: {repr imported}"
+  let theorem_ : TraceLink ← find `LINK_002.greater `lt_succ'
+  unless theorem_.hasProposition && theorem_.modelProof.isNone do
+    Lean.throwError m!"the link to a theorem is not recorded with its proposition: {repr theorem_}"
+  let imported : TraceLink ← find `LINK_002.greater `importedLtSucc
+  unless imported.hasProposition do
+    Lean.throwError m!"the link to an imported theorem is not recorded with its proposition: {repr imported}"
 
-/-- error: Unknown constant `LINK_999` -/
+-- kukw: tests TRACE_001.criterion_resolved
+/-- error: Unknown constant `LINK_001.no_such_criterion` -/
 #guard_msgs in
-formalizes LINK_999 with LinkTest.single_leader
+formalizes LINK_001.no_such_criterion with LinkTest.single_leader
 
-/-- error: 'LinkTest.single_leader' is not a requirement: declare it with `requirement` -/
+-- kukw: tests TRACE_001.criterion_resolved
+/-- error: 'LinkTest.single_leader' is not an acceptance criterion: name one as `<ID>.<name>`, declared with `requirement` -/
 #guard_msgs in
 formalizes LinkTest.single_leader with LinkTest.single_leader
 
+-- kukw: tests TRACE_001.criterion_resolved
 /-- error: Unknown constant `LinkTest.no_such_property` -/
 #guard_msgs in
-formalizes LINK_001 with LinkTest.no_such_property
+formalizes LINK_001.one_leader with LinkTest.no_such_property
+
+-- kukw: tests TRACE_001.requirement_alone_rejected
+/-- error: 'LINK_001' is a requirement: link one of its acceptance criteria, `LINK_001.<name>` -/
+#guard_msgs in
+formalizes LINK_001 with LinkTest.single_leader
 
 -- `TEST_005` is withdrawn in `KukwTest.Requirement`.
--- kukw: tests REQ_002
+-- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.criterion_resolved
 /-- error: requirement 'TEST_005' is withdrawn: a spec does not link to it -/
 #guard_msgs in
 formalizes TEST_005 with LinkTest.single_leader
+
+-- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.criterion_resolved
+/-- error: requirement 'TEST_005' is withdrawn: a spec does not link to it -/
+#guard_msgs in
+formalizes TEST_005.it_is_done with LinkTest.single_leader
+
+-- kukw: tests TRACE_001.proposition_checked
+/--
+error: theorem 'lt_succ'' does not prove the proposition: it proves
+  ∀ (n : Nat), n < n + 1
+-/
+#guard_msgs in
+formalizes LINK_002.greater as ∀ n : Nat, n ≤ n + 1 with lt_succ'
+
+-- A proposition that holds only once a definition is unfolded does not state
+-- what the theorem states.
+-- kukw: tests TRACE_001.proposition_checked
+/--
+error: theorem 'double_one' does not prove the proposition: it proves
+  double 1 = 2
+-/
+#guard_msgs in
+formalizes LINK_002.greater as 2 = 2 with double_one
+
+-- kukw: tests TRACE_001.proposition_checked
+/-- error: a link with `as` names one theorem, which proves the proposition: write one link for each proposition -/
+#guard_msgs in
+formalizes LINK_002.greater as ∀ n : Nat, n < n + 1 with lt_succ', lt_succ'
+
+-- kukw: tests TRACE_001.proposition_checked
+/-- error: 'LinkTest.single_leader' is not a theorem: `as` states the proposition that a theorem proves -/
+#guard_msgs in
+formalizes LINK_002.greater as True with LinkTest.single_leader
+
+-- kukw: tests TRACE_001.proposition_needed
+/-- error: state the proposition that theorem 'lt_succ'' proves: `formalizes LINK_002.greater as <proposition> with lt_succ'` -/
+#guard_msgs in
+formalizes LINK_002.greater with lt_succ'
+
+-- kukw: tests TRACE_001.proposition_needed
+/-- error: state the proposition that theorem 'importedLtSucc' proves: `formalizes LINK_002.greater as <proposition> with importedLtSucc` -/
+#guard_msgs in
+formalizes LINK_002.greater with importedLtSucc

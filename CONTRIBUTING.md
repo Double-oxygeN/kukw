@@ -215,7 +215,7 @@ Kukw is laid out like any other target project, as decided in [decision 0003](do
 | `Kukw/` | The implementation, which projects that depend on Kukw use. |
 | `Main.lean` | The `kukw` executable. |
 | `KukwTest/` | The tests in Lean. A module tests the module of `Kukw/` of the same name. |
-| `scripts/` | Scripts that CI runs, and the tests that run the `kukw` command as a user runs it, such as `scripts/test-next-id.py`. |
+| `scripts/` | Scripts that CI runs, their tests, and the tests that run the `kukw` command as a user runs it, such as `scripts/test-next-id.py`. A test file is named `test-*.py` or `*-test.py`, so that `scripts/run-tests.py` runs it with the others. |
 | `.kukw/` | Local working state and cache of Kukw. Ignored by git; nothing tracked is stored in it. |
 
 - `formal/` is a Lake package that requires the root package with `path = ".."` and shares its dependencies. Build it with `lake build` in `formal/`. Its `lean-toolchain` and the revisions in its `lake-manifest.json` are the same as those of the root package: after changing them in the root package, run `lake update` in `formal/` too.
@@ -233,7 +233,9 @@ Clarified requirements are Lean declarations, as decided in [decision 0002](docs
 
 - Each requirement area has one module, `formal/Requirements/<Area>.lean`, named after the prefix of the area with only its first letter in upper case, such as `Req.lean` for `REQ`. It starts with `module` and `public import Kukw.Requirement`, and declares the area with `requirement_area` and then its requirements with `requirement`. A new area module is imported from `formal/Requirements.lean`. Requirement areas are independent of the `area:` labels on GitHub.
 - The ID of a requirement is the prefix of its area, an underscore, and the number after the highest number used in the area so far, counting withdrawn IDs, starting at `001` and padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`. `lake exe kukw next-id <AREA>`, run at the root of the repository after `lake build` in `formal/`, prints it. An ID is never changed or reused, and a requirement stays in the module of its prefix. A requirement that is not clarified yet has no ID and is referred to by the number of its Issue, such as `#123`.
-- The doc comment is the statement of the requirement. `formalLevel` is the formal level decided during clarification. `acceptance` lists the acceptance criteria, if there are any.
+- The doc comment is the statement of the requirement. `formalLevel` is the formal level decided during clarification. The `acceptance` section declares the acceptance criteria, if there are any, as decided in [decision 0009](docs/decisions/0009-link-specs-and-tests-to-named-acceptance-criteria.md): each with a doc comment that states it and a name, which links use as `<ID>.<name>`.
+- A criterion states one claim, so that a property, a theorem or a test can be linked to it on its own; a claim that is partly formalized and partly tested is split into two criteria. Together, the criteria cover the statement. Names are short, in `snake_case`, and say what the criterion is about, such as `prints_id`.
+- During clarification, each criterion of a requirement whose decided formal level is "specified" or higher is marked `formalized`, when a spec formalizes it, or `tested` with the reason why it is not, such as the boundary of the model. A criterion is marked `tested` only when it cannot be formalized well, not because it is easier to test. The criteria of a requirement whose formal level is "none" are not marked.
 - The statement and the acceptance criteria explain the requirement on their own. What was learned during clarification is written into them; the questions themselves are not recorded. Write only what the requirement demands, and keep it short. If a requirement becomes complex, try to split it into simpler requirements.
 - A requirement that is no longer wanted is withdrawn, as decided in [decision 0007](docs/decisions/0007-withdraw-a-requirement-with-a-declaration-that-keeps-its-id.md): its declaration is replaced by `withdrawn_requirement <ID>` in the module of its area, whose doc comment gives the reason, such as `/-- Replaced by CORE_005, which covers both cases. -/`. The links to it are removed in the same pull request, and its Issue is closed as described under [Status](#moving-information-from-a-to-b). A withdrawal is never removed, and a requirement leaves its module only by being withdrawn: Kukw cannot detect a violation of either rule, so review checks them.
 - The requirement holds no status and no links to its artifacts. Its status is kept in the labels of its Issue (see [above](#moving-information-from-a-to-b)), and artifacts link to the requirement (see [Writing trace links](#writing-trace-links)).
@@ -242,34 +244,40 @@ Clarified requirements are Lean declarations, as decided in [decision 0002](docs
 /-- Kukw shall print its version with `kukw --version`. -/
 requirement CORE_001 where
   title := "Show the version"
-  formalLevel := .none
-  acceptance := [
-    "`kukw --version` prints `kukw` followed by the version on standard output."
-  ]
+  formalLevel := .proved
+  acceptance
+    /-- `kukw --version` prints `kukw` followed by the version on standard output. -/
+    criterion prints_version tested "the output is at the boundary of the model"
+    /-- The version follows Semantic Versioning. -/
+    criterion semantic_version formalized
 ```
 
 <a id="writing-trace-links"></a>
 
 ### Writing trace links
 
-Specs, implementations and tests link to the requirements they serve, as decided in [decision 0004](docs/decisions/0004-link-specs-with-a-command-and-lean-code-with-comments.md).
+Specs, implementations and tests link to the requirements they serve, as decided in [decision 0004](docs/decisions/0004-link-specs-with-a-command-and-lean-code-with-comments.md); specs and tests link to the individual acceptance criteria, as decided in [decision 0009](docs/decisions/0009-link-specs-and-tests-to-named-acceptance-criteria.md).
 A requirement does not link to its artifacts.
 
-- **Specs** link the declarations that formalize a requirement, such as the properties and actions of a Veil model, with the `formalizes` command of `Kukw.TraceLink`, written after the declarations it names. Lean checks the requirement and the declarations when `formal/` is built. Below the formal level "proved", model checks and proofs are linked through the properties they check.
+- **Specs** link the declarations that formalize an acceptance criterion with the `formalizes` command of `Kukw.TraceLink`, written after the declarations it names. It names a criterion, never the requirement alone. Lean checks the criterion and the declarations when `formal/` is built.
+  - A property of a Veil model is linked inside the model, after `#gen_spec` and `#gen_theorems`. Its proof is every theorem that `#gen_theorems` adds for the verification conditions of the model, which `formalizes` records, so model checks and proofs are linked through the properties they check.
 
-  ```lean
-  safety [single_leader] leader N ∧ leader M → N = M
-  formalizes CORE_001 with single_leader
-  ```
+    ```lean
+    safety [single_leader] leader N ∧ leader M → N = M
+    #gen_spec
+    #gen_theorems
+    formalizes CORE_001.one_leader with single_leader
+    ```
 
-  A requirement whose decided formal level is "proved" is linked only to the theorems that prove it (see [Rules for specs and proofs](#rules-for-specs-and-proofs)), such as those that `#gen_theorems` adds for the verification conditions of its properties:
+  - A theorem proved by hand, such as one about the Lean definitions of a spec, is linked with the proposition that it proves, which Lean checks against the theorem, unfolding only reducible definitions: write the proposition as the theorem states it, not as it computes. One link names one theorem.
 
-  ```lean
-  #gen_theorems
-  formalizes CORE_002 with initializer_single_leader, elect_single_leader
-  ```
+    ```lean
+    formalizes CORE_002.semantic_version as ∀ v, isSemVer (render v) with render_isSemVer
+    ```
 
-- **Implementation** (`Kukw/`, `Main.lean`) and **tests** (`KukwTest/`, and the tests in `scripts/`) link with a comment `-- kukw: implements <ID>` or `-- kukw: tests <ID>` on a comment-only line directly above the declaration or command they link, above its doc comment if it has one. A test written in another language uses the line comment of that language, such as `# kukw: tests REQ_001` directly above a test method in Python. The marker `kukw:` is matched without regard to case, and this repository always writes it in lower case. Several IDs are separated by commas, and several such lines may stand above the same declaration or command. These links are not checked when the code is built, so review checks that their IDs are declared, and not withdrawn, in `formal/Requirements/`.
+  - Other declarations, such as the actions of a Veil model, may be linked to a requirement whose decided formal level is below "proved".
+
+- **Implementation** (`Kukw/`, `Main.lean`) and **tests** (`KukwTest/`, and the tests in `scripts/`) link with a comment `-- kukw: implements <ID>` or `-- kukw: tests <ID>.<name>` on a comment-only line directly above the declaration or command they link, above its doc comment if it has one. The implementation links the requirement; a test links the criteria it checks, also a criterion marked `formalized` when the test checks the claim of the spec with representative values. A test written in another language uses the line comment of that language, such as `# kukw: tests REQ_001.prints_id` directly above a test method in Python. The marker `kukw:` is matched without regard to case, and this repository always writes it in lower case. Several references are separated by commas, and several such lines may stand above the same declaration or command. These links are not checked when the code is built, so review checks that they name declared criteria of requirements that are not withdrawn, and that every criterion marked `tested` has a test that links to it.
 
   ```lean
   -- kukw: implements CORE_001
@@ -284,7 +292,8 @@ A requirement does not link to its artifacts.
 - **Never weaken a spec to make a check pass.** If a counterexample, a failed proof or a failing test suggests that the requirement or the spec is wrong, go back to clarification. If the implementation is wrong, fix the implementation.
 - **No `axiom` in Kukw's own code.** Assumptions, such as assumptions about the environment, are stated explicitly in the spec, so that they stay linked to the requirement.
 - **A proof is checked by Lean.** A requirement reaches the formal level "proved" (`formal: proved`) only when the proofs of its properties are complete without trusting an SMT solver and without any axiom other than Lean's standard ones (`propext`, `Classical.choice`, `Quot.sound`). The library `Specs` in `formal/` sets `veil.smt.trust` to `false`, so that Veil reconstructs a Lean proof from every result of the SMT solver, and `veil.violationIsError` to `true`, so that a failed model check or proof is an error; a spec does not change either option. A goal that cannot be reconstructed is proved by hand. In the proofs of a requirement whose decided formal level is below "proved", it may also be left as a tracked `sorry` (see below).
-- **Proofs of a requirement to be proved are complete when they are linked.** When the decided formal level of a requirement is "proved", the spec links to it only the theorems that prove it, such as the theorems that Veil's `#gen_theorems` adds for the verification conditions of its properties, and is merged together with its complete proofs. Review checks that the linked theorems cover the requirement, such as one for the initializer and one for each action. `kukw check-axioms` checks this, as decided in [decision 0005](docs/decisions/0005-check-the-axioms-of-proofs-by-the-decided-formal-level.md): it fails when a declaration depends on an axiom other than Lean's standard ones and `sorryAx`, and when a requirement to be proved that a spec links to is linked to a declaration that is not a theorem, or to a theorem that depends on `sorryAx`.
+- **Proofs of a requirement to be proved are complete when they are linked.** When the decided formal level of a requirement is "proved", the spec links to its criteria only properties of Veil models, linked inside their models after `#gen_theorems`, and theorems with their propositions, and is merged together with its complete proofs. `kukw check-axioms` checks this, as decided in [decision 0005](docs/decisions/0005-check-the-axioms-of-proofs-by-the-decided-formal-level.md) and [decision 0009](docs/decisions/0009-link-specs-and-tests-to-named-acceptance-criteria.md): it fails when a declaration depends on an axiom other than Lean's standard ones and `sorryAx`, and when a requirement to be proved that a spec links to is linked to a declaration that is neither a theorem nor a property linked inside its model, to a property whose proof is missing a theorem, or to a theorem, or a property with a theorem in its proof, that depends on `sorryAx`.
+- **Every criterion to be formalized is formalized.** `kukw check-links`, run at the root of the repository after `lake build` in `formal/`, fails when a criterion marked `formalized` has no `formalizes` that links to it.
 - **Every `sorry` and `admit` in Kukw's own code is tracked.** A direct use of `sorryAx` counts as a `sorry`. An occurrence is tracked when a comment on the same line, or a comment-only line directly above it, contains `TODO(#123)`, where `#123` is an open Issue that describes what is missing. If the comment above spans several lines, `TODO(...)` goes on its last line. If several Issues are needed, list them as `TODO(#123, #456)`; all of them must be open. One Issue may track several related occurrences. Untracked occurrences are not merged into `main`. The reviewer of a pull request checks that the Issues referenced by every occurrence in the repository are open, not only those of the occurrences the pull request adds.
 
   ```lean
