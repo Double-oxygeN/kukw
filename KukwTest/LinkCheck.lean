@@ -40,7 +40,7 @@ formalizes COVER_001.first as True with cover_first
 
 -- The criterion marked `formalized` that no spec links to is reported; the
 -- criteria marked `tested` or not marked are not.
--- kukw: tests TRACE_003.reported, TRACE_003.tested_not_checked
+-- kukw: tests TRACE_003.reported, TRACE_003.tested_not_checked; checks CriterionLinks.mem_unlinked, CriterionLinks.not_mem_unlinked_of_tested
 run_cmd do
   let result := check (← Lean.getEnv)
   unless result.unlinked.map (·.fullName) == #[`COVER_001.third] && result.formalizedCount == 2 do

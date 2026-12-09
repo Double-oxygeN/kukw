@@ -57,8 +57,8 @@ def render (v : Version) : String := ...
 
 ### Checks
 
-* Kukw reads a `kukw:` comment, without the characters that start the comment in its language, into its kind, its references and its spec declarations, and rejects a comment that does not have this form.
-* The check of `kukw:` comments ([#29](https://github.com/Double-oxygeN/kukw/issues/29)) resolves the names in the environment of the formal package, and checks that what `checks` names is a proposition. Until then, review checks the names.
+* Kukw reads a `kukw:` comment, without the characters that start the comment in its language, into its kind, its references and its spec declarations, or into an error that says what is wrong with its form.
+* The check of `kukw:` comments ([#29](https://github.com/Double-oxygeN/kukw/issues/29)) resolves the names in the environment of the formal package, and checks that what `checks` names is a theorem or a property of a Veil model. Until then, review checks the names.
 
 This replaces a part of decision 0004, which stays accepted for the rest: a `kukw:` comment names spec declarations too, after a semicolon, in addition to the IDs of requirements, and a link records the names of spec declarations in addition to the ID of a requirement or the name of a criterion.
 

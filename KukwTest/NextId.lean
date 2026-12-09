@@ -8,10 +8,10 @@ meta import Kukw.Requirement
 /-!
 Tests for `Kukw.NextId`.
 
-The functions are tested against the spec of the text of IDs,
-`RequirementIdText` in the formal package: each test checks the claim of the
-theorems of the spec that its `kukw:` comment names after `checks`, with
-representative values. The areas and the requirements are fictional.
+The functions are tested against the specs in the formal package: each test
+checks the claims of the theorems and properties that its `kukw:` comment names
+after `checks`, with representative values. The areas and the requirements are
+fictional.
 -/
 
 open Kukw Kukw.NextId
