@@ -110,15 +110,16 @@ Machine checkers (Veil, Lean, test runners) are the final judges of correctness,
 
 Kukw is developed with Kukw.
 Where the tooling does not support a step yet, the same cycle is followed by hand, using the formats the tooling will later read.
-The levels below describe how far Kukw supports its own development.
+The levels below describe how far Kukw supports the development of a target project.
+A level is reached when Kukw provides what the level describes for every target project, and Kukw's own development uses it.
 The current level is stated in the [current state](../ROADMAP.md#current-state), and the level targeted for v1.0 in the [v1.0 goal](../ROADMAP.md#v1-goal).
 
 | Level | Description |
 | --- | --- |
 | B0: Manual | The cycle is followed by hand. Requirements, specs and trace links are written in the agreed formats. |
-| B1: Tracked | Kukw reads its own requirements and specs and reports their status and trace links. |
-| B2: Assisted | Agents, driven by Kukw, take part in clarification, formalization, proof and implementation of Kukw itself. |
-| B3: Self-hosting | Every new Kukw feature goes through the cycle with Kukw, up to the formal level decided during clarification, and CI enforces this. |
+| B1: Tracked | Kukw reads the requirements and specs of a target project and reports their status and trace links. |
+| B2: Assisted | Agents, driven by Kukw, take part in clarification, formalization, proof and implementation of a target project. |
+| B3: Self-hosting | Kukw makes every new feature of a target project go through the cycle, up to the formal level decided during clarification, and CI enforces this. |
 
 <a id="terminology"></a>
 

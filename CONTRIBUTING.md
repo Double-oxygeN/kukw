@@ -77,7 +77,7 @@ flowchart LR
 - **Themes.** Planned work is grouped into themes. A theme is an Issue labeled `type: theme`, and the work that belongs to it is attached as sub-issues. Themes have no milestone, no version number and no fixed order, and they may be added, split, merged or closed at any time. Sub-issues of a theme are scheduled individually (see [Milestones](#milestones)).
 - **Planning the next milestone.** When the current milestone is about to be completed, the next one is planned: its scope is taken from one or more themes based on feedback from the current one, and it gets the next version number. A GitHub Milestone is created for it, and the plan is proposed in a pull request that adds a "Next milestone" section to [ROADMAP.md](ROADMAP.md), next to the current milestone. When the current milestone is closed and released, the "Next milestone" section replaces the "Current milestone" section.
 - **The whole cycle from the start.** Every milestone leaves the whole Kukw cycle runnable, even if some steps are done by hand. Milestones automate or deepen steps; they do not add steps one after another.
-- **Dogfooding gate.** A milestone is done only when its features have been used on Kukw's own requirements.
+- **Dogfooding gate.** A milestone is done only when its features exist for every target project and have been used on Kukw's own requirements.
 
 ## Workflow overview
 
@@ -111,6 +111,7 @@ An open question is an Issue of any type labeled `needs: decision`.
 | `type:` | Kind of Issue. Exactly one per Issue. |
 | `stage:` | How far a requirement has progressed toward delivery: `draft`, `clarified`, `implemented`, `validated`. Only on requirement Issues. Exactly one. `implemented` is set only when implementation and tests exist and the requirement has reached its decided formal level. |
 | `formal:` | The formal level a requirement has reached: `specified`, `model-checked`, `proved`. Only on requirement Issues. At most one; no label means the formal level is "none". |
+| `scope:` | Whether an Issue is about Kukw as a product (`scope: product`) or about how this repository is developed (`scope: repository`). Exactly one per Issue. See [Scope](#scope). |
 | `area:` | Part of the project affected. The list of areas is maintained on GitHub. |
 | `needs:`, `blocked` | What is needed to move on. |
 | `duplicate`, `invalid`, `wontfix` | Why an Issue was closed without being done. |
@@ -119,6 +120,21 @@ An open question is an Issue of any type labeled `needs: decision`.
 Delivery progress and formal level are tracked separately, because a requirement does not have to be formalized to be implemented.
 How far a requirement should be formalized is decided during clarification.
 For example, a requirement whose decided formal level is "model-checked" and that is labeled `stage: implemented` and `formal: model-checked` has a spec that passed model checking, and it is implemented without a proof.
+
+<a id="scope"></a>
+
+### Scope
+
+Kukw is developed with Kukw, so work on Kukw as a product and work on this repository are often mixed. The `scope:` label keeps a product question from being solved only for this repository.
+
+- `scope: product`: Kukw as every [target project](docs/vision.md#terminology) uses it, Kukw itself included. For example: its behavior, the cycle and the formats and rules it reads or enforces, its code and its user documentation.
+- `scope: repository`: how this repository is developed. For example: the rules in this file, the Issue and pull request templates, the labels and milestones on GitHub, the CI workflows and scripts that check only this repository, and releases.
+
+The examples do not decide by file: a change to [docs/vision.md](docs/vision.md), [ROADMAP.md](ROADMAP.md) or a decision record can be either. To choose, ask: does it change what Kukw does or decides for a target project, or would a target project other than Kukw need Kukw to provide it too? If so, it is `scope: product`, even when the need comes from Kukw's own development. For example, a check that every trace link names a declared requirement is something every target project needs from Kukw, so it is product work, although Kukw's own links are the first to be checked. A check of the release tag of this repository is not, although other projects make releases too.
+
+- Each Issue has exactly one `scope:` label. The requirement template sets it; for other Issues, the author adds it, or a maintainer when triaging the Issue. If any part of an Issue is product work, the Issue is `scope: product`, and the work in this repository that follows from it, such as moving Kukw's own trace links to a new form or running a new check in CI, belongs to the same Issue.
+- New or changed behavior of Kukw is a requirement Issue and goes through the cycle, also when it comes up in a task, and a decision that falls under [Decisions](#decisions) is recorded in a decision record. Requirement Issues are always `scope: product`.
+- A `scope: repository` Issue does not change the behavior of Kukw. If work on this repository needs something that a target project other than Kukw would need Kukw to provide too, open a `scope: product` Issue for it instead of solving it only here, for example in a script in `scripts/`.
 
 <a id="milestones"></a>
 
