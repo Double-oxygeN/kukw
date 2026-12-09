@@ -321,6 +321,27 @@ Decision records:
 - Kukw uses [Semantic Versioning](https://semver.org/). While the major version is 0, minor versions may contain breaking changes.
 - Releases are tagged `vX.Y.Z` on `main` and published as GitHub Releases with release notes.
 - A milestone is closed and released when its exit criteria in [ROADMAP.md](ROADMAP.md#current-milestone) are met.
+- `Kukw.version` in `Kukw/Version.lean` is what `kukw --version` prints. Between releases, it is the version of the next release followed by `-dev`, such as `0.2.0-dev`.
+
+<a id="making-a-release"></a>
+
+### Making a release
+
+A maintainer releases version `X.Y.Z` as follows:
+
+1. Open a pull request that sets `Kukw.version` to `X.Y.Z`, titled `chore: release vX.Y.Z`, and merge it.
+2. When CI has passed for the commit that squash-merging that pull request added to `main`, tag that commit and push the tag:
+
+   ```sh
+   git fetch origin
+   git tag vX.Y.Z <commit>
+   git push origin vX.Y.Z
+   ```
+
+3. The tag starts the [release workflow](.github/workflows/release.yml). It checks that the tagged commit is on `main` and that the tag matches the output of `kukw --version` (`scripts/check-release-tag.py`), and then creates the GitHub Release with notes generated from the pull requests merged since the previous release. The release holds the source only, without built binaries (see the [decisions to revisit](ROADMAP.md#revisit)). Edit the notes on GitHub if needed.
+4. Open a pull request that sets `Kukw.version` to `A.B.C-dev`, where `A.B.C` is the version of the next release, titled `chore: start the development of vA.B.C`. When the release closes a milestone, the same pull request replaces the "Current milestone" section of [ROADMAP.md](ROADMAP.md#current-milestone) with the "Next milestone" section (see [Planning](#planning)), and the GitHub Milestone of the released version is closed.
+
+If the release workflow fails before it creates the release, delete the tag on GitHub and locally (`git push origin :refs/tags/vX.Y.Z`, `git tag -d vX.Y.Z`), fix the cause in a pull request, and start again from step 2.
 
 ## License
 

@@ -1,0 +1,64 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Tag is on main and matches kukw --version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The whole history, to check that the tagged commit is on main.
+          fetch-depth: 0
+      - name: Check that the tagged commit is on main
+        run: |
+          commit=$(git rev-parse "$GITHUB_REF_NAME^{commit}")
+          if ! git merge-base --is-ancestor "$commit" origin/main; then
+            echo "::error::The tag '$GITHUB_REF_NAME' points to $commit, which is not on main"
+            exit 1
+          fi
+          echo "The tag '$GITHUB_REF_NAME' points to $commit, which is on main"
+      # Veil depends on lean-cvc5, which compiles its FFI with clang and libc++.
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld libc++-dev libc++abi-dev
+      # The same key as in the CI workflow, so that the dependencies cached on
+      # main are restored.
+      - name: Cache Lake dependencies
+        uses: actions/cache@v6
+        with:
+          path: .lake/packages
+          key: lake-packages-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'formal/lake-manifest.json') }}
+      - name: Build
+        uses: leanprover/lean-action@v1
+        with:
+          use-github-cache: false
+          build: true
+          test: false
+          lint: false
+      - name: Test the check of the tag
+        run: python3 scripts/check-release-tag-test.py
+      - name: Check the tag against kukw --version
+        run: scripts/check-release-tag.py "$GITHUB_REF_NAME" "$(lake exe kukw --version)"
+
+  release:
+    name: Create the GitHub Release
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      # The notes list the pull requests merged since the previous release; a
+      # maintainer edits them on GitHub afterwards if needed.
+      - name: Create the release with generated notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "Kukw $GITHUB_REF_NAME"
