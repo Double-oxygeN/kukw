@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-09
+status: accepted
+date: 2026-12-10
 ---
 
 # Link implementation and tests to the spec declarations they follow and check
