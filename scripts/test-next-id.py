@@ -4,7 +4,8 @@
 Each case writes a fictional project to a temporary directory, with a formal
 package in `formal/` that has requirement areas of its own, and runs the built
 `kukw next-id` at the root of the project. The root of a project is usually not
-a Lake package, so the command is run as a program, not with `lake exe`. So the
+a Lake package, so the cases run the built program; one case runs it with
+`lake exe` in Kukw's own package, as README runs it in this repository. So the
 tests do not depend on Kukw's own requirements in `formal/`, and they can be
 run again and again: nothing is written into the repository.
 
@@ -103,7 +104,9 @@ def clean_env() -> dict[str, str]:
 
 
 def setUpModule() -> None:
-    subprocess.run(["lake", "build", "kukw"], cwd=ROOT, env=clean_env(), check=True, capture_output=True)
+    result = subprocess.run(["lake", "build", "kukw"], cwd=ROOT, env=clean_env(), capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"lake build kukw failed:\n{result.stdout}{result.stderr}")
 
 
 class NextIdTest(unittest.TestCase):
