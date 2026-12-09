@@ -14,7 +14,7 @@ The area `TEST`, its requirements and the withdrawn `TEST_005` are declared in
 open Kukw
 
 -- The requirements and withdrawals of an imported module are read.
--- kukw: tests REQ_002
+-- kukw: tests REQ_002.never_redeclared
 run_cmd do
   let env ← Lean.getEnv
   unless (withdrawnRequirementIds env).contains `TEST_005 do
@@ -22,7 +22,7 @@ run_cmd do
   unless (requirementIds env).contains `TEST_001 do
     Lean.throwError "the requirement TEST_001 of the imported module is not read"
 
--- kukw: tests REQ_002
+-- kukw: tests REQ_002.never_redeclared
 /-- error: requirement 'TEST_005' is withdrawn: its ID is never declared again -/
 #guard_msgs in
 /-- Kukw shall do something with an ID withdrawn in another module. -/
@@ -30,7 +30,7 @@ requirement TEST_005 where
   title := "x"
   formalLevel := .none
 
--- kukw: tests REQ_002
+-- kukw: tests REQ_002.replaces_declaration
 /-- error: requirement 'TEST_006' must be withdrawn in the module that declares its area 'TEST', KukwTest.Requirement -/
 #guard_msgs in
 /-- Withdrawn outside the module of its area. -/

@@ -5,10 +5,10 @@ public import Lean
 /-!
 # Requirements: data
 
-The structures of requirements, requirement areas and withdrawals, the form of
-requirement IDs, and the environment extensions that record which of them are
-declared. The commands that declare
-them are in `Kukw.Requirement`.
+The structures of requirements, their acceptance criteria, requirement areas
+and withdrawals, the form of requirement IDs, and the environment extensions
+that record which of them are declared. The commands that declare them are in
+`Kukw.Requirement`.
 
 The extensions and the functions that read them are not `meta`, so that a
 program such as the `kukw` command can read them from an imported environment.
@@ -46,6 +46,40 @@ structure RequirementArea where
   description : String
   deriving Repr, Inhabited
 
+-- kukw: implements REQ_003
+/--
+How an acceptance criterion is verified. It is decided during clarification for
+each criterion of a requirement whose decided formal level is "specified" or
+higher.
+-/
+inductive CriterionMark where
+  /-- A spec formalizes the criterion: a property or a theorem links to it with `formalizes`. -/
+  | formalized
+  /-- Tests check the criterion, for the reason given, such as the boundary of the model. -/
+  | tested (reason : String)
+  deriving Repr, DecidableEq, Inhabited
+
+-- kukw: implements REQ_003
+/--
+An acceptance criterion of a requirement. It is declared in the `acceptance`
+section of the `requirement` command, as `<ID>.<name>`, such as
+`CORE_001.prints_version`, so that links can name it.
+-/
+structure Criterion where
+  /-- The ID of the requirement, such as `CORE_001`. -/
+  requirementId : Name
+  /-- The name of the criterion within its requirement, such as `prints_version`. -/
+  name : Name
+  /-- What the criterion states, in natural language. It is the doc comment of the criterion. -/
+  statement : String
+  /-- How the criterion is verified, or `none` when the decided formal level of the requirement is "none". -/
+  mark : Option CriterionMark := none
+  deriving Repr, DecidableEq, Inhabited
+
+/-- The full name of the criterion, `<ID>.<name>`, which links use. -/
+def Criterion.fullName (c : Criterion) : Name :=
+  c.requirementId ++ c.name
+
 /-- A clarified requirement. It is declared with the `requirement` command. -/
 structure Requirement where
   /-- The stable ID, such as `CORE_001`. It is the name of the declaration. -/
@@ -57,7 +91,7 @@ structure Requirement where
   /-- The formal level decided during clarification. -/
   formalLevel : FormalLevel
   /-- The acceptance criteria: how to tell that the requirement is met. -/
-  acceptance : List String := []
+  acceptance : List Criterion := []
   deriving Repr, Inhabited
 
 -- kukw: implements REQ_002
@@ -113,6 +147,15 @@ initialize requirementExt : SimplePersistentEnvExtension (Name × FormalLevel) (
       modules.foldl (fun map entries => entries.foldl (fun map (id, level) => map.insert id level) map) {}
   }
 
+-- kukw: implements REQ_003
+/-- The acceptance criteria of the declared requirements. -/
+initialize criterionExt : SimplePersistentEnvExtension Criterion (Array Criterion) ←
+  registerSimplePersistentEnvExtension {
+    name := `Kukw.criterionExt
+    addEntryFn := Array.push
+    addImportedFn := fun modules => modules.foldl (· ++ ·) #[]
+  }
+
 -- kukw: implements REQ_002
 /-- The IDs of the withdrawn requirements. -/
 initialize withdrawnRequirementExt : SimplePersistentEnvExtension Name NameSet ←
@@ -139,6 +182,11 @@ def requirementFormalLevels (env : Environment) : NameMap FormalLevel :=
 /-- The IDs of the requirements declared in `env`. -/
 def requirementIds (env : Environment) : NameSet :=
   (requirementFormalLevels env).foldl (fun set id _ => set.insert id) {}
+
+-- kukw: implements REQ_003
+/-- The acceptance criteria of the requirements declared in `env`, in the order they are declared. -/
+def criteria (env : Environment) : Array Criterion :=
+  allEntries criterionExt env
 
 -- kukw: implements REQ_002
 /-- The IDs of the requirements withdrawn in `env`. -/

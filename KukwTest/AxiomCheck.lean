@@ -26,21 +26,63 @@ requirement_area AXIOM
 requirement AXIOM_001 where
   title := "One leader"
   formalLevel := .proved
+  acceptance
+    /-- There is at most one leader. -/
+    criterion one_leader formalized
 
 /-- The system shall elect a leader only when there is none. -/
 requirement AXIOM_002 where
   title := "Elect only without a leader"
   formalLevel := .modelChecked
+  acceptance
+    /-- A leader is elected only when there is none. -/
+    criterion elect_without_leader formalized
 
 /-- The system shall do something that no spec formalizes yet. -/
 requirement AXIOM_003 where
   title := "Not linked yet"
   formalLevel := .proved
+  acceptance
+    /-- Something is done. -/
+    criterion it_is_done formalized
 
 /-- The system shall do something that a theorem proved by hand formalizes. -/
 requirement AXIOM_004 where
   title := "Proved by hand"
   formalLevel := .proved
+  acceptance
+    /-- Something holds. -/
+    criterion holds formalized
+
+/-- The result of `check` for the declarations of this module. -/
+meta def checkThisModule : CommandElabM Result := do
+  let env ← getEnv
+  return check env (isInCurrentModule env)
+
+/-- Adds the theorem `name : True`, whose proof depends on `sorryAx`. -/
+meta def addTheoremWithSorry (name : Name) : CommandElabM Unit := liftCoreM do
+  let prop := mkConst ``True
+  addDecl (.thmDecl { name, levelParams := [], «type» := prop, value := mkApp2 (mkConst ``sorryAx [Level.zero]) prop (toExpr false) })
+
+/-- Elaborates the command `cmd`, given as text so that its names are used as written. -/
+meta def elabText (cmd : String) : CommandElabM Unit := do
+  match Parser.runParserCategory (← getEnv) `command cmd with
+  | .ok stx => elabCommand stx
+  | .error msg => throwError msg
+
+/-- Declares the requirement `id` to be proved, with the criterion `<id>.c`. -/
+meta def declareProved (id : String) (level := ".proved") : CommandElabM Unit :=
+  elabText s!"/-- The system shall do something. -/\nrequirement {id} where\n  title := \"x\"\n  formalLevel := {level}\n  acceptance\n    /-- Something. -/\n    criterion c formalized"
+
+/-- The names of `decls` as written, sorted. -/
+meta def userNames (decls : Array Name) : Array Name :=
+  (decls.map privateToUserName).qsort Name.lt
+
+/-- The unproved requirements of `result`, with the names of their declarations as written. -/
+meta def unprovedNames (result : Result) : Array (Name × Array Name × Array Name × Array Name × Array Name) :=
+  result.unproved.map fun req =>
+    (req.requirementId, userNames req.notProofs, userNames req.withoutConditions,
+      userNames req.missingTheorems, userNames req.withSorry)
 
 veil module AxiomTest
 
@@ -59,7 +101,17 @@ action elect (n : node) {
 }
 
 safety [single_leader] leader N ∧ leader M → N = M
-formalizes AXIOM_002 with elect, single_leader
+formalizes AXIOM_002.elect_without_leader with elect, single_leader
+
+-- A property linked before `#gen_spec` has no verification conditions, so it is
+-- not a proof.
+-- kukw: tests TRACE_002.missing_proof
+run_cmd withoutModifyingEnv do
+  declareProved "AXIOM_009"
+  elabText "formalizes AXIOM_009.c with single_leader"
+  let result ← checkThisModule
+  unless unprovedNames result == #[(`AXIOM_009, #[], #[`AxiomTest.single_leader], #[], #[])] do
+    throwError "unexpected result: {repr result}"
 
 #gen_spec
 
@@ -68,8 +120,8 @@ formalizes AXIOM_002 with elect, single_leader
 
 #gen_theorems
 
--- The theorems that `#gen_theorems` adds for the verification conditions of the property.
-formalizes AXIOM_001 with initializer_single_leader, elect_single_leader
+-- A property is linked inside its model, after `#gen_theorems`.
+formalizes AXIOM_001.one_leader with single_leader
 
 end AxiomTest
 
@@ -96,90 +148,152 @@ invariant [r_excluded] r N ∨ ¬ r N
 #guard_msgs (drop info) in
 #check_invariants
 
+-- Without `#gen_theorems`, the theorems of the proof of a property do not exist.
+-- kukw: tests TRACE_002.missing_proof, TRACE_002.veil_proof
+run_cmd withoutModifyingEnv do
+  declareProved "AXIOM_008"
+  elabText "formalizes AXIOM_008.c with r_excluded"
+  let result ← checkThisModule
+  let missing := userNames #[`UnprovenTest.initializer_doesNotThrow, `UnprovenTest.initializer_r_excluded,
+    `UnprovenTest.keep_doesNotThrow, `UnprovenTest.keep_r_excluded]
+  unless unprovedNames result == #[(`AXIOM_008, #[], #[], missing, #[])] do
+    throwError "unexpected result: {repr result}"
+
 end UnprovenTest
 
+-- A model whose verification conditions are trusted to the SMT solver, so that
+-- the theorems of its proofs depend on `sorryAx`.
+set_option veil.smt.trust true
+
+veil module TrustedTest
+
+type node
+relation r : node → Bool
+
+#gen_state
+
+after_init {
+  r N := false
+}
+
+action keep {
+  pure ()
+}
+
+invariant [r_excluded] r N ∨ ¬ r N
+
+#gen_spec
+
+#guard_msgs (drop warning) in
+#gen_theorems
+
+-- kukw: tests TRACE_002.sorry_found, TRACE_002.veil_proof
+run_cmd withoutModifyingEnv do
+  declareProved "AXIOM_010"
+  elabText "formalizes AXIOM_010.c with r_excluded"
+  let result ← checkThisModule
+  let withSorry := userNames #[`TrustedTest.initializer_r_excluded, `TrustedTest.keep_r_excluded]
+  unless unprovedNames result == #[(`AXIOM_010, #[], #[], #[], withSorry)] do
+    throwError "unexpected result: {repr result}"
+
+end TrustedTest
+
+set_option veil.smt.trust false
+
 /-- A theorem proved by hand. -/
-theorem HandProof.holds : True := trivial
-formalizes AXIOM_004 with HandProof.holds
+public theorem HandProof.holds : True := trivial
+formalizes AXIOM_004.holds as True with HandProof.holds
 
-/-- The result of `check` for the declarations of this module. -/
-meta def checkThisModule : CommandElabM Result := do
-  let env ← getEnv
-  return check env (isInCurrentModule env)
-
-/-- Adds the theorem `name : True`, whose proof depends on `sorryAx`. -/
-meta def addTheoremWithSorry (name : Name) : CommandElabM Unit := liftCoreM do
-  let prop := mkConst ``True
-  addDecl (.thmDecl { name, levelParams := [], «type» := prop, value := mkApp2 (mkConst ``sorryAx [Level.zero]) prop (toExpr false) })
-
-/-- Elaborates the command `cmd`, given as text so that its names are used as written. -/
-meta def elabText (cmd : String) : CommandElabM Unit := do
-  match Parser.runParserCategory (← getEnv) `command cmd with
-  | .ok stx => elabCommand stx
-  | .error msg => throwError msg
-
-/-- The names of `decls` as written, sorted. -/
-meta def userNames (decls : Array Name) : Array Name :=
-  (decls.map privateToUserName).qsort Name.lt
-
--- A requirement to be proved is proved by the theorems linked to it, when they do
--- not depend on `sorryAx`. A requirement that no spec links to is not checked,
--- and a requirement below "proved" may link properties and actions.
+-- A requirement to be proved is proved by its linked theorems and by the
+-- theorems of the verification conditions of its linked properties, when they
+-- exist and do not depend on `sorryAx`. A requirement that no spec links to is
+-- not checked, and a requirement below "proved" may link actions.
+-- kukw: tests TRACE_002.veil_proof, TRACE_002.report
 run_cmd do
   let result ← checkThisModule
   unless result.isOk do
     throwError "unexpected problems:\n{result.report}"
-  let proved := result.proved.map fun (id, proof) => (id, userNames proof)
   let expected := #[
-    (`AXIOM_001, userNames #[`AxiomTest.initializer_single_leader, `AxiomTest.elect_single_leader]),
-    (`AXIOM_004, #[`HandProof.holds])
+    (`AXIOM_001, #[ProofPart.property `AxiomTest.single_leader 4]),
+    (`AXIOM_004, #[ProofPart.theorem `HandProof.holds])
   ]
-  unless proved == expected do
-    throwError "unexpected proved requirements: {proved}"
+  unless result.proved == expected do
+    throwError "unexpected proved requirements: {repr result.proved}"
+  unless (result.report.splitOn "\n").contains
+      "AXIOM_001 is proved by property AxiomTest.single_leader (4 theorems), without sorryAx." do
+    throwError "unexpected report:\n{result.report}"
 
 -- A linked theorem that depends on `sorryAx`, also through another theorem, makes
 -- the proof incomplete.
+-- kukw: tests TRACE_002.sorry_found
 /-- warning: declaration uses `sorry` -/
 #guard_msgs in
 run_cmd withoutModifyingEnv do
   addTheoremWithSorry `AxiomTest.unfinished
   elabText "theorem AxiomTest.uses_unfinished : True := AxiomTest.unfinished"
-  elabText "/-- The system shall do something that is not proved completely. -/\n\
-    requirement AXIOM_005 where title := \"Not proved completely\"; formalLevel := .proved"
-  elabText "formalizes AXIOM_005 with AxiomTest.uses_unfinished, AxiomTest.elect_single_leader"
+  declareProved "AXIOM_005"
+  elabText "formalizes AXIOM_005.c as True with AxiomTest.uses_unfinished"
   let result ← checkThisModule
-  let unproved := result.unproved.map fun req =>
-    (req.requirementId, userNames req.notTheorems, userNames req.withSorry)
-  unless unproved == #[(`AXIOM_005, #[], #[`AxiomTest.uses_unfinished])] && result.disallowedAxioms.isEmpty do
+  unless unprovedNames result == #[(`AXIOM_005, #[], #[], #[], #[`AxiomTest.uses_unfinished])] &&
+      result.disallowedAxioms.isEmpty do
+    throwError "unexpected result: {repr result}"
+
+-- Every link is checked: a property linked before `#gen_spec`, without
+-- verification conditions, fails the check also when the same property is
+-- linked again after `#gen_theorems`.
+-- kukw: tests TRACE_002.missing_proof
+run_cmd withoutModifyingEnv do
+  declareProved "AXIOM_011"
+  let some complete := (traceLinks (← getEnv)).find? (·.requirementId == `AXIOM_001)
+    | throwError "the link of AXIOM_001 is not recorded"
+  let link : TraceLink := { complete with requirementId := `AXIOM_011, criterion := `AXIOM_011.c }
+  modifyEnv (traceLinkExt.addEntry · { link with modelProof := some #[] })
+  modifyEnv (traceLinkExt.addEntry · link)
+  let result ← checkThisModule
+  unless unprovedNames result == #[(`AXIOM_011, #[], #[`AxiomTest.single_leader], #[], #[])] do
     throwError "unexpected result: {repr result}"
 
 -- Below the formal level "proved", a proof may depend on `sorryAx`.
+-- kukw: tests TRACE_002.below_proved
 /-- warning: declaration uses `sorry` -/
 #guard_msgs in
 run_cmd withoutModifyingEnv do
-  elabText "/-- The system shall do something that is model-checked. -/\n\
-    requirement AXIOM_006 where title := \"Model-checked\"; formalLevel := .modelChecked"
+  declareProved "AXIOM_006" ".modelChecked"
   addTheoremWithSorry `Draft.unfinished
-  elabText "formalizes AXIOM_006 with Draft.unfinished"
+  elabText "formalizes AXIOM_006.c as True with Draft.unfinished"
   let result ← checkThisModule
   unless result.isOk do
     throwError "unexpected problems:\n{result.report}"
 
--- A requirement to be proved is linked only to theorems. A property, an action or
--- another definition of a model is not a proof, even when Veil has added theorems
--- that mention it, such as its equation lemmas.
+-- A requirement to be proved is not proved by an action, a definition of a
+-- model, or a property linked outside its model, even when Veil has added
+-- theorems that mention them, such as their equation lemmas.
+-- kukw: tests TRACE_002.not_proof
 run_cmd withoutModifyingEnv do
-  elabText "/-- The system shall do something that links what is not a proof. -/\n\
-    requirement AXIOM_007 where title := \"Links what is not a proof\"; formalLevel := .proved"
-  elabText "formalizes AXIOM_007 with AxiomTest.single_leader, AxiomTest.elect"
-  elabText "formalizes AXIOM_007 with UnprovenTest.r_excluded, UnprovenTest.keep, UnprovenTest.Init"
+  declareProved "AXIOM_007"
+  elabText "formalizes AXIOM_007.c with AxiomTest.single_leader, AxiomTest.elect"
+  elabText "formalizes AXIOM_007.c with UnprovenTest.r_excluded, UnprovenTest.keep, UnprovenTest.Init"
   let result ← checkThisModule
-  let unproved := result.unproved.map fun req =>
-    (req.requirementId, userNames req.notTheorems, userNames req.withSorry)
-  let notTheorems := userNames #[`AxiomTest.single_leader, `AxiomTest.elect,
+  let notProofs := userNames #[`AxiomTest.single_leader, `AxiomTest.elect,
     `UnprovenTest.r_excluded, `UnprovenTest.keep, `UnprovenTest.Init]
-  unless unproved == #[(`AXIOM_007, notTheorems, #[])] do
+  unless unprovedNames result == #[(`AXIOM_007, notProofs, #[], #[], #[])] do
     throwError "unexpected result: {repr result}"
+
+-- The decision for each requirement, checked with representative values.
+-- kukw: tests TRACE_002.veil_proof
+#guard (LinkedDecl.property #[(`a, some false), (`b, some false)]).isCompleteProof
+-- kukw: tests TRACE_002.missing_proof
+#guard !(LinkedDecl.property #[]).isCompleteProof &&
+  !(LinkedDecl.property #[(`a, some false), (`b, none)]).isCompleteProof
+-- kukw: tests TRACE_002.sorry_found
+#guard !(LinkedDecl.theorem true).isCompleteProof &&
+  !(LinkedDecl.property #[(`a, some true)]).isCompleteProof &&
+  !proofsPass .proved [.theorem false, .theorem true]
+-- kukw: tests TRACE_002.not_proof
+#guard !LinkedDecl.other.isCompleteProof && !proofsPass .proved [.theorem false, .other]
+-- kukw: tests TRACE_002.below_proved
+#guard proofsPass .modelChecked [.other, .theorem true, .property #[]] && proofsPass .none [.other]
+#guard proofsPass .proved [] && proofsPass .proved [.theorem false, .property #[(`a, some false)]]
 
 -- An axiom of the project is reported, and so is a declaration that brings in an
 -- axiom from outside the checked declarations, but not the declarations that

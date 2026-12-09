@@ -15,13 +15,25 @@ requirement_area TEST
 
 /-- Kukw shall do something
 that takes two lines to state. -/
+-- kukw: tests REQ_003.declared
 requirement TEST_001 where
   title := "An example"
   formalLevel := .modelChecked
-  acceptance := [
-    "Something is done.",
-    "Nothing else is done."
-  ]
+  acceptance
+    /-- Something is done. -/
+    criterion it_is_done formalized
+    /-- Nothing else is done,
+    on two lines. -/
+    criterion nothing_else tested "what is not done is at the boundary of the model"
+
+/-- Kukw shall do something without formalizing it. -/
+-- kukw: tests REQ_003.declared, REQ_003.marked
+requirement TEST_007 where
+  title := "A requirement that is not formalized"
+  formalLevel := .none
+  acceptance
+    /-- Something is done. -/
+    criterion it_is_done
 
 /-- Kukw shall do something else. -/
 requirement TEST_1000 where
@@ -33,8 +45,28 @@ requirement TEST_1000 where
 #guard TEST_001.statement == "Kukw shall do something\nthat takes two lines to state."
 #guard TEST_001.title == "An example"
 #guard TEST_001.formalLevel == .modelChecked
-#guard TEST_001.acceptance == ["Something is done.", "Nothing else is done."]
 #guard TEST_1000.acceptance == []
+
+-- Each criterion is declared as `<ID>.<name>`, with its statement and its mark,
+-- and the requirement lists its criteria in order.
+-- kukw: tests REQ_003.declared, REQ_003.marked
+#guard TEST_001.it_is_done ==
+  ({ requirementId := `TEST_001, name := `it_is_done, statement := "Something is done.", mark := some .formalized } : Criterion)
+-- kukw: tests REQ_003.declared, REQ_003.marked
+#guard TEST_001.nothing_else.statement == "Nothing else is done,\non two lines." &&
+  TEST_001.nothing_else.mark == some (.tested "what is not done is at the boundary of the model")
+-- kukw: tests REQ_003.declared, REQ_003.marked
+#guard TEST_007.it_is_done.mark == none
+-- kukw: tests REQ_003.declared
+#guard TEST_001.acceptance == [TEST_001.it_is_done, TEST_001.nothing_else]
+#guard TEST_001.it_is_done.fullName == `TEST_001.it_is_done
+
+-- The criteria are recorded, so that the `kukw` command can read them.
+-- kukw: tests REQ_003.readable
+run_cmd do
+  let recorded := (criteria (← Lean.getEnv)).filter (·.requirementId == `TEST_001)
+  unless recorded == #[TEST_001.it_is_done, TEST_001.nothing_else] do
+    Lean.throwError m!"the criteria of TEST_001 are not recorded: {repr recorded}"
 
 -- The area is declared with its description.
 #guard RequirementArea.TEST.name == `TEST
@@ -59,7 +91,7 @@ run_cmd do
 -- other modules, such as specs, can refer to them and read them.
 run_cmd do
   let env := (← Lean.getEnv).setExporting true
-  for id in [`Kukw.RequirementArea.TEST, `TEST_001, `TEST_1000] do
+  for id in [`Kukw.RequirementArea.TEST, `TEST_001, `TEST_1000, `TEST_001.it_is_done] do
     let some info := env.find? id
       | Lean.throwError m!"declaration {id} is not public"
     unless info.hasValue do
@@ -130,23 +162,95 @@ requirement TEST_001 where
   title := "x"
   formalLevel := .none
 
-/-- error: a requirement does not take local definitions -/
-#guard_msgs in
-/-- With local definitions. -/
-requirement TEST_002 where
-  title := x
-  formalLevel := .none
-where
-  x := "x"
+/-! ## Acceptance criteria -/
 
--- A missing field is an error.
+-- kukw: tests REQ_003.unique_name
+/-- error: criterion 'it_is_done' is already declared in requirement 'TEST_008' -/
+#guard_msgs in
+/-- Two criteria with one name. -/
+requirement TEST_008 where
+  title := "x"
+  formalLevel := .none
+  acceptance
+    /-- One. -/
+    criterion it_is_done
+    /-- Two. -/
+    criterion it_is_done
+
+-- A criterion is not named after a field of a requirement, whose projection
+-- would hide it.
+-- kukw: tests REQ_003.declared
+/-- error: invalid criterion name 'title': it is the name of a field of a requirement -/
+#guard_msgs in
+/-- A criterion named after a field. -/
+requirement TEST_008 where
+  title := "x"
+  formalLevel := .none
+  acceptance
+    /-- One. -/
+    criterion title
+
+-- kukw: tests REQ_003.declared
+/-- error: invalid criterion name 'a.b': the name of a criterion is one identifier, such as `prints_version` -/
+#guard_msgs in
+/-- A criterion with a dotted name. -/
+requirement TEST_008 where
+  title := "x"
+  formalLevel := .none
+  acceptance
+    /-- One. -/
+    criterion a.b
+
+-- kukw: tests REQ_003.declared
+/-- error: a criterion needs its statement in the doc comment -/
+#guard_msgs in
+/-- A criterion without a statement. -/
+requirement TEST_008 where
+  title := "x"
+  formalLevel := .none
+  acceptance
+    /--  -/
+    criterion it_is_done
+
+-- kukw: tests REQ_003.marked
 /--
-error: Fields missing: `formalLevel`
+error: criterion 'it_is_done' needs a mark: the formal level of requirement 'TEST_008' is not `none`, so mark the criterion `formalized` or `tested "<reason>"`
 -/
 #guard_msgs in
-/-- Missing the formal level. -/
-requirement TEST_003 where
+/-- A criterion without a mark. -/
+requirement TEST_008 where
   title := "x"
+  formalLevel := .specified
+  acceptance
+    /-- One. -/
+    criterion it_is_done
+
+-- kukw: tests REQ_003.marked
+/-- error: a tested criterion needs the reason why it is not formalized -/
+#guard_msgs in
+/-- A tested criterion without a reason. -/
+requirement TEST_008 where
+  title := "x"
+  formalLevel := .proved
+  acceptance
+    /-- One. -/
+    criterion it_is_done tested " "
+
+-- kukw: tests REQ_003.marked
+/-- error: criterion 'it_is_done' is marked, but the formal level of requirement 'TEST_008' is `none`: remove the mark -/
+#guard_msgs in
+/-- A marked criterion of a requirement that is not formalized. -/
+requirement TEST_008 where
+  title := "x"
+  formalLevel := .none
+  acceptance
+    /-- One. -/
+    criterion it_is_done formalized
+
+-- A rejected requirement declares none of its criteria.
+run_cmd do
+  if (← Lean.getEnv).contains `TEST_008.it_is_done then
+    Lean.throwError "a criterion of a rejected requirement is declared"
 
 /-- A formal level that Lean cannot reduce to one of its values. -/
 public opaque unknownLevel : FormalLevel
@@ -160,17 +264,17 @@ requirement TEST_004 where
 
 /-! ## Withdrawn requirements -/
 
--- kukw: tests REQ_002
+-- kukw: tests REQ_002.replaces_declaration, REQ_002.reason_required
 /-- Replaced by TEST_001. This ID was never declared, and withdrawing it uses up its number. -/
 withdrawn_requirement TEST_005
 
 -- The withdrawal records the ID and the reason.
--- kukw: tests REQ_002
+-- kukw: tests REQ_002.reason_required
 #guard TEST_005.id == `TEST_005 &&
   TEST_005.reason == "Replaced by TEST_001. This ID was never declared, and withdrawing it uses up its number."
 
 -- The withdrawn ID is registered, and it is not a requirement.
--- kukw: tests REQ_002
+-- kukw: tests REQ_002.replaces_declaration
 run_cmd do
   let env ← Lean.getEnv
   unless (withdrawnRequirementIds env).contains `TEST_005 do
@@ -178,7 +282,7 @@ run_cmd do
   if (requirementIds env).contains `TEST_005 then
     Lean.throwError "TEST_005 is registered as a requirement"
 
--- kukw: tests REQ_002
+-- kukw: tests REQ_002.never_redeclared
 /-- error: requirement 'TEST_005' is withdrawn: its ID is never declared again -/
 #guard_msgs in
 /-- Kukw shall do something with a withdrawn ID. -/
@@ -186,31 +290,31 @@ requirement TEST_005 where
   title := "x"
   formalLevel := .none
 
--- kukw: tests REQ_002
+-- kukw: tests REQ_002.never_redeclared
 /-- error: requirement 'TEST_005' is already withdrawn -/
 #guard_msgs in
 /-- Withdrawn twice. -/
 withdrawn_requirement TEST_005
 
--- kukw: tests REQ_002
+-- kukw: tests REQ_002.never_redeclared
 /-- error: requirement 'TEST_001' is declared: replace its declaration with the withdrawal -/
 #guard_msgs in
 /-- Withdrawn while it is still declared. -/
 withdrawn_requirement TEST_001
 
--- kukw: tests REQ_002
+-- kukw: tests REQ_002.reason_required
 /-- error: a withdrawn requirement needs the reason in the doc comment -/
 #guard_msgs in
 /--   -/
 withdrawn_requirement TEST_006
 
--- kukw: tests REQ_002
+-- kukw: tests REQ_002.declared_area
 /-- error: requirement area 'NOPE' is not declared: declare it with `requirement_area NOPE` -/
 #guard_msgs in
 /-- Undeclared area. -/
 withdrawn_requirement NOPE_001
 
--- kukw: tests REQ_002
+-- kukw: tests REQ_002.id_form
 /-- error: invalid requirement ID 'TEST_06': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000 -/
 #guard_msgs in
 /-- Not in the form of an ID. -/

@@ -42,12 +42,12 @@ Kukw is a Lean 4 package built with Lake.
 
    ```bash
    lake test
-   python3 scripts/test-next-id.py
+   python3 scripts/run-tests.py
    scripts/check-toolchain.sh
-   python3 scripts/check-sorry-axiom-test.py
    scripts/check-sorry-axiom.py
    lake exe kukw check-axioms Kukw Main $(git ls-files 'KukwTest/*.lean' | sed 's|/|.|g; s|\.lean$||')
    (cd formal && lake exe kukw check-axioms Requirements Specs $(git ls-files 'Requirements/*.lean' 'Specs/*.lean' | sed 's|/|.|g; s|\.lean$||'))
+   lake exe kukw check-links
    ```
 
 ## License

@@ -2,6 +2,7 @@ module
 
 public import Kukw.Requirement
 public import Requirements.Req
+public import Requirements.Trace
 
 /-!
 # Kukw's own requirements

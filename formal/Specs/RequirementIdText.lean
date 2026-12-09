@@ -12,8 +12,8 @@ total order; this module fixes them as the natural numbers from `1`, and gives
 the text that `kukw next-id` prints. The tests of the implementation check the
 claim of each theorem with representative values.
 
-Which acceptance criterion of `REQ_001` each theorem formalizes is listed in the
-module doc of `Specs.RequirementIds`.
+The links at the end of the module state, for each theorem, the proposition
+that formalizes an acceptance criterion of `REQ_001`.
 -/
 
 public section
@@ -115,6 +115,9 @@ theorem numberText_1000 : numberText 1000 = "1000" := by
 theorem idText_nextNumber_nil (area : String) : idText area (nextNumber []) = area ++ "_001" := by
   simp [idText, nextNumber_nil, numberText_one, String.append_assoc]
 
+/-- An ID is the prefix of its area, an underscore and its number. -/
+theorem idText_eq (area : String) (n : Nat) : idText area n = area ++ "_" ++ numberText n := rfl
+
 /-- Different numbers of the same area give different IDs. -/
 theorem idText_injective {area : String} {n m : Nat} (h : idText area n = idText area m) : n = m := by
   have h := congrArg String.toList h
@@ -125,8 +128,43 @@ end RequirementIdText
 
 end
 
-open RequirementIdText in
-formalizes REQ_001 with
-  lt_nextNumber, nextNumber_le, nextNumber_nil, isDigit_of_mem_numberText, ofDigitChars_numberText,
-  numberText_injective, length_numberText_of_lt, numberText_of_le, numberText_one, numberText_999,
-  numberText_1000, idText_nextNumber_nil, idText_injective
+section
+open RequirementIdText
+
+formalizes REQ_001.highest_plus_one
+  as ∀ (used : List Nat) (m : Nat), m ∈ used → m < nextNumber used
+  with lt_nextNumber
+formalizes REQ_001.highest_plus_one
+  as ∀ (used : List Nat) (k : Nat), (∀ m ∈ used, m < k) → 1 ≤ k → nextNumber used ≤ k
+  with nextNumber_le
+
+formalizes REQ_001.first_is_001 as nextNumber [] = 1 with nextNumber_nil
+formalizes REQ_001.first_is_001 as numberText 1 = "001" with numberText_one
+formalizes REQ_001.first_is_001
+  as ∀ area : String, idText area (nextNumber []) = area ++ "_001"
+  with idText_nextNumber_nil
+
+formalizes REQ_001.three_digits
+  as ∀ (n : Nat) (c : Char), c ∈ (numberText n).toList → c.isDigit
+  with isDigit_of_mem_numberText
+formalizes REQ_001.three_digits
+  as ∀ n : Nat, Nat.ofDigitChars 10 (numberText n).toList 0 = n
+  with ofDigitChars_numberText
+formalizes REQ_001.three_digits
+  as ∀ n m : Nat, numberText n = numberText m → n = m
+  with numberText_injective
+formalizes REQ_001.three_digits
+  as ∀ n : Nat, n < 1000 → (numberText n).length = 3
+  with length_numberText_of_lt
+formalizes REQ_001.three_digits as ∀ n : Nat, 100 ≤ n → numberText n = toString n with numberText_of_le
+formalizes REQ_001.three_digits as numberText 999 = "999" with numberText_999
+formalizes REQ_001.three_digits as numberText 1000 = "1000" with numberText_1000
+
+formalizes REQ_001.id_form
+  as ∀ (area : String) (n : Nat), idText area n = area ++ "_" ++ numberText n
+  with idText_eq
+formalizes REQ_001.id_form
+  as ∀ (area : String) (n m : Nat), idText area n = idText area m → n = m
+  with idText_injective
+
+end

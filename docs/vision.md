@@ -44,7 +44,7 @@ flowchart LR
 | Step | Input | Output | Main actor |
 | --- | --- | --- | --- |
 | Requirements | Stakeholder intent, existing docs or code | Requirements in natural language | Human |
-| Clarification | Requirements in natural language | Clarified requirements with stable IDs | Agent asks, human answers |
+| Clarification | Requirements in natural language | Clarified requirements with stable IDs, their acceptance criteria, and for each criterion whether it is formalized or tested | Agent asks, human answers |
 | Formal spec | Clarified requirements | Veil models of the system and its properties, or Lean definitions and theorems | Agent drafts, human reviews |
 | Model checking | Veil models | Checked models or counterexamples | Tool (Veil) |
 | Proof | Model-checked Veil models, and Lean specs | Lean 4 proofs of the properties | Agent drafts, Lean checks |
@@ -70,6 +70,7 @@ Each requirement progresses on its own, so different parts of a project can be a
 Formalization is a cost, so Kukw does not require all of a project to be formalized.
 Teams choose which requirements to formalize and how far to take them.
 The formal level decided for a requirement may be "none" (clarified, but not formalized), "specified", "model-checked", or "proved".
+For a requirement that is formalized, it is also decided for each of its acceptance criteria whether a spec formalizes it or tests check it, and why.
 The framework keeps this explicit, so that it is always visible which guarantees exist and which do not.
 
 ### 3. Adoptable by existing projects

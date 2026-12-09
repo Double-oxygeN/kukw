@@ -4,12 +4,14 @@ import Lean
 import Kukw.Version
 import Kukw.AxiomCheck
 import Kukw.NextId
+import Kukw.LinkCheck
 
 open Lean
 
 /-- The usage message of the `kukw` command. -/
 def usage : String := "usage: kukw --version
        kukw check-axioms <module>...
+       kukw check-links
        kukw next-id <area>"
 
 /--
@@ -60,6 +62,30 @@ def formalSearchPath : IO (Except String System.SearchPath) := do
   | some line => return .ok (System.SearchPath.parse (line.drop "LEAN_PATH=".length).toString)
   | none => return .error s!"`lake env` in {formalDir} gave no LEAN_PATH"
 
+-- kukw: implements REQ_001, TRACE_003
+/--
+Imports the modules `modules` of the formal package in `formalDir`, as they
+were last built, without building them. Run at the root of the project. When
+they cannot be read, prints why on standard error, for the subcommand
+`command`, and returns the exit code instead.
+-/
+def importFormalPackage (command : String) (modules : Array Name) : IO (Except UInt32 Environment) := do
+  unless ← hasFormalPackage do
+    IO.eprintln s!"kukw {command}: no formal package in {formalDir}/ of the working directory\nRun it at the root of the project."
+    return .error 1
+  match ← formalSearchPath with
+  | .ok path => searchPathRef.set path
+  | .error message =>
+    IO.eprintln s!"kukw {command}: {message}"
+    return .error 1
+  try
+    return .ok (← importModules (modules.map ({ module := · })) {})
+  catch e =>
+    let names := ", ".intercalate (modules.map toString).toList
+    let what := if modules.size == 1 then s!"the module {names}" else s!"the modules {names}"
+    IO.eprintln s!"kukw {command}: cannot read {what}: {e}\nRun `lake build` in {formalDir}/ first."
+    return .error 1
+
 -- kukw: implements REQ_001
 /--
 Prints the next ID of the requirement area `area`, read from the requirements
@@ -68,19 +94,9 @@ imports, as they were last built. Run at the root of the project. Returns the
 exit code.
 -/
 def nextId (area : String) : IO UInt32 := do
-  unless ← hasFormalPackage do
-    IO.eprintln s!"kukw next-id: no formal package in {formalDir}/ of the working directory\nRun it at the root of the project."
-    return 1
-  match ← formalSearchPath with
-  | .ok path => searchPathRef.set path
-  | .error message =>
-    IO.eprintln s!"kukw next-id: {message}"
-    return 1
-  let env ← try
-      importModules #[{ module := `Requirements }] {}
-    catch e =>
-      IO.eprintln s!"kukw next-id: cannot read the module Requirements: {e}\nRun `lake build` in {formalDir}/ first."
-      return 1
+  let env ← match ← importFormalPackage "next-id" #[`Requirements] with
+    | .ok env => pure env
+    | .error code => return code
   match Kukw.NextId.nextId env area with
   | .ok id =>
     IO.println id
@@ -89,7 +105,22 @@ def nextId (area : String) : IO UInt32 := do
     IO.eprintln s!"kukw next-id: {message}"
     return 1
 
--- kukw: implements REQ_001
+-- kukw: implements TRACE_003
+/--
+Reports every acceptance criterion marked `formalized` that no spec links to,
+among the requirements and the specs that the root modules `Requirements` and
+`Specs` of the formal package in `formalDir` import, as they were last built.
+Run at the root of the project. Returns the exit code.
+-/
+def checkLinks : IO UInt32 := do
+  let env ← match ← importFormalPackage "check-links" #[`Requirements, `Specs] with
+    | .ok env => pure env
+    | .error code => return code
+  let result := Kukw.LinkCheck.check env
+  IO.print result.report
+  return if result.isOk then 0 else 1
+
+-- kukw: implements REQ_001, TRACE_003
 /-- Entry point of the `kukw` command. -/
 public def main (args : List String) : IO UInt32 := do
   match args with
@@ -98,6 +129,8 @@ public def main (args : List String) : IO UInt32 := do
     return 0
   | "check-axioms" :: modules@(_ :: _) =>
     checkAxioms (modules.map String.toName)
+  | ["check-links"] =>
+    checkLinks
   | ["next-id", area] =>
     nextId area
   | _ =>
