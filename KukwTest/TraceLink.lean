@@ -141,12 +141,12 @@ formalizes LINK_001.one_leader with LinkTest.no_such_property
 formalizes LINK_001 with LinkTest.single_leader
 
 -- `TEST_005` is withdrawn in `KukwTest.Requirement`.
--- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.criterion_resolved
+-- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.criterion_resolved; checks RequirementIds.link_declared
 /-- error: requirement 'TEST_005' is withdrawn: a spec does not link to it -/
 #guard_msgs in
 formalizes TEST_005 with LinkTest.single_leader
 
--- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.criterion_resolved
+-- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.criterion_resolved; checks RequirementIds.link_declared
 /-- error: requirement 'TEST_005' is withdrawn: a spec does not link to it -/
 #guard_msgs in
 formalizes TEST_005.it_is_done with LinkTest.single_leader

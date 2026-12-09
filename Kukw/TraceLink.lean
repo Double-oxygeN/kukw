@@ -61,7 +61,7 @@ formalizes CORE_002.next_is_greater as ∀ n, n < next n with lt_next
 -/
 syntax (name := formalizesCmd) "formalizes " ident (&" as " term)? " with " ident,+ : command
 
--- kukw: implements TRACE_002
+-- kukw: implements TRACE_002; follows RequirementProofs.proof
 /--
 When `decl` is a property of the Veil model that is being elaborated, the
 theorems of the verification conditions of the model: every verification
@@ -97,7 +97,7 @@ meta def isTheoremLike (decl : Name) : CommandElabM Bool := do
   | some (.axiomInfo _) => return (env.getModuleIdxFor? decl).isSome
   | _ => return false
 
--- kukw: implements REQ_002, TRACE_001, TRACE_002
+-- kukw: implements REQ_002, TRACE_001, TRACE_002; follows RequirementIds.link
 @[command_elab formalizesCmd, inherit_doc formalizesCmd]
 meta def elabFormalizes : CommandElab := fun stx => do
   let criterionStx : Ident := ⟨stx[1]⟩

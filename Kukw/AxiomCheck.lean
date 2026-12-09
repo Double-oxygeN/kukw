@@ -56,7 +56,7 @@ structure AxiomUse where
   axioms : Array Name
   deriving Repr, BEq, Inhabited
 
--- kukw: implements TRACE_002
+-- kukw: implements TRACE_002; follows RequirementProofs.Linked
 /-- What a declaration linked to a requirement to be proved is, as the check sees it. -/
 inductive LinkedDecl where
   /-- A theorem, and whether it depends on `sorryAx`. -/
@@ -71,14 +71,14 @@ inductive LinkedDecl where
   | other
   deriving Repr, BEq, Inhabited
 
--- kukw: implements TRACE_002
+-- kukw: implements TRACE_002; follows RequirementProofs.complete
 /-- Whether a linked declaration is a complete proof: it is a theorem, or a property with at least one theorem in its proof, and every theorem exists and none depends on `sorryAx`. -/
 def LinkedDecl.isCompleteProof : LinkedDecl → Bool
   | .theorem usesSorry => !usesSorry
   | .property proof => !proof.isEmpty && proof.all (·.2 == some false)
   | .other => false
 
--- kukw: implements TRACE_002
+-- kukw: implements TRACE_002; follows RequirementProofs.passes
 /-- Whether a requirement with the decided formal level `level`, linked to the declarations `links`, passes the check of its proofs. -/
 def proofsPass (level : FormalLevel) (links : List LinkedDecl) : Bool :=
   level != .proved || links.all (·.isCompleteProof)

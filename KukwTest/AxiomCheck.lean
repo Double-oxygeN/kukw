@@ -280,18 +280,18 @@ run_cmd withoutModifyingEnv do
     throwError "unexpected result: {repr result}"
 
 -- The decision for each requirement, checked with representative values.
--- kukw: tests TRACE_002.veil_proof
+-- kukw: tests TRACE_002.veil_proof; checks RequirementProofs.complete_property
 #guard (LinkedDecl.property #[(`a, some false), (`b, some false)]).isCompleteProof
--- kukw: tests TRACE_002.missing_proof
+-- kukw: tests TRACE_002.missing_proof; checks RequirementProofs.not_complete_of_proof_nil, RequirementProofs.not_complete_of_missing
 #guard !(LinkedDecl.property #[]).isCompleteProof &&
   !(LinkedDecl.property #[(`a, some false), (`b, none)]).isCompleteProof
--- kukw: tests TRACE_002.sorry_found
+-- kukw: tests TRACE_002.sorry_found; checks RequirementProofs.not_complete_theorem_sorry, RequirementProofs.not_complete_of_sorry, RequirementProofs.passes_proved
 #guard !(LinkedDecl.theorem true).isCompleteProof &&
   !(LinkedDecl.property #[(`a, some true)]).isCompleteProof &&
   !proofsPass .proved [.theorem false, .theorem true]
--- kukw: tests TRACE_002.not_proof
+-- kukw: tests TRACE_002.not_proof; checks RequirementProofs.not_complete_other, RequirementProofs.passes_proved
 #guard !LinkedDecl.other.isCompleteProof && !proofsPass .proved [.theorem false, .other]
--- kukw: tests TRACE_002.below_proved
+-- kukw: tests TRACE_002.below_proved; checks RequirementProofs.passes_of_ne_proved
 #guard proofsPass .modelChecked [.other, .theorem true, .property #[]] && proofsPass .none [.other]
 #guard proofsPass .proved [] && proofsPass .proved [.theorem false, .property #[(`a, some false)]]
 

@@ -49,10 +49,10 @@ run_cmd do
     Lean.throwError m!"unexpected report:\n{result.report}"
 
 -- The decision, checked with representative values.
--- kukw: tests TRACE_003.reported
+-- kukw: tests TRACE_003.reported; checks CriterionLinks.mem_unlinked
 #guard unlinkedCriteria #[COVER_001.first, COVER_001.third] (.ofList [`COVER_001.first]) == #[COVER_001.third]
--- kukw: tests TRACE_003.reported
+-- kukw: tests TRACE_003.reported; checks CriterionLinks.unlinked_eq_nil
 #guard unlinkedCriteria #[COVER_001.first, COVER_001.third] (.ofList [`COVER_001.first, `COVER_001.third]) == #[]
--- kukw: tests TRACE_003.tested_not_checked
+-- kukw: tests TRACE_003.tested_not_checked; checks CriterionLinks.not_mem_unlinked_of_tested
 #guard unlinkedCriteria #[COVER_001.second, COVER_002.it_is_done] {} == #[]
 #guard (({} : Result).report) == "Checked the links to 0 criteria marked formalized.\nNo problems found.\n"

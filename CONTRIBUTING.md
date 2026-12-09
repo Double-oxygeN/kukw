@@ -256,7 +256,7 @@ requirement CORE_001 where
 
 ### Writing trace links
 
-Specs, implementations and tests link to the requirements they serve, as decided in [decision 0004](docs/decisions/0004-link-specs-with-a-command-and-lean-code-with-comments.md); specs and tests link to the individual acceptance criteria, as decided in [decision 0009](docs/decisions/0009-link-specs-and-tests-to-named-acceptance-criteria.md).
+Specs, implementations and tests link to the requirements they serve, as decided in [decision 0004](docs/decisions/0004-link-specs-with-a-command-and-lean-code-with-comments.md); specs and tests link to the individual acceptance criteria, as decided in [decision 0009](docs/decisions/0009-link-specs-and-tests-to-named-acceptance-criteria.md); the implementation and the tests also name the spec declarations they follow and check, as decided in [decision 0010](docs/decisions/0010-link-implementation-and-tests-to-spec-declarations.md).
 A requirement does not link to its artifacts.
 
 - **Specs** link the declarations that formalize an acceptance criterion with the `formalizes` command of `Kukw.TraceLink`, written after the declarations it names. It names a criterion, never the requirement alone. Lean checks the criterion and the declarations when `formal/` is built.
@@ -284,6 +284,16 @@ A requirement does not link to its artifacts.
   /-- Entry point of the `kukw` command. -/
   public def main (args : List String) : IO UInt32 := do
   ```
+
+  - Code that follows a declaration of a spec, such as a function of the spec or an action of a Veil model, names it after a semicolon and `follows`; a test that checks the claim of a theorem or a property of a spec with representative values names it after a semicolon and `checks`. A declaration is named by its full Lean name in `formal/`, such as `RequirementIdText.nextNumber`; several names are separated by commas. `follows` stands only after `implements` and `checks` only after `tests`, and `checks` names only theorems and properties. A named declaration does not have to be linked with `formalizes`. `Kukw.TraceComment.parse?` reads this form, but nothing checks the names yet ([#29](https://github.com/Double-oxygeN/kukw/issues/29)), so review checks that every name exists in `formal/`, and that the implementation and the tests that relate to a spec name its declarations.
+
+    ```lean
+    -- kukw: implements CORE_001; follows Version.render
+    def render (v : Version) : String := ...
+
+    -- kukw: tests CORE_001.semantic_version; checks Version.render_isSemVer
+    #guard ...
+    ```
 
 <a id="rules-for-specs-and-proofs"></a>
 
