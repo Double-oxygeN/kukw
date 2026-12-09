@@ -19,6 +19,9 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
 
+# Loading the test files as modules writes no bytecode next to them.
+sys.dont_write_bytecode = True
+
 
 def test_files() -> list[Path]:
     """The test files in `scripts/`, sorted by name."""
