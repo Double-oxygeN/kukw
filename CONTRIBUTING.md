@@ -272,7 +272,7 @@ A requirement does not link to its artifacts.
   - A theorem proved by hand, such as one about the Lean definitions of a spec, is linked with the proposition that it proves, which Lean checks against the theorem, unfolding only reducible definitions: write the proposition as the theorem states it, not as it computes. One link names one theorem.
 
     ```lean
-    formalizes CORE_002.semantic_version as ∀ v, isSemVer (render v) with render_isSemVer
+    formalizes CORE_001.semantic_version as ∀ v, isSemVer (render v) with render_isSemVer
     ```
 
   - Other declarations, such as the actions of a Veil model, may be linked to a requirement whose decided formal level is below "proved".

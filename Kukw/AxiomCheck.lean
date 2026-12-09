@@ -187,17 +187,17 @@ def check (env : Environment) (isChecked : Name → Bool) : Result := Id.run do
     unless level == .proved do continue
     let linked := links.filter (·.requirementId == requirementId)
     if linked.isEmpty then continue
-    -- Each linked declaration once, in the order of its name.
-    let linked := (linked.foldl (fun (seen : NameMap TraceLink) link => seen.insert link.decl link) {}).toArray
-      |>.qsort (Name.lt ·.1 ·.1) |>.map (·.2)
-    let mut req : UnprovedRequirement := { requirementId }
-    let mut parts := #[]
+    -- Every link is checked, also when a declaration is linked more than once,
+    -- such as a property linked before `#gen_spec` and again after `#gen_theorems`.
     let decls := linked.map classify
+    let mut req : UnprovedRequirement := { requirementId }
+    -- The parts of the proof, each declaration once, in the order of its name.
+    let mut parts : NameMap ProofPart := {}
     for (link, decl) in linked.zip decls do
       match decl with
       | .theorem usesSorry =>
         if usesSorry then req := { req with withSorry := req.withSorry.push link.decl }
-        parts := parts.push (.theorem link.decl)
+        parts := parts.insert link.decl (.theorem link.decl)
       | .property proof =>
         if proof.isEmpty then req := { req with withoutConditions := req.withoutConditions.push link.decl }
         for (thm, status) in proof do
@@ -205,14 +205,18 @@ def check (env : Environment) (isChecked : Name → Bool) : Result := Id.run do
           | none => req := { req with missingTheorems := req.missingTheorems.push thm }
           | some true => req := { req with withSorry := req.withSorry.push thm }
           | some false => pure ()
-        parts := parts.push (.property link.decl proof.size)
+        parts := parts.insert link.decl (.property link.decl proof.size)
       | .other => req := { req with notProofs := req.notProofs.push link.decl }
     if proofsPass level decls.toList then
-      proved := proved.push (requirementId, parts)
+      proved := proved.push (requirementId, (parts.toArray.qsort (Name.lt ·.1 ·.1)).map (·.2))
     else
-      unproved := unproved.push { req with
-        missingTheorems := (NameSet.ofList req.missingTheorems.toList).toArray.qsort Name.lt
-        withSorry := (NameSet.ofList req.withSorry.toList).toArray.qsort Name.lt }
+      let sorted (names : Array Name) := (NameSet.ofList names.toList).toArray.qsort Name.lt
+      unproved := unproved.push {
+        requirementId
+        notProofs := sorted req.notProofs
+        withoutConditions := sorted req.withoutConditions
+        missingTheorems := sorted req.missingTheorems
+        withSorry := sorted req.withSorry }
   return { declCount := decls.size, disallowedAxioms, proved, unproved }
 
 /-- The report of `result`, in lines of text. -/

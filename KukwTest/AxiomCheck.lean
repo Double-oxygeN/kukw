@@ -238,6 +238,21 @@ run_cmd withoutModifyingEnv do
       result.disallowedAxioms.isEmpty do
     throwError "unexpected result: {repr result}"
 
+-- Every link is checked: a property linked before `#gen_spec`, without
+-- verification conditions, fails the check also when the same property is
+-- linked again after `#gen_theorems`.
+-- kukw: tests TRACE_002.missing_proof
+run_cmd withoutModifyingEnv do
+  declareProved "AXIOM_011"
+  let some complete := (traceLinks (← getEnv)).find? (·.requirementId == `AXIOM_001)
+    | throwError "the link of AXIOM_001 is not recorded"
+  let link : TraceLink := { complete with requirementId := `AXIOM_011, criterion := `AXIOM_011.c }
+  modifyEnv (traceLinkExt.addEntry · { link with modelProof := some #[] })
+  modifyEnv (traceLinkExt.addEntry · link)
+  let result ← checkThisModule
+  unless unprovedNames result == #[(`AXIOM_011, #[], #[`AxiomTest.single_leader], #[], #[])] do
+    throwError "unexpected result: {repr result}"
+
 -- Below the formal level "proved", a proof may depend on `sorryAx`.
 -- kukw: tests TRACE_002.below_proved
 /-- warning: declaration uses `sorry` -/

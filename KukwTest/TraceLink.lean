@@ -169,6 +169,17 @@ error: theorem 'double_one' does not prove the proposition: it proves
 #guard_msgs in
 formalizes LINK_002.greater as 2 = 2 with double_one
 
+-- A proposition with holes states nothing, even when Lean could fill them from the theorem.
+-- kukw: tests TRACE_001.proposition_checked
+/-- error: the proposition has holes: state it in full, as theorem 'lt_succ'' states it -/
+#guard_msgs in
+formalizes LINK_002.greater as _ with lt_succ'
+
+-- kukw: tests TRACE_001.proposition_checked
+/-- error: the proposition has holes: state it in full, as theorem 'lt_succ'' states it -/
+#guard_msgs in
+formalizes LINK_002.greater as ∀ n : Nat, n < _ with lt_succ'
+
 -- kukw: tests TRACE_001.proposition_checked
 /-- error: a link with `as` names one theorem, which proves the proposition: write one link for each proposition -/
 #guard_msgs in

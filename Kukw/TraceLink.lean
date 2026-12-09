@@ -127,6 +127,8 @@ meta def elabFormalizes : CommandElab := fun stx => do
         let expected ← Term.elabType proposition
         Term.synthesizeSyntheticMVarsNoPostponing
         let expected ← instantiateMVars expected
+        if expected.hasExprMVar then
+          throwErrorAt proposition "the proposition has holes: state it in full, as theorem '{privateToUserName decl}' states it"
         let type ← Meta.inferType (← Meta.mkConstWithFreshMVarLevels decl)
         -- Only reducible definitions are unfolded, such as `>` for `<`, so that
         -- the proposition states what the theorem states, not what it computes to.
