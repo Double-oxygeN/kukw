@@ -38,6 +38,24 @@ Set up the project and take one small requirement through the whole cycle by han
 
 Exit criteria: the first requirement is traced end to end, and CI is green.
 
+<a id="next-milestone"></a>
+
+## Next milestone: v0.2 — Precise trace links
+
+Make the trace links of a requirement precise and checked by Kukw, and write down how a requirement is validated, from what was learned by taking the first requirements of Kukw through the cycle by hand in v0.1.
+The Issues of this milestone are assigned to the GitHub Milestone [v0.2](https://github.com/Double-oxygeN/kukw/milestone/3).
+
+- **Links to acceptance criteria.** Each acceptance criterion of a requirement can be referenced, and specs and tests link to individual criteria. Kukw finds the proofs of a requirement to be proved from the properties linked to it, and reports the criteria that nothing links to.
+- **Links to spec declarations.** The implementation and the tests link to the spec declarations they follow and check, in addition to the requirement. Its form is decided together with the links to criteria, so that the form of trace links changes only once.
+- **Report of trace links that do not resolve.** Kukw reports every `kukw:` comment in the implementation and the tests of a target project that names a requirement that is not declared or that is withdrawn, in the new form of trace links.
+- **Validation.** The cycle describes how a requirement is validated and how it goes back after failed validation, and `CONTRIBUTING.md` applies it to this repository. The bugs found while validating the requirements of v0.1 are then handled as it describes.
+- **Location of the formal package.** Kukw reads the location of the formal package from `kukw.config.toml`, with `formal/` as the default, and `kukw check-axioms` checks the formal package when it is run at the root of a project, as `kukw next-id` does.
+
+Each of these that changes the behavior of Kukw is a requirement of Kukw and goes through the cycle, up to the formal level decided during clarification, and each decision among alternatives is recorded in a decision record.
+v0.2 does not reach bootstrapping level B1: Kukw reports trace links that do not resolve, but not yet the status of requirements.
+
+Exit criteria: every requirement of the milestone is validated and has reached its decided formal level; Kukw's own specs, implementation and tests use the new trace links, and the CI of this repository runs the report of trace links on them; CI is green.
+
 <a id="current-state"></a>
 
 ## Current state
