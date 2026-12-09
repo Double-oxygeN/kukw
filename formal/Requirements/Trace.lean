@@ -5,11 +5,12 @@ public import Kukw.Requirement
 /-!
 # Requirements: trace links
 
-The requirements on how the artifacts of a project link to its requirements and
-their acceptance criteria, and how Kukw checks the links.
+The requirements on how the artifacts of a project link to its requirements,
+their acceptance criteria and the declarations of its specs, and how Kukw reads
+and checks the links.
 -/
 
-/-- Trace links: how the artifacts of a project link to its requirements and their acceptance criteria, and how Kukw checks the links. -/
+/-- Trace links: how the artifacts of a project link to its requirements, their acceptance criteria and the declarations of its specs, and how Kukw reads and checks the links. -/
 requirement_area TRACE
 
 /--
@@ -84,7 +85,7 @@ requirement TRACE_004 where
     criterion marker
     /-- After the marker come the kind `implements` or `tests` and one or more references separated by commas: `implements` names requirement IDs, such as `REQ_001`, and `tests` names acceptance criteria, such as `REQ_001.highest_plus_one`. -/
     criterion references
-    /-- The references may be followed by a semicolon, then `follows` after `implements` or `checks` after `tests`, and one or more full Lean names of spec declarations separated by commas, such as `RequirementIdText.lt_nextNumber`. -/
+    /-- The references may be followed by a semicolon, then `follows` after `implements` or `checks` after `tests`, and one or more full Lean names of spec declarations separated by commas, each written as identifiers separated by dots without `«»`, such as `RequirementIdText.lt_nextNumber`. -/
     criterion spec_declarations
     /-- Kukw reads a trace link into its kind, its references and its spec declarations, in the order written. -/
     criterion read

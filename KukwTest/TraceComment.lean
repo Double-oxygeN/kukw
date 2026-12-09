@@ -102,6 +102,7 @@ meta def failsWith (text part : String) : Bool :=
   failsWith " kukw: tests REQ_001.a; checks Spec.foo," "an empty declaration" &&
   failsWith " kukw: tests REQ_001.a; checks Spec..foo" "`Spec..foo` is not the full name of a declaration" &&
   failsWith " kukw: tests REQ_001.a; checks Spec.foo bar" "`Spec.foo bar` is not the full name of a declaration" &&
+  failsWith " kukw: tests REQ_001.a; checks Spec.«foo»" "`Spec.«foo»` is not the full name of a declaration" &&
   failsWith " kukw: tests REQ_001.a; checks Spec.foo; checks Spec.bar" "more than one semicolon"
 
 -- Every error says that the comment is a malformed trace link.

@@ -48,7 +48,7 @@ def render (v : Version) : String := ...
 #guard ...
 ```
 
-* A spec declaration is named by its full Lean name in the formal package, such as `Version.render`, or `RingDec.elect` for an action of a Veil model.
+* A spec declaration is named by its full Lean name in the formal package, written as identifiers separated by dots, such as `Version.render`, or `RingDec.elect` for an action of a Veil model. A name that needs `«»` is not supported.
 * Before the semicolon, a comment names at least one requirement, after `implements`, or one criterion, after `tests`, as decided in decisions 0004 and 0009. `follows` and `checks` do not stand alone.
 * `follows` stands only after `implements`, and `checks` only after `tests`. Several names are separated by commas, and a comment has at most one semicolon.
 * A named declaration only has to exist in the formal package. It does not have to be linked with `formalizes` to one of the requirements or criteria of the same comment, so that the implementation can follow a definition or an action of a model.
