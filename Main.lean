@@ -25,19 +25,27 @@ def checkAxioms (modules : List Name) : IO UInt32 := do
   IO.print result.report
   return if result.isOk then 0 else 1
 
+-- kukw: implements REQ_001
 /-- The directory of the formal package, relative to the root of the project. -/
 def formalDir : System.FilePath := "formal"
 
+-- kukw: implements REQ_001
 /-- Whether the working directory has a formal package in `formalDir`. -/
 def hasFormalPackage : IO Bool := do
   return (← (formalDir / "lakefile.toml").pathExists) || (← (formalDir / "lakefile.lean").pathExists)
 
+-- kukw: implements REQ_001
 /--
 The search path of the formal package in `formalDir`, as `lake env` gives it:
 the build directories of the package and its dependencies, and the library of
-its toolchain. It builds nothing. `LEAN_PATH` and `ELAN_TOOLCHAIN` are cleared
-for `lake`, so that a `kukw` run by `lake exe` in another package does not pass
-on the search path and the toolchain of that package.
+its toolchain. It builds nothing.
+
+`LEAN_PATH` is cleared for `lake`, so that a `kukw` run by `lake exe` in
+another package does not pass on the search path of that package, to which
+`lake env` would add its own. `ELAN_TOOLCHAIN` is cleared, so that elan picks
+the toolchain of `formalDir` when `lake` is elan's proxy. Under `lake exe`, the
+`lake` that runs is that of the toolchain of the other package, which comes
+first in `PATH`; the toolchains of the two packages are expected to match.
 -/
 def formalSearchPath : IO (Except String System.SearchPath) := do
   let out ← try

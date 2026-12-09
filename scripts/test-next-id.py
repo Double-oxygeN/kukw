@@ -10,8 +10,8 @@ run again and again: nothing is written into the repository.
 
 The fixture package requires Kukw by its path and shares the Lake packages of
 the repository (`.lake/packages`), as `formal/` does, so the dependencies are
-not fetched again. Build the repository first (`lake build`), which builds the
-command `.lake/build/bin/kukw`.
+not fetched again. The tests build the command `.lake/build/bin/kukw` before
+the cases, so that they test the current sources.
 
 The fixture declares:
 
@@ -102,9 +102,12 @@ def clean_env() -> dict[str, str]:
     }
 
 
+def setUpModule() -> None:
+    subprocess.run(["lake", "build", "kukw"], cwd=ROOT, env=clean_env(), check=True, capture_output=True)
+
+
 class NextIdTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.assertTrue(KUKW.exists(), f"{KUKW} is missing: run `lake build` first")
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.project = Path(tmp.name)
@@ -193,6 +196,21 @@ class NextIdTest(unittest.TestCase):
         self.assert_prints("FIX", "FIX_006")
         self.build()
         self.assert_prints("FIX", "FIX_010")
+
+    # kukw: tests REQ_001
+    def test_run_by_lake_exe_in_another_package(self) -> None:
+        # As README runs it in this repository: `lake exe` in the package of
+        # Kukw passes on its own search path and toolchain. The fixture project
+        # has no `lean-toolchain` at its root, so the toolchain of the
+        # repository is named, as elan would pick it at the root of the
+        # repository.
+        self.build()
+        toolchain = (ROOT / "lean-toolchain").read_text(encoding="utf-8").strip()
+        result = subprocess.run(
+            ["lake", "-d", str(ROOT), "exe", "kukw", "next-id", "FIX"],
+            cwd=self.project, capture_output=True, text=True, env={**clean_env(), "ELAN_TOOLCHAIN": toolchain},
+        )
+        self.assertEqual((result.returncode, result.stdout), (0, "FIX_006\n"), result.stderr)
 
     # kukw: tests REQ_001
     def test_not_at_the_root_of_a_project(self) -> None:
