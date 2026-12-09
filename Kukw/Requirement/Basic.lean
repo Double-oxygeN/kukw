@@ -60,6 +60,7 @@ structure Requirement where
   acceptance : List String := []
   deriving Repr, Inhabited
 
+-- kukw: implements REQ_002
 /--
 A withdrawn requirement. It is declared with the `withdrawn_requirement` command
 in the module of its area, in place of the requirement, so that its ID stays
@@ -112,6 +113,7 @@ initialize requirementExt : SimplePersistentEnvExtension (Name × FormalLevel) (
       modules.foldl (fun map entries => entries.foldl (fun map (id, level) => map.insert id level) map) {}
   }
 
+-- kukw: implements REQ_002
 /-- The IDs of the withdrawn requirements. -/
 initialize withdrawnRequirementExt : SimplePersistentEnvExtension Name NameSet ←
   registerSimplePersistentEnvExtension {
@@ -138,6 +140,7 @@ def requirementFormalLevels (env : Environment) : NameMap FormalLevel :=
 def requirementIds (env : Environment) : NameSet :=
   (requirementFormalLevels env).foldl (fun set id _ => set.insert id) {}
 
+-- kukw: implements REQ_002
 /-- The IDs of the requirements withdrawn in `env`. -/
 def withdrawnRequirementIds (env : Environment) : NameSet :=
   (allEntries withdrawnRequirementExt env).foldl NameSet.insert {}

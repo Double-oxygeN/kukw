@@ -77,8 +77,8 @@ formalizes LinkTest.single_leader with LinkTest.single_leader
 #guard_msgs in
 formalizes LINK_001 with LinkTest.no_such_property
 
--- kukw: tests REQ_002
 -- `TEST_005` is withdrawn in `KukwTest.Requirement`.
+-- kukw: tests REQ_002
 /-- error: requirement 'TEST_005' is withdrawn: a spec does not link to it -/
 #guard_msgs in
 formalizes TEST_005 with LinkTest.single_leader

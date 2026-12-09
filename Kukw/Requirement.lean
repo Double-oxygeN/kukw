@@ -23,6 +23,14 @@ requirement CORE_001 where
   ]
 ```
 
+A clarified requirement is withdrawn with `withdrawn_requirement`, which replaces
+its declaration and keeps its ID, so that the ID is never declared again:
+
+```lean
+/-- Replaced by CORE_005, which covers both cases. -/
+withdrawn_requirement CORE_002
+```
+
 The declarations they make are public, with their values exposed. A `module`
 file that uses the commands imports this module with `public import`. The data
 that the commands record is read with the functions of `Kukw.Requirement.Basic`.
@@ -123,6 +131,7 @@ meta def elabRequirement : CommandElab := fun stx => do
     | return
   modifyEnv (requirementExt.addEntry · (name, formalLevel))
 
+-- kukw: implements REQ_002
 /--
 Withdraws a clarified requirement. It replaces the declaration of the
 requirement, in the module that declares its area, and its doc comment gives

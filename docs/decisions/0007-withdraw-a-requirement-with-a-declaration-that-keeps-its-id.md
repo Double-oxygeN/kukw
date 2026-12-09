@@ -41,7 +41,7 @@ Chosen option: "A withdrawal declaration that replaces the requirement", because
 
 * The withdrawal is declared in the module that declares the area of the ID. The command rejects it in another module, an ID that is already withdrawn, an ID that is declared as a requirement, an ID of another form or of an area that is not declared, and a withdrawal without a reason.
 * The withdrawal declares a constant named after the ID, as a requirement does. So Lean rejects a module that imports both a requirement and a withdrawal of the same ID, even if no single module declares both.
-* `requirement` rejects an ID that is withdrawn, and `formalizes` rejects a link to a withdrawn requirement.
+* `requirement` rejects an ID that is withdrawn, and `formalizes` rejects a link to a withdrawn requirement. The links in comments to a withdrawn requirement (`-- kukw: implements` and `-- kukw: tests`) are removed with it; they are not checked when the code is built ([decision 0004](0004-link-specs-with-a-command-and-lean-code-with-comments.md)).
 * The next ID of an area counts the withdrawn IDs: its number is the highest number among the IDs of the area that are declared or withdrawn, plus one.
 * A withdrawal is never removed, and a requirement leaves its module only by being withdrawn. Kukw cannot detect a violation of either rule, so the guarantee that an ID is never declared again holds only as long as they are followed.
 * An ID that was never declared may be withdrawn. It only uses up its number.

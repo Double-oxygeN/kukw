@@ -46,6 +46,7 @@ def nextId (area : String) : IO UInt32 := do
     IO.eprintln s!"kukw next-id: {message}"
     return 1
 
+-- kukw: implements REQ_001
 /-- Entry point of the `kukw` command. -/
 public def main (args : List String) : IO UInt32 := do
   match args with

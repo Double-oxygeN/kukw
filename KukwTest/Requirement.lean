@@ -164,13 +164,13 @@ requirement TEST_004 where
 /-- Replaced by TEST_001. This ID was never declared, and withdrawing it uses up its number. -/
 withdrawn_requirement TEST_005
 
--- kukw: tests REQ_002
 -- The withdrawal records the ID and the reason.
-#guard TEST_005.id == `TEST_005
-#guard TEST_005.reason == "Replaced by TEST_001. This ID was never declared, and withdrawing it uses up its number."
-
 -- kukw: tests REQ_002
+#guard TEST_005.id == `TEST_005 &&
+  TEST_005.reason == "Replaced by TEST_001. This ID was never declared, and withdrawing it uses up its number."
+
 -- The withdrawn ID is registered, and it is not a requirement.
+-- kukw: tests REQ_002
 run_cmd do
   let env ← Lean.getEnv
   unless (withdrawnRequirementIds env).contains `TEST_005 do

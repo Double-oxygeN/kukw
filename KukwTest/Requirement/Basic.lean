@@ -13,8 +13,8 @@ The area `TEST`, its requirements and the withdrawn `TEST_005` are declared in
 
 open Kukw
 
--- kukw: tests REQ_002
 -- The requirements and withdrawals of an imported module are read.
+-- kukw: tests REQ_002
 run_cmd do
   let env ← Lean.getEnv
   unless (withdrawnRequirementIds env).contains `TEST_005 do
