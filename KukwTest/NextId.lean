@@ -8,64 +8,64 @@ meta import Kukw.Requirement
 /-!
 Tests for `Kukw.NextId`.
 
-The functions are tested against the spec of the text of IDs,
-`RequirementIdText` in the formal package: each group of tests checks the claim
-of one theorem of the spec with representative values. The areas and the
-requirements are fictional.
+The functions are tested against the specs in the formal package: each test
+checks the claims of the theorems and properties that its `kukw:` comment names
+after `checks`, with representative values. The areas and the requirements are
+fictional.
 -/
 
 open Kukw Kukw.NextId
 
 /-! ## The next number -/
 
--- `lt_nextNumber`: the next number is greater than every number used.
--- kukw: tests REQ_001.highest_plus_one
+-- The next number is greater than every number used.
+-- kukw: tests REQ_001.highest_plus_one; checks RequirementIdText.lt_nextNumber
 #guard [3, 1, 2].all (· < nextNumber [3, 1, 2]) && [999].all (· < nextNumber [999])
 
--- `nextNumber_le`: the next number is the least number from `1` greater than
+-- The next number is the least number from `1` greater than
 -- every number used, so gaps are not filled.
--- kukw: tests REQ_001.highest_plus_one
+-- kukw: tests REQ_001.highest_plus_one; checks RequirementIdText.nextNumber_le
 #guard nextNumber [1, 2, 5] == 6 && nextNumber [5] == 6 && nextNumber [999] == 1000
 
--- `nextNumber_nil`: with no number used, the next number is `1`.
--- kukw: tests REQ_001.first_is_001
+-- With no number used, the next number is `1`.
+-- kukw: tests REQ_001.first_is_001; checks RequirementIdText.nextNumber_nil
 #guard nextNumber [] == 1
 
 /-! ## The text of a number -/
 
--- `isDigit_of_mem_numberText`: the text of a number has only decimal digits.
--- kukw: tests REQ_001.three_digits
+-- The text of a number has only decimal digits.
+-- kukw: tests REQ_001.three_digits; checks RequirementIdText.isDigit_of_mem_numberText
 #guard [0, 1, 42, 999, 1000, 12345].all fun n => (numberText n).all Char.isDigit
 
--- `ofDigitChars_numberText`: the digits read back as the number, so the zeros are leading.
--- kukw: tests REQ_001.three_digits
+-- The digits read back as the number, so the zeros are leading.
+-- kukw: tests REQ_001.three_digits; checks RequirementIdText.ofDigitChars_numberText
 #guard [1, 7, 20, 42, 100, 999, 1000, 12345].all fun n => (numberText n).toNat! == n
 
--- `numberText_injective`: different numbers have different texts.
--- kukw: tests REQ_001.three_digits
+-- Different numbers have different texts.
+-- kukw: tests REQ_001.three_digits; checks RequirementIdText.numberText_injective
 #guard numberText 7 != numberText 70 && numberText 70 != numberText 700 &&
   numberText 2 != numberText 20
 
--- `length_numberText_of_lt`: a number below `1000` is written with exactly three digits.
--- kukw: tests REQ_001.three_digits
+-- A number below `1000` is written with exactly three digits.
+-- kukw: tests REQ_001.three_digits; checks RequirementIdText.length_numberText_of_lt
 #guard [1, 9, 10, 99, 100, 999].all fun n => (numberText n).length == 3
 
--- `numberText_of_le`: a number from `100` is written as its decimal digits.
--- kukw: tests REQ_001.three_digits
+-- A number from `100` is written as its decimal digits.
+-- kukw: tests REQ_001.three_digits; checks RequirementIdText.numberText_of_le
 #guard [100, 999, 1000, 12345].all fun n => numberText n == toString n
 
--- `numberText_one`, `numberText_999`, `numberText_1000`.
--- kukw: tests REQ_001.first_is_001, REQ_001.three_digits
+-- The texts of `1`, `999` and `1000`.
+-- kukw: tests REQ_001.first_is_001, REQ_001.three_digits; checks RequirementIdText.numberText_one, RequirementIdText.numberText_999, RequirementIdText.numberText_1000
 #guard numberText 1 == "001" && numberText 999 == "999" && numberText 1000 == "1000"
 
 /-! ## IDs -/
 
--- `idText_nextNumber_nil`: the first ID of an area is numbered `001`.
--- kukw: tests REQ_001.first_is_001
+-- The first ID of an area is numbered `001`.
+-- kukw: tests REQ_001.first_is_001; checks RequirementIdText.idText_nextNumber_nil
 #guard idText "REQ" (nextNumber []) == "REQ_001"
 
--- `idText_injective`: different numbers of the same area give different IDs.
--- kukw: tests REQ_001.id_form
+-- Different numbers of the same area give different IDs.
+-- kukw: tests REQ_001.id_form; checks RequirementIdText.idText_injective
 #guard idText "REQ" 1 != idText "REQ" 10
 
 /-! ## The next ID of an area in an environment -/
@@ -90,7 +90,7 @@ withdrawn_requirement NEXT_005
 requirement_area EMPTY
 
 -- The next ID counts the withdrawn ID and does not fill the gap.
--- kukw: tests REQ_001.highest_plus_one, REQ_002.withdrawn_counted
+-- kukw: tests REQ_001.highest_plus_one, REQ_002.withdrawn_counted; checks RequirementIds.next_id_is_next, RequirementIds.next_id_unused
 run_cmd do
   let env ← Lean.getEnv
   match nextId env "NEXT" with
@@ -98,7 +98,7 @@ run_cmd do
   | .error e => Lean.throwError m!"the next ID of NEXT is an error: {e}"
 
 -- An area without requirements starts at `001`.
--- kukw: tests REQ_001.first_is_001
+-- kukw: tests REQ_001.first_is_001; checks RequirementIdText.idText_nextNumber_nil
 run_cmd do
   let env ← Lean.getEnv
   match nextId env "EMPTY" with
@@ -106,7 +106,7 @@ run_cmd do
   | .error e => Lean.throwError m!"the next ID of EMPTY is an error: {e}"
 
 -- An area that is not declared, or that is not a valid prefix, is an error.
--- kukw: tests REQ_001.declared_area_only
+-- kukw: tests REQ_001.declared_area_only; checks RequirementIds.next_id_in_declared_area
 run_cmd do
   let env ← Lean.getEnv
   for area in ["NOPE", "next", ""] do

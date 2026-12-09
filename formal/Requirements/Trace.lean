@@ -5,11 +5,12 @@ public import Kukw.Requirement
 /-!
 # Requirements: trace links
 
-The requirements on how the artifacts of a project link to its requirements and
-their acceptance criteria, and how Kukw checks the links.
+The requirements on how the artifacts of a project link to its requirements,
+their acceptance criteria and the declarations of its specs, and how Kukw reads
+and checks the links.
 -/
 
-/-- Trace links: how the artifacts of a project link to its requirements and their acceptance criteria, and how Kukw checks the links. -/
+/-- Trace links: how the artifacts of a project link to its requirements, their acceptance criteria and the declarations of its specs, and how Kukw reads and checks the links. -/
 requirement_area TRACE
 
 /--
@@ -70,3 +71,23 @@ requirement TRACE_003 where
     criterion exit_status tested "the exit status is at the boundary of the spec"
     /-- It does not report criteria marked `tested`, which the links of tests cover. -/
     criterion tested_not_checked formalized
+
+/--
+Kukw shall read a `kukw:` trace link comment of the implementation or the tests
+into the kind of the link, the requirements or acceptance criteria it names,
+and the spec declarations that it follows or checks.
+-/
+requirement TRACE_004 where
+  title := "Read trace link comments with spec declarations"
+  formalLevel := .none
+  acceptance
+    /-- The text of a line comment, without the characters that start the comment, is a trace link when it starts with the marker `kukw:`, matched without regard to case, after leading whitespace; other text is not a trace link and is not an error. -/
+    criterion marker
+    /-- After the marker come the kind `implements` or `tests` and one or more references separated by commas: `implements` names requirement IDs, such as `REQ_001`, and `tests` names acceptance criteria, such as `REQ_001.highest_plus_one`. -/
+    criterion references
+    /-- The references may be followed by a semicolon, then `follows` after `implements` or `checks` after `tests`, and one or more full Lean names of spec declarations separated by commas, each written as identifiers separated by dots without `«»`, such as `RequirementIdText.lt_nextNumber`. -/
+    criterion spec_declarations
+    /-- Kukw reads a trace link into its kind, its references and its spec declarations, in the order written. -/
+    criterion read
+    /-- A trace link that does not have this form is an error that says what is wrong, for example: an unknown kind, no reference, a reference that is not a requirement ID after `implements` or not a criterion after `tests`, `checks` after `implements` or `follows` after `tests`, or no declaration after `follows` or `checks`. -/
+    criterion malformed

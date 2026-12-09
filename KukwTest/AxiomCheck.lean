@@ -105,7 +105,7 @@ formalizes AXIOM_002.elect_without_leader with elect, single_leader
 
 -- A property linked before `#gen_spec` has no verification conditions, so it is
 -- not a proof.
--- kukw: tests TRACE_002.missing_proof
+-- kukw: tests TRACE_002.missing_proof; checks RequirementProofs.not_complete_of_proof_nil
 run_cmd withoutModifyingEnv do
   declareProved "AXIOM_009"
   elabText "formalizes AXIOM_009.c with single_leader"
@@ -149,7 +149,7 @@ invariant [r_excluded] r N ∨ ¬ r N
 #check_invariants
 
 -- Without `#gen_theorems`, the theorems of the proof of a property do not exist.
--- kukw: tests TRACE_002.missing_proof, TRACE_002.veil_proof
+-- kukw: tests TRACE_002.missing_proof, TRACE_002.veil_proof; checks RequirementProofs.not_complete_of_missing, RequirementProofs.mem_proof
 run_cmd withoutModifyingEnv do
   declareProved "AXIOM_008"
   elabText "formalizes AXIOM_008.c with r_excluded"
@@ -187,7 +187,7 @@ invariant [r_excluded] r N ∨ ¬ r N
 #guard_msgs (drop warning) in
 #gen_theorems
 
--- kukw: tests TRACE_002.sorry_found, TRACE_002.veil_proof
+-- kukw: tests TRACE_002.sorry_found, TRACE_002.veil_proof; checks RequirementProofs.not_complete_of_sorry, RequirementProofs.mem_proof
 run_cmd withoutModifyingEnv do
   declareProved "AXIOM_010"
   elabText "formalizes AXIOM_010.c with r_excluded"
@@ -208,7 +208,7 @@ formalizes AXIOM_004.holds as True with HandProof.holds
 -- theorems of the verification conditions of its linked properties, when they
 -- exist and do not depend on `sorryAx`. A requirement that no spec links to is
 -- not checked, and a requirement below "proved" may link actions.
--- kukw: tests TRACE_002.veil_proof, TRACE_002.report
+-- kukw: tests TRACE_002.veil_proof, TRACE_002.report; checks RequirementProofs.mem_proof, RequirementProofs.complete_property
 run_cmd do
   let result ← checkThisModule
   unless result.isOk do
@@ -225,7 +225,7 @@ run_cmd do
 
 -- A linked theorem that depends on `sorryAx`, also through another theorem, makes
 -- the proof incomplete.
--- kukw: tests TRACE_002.sorry_found
+-- kukw: tests TRACE_002.sorry_found; checks RequirementProofs.not_complete_theorem_sorry
 /-- warning: declaration uses `sorry` -/
 #guard_msgs in
 run_cmd withoutModifyingEnv do
@@ -241,7 +241,7 @@ run_cmd withoutModifyingEnv do
 -- Every link is checked: a property linked before `#gen_spec`, without
 -- verification conditions, fails the check also when the same property is
 -- linked again after `#gen_theorems`.
--- kukw: tests TRACE_002.missing_proof
+-- kukw: tests TRACE_002.missing_proof; checks RequirementProofs.not_complete_of_proof_nil, RequirementProofs.passes_proved
 run_cmd withoutModifyingEnv do
   declareProved "AXIOM_011"
   let some complete := (traceLinks (← getEnv)).find? (·.requirementId == `AXIOM_001)
@@ -254,7 +254,7 @@ run_cmd withoutModifyingEnv do
     throwError "unexpected result: {repr result}"
 
 -- Below the formal level "proved", a proof may depend on `sorryAx`.
--- kukw: tests TRACE_002.below_proved
+-- kukw: tests TRACE_002.below_proved; checks RequirementProofs.passes_of_ne_proved
 /-- warning: declaration uses `sorry` -/
 #guard_msgs in
 run_cmd withoutModifyingEnv do
@@ -268,7 +268,7 @@ run_cmd withoutModifyingEnv do
 -- A requirement to be proved is not proved by an action, a definition of a
 -- model, or a property linked outside its model, even when Veil has added
 -- theorems that mention them, such as their equation lemmas.
--- kukw: tests TRACE_002.not_proof
+-- kukw: tests TRACE_002.not_proof; checks RequirementProofs.not_complete_other
 run_cmd withoutModifyingEnv do
   declareProved "AXIOM_007"
   elabText "formalizes AXIOM_007.c with AxiomTest.single_leader, AxiomTest.elect"
@@ -280,19 +280,21 @@ run_cmd withoutModifyingEnv do
     throwError "unexpected result: {repr result}"
 
 -- The decision for each requirement, checked with representative values.
--- kukw: tests TRACE_002.veil_proof
+-- kukw: tests TRACE_002.veil_proof; checks RequirementProofs.complete_property
 #guard (LinkedDecl.property #[(`a, some false), (`b, some false)]).isCompleteProof
--- kukw: tests TRACE_002.missing_proof
+-- kukw: tests TRACE_002.missing_proof; checks RequirementProofs.not_complete_of_proof_nil, RequirementProofs.not_complete_of_missing
 #guard !(LinkedDecl.property #[]).isCompleteProof &&
   !(LinkedDecl.property #[(`a, some false), (`b, none)]).isCompleteProof
--- kukw: tests TRACE_002.sorry_found
+-- kukw: tests TRACE_002.sorry_found; checks RequirementProofs.not_complete_theorem_sorry, RequirementProofs.not_complete_of_sorry, RequirementProofs.passes_proved
 #guard !(LinkedDecl.theorem true).isCompleteProof &&
   !(LinkedDecl.property #[(`a, some true)]).isCompleteProof &&
   !proofsPass .proved [.theorem false, .theorem true]
--- kukw: tests TRACE_002.not_proof
+-- kukw: tests TRACE_002.not_proof; checks RequirementProofs.not_complete_other, RequirementProofs.passes_proved
 #guard !LinkedDecl.other.isCompleteProof && !proofsPass .proved [.theorem false, .other]
--- kukw: tests TRACE_002.below_proved
+-- kukw: tests TRACE_002.below_proved; checks RequirementProofs.passes_of_ne_proved
 #guard proofsPass .modelChecked [.other, .theorem true, .property #[]] && proofsPass .none [.other]
+-- A requirement to be proved whose linked declarations are all complete proofs passes.
+-- kukw: tests TRACE_002.missing_proof, TRACE_002.not_proof, TRACE_002.sorry_found; checks RequirementProofs.passes_proved
 #guard proofsPass .proved [] && proofsPass .proved [.theorem false, .property #[(`a, some false)]]
 
 -- An axiom of the project is reported, and so is a declaration that brings in an

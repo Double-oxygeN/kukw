@@ -17,17 +17,17 @@ namespace Kukw.NextId
 
 open Lean
 
--- kukw: implements REQ_001
+-- kukw: implements REQ_001; follows RequirementIdText.nextNumber
 /-- The number of the next ID of an area whose IDs have the numbers `used`: the highest plus one, or `1`. -/
 def nextNumber (used : List Nat) : Nat :=
   used.foldr max 0 + 1
 
--- kukw: implements REQ_001
+-- kukw: implements REQ_001; follows RequirementIdText.numberText
 /-- The number of an ID as text: its decimal digits, padded with leading zeros to three, such as `001` or `1000`. -/
 def numberText (n : Nat) : String :=
   .ofList (List.replicate (3 - (Nat.toDigits 10 n).length) '0' ++ Nat.toDigits 10 n)
 
--- kukw: implements REQ_001
+-- kukw: implements REQ_001; follows RequirementIdText.idText
 /-- An ID as text: the prefix of its area, an underscore and its number, such as `REQ_001`. -/
 def idText (area : String) (n : Nat) : String :=
   area ++ "_" ++ numberText n
@@ -42,7 +42,7 @@ def usedNumbers (env : Environment) (area : String) : List Nat :=
     | some (prefix_, number) => if prefix_ == area then some number.toNat! else none
     | none => none
 
--- kukw: implements REQ_001
+-- kukw: implements REQ_001; follows RequirementIds.show_next
 /--
 The next ID of the area `area` among the requirements declared and withdrawn in
 `env`, or an error message if the area is not declared there.

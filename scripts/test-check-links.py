@@ -141,7 +141,7 @@ class CheckLinksTest(unittest.TestCase):
     def build(self) -> None:
         self.lake("build", "Requirements", "Specs")
 
-    # kukw: tests TRACE_003.reported, TRACE_003.exit_status, TRACE_003.tested_not_checked
+    # kukw: tests TRACE_003.reported, TRACE_003.exit_status, TRACE_003.tested_not_checked; checks CriterionLinks.mem_unlinked, CriterionLinks.not_mem_unlinked_of_tested
     def test_reports_a_criterion_to_be_formalized_that_no_spec_links_to(self) -> None:
         self.build()
         result = self.check_links()
@@ -150,7 +150,7 @@ class CheckLinksTest(unittest.TestCase):
         self.assertNotIn("FIX_001.first", result.stdout)
         self.assertNotIn("FIX_001.second", result.stdout)
 
-    # kukw: tests TRACE_003.run_at_root, TRACE_003.exit_status
+    # kukw: tests TRACE_003.run_at_root, TRACE_003.exit_status; checks CriterionLinks.unlinked_eq_nil
     def test_reads_the_last_build(self) -> None:
         self.build()
         with (self.package / "Specs" / "Fix.lean").open("a", encoding="utf-8") as file:

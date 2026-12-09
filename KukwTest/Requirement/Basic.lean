@@ -22,7 +22,7 @@ run_cmd do
   unless (requirementIds env).contains `TEST_001 do
     Lean.throwError "the requirement TEST_001 of the imported module is not read"
 
--- kukw: tests REQ_002.never_redeclared
+-- kukw: tests REQ_002.never_redeclared; checks RequirementIds.never_redeclared
 /-- error: requirement 'TEST_005' is withdrawn: its ID is never declared again -/
 #guard_msgs in
 /-- Kukw shall do something with an ID withdrawn in another module. -/
@@ -30,7 +30,7 @@ requirement TEST_005 where
   title := "x"
   formalLevel := .none
 
--- kukw: tests REQ_002.replaces_declaration
+-- kukw: tests REQ_002.replaces_declaration; checks RequirementIds.withdrawal_in_area_module
 /-- error: requirement 'TEST_006' must be withdrawn in the module that declares its area 'TEST', KukwTest.Requirement -/
 #guard_msgs in
 /-- Withdrawn outside the module of its area. -/

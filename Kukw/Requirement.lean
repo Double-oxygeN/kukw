@@ -171,7 +171,7 @@ meta def readCriterion (id : Name) (level : FormalLevel) (stx : Syntax) : Comman
   | _, some _ => pure ()
   return (nameStx, { requirementId := id, name, statement, mark })
 
--- kukw: implements REQ_002, REQ_003
+-- kukw: implements REQ_002, REQ_003; follows RequirementIds.declare
 @[command_elab requirementCmd, inherit_doc requirementCmd]
 meta def elabRequirement : CommandElab := fun stx => do
   let doc : TSyntax ``Parser.Command.docComment := ⟨stx[0]⟩
@@ -237,7 +237,7 @@ withdrawn_requirement CORE_002
 -/
 syntax (name := withdrawnRequirementCmd) docComment "withdrawn_requirement " ident : command
 
--- kukw: implements REQ_002
+-- kukw: implements REQ_002; follows RequirementIds.withdraw
 @[command_elab withdrawnRequirementCmd, inherit_doc withdrawnRequirementCmd]
 meta def elabWithdrawnRequirement : CommandElab := fun stx => do
   let `($doc:docComment withdrawn_requirement $id:ident) := stx

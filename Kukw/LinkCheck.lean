@@ -21,7 +21,7 @@ namespace Kukw.LinkCheck
 
 open Lean
 
--- kukw: implements TRACE_003
+-- kukw: implements TRACE_003; follows CriterionLinks.unlinked
 /--
 The criteria among `criteria` that are marked `formalized` and whose full names
 are not among `linked`, in the order of `criteria`.
