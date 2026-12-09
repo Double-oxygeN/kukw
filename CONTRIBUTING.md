@@ -198,8 +198,8 @@ Kukw is laid out like any other target project, as decided in [decision 0003](do
 | `formal/Specs/` | Kukw's own specs. Each module holds one Veil model, its properties, its model checks and the proofs of its properties, or the Lean definitions of one part of the system and the theorems about them ([decision 0006](docs/decisions/0006-formalize-in-lean-without-veil-what-needs-no-transition-system.md)), and is named after what it models, not after a requirement area. |
 | `Kukw/` | The implementation, which projects that depend on Kukw use. |
 | `Main.lean` | The `kukw` executable. |
-| `KukwTest/` | The tests. A module tests the module of `Kukw/` of the same name. |
-| `scripts/` | Scripts that CI runs. |
+| `KukwTest/` | The tests in Lean. A module tests the module of `Kukw/` of the same name. |
+| `scripts/` | Scripts that CI runs, and the tests that run the `kukw` command as a user runs it, such as `scripts/test-next-id.py`. |
 | `.kukw/` | Local working state and cache of Kukw. Ignored by git; nothing tracked is stored in it. |
 
 - `formal/` is a Lake package that requires the root package with `path = ".."` and shares its dependencies. Build it with `lake build` in `formal/`. Its `lean-toolchain` and the revisions in its `lake-manifest.json` are the same as those of the root package: after changing them in the root package, run `lake update` in `formal/` too.
@@ -253,7 +253,7 @@ A requirement does not link to its artifacts.
   formalizes CORE_002 with initializer_single_leader, elect_single_leader
   ```
 
-- **Implementation** (`Kukw/`, `Main.lean`) and **tests** (`KukwTest/`) link with a comment `-- kukw: implements <ID>` or `-- kukw: tests <ID>` on a comment-only line directly above the declaration or command they link, above its doc comment if it has one. The marker `kukw:` is matched without regard to case, and this repository always writes it in lower case. Several IDs are separated by commas, and several such lines may stand above the same declaration or command. These links are not checked when the code is built, so review checks that their IDs are declared, and not withdrawn, in `formal/Requirements/`.
+- **Implementation** (`Kukw/`, `Main.lean`) and **tests** (`KukwTest/`, and the tests in `scripts/`) link with a comment `-- kukw: implements <ID>` or `-- kukw: tests <ID>` on a comment-only line directly above the declaration or command they link, above its doc comment if it has one. A test written in another language uses the line comment of that language, such as `# kukw: tests REQ_001` directly above a test method in Python. The marker `kukw:` is matched without regard to case, and this repository always writes it in lower case. Several IDs are separated by commas, and several such lines may stand above the same declaration or command. These links are not checked when the code is built, so review checks that their IDs are declared, and not withdrawn, in `formal/Requirements/`.
 
   ```lean
   -- kukw: implements CORE_001
