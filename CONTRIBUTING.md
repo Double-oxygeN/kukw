@@ -134,7 +134,7 @@ The examples do not decide by file: a change to [docs/vision.md](docs/vision.md)
 
 - Each Issue has exactly one `scope:` label. The requirement template sets it; for other Issues, the author adds it, or a maintainer when triaging the Issue. If any part of an Issue is product work, the Issue is `scope: product`, and the work in this repository that follows from it, such as moving Kukw's own trace links to a new form or running a new check in CI, belongs to the same Issue.
 - New or changed behavior of Kukw is a requirement Issue and goes through the cycle, also when it comes up in a task, and a decision that falls under [Decisions](#decisions) is recorded in a decision record. Requirement Issues are always `scope: product`.
-- A `scope: repository` Issue does not change the behavior of Kukw. If work on this repository needs something that a target project would need too, open a `scope: product` Issue for it instead of solving it only here, for example in a script in `scripts/`.
+- A `scope: repository` Issue does not change the behavior of Kukw. If work on this repository needs something that a target project other than Kukw would need Kukw to provide too, open a `scope: product` Issue for it instead of solving it only here, for example in a script in `scripts/`.
 
 <a id="milestones"></a>
 

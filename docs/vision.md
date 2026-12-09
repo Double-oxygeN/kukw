@@ -119,7 +119,7 @@ The current level is stated in the [current state](../ROADMAP.md#current-state),
 | B0: Manual | The cycle is followed by hand. Requirements, specs and trace links are written in the agreed formats. |
 | B1: Tracked | Kukw reads the requirements and specs of a target project and reports their status and trace links. |
 | B2: Assisted | Agents, driven by Kukw, take part in clarification, formalization, proof and implementation of a target project. |
-| B3: Self-hosting | Kukw makes every new feature of a target project go through the cycle, up to the formal level decided during clarification, and CI enforces this. For Kukw, this means that Kukw is developed with Kukw. |
+| B3: Self-hosting | Kukw makes every new feature of a target project go through the cycle, up to the formal level decided during clarification, and CI enforces this. |
 
 <a id="terminology"></a>
 
