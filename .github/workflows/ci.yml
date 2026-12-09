@@ -30,6 +30,14 @@ jobs:
       - name: Check sorry, admit and axiom
         run: scripts/check-sorry-axiom.py
 
+  release-tag:
+    name: Test the check of release tags
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test the check
+        run: python3 scripts/check-release-tag-test.py
+
   build:
     name: Build
     runs-on: ubuntu-24.04
