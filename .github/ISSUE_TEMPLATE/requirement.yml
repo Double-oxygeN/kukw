@@ -46,6 +46,11 @@ body:
     validations:
       required: true
   - type: textarea
+    id: decisions
+    attributes:
+      label: Related decisions
+      description: Accepted decisions that this requirement touches, such as decision records in docs/decisions/. Clarification checks the acceptance criteria against them, and validation checks the requirement against them. Write "None" if there are none.
+  - type: textarea
     id: related
     attributes:
       label: Related requirements and Issues

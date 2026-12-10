@@ -69,7 +69,7 @@ When the point is reached, the question is opened as an Issue, and any change is
 
 | Current rule | Revisit when |
 | --- | --- |
-| Requirement status is tracked with the `stage:` and `formal:` labels of the requirement Issue ([CONTRIBUTING.md](CONTRIBUTING.md#moving-information-from-a-to-b)). | Kukw can track the status of its own requirements: consider moving status tracking into the repository. |
+| Requirement status is tracked with the `stage:` and `formal:` labels of the requirement Issue ([CONTRIBUTING.md](CONTRIBUTING.md#moving-information-from-a-to-b)), and the result of validation is recorded in a comment on it ([CONTRIBUTING.md](CONTRIBUTING.md#validating-a-requirement)). | Kukw can track the status of its own requirements: consider moving status tracking into the repository. |
 | Unclarified requirements, themes and open questions are managed as GitHub Issues ([CONTRIBUTING.md](CONTRIBUTING.md#where-information-lives)). | Kukw can manage its own requirements: consider moving them into the repository. |
 | Decisions are recorded in MADR 4.0 format ([decision 0000](docs/decisions/0000-use-markdown-architectural-decision-records.md)). | Kukw can track decisions itself: consider migrating the records into Kukw's own format. |
 | Releases are published as source only, without built binaries ([CONTRIBUTING.md](CONTRIBUTING.md#making-a-release)). | The distribution of Kukw is planned, such as its installation for the user guide of the [v1.0 goal](#v1-goal): consider attaching built binaries. |
