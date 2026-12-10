@@ -1,0 +1,96 @@
+module
+
+public import Kukw.FormalBaseDir
+
+/-!
+# The settings of a project
+
+What the `kukw` commands read from the file `kukw.config.toml` at the root of
+the project, where every setting of a project is kept. Each setting is read by
+the module of its own, such as `Kukw.FormalBaseDir` for `formalDir`, and a
+setting that the file leaves out is its default. Keys that Kukw does
+not know are accepted, so that a file written for a later version of Kukw can
+still be read, and reported as warnings.
+
+To add a setting, add its key to `knownKeys`, a field to `Settings`, and its
+reading to `ofTable`.
+-/
+
+public section
+
+namespace Kukw
+
+open Lean
+
+/-- The file of the settings of a project, at its root. -/
+def Config.file : System.FilePath := "kukw.config.toml"
+
+/-- The keys of `kukw.config.toml` that Kukw knows. -/
+def Config.knownKeys : List Name := [FormalBaseDir.key]
+
+/-- The settings of a project that Kukw reads from `kukw.config.toml`, each its default when it is missing. -/
+structure Config.Settings where
+  /-- The directory of the formal base, from `formalDir`. -/
+  formalBase : FormalBaseDir.Setting := {}
+  deriving BEq, Repr
+
+/--
+What Kukw reads from `kukw.config.toml`: the settings, or why they are wrong,
+and the keys that Kukw does not know, which are known also when a setting is
+wrong.
+-/
+structure Config where
+  /-- The settings, or an error that names the file and says what is wrong. -/
+  settings : Except String Config.Settings := .ok {}
+  /-- The keys of `kukw.config.toml` that Kukw does not know, as they are written in TOML. -/
+  unknownKeys : Array String := #[]
+
+namespace Config
+
+-- kukw: implements PROJ_001; follows FormalBaseDir.formalDir
+/--
+What the table `t` of `kukw.config.toml` gives: the settings that its keys set,
+or an error that names the file and says why a setting is wrong, and the keys
+other than those of `knownKeys`, in either case.
+-/
+def ofTable (t : Lake.Toml.Table) : Config :=
+  let unknownKeys := (t.keys.filter (! knownKeys.contains ·)).map Lake.Toml.ppKey
+  let settings : Except String Settings := do
+    let formalBase ← (FormalBaseDir.read (t.find? FormalBaseDir.key)).mapError (s!"{file}: {·}")
+    return { formalBase }
+  { settings, unknownKeys }
+
+-- kukw: implements PROJ_001
+/--
+What the text `input` of `kukw.config.toml` gives. Text that is not valid TOML
+gives an error that names the file and says what is wrong, and no keys.
+
+The text is read with a line break at its end. Lake's TOML parser rejects an
+integer at the very end of its input, so a valid file whose last line ends in
+an integer without a line break would otherwise be an error.
+-/
+def parse (input : String) : BaseIO Config := do
+  let input := if input.endsWith "\n" then input else input ++ "\n"
+  let ictx := Parser.mkInputContext input file.toString
+  match ← (Lake.Toml.loadToml ictx).toBaseIO with
+  | .ok t => return ofTable t
+  | .error log =>
+    let messages ← log.toList.mapM (·.toString)
+    return { settings := .error s!"{file} is not valid TOML:\n{(String.join messages).trimAsciiEnd}" }
+
+-- kukw: implements PROJ_001
+/--
+What `kukw.config.toml` in the working directory, the root of the project,
+gives, or the defaults when there is no such file. It does not look for the
+file in the directories above.
+-/
+def load : IO Config := do
+  unless ← file.pathExists do
+    return {}
+  let input ← try IO.FS.readFile file
+    catch e => return { settings := .error s!"cannot read {file}: {e}" }
+  parse input
+
+end Config
+
+end Kukw

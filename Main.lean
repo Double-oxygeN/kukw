@@ -6,6 +6,7 @@ import Kukw.AxiomCheck
 import Kukw.NextId
 import Kukw.LinkCheck
 import Kukw.OLeanHeader
+import Kukw.Config
 
 open Lean
 
@@ -28,43 +29,65 @@ def checkAxioms (modules : List Name) : IO UInt32 := do
   IO.print result.report
   return if result.isOk then 0 else 1
 
--- kukw: implements REQ_001
-/-- The directory of the formal package, relative to the root of the project. -/
-def formalDir : System.FilePath := "formal"
+-- kukw: implements REQ_001, PROJ_001
+/-- Whether the directory `dir` has a formal base: the Lake package of one. -/
+def hasFormalBase (dir : System.FilePath) : IO Bool := do
+  return (← (dir / "lakefile.toml").pathExists) || (← (dir / "lakefile.lean").pathExists)
 
--- kukw: implements REQ_001
-/-- Whether the working directory has a formal package in `formalDir`. -/
-def hasFormalPackage : IO Bool := do
-  return (← (formalDir / "lakefile.toml").pathExists) || (← (formalDir / "lakefile.lean").pathExists)
+-- kukw: implements REQ_001, TRACE_003, PROJ_001
+/--
+The directory of the formal base of the project whose root is the working
+directory, as `kukw.config.toml` there sets it, or `formal` by default. Prints
+a warning on standard error for each key of the file that Kukw does not know.
+When the file is wrong, or the directory has no formal base, prints why on
+standard error, for the subcommand `command`, and returns the exit code instead.
+-/
+def findFormalBase (command : String) : IO (Except UInt32 System.FilePath) := do
+  let config ← Kukw.Config.load
+  for key in config.unknownKeys do
+    IO.eprintln s!"kukw {command}: warning: {Kukw.Config.file}: unknown key `{key}` is ignored"
+  let settings ← match config.settings with
+    | .ok settings => pure settings
+    | .error message =>
+      IO.eprintln s!"kukw {command}: {message}"
+      return .error 1
+  let dir := settings.formalBase.dir
+  unless ← hasFormalBase dir do
+    if settings.formalBase.set then
+      IO.eprintln s!"kukw {command}: the directory {dir}/ that `formalDir` in {Kukw.Config.file} sets has no formal base"
+    else
+      IO.eprintln s!"kukw {command}: no formal base in {dir}/ of the working directory\nRun it at the root of the project."
+    return .error 1
+  return .ok dir
 
 -- kukw: implements REQ_001
 /--
-The search path of the formal package in `formalDir`, as `lake env` gives it:
+The search path of the formal base in the directory `dir`, as `lake env` gives it:
 the build directories of the package and its dependencies, and the library of
 its toolchain. It builds nothing.
 
 `LEAN_PATH` is cleared for `lake`, so that a `kukw` run by `lake exe` in
 another package does not pass on the search path of that package, to which
 `lake env` would add its own. `ELAN_TOOLCHAIN` is cleared, so that elan picks
-the toolchain of `formalDir` when `lake` is elan's proxy. Under `lake exe`, the
+the toolchain of `dir` when `lake` is elan's proxy. Under `lake exe`, the
 `lake` that runs is that of the toolchain of the other package, which comes
 first in `PATH`; the toolchains of the two packages are expected to match.
 -/
-def formalSearchPath : IO (Except String System.SearchPath) := do
+def formalSearchPath (dir : System.FilePath) : IO (Except String System.SearchPath) := do
   let out ← try
       IO.Process.output {
-        cmd := "lake", args := #["env"], cwd := formalDir,
+        cmd := "lake", args := #["env"], cwd := dir,
         env := #[("LEAN_PATH", none), ("ELAN_TOOLCHAIN", none)] }
     catch e =>
-      return .error s!"cannot run `lake env` in {formalDir}: {e}"
+      return .error s!"cannot run `lake env` in {dir}: {e}"
   if out.exitCode != 0 then
-    return .error s!"`lake env` failed in {formalDir}:\n{out.stderr}"
+    return .error s!"`lake env` failed in {dir}:\n{out.stderr}"
   match (out.stdout.splitOn "\n").find? (·.startsWith "LEAN_PATH=") with
   | some line => return .ok (System.SearchPath.parse (line.drop "LEAN_PATH=".length).toString)
-  | none => return .error s!"`lake env` in {formalDir} gave no LEAN_PATH"
+  | none => return .error s!"`lake env` in {dir} gave no LEAN_PATH"
 
 -- kukw: implements REQ_001, TRACE_003
-/-- Why the modules of the formal package cannot be read. -/
+/-- Why the modules of the formal base cannot be read. -/
 inductive Unreadable where
   /-- A module has no build. -/
   | notBuilt
@@ -100,32 +123,30 @@ partial def findUnreadable (todo : List Name) (seen : NameHashSet := {}) : IO (O
     let (data, _) ← readModuleData file
     findUnreadable (data.imports.toList.map (·.module) ++ rest) (seen.insert mod)
 
--- kukw: implements REQ_001, TRACE_003
-/-- The message of `kukw command` for why the formal package in `formalDir` cannot be read. -/
-def Unreadable.message (command : String) : Unreadable → String
+-- kukw: implements REQ_001, TRACE_003, PROJ_001
+/-- The message of `kukw command` for why the formal base in the directory `dir` cannot be read. -/
+def Unreadable.message (command : String) (dir : System.FilePath) : Unreadable → String
   | .notBuilt =>
-    s!"kukw {command}: the formal package in {formalDir}/ is not built\nRun `lake build` in {formalDir}/ first."
+    s!"kukw {command}: the formal base in {dir}/ is not built\nRun `lake build` in {dir}/ first."
   | .otherLean build =>
     let current := Kukw.OLeanHeader.current
     let theirs := match build with
       | some build => Kukw.OLeanHeader.describe build current
       | none => "another Lean version, which kukw cannot read from the build"
-    s!"kukw {command}: kukw was built with {Kukw.OLeanHeader.describe current (build.getD default)}, but the formal package in {formalDir}/ was built with {theirs}\nThe Lean versions of kukw and of the formal package must match."
+    s!"kukw {command}: kukw was built with {Kukw.OLeanHeader.describe current (build.getD default)}, but the formal base in {dir}/ was built with {theirs}\nThe Lean versions of kukw and of the formal base must match."
 
--- kukw: implements REQ_001, TRACE_003
+-- kukw: implements REQ_001, TRACE_003, PROJ_001
 /--
-Imports the modules `modules` of the formal package in `formalDir`, as they
-were last built, without building them. Run at the root of the project. When
-they cannot be read, prints why on standard error, for the subcommand
-`command`, and returns the exit code instead: that the package is not built, or
-that it was built with another Lean than `kukw`, when `findUnreadable` finds
-so, and the error of Lean otherwise.
+Imports the modules `modules` of the formal base in the directory `dir`, as
+they were last built, without building them. Run at the root of the project.
+When they cannot be read, prints why on standard error, for the subcommand
+`command`, and returns the exit code instead: that the formal base is not
+built, or that it was built with another Lean than `kukw`, when
+`findUnreadable` finds so, and the error of Lean otherwise.
 -/
-def importFormalPackage (command : String) (modules : Array Name) : IO (Except UInt32 Environment) := do
-  unless ← hasFormalPackage do
-    IO.eprintln s!"kukw {command}: no formal package in {formalDir}/ of the working directory\nRun it at the root of the project."
-    return .error 1
-  match ← formalSearchPath with
+def importFormalBase (command : String) (dir : System.FilePath) (modules : Array Name) :
+    IO (Except UInt32 Environment) := do
+  match ← formalSearchPath dir with
   | .ok path => searchPathRef.set path
   | .error message =>
     IO.eprintln s!"kukw {command}: {message}"
@@ -134,22 +155,24 @@ def importFormalPackage (command : String) (modules : Array Name) : IO (Except U
     return .ok (← importModules (modules.map ({ module := · })) {})
   catch e =>
     if let some reason ← (try findUnreadable modules.toList catch _ => pure none) then
-      IO.eprintln (reason.message command)
+      IO.eprintln (reason.message command dir)
       return .error 1
     let names := ", ".intercalate (modules.map toString).toList
     let what := if modules.size == 1 then s!"the module {names}" else s!"the modules {names}"
-    IO.eprintln s!"kukw {command}: cannot read {what}: {e}\nRun `lake build` in {formalDir}/ first."
+    IO.eprintln s!"kukw {command}: cannot read {what}: {e}\nRun `lake build` in {dir}/ first."
     return .error 1
 
--- kukw: implements REQ_001
+-- kukw: implements REQ_001, PROJ_001
 /--
 Prints the next ID of the requirement area `area`, read from the requirements
-that the root module `Requirements` of the formal package in `formalDir`
-imports, as they were last built. Run at the root of the project. Returns the
-exit code.
+that the root module `Requirements` of the formal base imports, as they were
+last built. Run at the root of the project. Returns the exit code.
 -/
 def nextId (area : String) : IO UInt32 := do
-  let env ← match ← importFormalPackage "next-id" #[`Requirements] with
+  let dir ← match ← findFormalBase "next-id" with
+    | .ok dir => pure dir
+    | .error code => return code
+  let env ← match ← importFormalBase "next-id" dir #[`Requirements] with
     | .ok env => pure env
     | .error code => return code
   match Kukw.NextId.nextId env area with
@@ -162,24 +185,27 @@ def nextId (area : String) : IO UInt32 := do
 
 -- kukw: implements TRACE_003
 /--
-The root modules of the formal package in `formalDir` that `kukw check-links`
-reads: `Requirements`, and `Specs` when the package has its file `Specs.lean`.
-A package without it has no specs yet.
+The root modules of the formal base in the directory `dir` that
+`kukw check-links` reads: `Requirements`, and `Specs` when the directory has
+the file `Specs.lean`. A formal base without it has no specs yet.
 -/
-def checkLinksModules : IO (Array Name) := do
-  if ← (formalDir / "Specs.lean").pathExists then
+def checkLinksModules (dir : System.FilePath) : IO (Array Name) := do
+  if ← (dir / "Specs.lean").pathExists then
     return #[`Requirements, `Specs]
   return #[`Requirements]
 
--- kukw: implements TRACE_003
+-- kukw: implements TRACE_003, PROJ_001
 /--
 Reports every acceptance criterion marked `formalized` that no spec links to,
 among the requirements and the specs that the root modules `checkLinksModules`
-of the formal package in `formalDir` import, as they were last built. Run at
-the root of the project. Returns the exit code.
+of the formal base import, as they were last built. Run at the root of the
+project. Returns the exit code.
 -/
 def checkLinks : IO UInt32 := do
-  let env ← match ← importFormalPackage "check-links" (← checkLinksModules) with
+  let dir ← match ← findFormalBase "check-links" with
+    | .ok dir => pure dir
+    | .error code => return code
+  let env ← match ← importFormalBase "check-links" dir (← checkLinksModules dir) with
     | .ok env => pure env
     | .error code => return code
   let result := Kukw.LinkCheck.check env

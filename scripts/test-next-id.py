@@ -2,7 +2,7 @@
 """Tests of the command `kukw next-id`, run as a user runs it.
 
 Each case writes a fictional project to a temporary directory, with a formal
-package in `formal/` that has requirement areas of its own, and runs the built
+base in `formal/` that has requirement areas of its own, and runs the built
 `kukw next-id` at the root of the project. The root of a project is usually not
 a Lake package, so the cases run the built program; one case runs it with
 `lake exe` in Kukw's own package, as README runs it in this repository. So the
@@ -128,7 +128,7 @@ def setUpModule() -> None:
         raise RuntimeError(f"lake build kukw failed:\n{result.stdout}{result.stderr}")
 
 
-NOT_BUILT = "kukw next-id: the formal package in formal/ is not built\nRun `lake build` in formal/ first.\n"
+NOT_BUILT = "kukw next-id: the formal base in formal/ is not built\nRun `lake build` in formal/ first.\n"
 
 
 class NextIdTest(unittest.TestCase):

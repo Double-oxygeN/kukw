@@ -8,7 +8,7 @@ public import Requirements.Req
 # Spec: the IDs of requirements
 
 A model of how the requirements of a project are declared, withdrawn and linked
-in the Lean modules of its formal package, and of the ID that `kukw next-id`
+in the Lean modules of its formal base, and of the ID that `kukw next-id`
 shows for an area. It formalizes `REQ_001` and `REQ_002`, together with
 `Specs.RequirementIdText`, which gives the numbers and the text of IDs.
 
@@ -60,7 +60,7 @@ veil module RequirementIds
 
 type area
 type num
--- The Lean modules of the formal package.
+-- The Lean modules of the formal base.
 type file
 instantiate tot : TotalOrder num
 open TotalOrder

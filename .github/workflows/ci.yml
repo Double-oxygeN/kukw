@@ -64,7 +64,7 @@ jobs:
       # directories, so that they do not depend on Kukw's own requirements.
       - name: Test the scripts
         run: python3 scripts/run-tests.py
-      - name: Build the formal package
+      - name: Build the formal base
         working-directory: formal
         run: lake build
       # The check covers only the modules it imports. The test modules have no
@@ -79,10 +79,10 @@ jobs:
           lake exe kukw check-axioms Kukw Main $(git ls-files 'KukwTest/*.lean' | sed 's|/|.|g; s|\.lean$||') | tee "$RUNNER_TEMP/axioms.txt"
           grep -q '^AXIOM_001 is proved' "$RUNNER_TEMP/axioms.txt"
           grep -q '^AXIOM_004 is proved' "$RUNNER_TEMP/axioms.txt"
-      - name: Check the axioms of the formal package
+      - name: Check the axioms of the formal base
         working-directory: formal
         run: lake exe kukw check-axioms Requirements Specs $(git ls-files 'Requirements/*.lean' 'Specs/*.lean' | sed 's|/|.|g; s|\.lean$||')
       # Every acceptance criterion of Kukw's own requirements that is marked
       # formalized is linked from a spec with `formalizes`.
-      - name: Check the links to the criteria of the formal package
+      - name: Check the links to the criteria of the formal base
         run: lake exe kukw check-links

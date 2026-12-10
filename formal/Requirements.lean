@@ -1,6 +1,7 @@
 module
 
 public import Kukw.Requirement
+public import Requirements.Proj
 public import Requirements.Req
 public import Requirements.Trace
 

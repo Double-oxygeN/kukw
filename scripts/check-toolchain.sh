@@ -33,13 +33,13 @@ if [ "$formal" != "$actual" ]; then
 fi
 echo "formal/lean-toolchain matches lean-toolchain"
 
-# The formal package has the same git dependencies as the root package, with the
+# The formal base has the same git dependencies as the root package, with the
 # same revisions.
 revs='[.packages[] | select(.type == "git") | {name, rev}] | sort_by(.name)'
 root_revs=$(jq -c "$revs" lake-manifest.json)
 formal_revs=$(jq -c "$revs" formal/lake-manifest.json)
 if [ "$root_revs" != "$formal_revs" ]; then
-  echo "::error file=formal/lake-manifest.json::The git dependencies of formal/ or their revisions differ from lake-manifest.json; the formal package has the same git dependencies as the root package, so run 'lake update' in formal/ after changing them in the root package"
+  echo "::error file=formal/lake-manifest.json::The git dependencies of formal/ or their revisions differ from lake-manifest.json; the formal base has the same git dependencies as the root package, so run 'lake update' in formal/ after changing them in the root package"
   diff <(jq "$revs" lake-manifest.json) <(jq "$revs" formal/lake-manifest.json) || true
   exit 1
 fi

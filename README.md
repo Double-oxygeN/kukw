@@ -26,7 +26,7 @@ Kukw is a Lean 4 package built with Lake.
    lake exe kukw --version
    ```
 
-4. Build Kukw's own requirements and specs, which live in a Lean package of their own in `formal/` (see [decision 0003](docs/decisions/0003-keep-requirements-and-specs-in-a-formal-package.md)). Building them runs their model checks and proofs:
+4. Build Kukw's own formal base, its requirements and specs, which live in a Lean package of their own in `formal/` (see [decision 0003](docs/decisions/0003-keep-requirements-and-specs-in-a-formal-package.md) and [decision 0012](docs/decisions/0012-call-requirements-and-specs-the-formal-base-and-set-its-directory-in-kukw-config-toml.md)). Building them runs their model checks and proofs:
 
    ```bash
    (cd formal && lake build)

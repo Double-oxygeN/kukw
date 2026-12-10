@@ -6,7 +6,7 @@ module
 Lean writes at the start of each `.olean` file which Lean wrote it: its version
 and the commit of Lean that it was built from. A program reads an `.olean` file
 only when it was built with the same Lean, so `kukw` reads the header to say
-which Lean a module of the formal package was built with when it cannot read it.
+which Lean a module of the formal base was built with when it cannot read it.
 
 The header starts with the marker `olean`, one byte for the format of the
 header, which is `2`, and one byte of flags. The version follows in 33 bytes and

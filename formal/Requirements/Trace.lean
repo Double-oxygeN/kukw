@@ -63,7 +63,7 @@ requirement TRACE_003 where
   title := "Report criteria to be formalized that no spec links to"
   formalLevel := .proved
   acceptance
-    /-- `kukw check-links`, run at the root of a project, reads the requirements and the specs of the modules that the root modules `Requirements` and `Specs` of the formal package in `formal/` import, as they were last built, and does not build them. -/
+    /-- `kukw check-links`, run at the root of a project, reads the requirements and the specs of the modules that the root modules `Requirements` and `Specs` of the formal base import, in its directory, as they were last built, and does not build them. -/
     criterion run_at_root tested "where it is run and when it reads the build are at the boundary of the spec"
     /-- It reports exactly the criteria marked `formalized`, of every declared requirement, that no `formalizes` links to. -/
     criterion reported formalized
@@ -71,11 +71,11 @@ requirement TRACE_003 where
     criterion exit_status tested "the exit status is at the boundary of the spec"
     /-- It does not report criteria marked `tested`, which the links of tests cover. -/
     criterion tested_not_checked formalized
-    /-- If a module that `kukw check-links` reads, the root module `Requirements`, the root module `Specs` when `formal/Specs.lean` exists, or a module that they import, has no build in `formal/`, such as before the first `lake build`, `kukw check-links` prints on standard error only that the formal package is not built and that it is built with `lake build` in `formal/`, prints nothing on standard output, and exits with status 1. -/
+    /-- If a module that `kukw check-links` reads, the root module `Requirements`, the root module `Specs` when `Specs.lean` exists in the directory of the formal base, or a module that they import, has no build in that directory, such as before the first `lake build`, `kukw check-links` prints on standard error only that the formal base is not built and that it is built with `lake build` in its directory, prints nothing on standard output, and exits with status 1. -/
     criterion not_built tested "the output and the exit status are at the boundary of the spec"
     /-- If a module that it reads was last built with another Lean version than `kukw`, it prints on standard error the Lean version of `kukw` and the one that the module was built with, and that they must match, prints nothing on standard output, and exits with status 1. -/
     criterion lean_version tested "the output and the exit status are at the boundary of the spec"
-    /-- If the formal package in `formal/` has no file `Specs.lean`, such as in a project that has requirements and no specs yet, `kukw check-links` reads only the requirements of the modules that the root module `Requirements` imports, and reports every criterion marked `formalized` of them. -/
+    /-- If the directory of the formal base has no file `Specs.lean`, such as in a project that has requirements and no specs yet, `kukw check-links` reads only the requirements of the modules that the root module `Requirements` imports, and reports every criterion marked `formalized` of them. -/
     criterion without_specs tested "which modules it reads is at the boundary of the spec"
 
 /--
