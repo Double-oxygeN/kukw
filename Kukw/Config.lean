@@ -7,8 +7,8 @@ public import Kukw.FormalBaseDir
 
 What the `kukw` commands read from the file `kukw.config.toml` at the root of
 the project, where every setting of a project is kept. Each setting is read by
-the module of its own, such as `Kukw.FormalBaseDir` for `formalDir`, and is
-missing from the file when the project uses its default. Keys that Kukw does
+the module of its own, such as `Kukw.FormalBaseDir` for `formalDir`, and a
+setting that the file leaves out is its default. Keys that Kukw does
 not know are accepted, so that a file written for a later version of Kukw can
 still be read, and reported as warnings.
 
