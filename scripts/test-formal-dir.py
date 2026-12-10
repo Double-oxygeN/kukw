@@ -210,14 +210,16 @@ class FormalDirTest(unittest.TestCase):
 
     # kukw: tests PROJ_001.unknown_keys_warned, PROJ_001.unknown_keys_ignored; checks FormalBaseDir.formalDir_cons
     def test_warns_about_unknown_keys(self) -> None:
-        self.write_config(CONFIG + "later = 1\n[table]\nkey = true\n")
+        # The file ends with an integer and without a line break, as some
+        # editors write it.
+        self.write_config(CONFIG + "table = { key = true }\nlater = 1")
         for args in COMMANDS:
             with self.subTest(args=args):
                 command = args[0]
                 self.assert_works(
                     args,
-                    stderr=f"kukw {command}: warning: kukw.config.toml: unknown key `later` is ignored\n"
-                    f"kukw {command}: warning: kukw.config.toml: unknown key `table` is ignored\n",
+                    stderr=f"kukw {command}: warning: kukw.config.toml: unknown key `table` is ignored\n"
+                    f"kukw {command}: warning: kukw.config.toml: unknown key `later` is ignored\n",
                 )
 
     # kukw: tests PROJ_001.invalid_config
@@ -231,12 +233,13 @@ class FormalDirTest(unittest.TestCase):
     # kukw: tests PROJ_001.invalid_config; checks FormalBaseDir.formalDir_of_other
     def test_formal_dir_is_not_a_string(self) -> None:
         for value in ["3", "true", '["spec", "formal"]']:
-            self.write_config(f"formalDir = {value}\n")
+            # The file ends without a line break, as some editors write it.
+            self.write_config(f"formalDir = {value}")
             for args in COMMANDS:
                 with self.subTest(value=value, args=args):
                     self.assert_fails(args, "kukw.config.toml: `formalDir` must be a string")
 
-    # kukw: tests PROJ_001.invalid_config, PROJ_001.path_form, PROJ_001.inside_root; checks FormalBaseDir.formalDir_of_not_allowed, FormalBaseDir.allowed_slash_append, FormalBaseDir.allowed_empty
+    # kukw: tests PROJ_001.invalid_config, PROJ_001.path_form; checks FormalBaseDir.formalDir_of_not_allowed, FormalBaseDir.allowed_slash_append, FormalBaseDir.allowed_empty
     def test_formal_dir_is_not_allowed(self) -> None:
         # Each of these paths names the fixture, from the root or from below
         # it, but is not allowed.

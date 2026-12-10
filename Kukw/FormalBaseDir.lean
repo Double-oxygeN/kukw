@@ -71,8 +71,16 @@ def ofTable (t : Lake.Toml.Table) : Except String Settings := do
   | some _ => throw "`formalDir` must be a string"
 
 -- kukw: implements PROJ_001
-/-- The settings given by the text `input` of `kukw.config.toml`. An error names the file and says what is wrong. -/
+/--
+The settings given by the text `input` of `kukw.config.toml`. An error names
+the file and says what is wrong.
+
+The text is read with a line break at its end. Lake's TOML parser rejects an
+integer at the very end of its input, so a valid file whose last line ends in
+an integer without a line break would otherwise be an error.
+-/
 def parse (input : String) : BaseIO (Except String Settings) := do
+  let input := if input.endsWith "\n" then input else input ++ "\n"
   let ictx := Parser.mkInputContext input configFile.toString
   match ← (Lake.Toml.loadToml ictx).toBaseIO with
   | .ok t => return (ofTable t).mapError (s!"{configFile}: " ++ ·)

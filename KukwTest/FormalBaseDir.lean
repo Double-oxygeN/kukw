@@ -64,11 +64,13 @@ run_cmd do
   expectSettings "# no settings\n" {}
 
 -- An allowed path in `formalDir` is the directory.
--- kukw: tests PROJ_001.formal_dir, PROJ_001.inside_root; checks FormalBaseDir.formalDir_of_allowed, FormalBaseDir.inside_root
+-- kukw: tests PROJ_001.formal_dir; checks FormalBaseDir.formalDir_of_allowed
 run_cmd do
   expectSettings "formalDir = \"spec/formal\"\n" { formalDir := ["spec", "formal"], formalDirSet := true }
   expectSettings "formalDir = \"formal\"\n" { formalDir := ["formal"], formalDirSet := true }
   expectSettings "\"formalDir\" = 'requirements'\n" { formalDir := ["requirements"], formalDirSet := true }
+  -- Without a line break at the end.
+  expectSettings "formalDir = \"spec/formal\"" { formalDir := ["spec", "formal"], formalDirSet := true }
 #guard ({ formalDir := ["spec", "formal"] } : Settings).dir == System.mkFilePath ["spec", "formal"]
 
 -- A path that is not allowed is an error that names the file and the value.
@@ -82,6 +84,8 @@ run_cmd do
 run_cmd do
   for v in ["3", "true", "[\"spec\", \"formal\"]", "{ dir = \"spec\" }"] do
     expectError s!"formalDir = {v}\n" ["kukw.config.toml", "`formalDir` must be a string"]
+    -- Without a line break at the end.
+    expectError s!"formalDir = {v}" ["kukw.config.toml", "`formalDir` must be a string"]
 
 -- Text that is not valid TOML is an error that names the file.
 -- kukw: tests PROJ_001.invalid_config
@@ -99,3 +103,7 @@ run_cmd do
     { formalDir := ["spec"], formalDirSet := true, unknownKeys := #["later", "table"] }
   expectSettings "a.b = 1\n\"with space\" = true\nformalDir = \"spec\"\n"
     { formalDir := ["spec"], formalDirSet := true, unknownKeys := #["a", "\"with space\""] }
+  -- Values of every type at the end, without a line break.
+  for v in ["1", "1.5", "true", "\"x\"", "[1]", "1979-05-27"] do
+    expectSettings s!"formalDir = \"spec\"\nlater = {v}"
+      { formalDir := ["spec"], formalDirSet := true, unknownKeys := #["later"] }

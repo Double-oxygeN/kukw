@@ -66,7 +66,7 @@ Chosen options: "Formal base", because it names the requirements and specs of a 
 * Good, because a file with settings of a later version of Kukw still works, and a misspelled key is still reported, as a warning.
 * Good, because the directory of the formal base cannot leave the project or be its root, which the spec of the setting proves on a model of paths.
 * Bad, because a misspelled `formalDir` falls back to `formal/` with only a warning; the command then usually fails, because the project has no formal base there.
-* Bad, because the records 0002 to 0011 say "formal package", so a reader of them has to know that it is the formal base.
+* Bad, because the earlier records, such as 0003, 0004, 0009, 0010 and 0011, say "formal package", so a reader of them has to know that it is the formal base.
 * Bad, because a project cannot keep its formal base outside its root, such as one formal base shared by several repositories.
 * Neutral, because a symbolic link inside the project can still point outside it; Kukw follows it, as the file system does.
 
