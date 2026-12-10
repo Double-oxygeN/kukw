@@ -32,10 +32,10 @@ body:
     id: cause
     attributes:
       label: Suspected cause
-      description: Where is the mismatch? It decides how far the requirement goes back (see "Validating a requirement" in CONTRIBUTING.md).
+      description: Where do you think the mismatch is? The maintainer decides the cause, which sets how far the requirement goes back (see "Validating a requirement" in CONTRIBUTING.md).
       options:
         - Unknown
         - The requirement is wrong or incomplete
         - The spec does not match the requirement
-        - The implementation does not match the spec
-        - The tests do not match the spec
+        - The implementation does not match the requirement or the spec
+        - The tests do not match the requirement or the spec

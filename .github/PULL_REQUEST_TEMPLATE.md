@@ -12,7 +12,7 @@
 | --- | --- | --- | --- | --- | --- |
 |  |  |  |  |  |  |
 
-- [ ] The `stage:` and `formal:` labels of the related requirement Issue are updated (if this pull request moves it forward or back).
+- [ ] The `stage:` and `formal:` labels of the related requirement Issue are updated (if this pull request moves it forward, or brings a requirement that went back up to date).
 
 ## Checklist
 

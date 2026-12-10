@@ -52,6 +52,18 @@ The stage of a requirement whose criterion does not hold because the implementat
 * Back to "implemented" until it is fixed and validated again
 * Unchanged; the defect is tracked on its own
 
+The stage of a requirement while the cause of a finding is not known:
+
+* Back to "implemented" if a criterion does not hold, otherwise unchanged, until the cause is known
+* Unchanged until the cause is known
+* Back to "implemented" until the cause is known
+
+When the formal level of a requirement that goes back is lowered:
+
+* By the change to the requirement or the spec, to the level that the specs reach; at once when the spec does not match the requirement
+* Only by the change to the requirement or the spec
+* At once when the requirement goes back, until the change shows that the specs still reach the level
+
 Whether clarification checks the acceptance criteria against the accepted decisions the requirement touches:
 
 * Check them, and list the decisions with the requirement
@@ -60,13 +72,13 @@ Whether clarification checks the acceptance criteria against the accepted decisi
 
 ## Decision Outcome
 
-Chosen options: "The acceptance criteria in the running system, and the requirement against its intent and the accepted decisions it touches", "An agent may run the checks and draft the record; the owner of the requirement decides", "Back to clarification under the same ID", "Back to 'implemented' until it is fixed and validated again", and "Check them, and list the decisions with the requirement", because validation then checks what no earlier step checks, its result is decided by the person who owns the requirement, a stage that a requirement has reached stays true, and a mismatch with an accepted decision is looked for before the spec is written and again when the requirement is validated.
+Chosen options: "The acceptance criteria in the running system, and the requirement against its intent and the accepted decisions it touches", "An agent may run the checks and draft the record; the owner of the requirement decides", "Back to clarification under the same ID", "Back to 'implemented' until it is fixed and validated again", "Back to 'implemented' if a criterion does not hold, otherwise unchanged, until the cause is known", "By the change to the requirement or the spec, to the level that the specs reach; at once when the spec does not match the requirement", and "Check them, and list the decisions with the requirement", because validation then checks what no earlier step checks, its result is decided by the person who owns the requirement, a stage or a formal level that a requirement has reached stays true, and a mismatch with an accepted decision is looked for before the spec is written and again when the requirement is validated.
 
 This record decides the cycle for every target project, Kukw included.
 
 ### Validation
 
-A requirement is validated when it has the stage "implemented", that is, when its implementation and tests exist and it has reached its decided formal level.
+Validation starts once a requirement has the stage "implemented", that is, once its implementation and tests exist and it has reached its decided formal level.
 
 * **What it checks.** Each acceptance criterion is checked in the running system, by using it as a user of the requirement would, not by running the tests. The statement and the criteria are then checked against the intent of the requirement and against the accepted decisions that it touches, as listed during clarification.
 * **Who.** An agent, or anyone working on the project, may run the checks and draft the record. The owner of the requirement decides whether it is accepted.
@@ -80,13 +92,13 @@ A finding, from validation or later, goes back by its cause:
 | Cause | Stage of the requirement | Then |
 | --- | --- | --- |
 | The requirement is wrong or incomplete: a criterion that does not state the intent, a criterion that contradicts an accepted decision, or behavior that the owner wants and no criterion states. It applies also when every criterion holds and the owner does not accept the requirement. | Back to "clarified", also when it was validated. | The requirement is clarified again and changed under the same ID. Clarification may instead split off a behavior that is separate from the requirement as a new requirement, or withdraw the requirement. The steps after clarification are repeated for what the change makes stale, and the requirement is validated again. |
-| The spec does not match the requirement. | Back to "clarified". | The spec is changed, model checking and proofs are repeated, and the implementation and tests follow where the change makes them stale. The requirement is validated again. |
+| The spec does not match the requirement. | Back to "clarified", also when it was validated. | The spec is changed, model checking and proofs are repeated, and the implementation and tests follow where the change makes them stale. The requirement is validated again. |
 | The implementation or the tests do not match the requirement or the spec, so that a criterion does not hold. | Back to "implemented", also when it was validated. | The implementation or the tests are fixed, and the requirement is validated again. |
 | The cause is not known yet. | Back to "implemented" if a criterion does not hold; otherwise unchanged. | The cause is found, and the requirement follows the row of that cause. |
 | An observation that no criterion covers, and that the owner does not want stated in the requirement. | Unchanged. | It is fixed as a defect, or becomes a new requirement. |
 
 * A requirement that goes back no longer counts as done.
-* The formal level that the requirement has reached stays when the change does not touch what its specs formalize. Otherwise, it is lowered to the level that the specs still reach for the changed requirement, until they reach the decided level again.
+* The formal level that the requirement has reached is set by the change to the requirement or the spec, to the level that the specs reach for the changed requirement: it stays when the change does not touch what the specs formalize. When the spec does not match the requirement, the level that it claimed does not hold, so it is lowered at once to the level that the specs still reach, when the requirement goes back.
 * The spec is never weakened to make a check pass, as the cycle already prescribes.
 
 ### Clarification
@@ -100,8 +112,8 @@ Validation checks the requirement against the same list.
 * Good, because "validated" always means that every criterion holds in the running system, and the stage shows how far back a finding sent the requirement.
 * Good, because the ID and the history of a requirement stay in one place when the requirement is corrected.
 * Good, because a mismatch with an accepted decision, such as that of `REQ_001`, is looked for before the spec is written.
-* Bad, because a requirement that was done can be reopened, so "done" is not final.
-* Bad, because validation by hand takes time, and its record is written by hand until Kukw tracks the status of requirements.
+* Bad, because a requirement that was done can go back, so "done" is not final.
+* Bad, because validation by hand takes time, and its record is written by hand.
 * Neutral, because the list of decisions is natural-language text that Kukw does not check.
 
 ### Confirmation
@@ -161,6 +173,38 @@ Review checks that each requirement that reaches the stage "validated" has a rec
 
 * Good, because the stage changes less often.
 * Bad, because a validated requirement may have a criterion that does not hold, and the stage does not show it.
+
+### The stage of a requirement while the cause of a finding is not known
+
+#### Back to "implemented" if a criterion does not hold, otherwise unchanged, until the cause is known
+
+* Good, because "validated" stays true whatever the cause turns out to be, and a requirement whose criteria all hold does not go back on a suspicion.
+* Neutral, because the stage may change again when the cause is known.
+
+#### Unchanged until the cause is known
+
+* Bad, because a validated requirement may have a criterion that does not hold while the cause is looked for.
+
+#### Back to "implemented" until the cause is known
+
+* Bad, because a requirement whose criteria all hold goes back for an observation that may not concern it.
+
+### When the formal level of a requirement that goes back is lowered
+
+#### By the change to the requirement or the spec, to the level that the specs reach; at once when the spec does not match the requirement
+
+* Good, because the level is set when it is known which criteria the change touches. The change to `REQ_001` in [#40](https://github.com/Double-oxygeN/kukw/issues/40) touched none, and its level stayed.
+* Good, because a level that a wrong spec claimed is not shown in the meantime.
+
+#### Only by the change to the requirement or the spec
+
+* Good, because the level changes once.
+* Bad, because a spec that does not match the requirement keeps showing a level that does not hold.
+
+#### At once when the requirement goes back, until the change shows that the specs still reach the level
+
+* Good, because the level never overstates what holds.
+* Bad, because the level is lowered and raised again when the change does not touch the specs, which is not known when the requirement goes back.
 
 ### Whether clarification checks the acceptance criteria against the accepted decisions the requirement touches
 

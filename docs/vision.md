@@ -63,7 +63,7 @@ In no case is the spec weakened until it passes.
 
 ### Validation and the way back
 
-A requirement is validated when it is implemented and has reached its decided formal level.
+Validation starts once a requirement is implemented and has reached its decided formal level.
 Validation checks each acceptance criterion in the running system, by using it as a user would, not by running the tests.
 It also checks the requirement against its intent and against the accepted decisions it touches, which clarification lists and checks the criteria against.
 This finds what no model check, proof or test finds: a requirement whose criteria all hold and that is still not what was intended.
@@ -76,7 +76,7 @@ A finding, from validation or later, sends the requirement back as far as its ca
 - If a criterion does not hold because the implementation or the tests are wrong, it goes back to stage "implemented", and they are fixed.
 - An observation that no criterion covers, and that the owner does not want in the requirement, is fixed as a defect or becomes a new requirement. The stage does not change.
 
-The formal level that the requirement has reached stays when the change does not touch what its specs formalize; otherwise it is lowered to the level that the specs still reach.
+The change to the requirement or the spec sets the formal level that the requirement has reached to the level that its specs reach; it stays when the change does not touch what they formalize. When the spec does not match the requirement, the level is lowered at once, because the level it claimed does not hold.
 After it goes back, the requirement is validated again.
 The way back is decided in [decision 0011](decisions/0011-validate-a-requirement-against-its-intent-and-go-back-by-cause.md).
 
