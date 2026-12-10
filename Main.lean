@@ -5,6 +5,7 @@ import Kukw.Version
 import Kukw.AxiomCheck
 import Kukw.NextId
 import Kukw.LinkCheck
+import Kukw.OLeanHeader
 
 open Lean
 
@@ -63,11 +64,62 @@ def formalSearchPath : IO (Except String System.SearchPath) := do
   | none => return .error s!"`lake env` in {formalDir} gave no LEAN_PATH"
 
 -- kukw: implements REQ_001, TRACE_003
+/-- Why the modules of the formal package cannot be read. -/
+inductive Unreadable where
+  /-- A module has no build. -/
+  | notBuilt
+  /-- A module was built with another Lean than `kukw`: with `build`, if its header says which. -/
+  | otherLean (build : Option Kukw.OLeanHeader.LeanBuild)
+
+-- kukw: implements REQ_001, TRACE_003
+/--
+Finds why the modules `todo` and the modules that they import cannot be read
+from the search path, as they were last built: the first module that has no
+build, or whose header says that it was built with another Lean than `kukw`, in
+the order of the imports. Modules in `seen` are skipped. Returns `none` when it
+finds neither.
+
+The data of the modules that it reads is not freed: it runs only before `kukw`
+exits with an error.
+-/
+partial def findUnreadable (todo : List Name) (seen : NameHashSet := {}) : IO (Option Unreadable) := do
+  match todo with
+  | [] => return none
+  | mod :: rest =>
+    if seen.contains mod then
+      return ← findUnreadable rest seen
+    let some file ← (← searchPathRef.get).findModuleWithExt "olean" mod
+      | return some .notBuilt
+    let bytes ← IO.FS.withFile file .read (·.read (USize.ofNat Kukw.OLeanHeader.size))
+    match Kukw.OLeanHeader.read bytes with
+    | .notOLean => return none
+    | .otherFormat => return some (.otherLean none)
+    | .olean build =>
+      if build != Kukw.OLeanHeader.current then
+        return some (.otherLean (some build))
+    let (data, _) ← readModuleData file
+    findUnreadable (data.imports.toList.map (·.module) ++ rest) (seen.insert mod)
+
+-- kukw: implements REQ_001, TRACE_003
+/-- The message of `kukw command` for why the formal package in `formalDir` cannot be read. -/
+def Unreadable.message (command : String) : Unreadable → String
+  | .notBuilt =>
+    s!"kukw {command}: the formal package in {formalDir}/ is not built\nRun `lake build` in {formalDir}/ first."
+  | .otherLean build =>
+    let current := Kukw.OLeanHeader.current
+    let theirs := match build with
+      | some build => Kukw.OLeanHeader.describe build current
+      | none => "another Lean version, which kukw cannot read from the build"
+    s!"kukw {command}: kukw was built with {Kukw.OLeanHeader.describe current (build.getD default)}, but the formal package in {formalDir}/ was built with {theirs}\nThe Lean versions of kukw and of the formal package must match."
+
+-- kukw: implements REQ_001, TRACE_003
 /--
 Imports the modules `modules` of the formal package in `formalDir`, as they
 were last built, without building them. Run at the root of the project. When
 they cannot be read, prints why on standard error, for the subcommand
-`command`, and returns the exit code instead.
+`command`, and returns the exit code instead: that the package is not built, or
+that it was built with another Lean than `kukw`, when `findUnreadable` finds
+so, and the error of Lean otherwise.
 -/
 def importFormalPackage (command : String) (modules : Array Name) : IO (Except UInt32 Environment) := do
   unless ← hasFormalPackage do
@@ -81,6 +133,9 @@ def importFormalPackage (command : String) (modules : Array Name) : IO (Except U
   try
     return .ok (← importModules (modules.map ({ module := · })) {})
   catch e =>
+    if let some reason ← (try findUnreadable modules.toList catch _ => pure none) then
+      IO.eprintln (reason.message command)
+      return .error 1
     let names := ", ".intercalate (modules.map toString).toList
     let what := if modules.size == 1 then s!"the module {names}" else s!"the modules {names}"
     IO.eprintln s!"kukw {command}: cannot read {what}: {e}\nRun `lake build` in {formalDir}/ first."

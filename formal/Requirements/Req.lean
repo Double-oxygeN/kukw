@@ -41,6 +41,10 @@ requirement REQ_001 where
     criterion undeclared_area_error tested "the output and the exit status are at the boundary of the model"
     /-- If the working directory has no formal package in `formal/`, such as in `formal/` itself, `kukw next-id` prints on standard error that it is run at the root of the project, prints nothing on standard output, and exits with status 1. -/
     criterion run_at_root tested "the working directory is at the boundary of the model"
+    /-- If a module that `kukw next-id` reads, the root module `Requirements` or a module that it imports, has no build in `formal/`, such as before the first `lake build`, `kukw next-id` prints on standard error only that the formal package is not built and that it is built with `lake build` in `formal/`, prints nothing on standard output, and exits with status 1. -/
+    criterion not_built tested "the output and the exit status are at the boundary of the model"
+    /-- If a module that it reads was last built with another Lean version than `kukw`, it prints on standard error the Lean version of `kukw` and the one that the module was built with, and that they must match, prints nothing on standard output, and exits with status 1. -/
+    criterion lean_version tested "the output and the exit status are at the boundary of the model"
 
 /--
 Kukw shall let a clarified requirement be withdrawn: its content is removed, and

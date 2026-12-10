@@ -71,6 +71,10 @@ requirement TRACE_003 where
     criterion exit_status tested "the exit status is at the boundary of the spec"
     /-- It does not report criteria marked `tested`, which the links of tests cover. -/
     criterion tested_not_checked formalized
+    /-- If a module that `kukw check-links` reads, the root modules `Requirements` and `Specs` or a module that they import, has no build in `formal/`, such as before the first `lake build`, `kukw check-links` prints on standard error only that the formal package is not built and that it is built with `lake build` in `formal/`, prints nothing on standard output, and exits with status 1. -/
+    criterion not_built tested "the output and the exit status are at the boundary of the spec"
+    /-- If a module that it reads was last built with another Lean version than `kukw`, it prints on standard error the Lean version of `kukw` and the one that the module was built with, and that they must match, prints nothing on standard output, and exits with status 1. -/
+    criterion lean_version tested "the output and the exit status are at the boundary of the spec"
 
 /--
 Kukw shall read a `kukw:` trace link comment of the implementation or the tests
