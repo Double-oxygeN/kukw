@@ -285,14 +285,17 @@ run_cmd withoutModifyingEnv do
 -- A requirement to be proved is not proved by an action, a definition of a
 -- model, or a property linked outside its model, even when Veil has added
 -- theorems that mention them, such as their equation lemmas. The report says
--- that a property is linked outside its model, and names the model.
+-- that a property is linked outside its model, and names the model, but not for
+-- the state or the theory of a model, which are not properties.
 -- kukw: tests TRACE_002.not_proof; checks RequirementProofs.not_complete_other
 run_cmd withoutModifyingEnv do
   declareProved "AXIOM_007"
   elabText "formalizes AXIOM_007.c with AxiomTest.single_leader, AxiomTest.elect"
   elabText "formalizes AXIOM_007.c with UnprovenTest.r_excluded, UnprovenTest.keep, UnprovenTest.Init"
+  elabText "formalizes AXIOM_007.c with UnprovenTest.State, UnprovenTest.Theory"
   let result ← checkThisModule
-  let notProofs := userNames #[`AxiomTest.elect, `UnprovenTest.keep, `UnprovenTest.Init]
+  let notProofs := userNames #[`AxiomTest.elect, `UnprovenTest.keep, `UnprovenTest.Init,
+    `UnprovenTest.State, `UnprovenTest.Theory]
   let outsideModel := #[(`AxiomTest.single_leader, `AxiomTest), (`UnprovenTest.r_excluded, `UnprovenTest)]
   unless unprovedNames result == #[(`AXIOM_007, notProofs, outsideModel, #[], #[], #[])] do
     throwError "unexpected result: {repr result}"
