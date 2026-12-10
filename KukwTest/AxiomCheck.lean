@@ -78,10 +78,18 @@ meta def declareProved (id : String) (level := ".proved") : CommandElabM Unit :=
 meta def userNames (decls : Array Name) : Array Name :=
   (decls.map privateToUserName).qsort Name.lt
 
-/-- The unproved requirements of `result`, with the names of their declarations as written. -/
-meta def unprovedNames (result : Result) : Array (Name × Array Name × Array Name × Array Name × Array Name) :=
+/--
+The unproved requirements of `result`, with the names of their declarations as
+written: the declarations that are not proofs, the properties linked outside
+their models with the models, the properties without verification conditions,
+the missing theorems and the theorems that depend on `sorryAx`.
+-/
+meta def unprovedNames (result : Result) :
+    Array (Name × Array Name × Array (Name × Name) × Array Name × Array Name × Array Name) :=
   result.unproved.map fun req =>
-    (req.requirementId, userNames req.notProofs, userNames req.withoutConditions,
+    (req.requirementId, userNames req.notProofs,
+      req.outsideModel.map (fun (decl, model) => (privateToUserName decl, privateToUserName model)),
+      userNames req.withoutConditions,
       userNames req.missingTheorems, userNames req.withSorry)
 
 veil module AxiomTest
@@ -110,7 +118,7 @@ run_cmd withoutModifyingEnv do
   declareProved "AXIOM_009"
   elabText "formalizes AXIOM_009.c with single_leader"
   let result ← checkThisModule
-  unless unprovedNames result == #[(`AXIOM_009, #[], #[`AxiomTest.single_leader], #[], #[])] do
+  unless unprovedNames result == #[(`AXIOM_009, #[], #[], #[`AxiomTest.single_leader], #[], #[])] do
     throwError "unexpected result: {repr result}"
 
 #gen_spec
@@ -156,7 +164,7 @@ run_cmd withoutModifyingEnv do
   let result ← checkThisModule
   let missing := userNames #[`UnprovenTest.initializer_doesNotThrow, `UnprovenTest.initializer_r_excluded,
     `UnprovenTest.keep_doesNotThrow, `UnprovenTest.keep_r_excluded]
-  unless unprovedNames result == #[(`AXIOM_008, #[], #[], missing, #[])] do
+  unless unprovedNames result == #[(`AXIOM_008, #[], #[], #[], missing, #[])] do
     throwError "unexpected result: {repr result}"
 
 end UnprovenTest
@@ -193,7 +201,16 @@ run_cmd withoutModifyingEnv do
   elabText "formalizes AXIOM_010.c with r_excluded"
   let result ← checkThisModule
   let withSorry := userNames #[`TrustedTest.initializer_r_excluded, `TrustedTest.keep_r_excluded]
-  unless unprovedNames result == #[(`AXIOM_010, #[], #[], #[], withSorry)] do
+  unless unprovedNames result == #[(`AXIOM_010, #[], #[], #[], #[], withSorry)] do
+    throwError "unexpected result: {repr result}"
+
+-- A property linked inside another model is linked outside its own model.
+-- kukw: tests TRACE_002.not_proof; checks RequirementProofs.not_complete_other
+run_cmd withoutModifyingEnv do
+  declareProved "AXIOM_012"
+  elabText "formalizes AXIOM_012.c with AxiomTest.single_leader"
+  let result ← checkThisModule
+  unless unprovedNames result == #[(`AXIOM_012, #[], #[(`AxiomTest.single_leader, `AxiomTest)], #[], #[], #[])] do
     throwError "unexpected result: {repr result}"
 
 end TrustedTest
@@ -234,7 +251,7 @@ run_cmd withoutModifyingEnv do
   declareProved "AXIOM_005"
   elabText "formalizes AXIOM_005.c as True with AxiomTest.uses_unfinished"
   let result ← checkThisModule
-  unless unprovedNames result == #[(`AXIOM_005, #[], #[], #[], #[`AxiomTest.uses_unfinished])] &&
+  unless unprovedNames result == #[(`AXIOM_005, #[], #[], #[], #[], #[`AxiomTest.uses_unfinished])] &&
       result.disallowedAxioms.isEmpty do
     throwError "unexpected result: {repr result}"
 
@@ -250,7 +267,7 @@ run_cmd withoutModifyingEnv do
   modifyEnv (traceLinkExt.addEntry · { link with modelProof := some #[] })
   modifyEnv (traceLinkExt.addEntry · link)
   let result ← checkThisModule
-  unless unprovedNames result == #[(`AXIOM_011, #[], #[`AxiomTest.single_leader], #[], #[])] do
+  unless unprovedNames result == #[(`AXIOM_011, #[], #[], #[`AxiomTest.single_leader], #[], #[])] do
     throwError "unexpected result: {repr result}"
 
 -- Below the formal level "proved", a proof may depend on `sorryAx`.
@@ -267,17 +284,22 @@ run_cmd withoutModifyingEnv do
 
 -- A requirement to be proved is not proved by an action, a definition of a
 -- model, or a property linked outside its model, even when Veil has added
--- theorems that mention them, such as their equation lemmas.
+-- theorems that mention them, such as their equation lemmas. The report says
+-- that a property is linked outside its model, and names the model.
 -- kukw: tests TRACE_002.not_proof; checks RequirementProofs.not_complete_other
 run_cmd withoutModifyingEnv do
   declareProved "AXIOM_007"
   elabText "formalizes AXIOM_007.c with AxiomTest.single_leader, AxiomTest.elect"
   elabText "formalizes AXIOM_007.c with UnprovenTest.r_excluded, UnprovenTest.keep, UnprovenTest.Init"
   let result ← checkThisModule
-  let notProofs := userNames #[`AxiomTest.single_leader, `AxiomTest.elect,
-    `UnprovenTest.r_excluded, `UnprovenTest.keep, `UnprovenTest.Init]
-  unless unprovedNames result == #[(`AXIOM_007, notProofs, #[], #[], #[])] do
+  let notProofs := userNames #[`AxiomTest.elect, `UnprovenTest.keep, `UnprovenTest.Init]
+  let outsideModel := #[(`AxiomTest.single_leader, `AxiomTest), (`UnprovenTest.r_excluded, `UnprovenTest)]
+  unless unprovedNames result == #[(`AXIOM_007, notProofs, outsideModel, #[], #[], #[])] do
     throwError "unexpected result: {repr result}"
+  let lines := result.report.splitOn "\n"
+  unless lines.contains "error: AXIOM_007 is to be proved, but it links property AxiomTest.single_leader outside its Veil model AxiomTest: link it inside the model, after `#gen_theorems`" &&
+      lines.contains "error: AXIOM_007 is to be proved, but it links AxiomTest.elect, which is neither a theorem nor a property of a Veil model" do
+    throwError "unexpected report:\n{result.report}"
 
 -- The decision for each requirement, checked with representative values.
 -- kukw: tests TRACE_002.veil_proof; checks RequirementProofs.complete_property

@@ -83,6 +83,22 @@ meta def veilModelProof? (decl : Name) : CommandElabM (Option (Array Name)) := d
     if metadata.kind matches .alternative then none else some (mod.name ++ vc.name)
   return some theorems
 
+-- kukw: implements TRACE_002
+/--
+When `decl` is a property of a Veil model other than the one that is being
+elaborated, such as after `end` of its model, the model. A property is found
+from the conjunction of the properties of its model, which `#gen_spec` declares,
+so a property linked outside its model before `#gen_spec` is not found, and a
+`trusted invariant`, which is in the conjunction too, is found as well.
+-/
+meta def veilModelOutside? (decl : Name) : CommandElabM (Option Name) := do
+  let model := decl.getPrefix
+  if let some mod := (Veil.localEnv.getState (← getEnv)).currentModule then
+    if mod.name == model then return none
+  let some info := (← getEnv).find? (model ++ Veil.assembledInvariantsName)
+    | return none
+  return if info.getUsedConstantsAsSet.contains decl then some model else none
+
 -- kukw: implements TRACE_001
 /--
 Whether the declaration `decl` is a theorem. A theorem of an imported module
@@ -143,7 +159,8 @@ meta def elabFormalizes : CommandElab := fun stx => do
       if ← isTheoremLike decl then
         throwErrorAt declStx "state the proposition that theorem '{privateToUserName decl}' proves: `formalizes {criterion} as <proposition> with {privateToUserName decl}`"
       let modelProof ← veilModelProof? decl
-      modifyEnv (traceLinkExt.addEntry · { link with decl, modelProof })
+      let outsideModel ← if modelProof.isNone then veilModelOutside? decl else pure none
+      modifyEnv (traceLinkExt.addEntry · { link with decl, modelProof, outsideModel })
 
 end Kukw
 
