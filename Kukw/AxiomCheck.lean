@@ -90,7 +90,7 @@ structure UnprovedRequirement where
   requirementId : Name
   /-- The linked declarations that are neither theorems nor properties of a Veil model, such as actions. -/
   notProofs : Array Name := #[]
-  /-- The linked properties of a Veil model that are linked outside their model, with the model. -/
+  /-- The linked properties and trusted invariants of a Veil model that are linked outside their model, with the model. -/
   outsideModel : Array (Name × Name) := #[]
   /-- The linked properties of a Veil model that have no verification conditions, linked inside the model before `#gen_spec`. -/
   withoutConditions : Array Name := #[]
@@ -236,7 +236,7 @@ def Result.report (result : Result) : String := Id.run do
     for decl in req.notProofs do
       lines := lines.push s!"error: {req.requirementId} is to be proved, but it links {privateToUserName decl}, which is neither a theorem nor a property of a Veil model"
     for (decl, model) in req.outsideModel do
-      lines := lines.push s!"error: {req.requirementId} is to be proved, but it links property {privateToUserName decl} outside its Veil model {privateToUserName model}: link it inside the model, after `#gen_theorems`"
+      lines := lines.push s!"error: {req.requirementId} is to be proved, but it links {privateToUserName decl}, declared in Veil model {privateToUserName model}, outside the model: a property (an invariant or a safety property) is a proof only when it is linked inside its model, after `#gen_theorems`"
     for decl in req.withoutConditions do
       lines := lines.push s!"error: {req.requirementId} is to be proved, but property {privateToUserName decl} has no verification conditions: link it inside its model, after `#gen_spec` and `#gen_theorems`"
     unless req.missingTheorems.isEmpty do

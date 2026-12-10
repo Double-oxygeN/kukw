@@ -217,6 +217,50 @@ end TrustedTest
 
 set_option veil.smt.trust false
 
+-- A model with a trusted invariant, which Veil assumes and does not check.
+veil module AssumedTest
+
+type node
+relation r : node → Bool
+
+#gen_state
+
+after_init {
+  r N := false
+}
+
+action keep {
+  pure ()
+}
+
+trusted invariant [r_assumed] r N ∨ ¬ r N
+
+#guard_msgs (drop warning) in
+#gen_spec
+
+-- Inside its model, a trusted invariant is not a property.
+-- kukw: tests TRACE_002.not_proof; checks RequirementProofs.not_complete_other
+run_cmd withoutModifyingEnv do
+  declareProved "AXIOM_013"
+  elabText "formalizes AXIOM_013.c with r_assumed"
+  let result ← checkThisModule
+  unless unprovedNames result == #[(`AXIOM_013, #[`AssumedTest.r_assumed], #[], #[], #[], #[])] do
+    throwError "unexpected result: {repr result}"
+
+end AssumedTest
+
+-- Outside its model, a trusted invariant cannot be told apart from a property,
+-- so the report says what a proof is, and does not call it a property.
+-- kukw: tests TRACE_002.not_proof; checks RequirementProofs.not_complete_other
+run_cmd withoutModifyingEnv do
+  declareProved "AXIOM_014"
+  elabText "formalizes AXIOM_014.c with AssumedTest.r_assumed"
+  let result ← checkThisModule
+  unless unprovedNames result == #[(`AXIOM_014, #[], #[(`AssumedTest.r_assumed, `AssumedTest)], #[], #[], #[])] do
+    throwError "unexpected result: {repr result}"
+  unless (result.report.splitOn "\n").contains "error: AXIOM_014 is to be proved, but it links AssumedTest.r_assumed, declared in Veil model AssumedTest, outside the model: a property (an invariant or a safety property) is a proof only when it is linked inside its model, after `#gen_theorems`" do
+    throwError "unexpected report:\n{result.report}"
+
 /-- A theorem proved by hand. -/
 public theorem HandProof.holds : True := trivial
 formalizes AXIOM_004.holds as True with HandProof.holds
@@ -300,7 +344,7 @@ run_cmd withoutModifyingEnv do
   unless unprovedNames result == #[(`AXIOM_007, notProofs, outsideModel, #[], #[], #[])] do
     throwError "unexpected result: {repr result}"
   let lines := result.report.splitOn "\n"
-  unless lines.contains "error: AXIOM_007 is to be proved, but it links property AxiomTest.single_leader outside its Veil model AxiomTest: link it inside the model, after `#gen_theorems`" &&
+  unless lines.contains "error: AXIOM_007 is to be proved, but it links AxiomTest.single_leader, declared in Veil model AxiomTest, outside the model: a property (an invariant or a safety property) is a proof only when it is linked inside its model, after `#gen_theorems`" &&
       lines.contains "error: AXIOM_007 is to be proved, but it links AxiomTest.elect, which is neither a theorem nor a property of a Veil model" do
     throwError "unexpected report:\n{result.report}"
 

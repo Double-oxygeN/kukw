@@ -85,11 +85,11 @@ meta def veilModelProof? (decl : Name) : CommandElabM (Option (Array Name)) := d
 
 -- kukw: implements TRACE_002
 /--
-When `decl` is a property of a Veil model other than the one that is being
-elaborated, such as after `end` of its model, the model. A property is found
-from the conjunction of the properties of its model, which `#gen_spec` declares,
-so a property linked outside its model before `#gen_spec` is not found, and a
-`trusted invariant`, which is in the conjunction too, is found as well.
+When `decl` is a property or a trusted invariant of a Veil model other than the
+one that is being elaborated, such as after `end` of its model, the model. They
+are found from the conjunction of the properties and trusted invariants of the
+model, which `#gen_spec` declares and which does not tell them apart, so one
+linked outside its model before `#gen_spec` is not found.
 -/
 meta def veilModelOutside? (decl : Name) : CommandElabM (Option Name) := do
   let model := decl.getPrefix

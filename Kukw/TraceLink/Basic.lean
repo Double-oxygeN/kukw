@@ -46,8 +46,9 @@ structure TraceLink where
   -/
   modelProof : Option (Array Name) := none
   /--
-  When the declaration is a property of a Veil model linked outside the model,
-  the model. Such a link has no verification conditions.
+  When the declaration is a property or a trusted invariant of a Veil model,
+  linked outside the model, the model. Such a link has no verification
+  conditions.
   -/
   outsideModel : Option Name := none
   deriving Repr, BEq, Inhabited
