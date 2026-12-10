@@ -43,13 +43,14 @@ When the file is wrong, or the directory has no formal base, prints why on
 standard error, for the subcommand `command`, and returns the exit code instead.
 -/
 def findFormalBase (command : String) : IO (Except UInt32 System.FilePath) := do
-  let settings ← match ← Kukw.FormalBaseDir.load with
+  let config ← Kukw.FormalBaseDir.load
+  for key in config.unknownKeys do
+    IO.eprintln s!"kukw {command}: warning: {Kukw.FormalBaseDir.configFile}: unknown key `{key}` is ignored"
+  let settings ← match config.settings with
     | .ok settings => pure settings
     | .error message =>
       IO.eprintln s!"kukw {command}: {message}"
       return .error 1
-  for key in settings.unknownKeys do
-    IO.eprintln s!"kukw {command}: warning: {Kukw.FormalBaseDir.configFile}: unknown key `{key}` is ignored"
   let dir := settings.dir
   unless ← hasFormalBase dir do
     if settings.formalDirSet then

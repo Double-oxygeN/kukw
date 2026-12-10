@@ -16,26 +16,34 @@ each test checks the claims of the theorems that its `kukw:` comment names after
 
 open Kukw.FormalBaseDir
 
-/-- The settings that `input` gives, or the error. -/
-meta def settingsOf (input : String) : Lean.Elab.Command.CommandElabM (Except String Settings) :=
-  parse input
+/-- Fails unless `input` gives the keys that Kukw does not know `unknownKeys`. -/
+meta def expectUnknownKeys (input : String) (config : Config) (unknownKeys : Array String) :
+    Lean.Elab.Command.CommandElabM Unit := do
+  unless config.unknownKeys == unknownKeys do
+    throwError "{repr input}: expected the unknown keys {unknownKeys}, got {config.unknownKeys}"
 
-/-- Fails unless `input` gives the settings `expected`. -/
-meta def expectSettings (input : String) (expected : Settings) : Lean.Elab.Command.CommandElabM Unit := do
-  match ← settingsOf input with
+/-- Fails unless `input` gives the settings `expected` and the keys that Kukw does not know `unknownKeys`. -/
+meta def expectSettings (input : String) (expected : Settings) (unknownKeys : Array String := #[]) :
+    Lean.Elab.Command.CommandElabM Unit := do
+  let config ← parse input
+  match config.settings with
   | .ok s =>
     unless s == expected do
       throwError "{repr input}: expected {repr expected}, got {repr s}"
   | .error e => throwError "{repr input}: expected {repr expected}, got the error {e}"
+  expectUnknownKeys input config unknownKeys
 
-/-- Fails unless `input` gives an error that contains each of `parts`. -/
-meta def expectError (input : String) (parts : List String) : Lean.Elab.Command.CommandElabM Unit := do
-  match ← settingsOf input with
+/-- Fails unless `input` gives an error that contains each of `parts`, and the keys that Kukw does not know `unknownKeys`. -/
+meta def expectError (input : String) (parts : List String) (unknownKeys : Array String := #[]) :
+    Lean.Elab.Command.CommandElabM Unit := do
+  let config ← parse input
+  match config.settings with
   | .ok s => throwError "{repr input}: expected an error, got {repr s}"
   | .error e =>
     for part in parts do
       unless (e.splitOn part).length > 1 do
         throwError "{repr input}: the error does not contain {repr part}: {e}"
+  expectUnknownKeys input config unknownKeys
 
 /-! ## Paths -/
 
@@ -98,12 +106,17 @@ run_cmd do
 -- Other keys do not change the directory, and are kept as written to be reported.
 -- kukw: tests PROJ_001.unknown_keys_ignored, PROJ_001.unknown_keys_warned; checks FormalBaseDir.formalDir_congr, FormalBaseDir.formalDir_cons
 run_cmd do
-  expectSettings "formaldir = \"spec\"\n" { unknownKeys := #["formaldir"] }
+  expectSettings "formaldir = \"spec\"\n" {} #["formaldir"]
   expectSettings "formalDir = \"spec\"\nlater = 1\n[table]\nkey = \"value\"\n"
-    { formalDir := ["spec"], formalDirSet := true, unknownKeys := #["later", "table"] }
+    { formalDir := ["spec"], formalDirSet := true } #["later", "table"]
   expectSettings "a.b = 1\n\"with space\" = true\nformalDir = \"spec\"\n"
-    { formalDir := ["spec"], formalDirSet := true, unknownKeys := #["a", "\"with space\""] }
+    { formalDir := ["spec"], formalDirSet := true } #["a", "\"with space\""]
   -- Values of every type at the end, without a line break.
   for v in ["1", "1.5", "true", "\"x\"", "[1]", "1979-05-27"] do
-    expectSettings s!"formalDir = \"spec\"\nlater = {v}"
-      { formalDir := ["spec"], formalDirSet := true, unknownKeys := #["later"] }
+    expectSettings s!"formalDir = \"spec\"\nlater = {v}" { formalDir := ["spec"], formalDirSet := true } #["later"]
+
+-- The keys are known also when `formalDir` is wrong, so they are reported with the error.
+-- kukw: tests PROJ_001.unknown_keys_warned, PROJ_001.invalid_config
+run_cmd do
+  expectError "formalDir = 3\nlater = 1\n" ["`formalDir` must be a string"] #["later"]
+  expectError "later = 1\nformalDir = \"../x\"\n" ["`formalDir` is \"../x\""] #["later"]

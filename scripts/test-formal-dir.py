@@ -230,24 +230,34 @@ class FormalDirTest(unittest.TestCase):
                 with self.subTest(text=text, args=args):
                     self.assert_fails(args, f"kukw {args[0]}: kukw.config.toml is not valid TOML")
 
-    # kukw: tests PROJ_001.invalid_config; checks FormalBaseDir.formalDir_of_other
+    # kukw: tests PROJ_001.invalid_config, PROJ_001.unknown_keys_warned; checks FormalBaseDir.formalDir_of_other
     def test_formal_dir_is_not_a_string(self) -> None:
         for value in ["3", "true", '["spec", "formal"]']:
             # The file ends without a line break, as some editors write it.
-            self.write_config(f"formalDir = {value}")
+            # The key that Kukw does not know is reported with the error.
+            self.write_config(f"later = 1\nformalDir = {value}")
             for args in COMMANDS:
                 with self.subTest(value=value, args=args):
-                    self.assert_fails(args, "kukw.config.toml: `formalDir` must be a string")
+                    self.assert_fails(
+                        args,
+                        f"kukw {args[0]}: warning: kukw.config.toml: unknown key `later` is ignored\n",
+                        "kukw.config.toml: `formalDir` must be a string",
+                    )
 
-    # kukw: tests PROJ_001.invalid_config, PROJ_001.path_form; checks FormalBaseDir.formalDir_of_not_allowed, FormalBaseDir.allowed_slash_append, FormalBaseDir.allowed_empty
+    # kukw: tests PROJ_001.invalid_config, PROJ_001.path_form, PROJ_001.unknown_keys_warned; checks FormalBaseDir.formalDir_of_not_allowed, FormalBaseDir.allowed_slash_append, FormalBaseDir.allowed_empty
     def test_formal_dir_is_not_allowed(self) -> None:
         # Each of these paths names the fixture, from the root or from below
         # it, but is not allowed.
         for path in [str(self.package), f"./{FORMAL_DIR}", f"spec/../{FORMAL_DIR}", f"{FORMAL_DIR}/", "spec//formal", ""]:
-            self.write_config(f'formalDir = "{path}"\n')
+            self.write_config(f'formalDir = "{path}"\nlater = 1\n')
             for args in COMMANDS:
                 with self.subTest(path=path, args=args):
-                    self.assert_fails(args, "kukw.config.toml: `formalDir` is", "must be a path relative to the root")
+                    self.assert_fails(
+                        args,
+                        f"kukw {args[0]}: warning: kukw.config.toml: unknown key `later` is ignored\n",
+                        "kukw.config.toml: `formalDir` is",
+                        "must be a path relative to the root",
+                    )
 
     # kukw: tests PROJ_001.no_formal_base
     def test_the_directory_has_no_formal_base(self) -> None:

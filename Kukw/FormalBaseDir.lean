@@ -45,61 +45,69 @@ structure Settings where
   formalDir : List String := ["formal"]
   /-- Whether `formalDir` is set in `kukw.config.toml`. -/
   formalDirSet : Bool := false
-  /-- The keys of `kukw.config.toml` that Kukw does not know, as they are written in TOML. -/
-  unknownKeys : Array String := #[]
   deriving BEq, Repr
 
 /-- The directory of the formal base, relative to the root of the project, such as `formal` or `spec/formal`. -/
 def Settings.dir (s : Settings) : System.FilePath :=
   System.mkFilePath s.formalDir
 
+/--
+What Kukw reads from `kukw.config.toml`: the settings, or why they are wrong,
+and the keys that Kukw does not know, which are known also when a setting is
+wrong.
+-/
+structure Config where
+  /-- The settings, or an error that names the file and says what is wrong. -/
+  settings : Except String Settings := .ok {}
+  /-- The keys of `kukw.config.toml` that Kukw does not know, as they are written in TOML. -/
+  unknownKeys : Array String := #[]
+
 -- kukw: implements PROJ_001; follows FormalBaseDir.formalDir
 /--
 The settings given by the table `t` of `kukw.config.toml`: the directory of the
-formal base that `formalDir` names, or `formal` when it is missing, and the keys
-other than `formalDir`. An error says why `formalDir` is not a string or not an
-allowed path.
+formal base that `formalDir` names, or `formal` when it is missing, or an error
+that says why `formalDir` is not a string or not an allowed path. The keys
+other than `formalDir` are given in either case.
 -/
-def ofTable (t : Lake.Toml.Table) : Except String Settings := do
+def ofTable (t : Lake.Toml.Table) : Config :=
   let unknownKeys := (t.keys.filter (· != key)).map Lake.Toml.ppKey
-  match t.find? key with
-  | none => return { unknownKeys }
-  | some (.string _ p) =>
-    unless allowed p do
-      throw s!"`formalDir` is {p.quote}, but it must be a path relative to the root of the project, of one or more components separated by `/`, none of which is empty, `.` or `..`"
-    return { formalDir := components p, formalDirSet := true, unknownKeys }
-  | some _ => throw "`formalDir` must be a string"
+  let settings : Except String Settings := match t.find? key with
+    | none => .ok {}
+    | some (.string _ p) =>
+      if allowed p then .ok { formalDir := components p, formalDirSet := true }
+      else .error s!"{configFile}: `formalDir` is {p.quote}, but it must be a path relative to the root of the project, of one or more components separated by `/`, none of which is empty, `.` or `..`"
+    | some _ => .error s!"{configFile}: `formalDir` must be a string"
+  { settings, unknownKeys }
 
 -- kukw: implements PROJ_001
 /--
-The settings given by the text `input` of `kukw.config.toml`. An error names
-the file and says what is wrong.
+What the text `input` of `kukw.config.toml` gives. Text that is not valid TOML
+gives an error that names the file and says what is wrong, and no keys.
 
 The text is read with a line break at its end. Lake's TOML parser rejects an
 integer at the very end of its input, so a valid file whose last line ends in
 an integer without a line break would otherwise be an error.
 -/
-def parse (input : String) : BaseIO (Except String Settings) := do
+def parse (input : String) : BaseIO Config := do
   let input := if input.endsWith "\n" then input else input ++ "\n"
   let ictx := Parser.mkInputContext input configFile.toString
   match ← (Lake.Toml.loadToml ictx).toBaseIO with
-  | .ok t => return (ofTable t).mapError (s!"{configFile}: " ++ ·)
+  | .ok t => return ofTable t
   | .error log =>
     let messages ← log.toList.mapM (·.toString)
-    return .error s!"{configFile} is not valid TOML:\n{(String.join messages).trimAsciiEnd}"
+    return { settings := .error s!"{configFile} is not valid TOML:\n{(String.join messages).trimAsciiEnd}" }
 
 -- kukw: implements PROJ_001
 /--
-The settings of the project whose root is the working directory, read from
-`kukw.config.toml` there, or the defaults when there is no such file. It does
-not look for the file in the directories above. An error names the file and
-says what is wrong.
+What `kukw.config.toml` in the working directory, the root of the project,
+gives, or the defaults when there is no such file. It does not look for the
+file in the directories above.
 -/
-def load : IO (Except String Settings) := do
+def load : IO Config := do
   unless ← configFile.pathExists do
-    return .ok {}
+    return {}
   let input ← try IO.FS.readFile configFile
-    catch e => return .error s!"cannot read {configFile}: {e}"
+    catch e => return { settings := .error s!"cannot read {configFile}: {e}" }
   parse input
 
 end Kukw.FormalBaseDir
