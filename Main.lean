@@ -6,7 +6,7 @@ import Kukw.AxiomCheck
 import Kukw.NextId
 import Kukw.LinkCheck
 import Kukw.OLeanHeader
-import Kukw.FormalBaseDir
+import Kukw.Config
 
 open Lean
 
@@ -43,18 +43,18 @@ When the file is wrong, or the directory has no formal base, prints why on
 standard error, for the subcommand `command`, and returns the exit code instead.
 -/
 def findFormalBase (command : String) : IO (Except UInt32 System.FilePath) := do
-  let config ← Kukw.FormalBaseDir.load
+  let config ← Kukw.Config.load
   for key in config.unknownKeys do
-    IO.eprintln s!"kukw {command}: warning: {Kukw.FormalBaseDir.configFile}: unknown key `{key}` is ignored"
+    IO.eprintln s!"kukw {command}: warning: {Kukw.Config.file}: unknown key `{key}` is ignored"
   let settings ← match config.settings with
     | .ok settings => pure settings
     | .error message =>
       IO.eprintln s!"kukw {command}: {message}"
       return .error 1
-  let dir := settings.dir
+  let dir := settings.formalBase.dir
   unless ← hasFormalBase dir do
-    if settings.formalDirSet then
-      IO.eprintln s!"kukw {command}: the directory {dir}/ that `formalDir` in {Kukw.FormalBaseDir.configFile} sets has no formal base"
+    if settings.formalBase.set then
+      IO.eprintln s!"kukw {command}: the directory {dir}/ that `formalDir` in {Kukw.Config.file} sets has no formal base"
     else
       IO.eprintln s!"kukw {command}: no formal base in {dir}/ of the working directory\nRun it at the root of the project."
     return .error 1

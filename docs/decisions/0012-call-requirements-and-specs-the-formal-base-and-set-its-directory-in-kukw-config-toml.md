@@ -52,7 +52,7 @@ Chosen options: "Formal base", because it names the requirements and specs of a 
 
 ### `kukw.config.toml`
 
-* The settings of a project are in the file `kukw.config.toml` at its root, written in TOML. A project without the file uses the defaults.
+* The settings of a project are in the file `kukw.config.toml` at its root, written in TOML. A project without the file uses the defaults. Settings added later are keys of the same file, beside `formalDir`.
 * Every `kukw` command that reads the formal base reads the file in the working directory, where it is run, at the root of the project. It does not look for the file in the directories above, and it has no command or option to name another file.
 * The setting `formalDir` is a string: the path of the directory of the formal base, relative to the root of the project, of one or more components separated by `/`, such as `spec/formal`. No component is empty, `.` or `..`, so the path is not absolute, and the directory is strictly below the root of the project, resolved without following symbolic links. The root itself is not allowed: for a project written in Lean, the formal base would then be the package of its implementation, which decision 0003 keeps apart.
 * Without the setting, the directory of the formal base is `formal/`.
