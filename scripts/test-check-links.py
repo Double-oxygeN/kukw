@@ -220,7 +220,7 @@ class CheckLinksTest(unittest.TestCase):
         self.assertFalse((self.lib / "Specs.olean").exists())
         self.assert_fails_with(NOT_BUILT)
 
-    # kukw: tests TRACE_003.without_specs, TRACE_003.reported, TRACE_003.tested_not_checked
+    # kukw: tests TRACE_003.without_specs, TRACE_003.reported, TRACE_003.tested_not_checked; checks CriterionLinks.mem_unlinked, CriterionLinks.not_mem_unlinked_of_tested
     def test_without_specs(self) -> None:
         self.remove_specs()
         self.lake("build", "Requirements")
