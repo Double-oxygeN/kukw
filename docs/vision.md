@@ -126,7 +126,7 @@ This precision is what verification relies on: a model check or a proof against 
 
 ### 7. Humans decide, agents assist
 
-Agents draft clarifying questions, specs, proofs, implementations and tests.
+Agents draft clarifying questions, specs, proofs, implementations and tests, and run the checks of validation.
 Humans own the requirements and approve the decisions.
 Machine checkers (Veil, Lean, test runners) are the final judges of correctness, not the agents.
 

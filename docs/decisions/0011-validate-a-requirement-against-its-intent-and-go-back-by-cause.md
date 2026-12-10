@@ -16,7 +16,7 @@ For `REQ_001` ([#32](https://github.com/Double-oxygeN/kukw/issues/32)), every cr
 One criterion said that `kukw next-id` is run in the formal package, which contradicts [decision 0003](0003-keep-requirements-and-specs-in-a-formal-package.md#location).
 The mismatch passed clarification, the spec, the implementation and their reviews unnoticed, because the model does not describe where the command runs, and the tests checked the criterion as written.
 The requirement was sent back to clarification, changed, implemented again and validated again ([#40](https://github.com/Double-oxygeN/kukw/issues/40)).
-Validation also found behavior that no criterion covers ([#44](https://github.com/Double-oxygeN/kukw/issues/44), [#45](https://github.com/Double-oxygeN/kukw/issues/45)), after the requirements had been validated.
+Validation also found behavior that no criterion covers ([#44](https://github.com/Double-oxygeN/kukw/issues/44), [#45](https://github.com/Double-oxygeN/kukw/issues/45)). It was recorded as feedback, and the requirements were accepted, without a rule that said whether such a finding sends a requirement back.
 
 What does validation check, who decides its result, and how does a requirement go back when validation, or a later finding, shows that the requirement, its spec or its implementation is wrong?
 
