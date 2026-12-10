@@ -103,10 +103,32 @@ def clean_env() -> dict[str, str]:
     }
 
 
+def lean_version() -> str:
+    """The Lean version that `kukw` is built with: that of the toolchain of the repository, such as `4.35.0` for `leanprover/lean4:v4.35.0`."""
+    return (ROOT / "lean-toolchain").read_text(encoding="utf-8").strip().rsplit(":v", 1)[1]
+
+
+def write_header(olean: Path, version: str, githash: str) -> None:
+    """Rewrite the Lean version and the commit in the header of the `.olean` file `olean`, as if another Lean had built it.
+
+    The header has the version in the 33 bytes from byte 7 and the commit in the
+    40 bytes from byte 40, each padded with zero bytes. The file is replaced, not
+    written in place, so that a file that Lake shares with a cache is not changed.
+    """
+    data = bytearray(olean.read_bytes())
+    data[7:40] = version.encode().ljust(33, b"\0")
+    data[40:80] = githash.encode().ljust(40, b"\0")
+    olean.unlink()
+    olean.write_bytes(bytes(data))
+
+
 def setUpModule() -> None:
     result = subprocess.run(["lake", "build", "kukw"], cwd=ROOT, env=clean_env(), capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(f"lake build kukw failed:\n{result.stdout}{result.stderr}")
+
+
+NOT_BUILT = "kukw next-id: the formal package in formal/ is not built\nRun `lake build` in formal/ first.\n"
 
 
 class NextIdTest(unittest.TestCase):
@@ -145,6 +167,11 @@ class NextIdTest(unittest.TestCase):
             [str(KUKW), "next-id", *args], cwd=cwd or self.project, capture_output=True, text=True, env=clean_env()
         )
 
+    @property
+    def lib(self) -> Path:
+        """The directory where the build of the fixture package writes its `.olean` files."""
+        return self.package / ".lake" / "build" / "lib" / "lean"
+
     def build(self) -> None:
         self.lake("build", "Requirements")
 
@@ -159,14 +186,44 @@ class NextIdTest(unittest.TestCase):
         self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
         self.assertIn(message, result.stderr)
 
-    # kukw: tests REQ_001.reads_last_build
+    def assert_fails_with(self, args: list[str], stderr: str) -> None:
+        """`kukw next-id args` exits with status 1, prints nothing on standard output, and `stderr` alone on standard error."""
+        result = self.next_id(*args)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (1, "", stderr))
+
+    # kukw: tests REQ_001.reads_last_build, REQ_001.not_built
     def test_does_not_build(self) -> None:
-        olean = self.package / ".lake" / "build" / "lib" / "lean" / "Requirements.olean"
-        self.assert_fails(["FIX"], "cannot read the module Requirements")
+        olean = self.lib / "Requirements.olean"
+        self.assert_fails_with(["FIX"], NOT_BUILT)
         self.assertFalse(olean.exists())
         # The path checked above is where the build writes the module.
         self.build()
         self.assertTrue(olean.exists())
+
+    # kukw: tests REQ_001.not_built
+    def test_a_module_that_the_root_module_imports_is_not_built(self) -> None:
+        self.build()
+        (self.lib / "Requirements" / "Empty.olean").unlink()
+        self.assert_fails_with(["FIX"], NOT_BUILT)
+
+    # kukw: tests REQ_001.lean_version
+    def test_built_with_another_lean_version(self) -> None:
+        self.build()
+        olean = self.lib / "Requirements" / "Fix.olean"
+        cases = [
+            ("4.0.0", "0" * 40, ["Lean 4.0.0"]),
+            # The same version from another commit of Lean: both commits are named.
+            (lean_version(), "0" * 40, [f"Lean {lean_version()} (commit {'0' * 40})"]),
+        ]
+        for version, githash, theirs in cases:
+            with self.subTest(version=version, githash=githash):
+                write_header(olean, version, githash)
+                result = self.next_id("FIX")
+                self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
+                self.assertIn(f"kukw was built with Lean {lean_version()}", result.stderr)
+                for name in theirs:
+                    self.assertIn(name, result.stderr)
+                self.assertIn("must match", result.stderr)
 
     # kukw: tests REQ_001.prints_id, REQ_001.highest_plus_one, REQ_002.withdrawn_counted; checks RequirementIds.next_id_is_next, RequirementIds.next_id_unused
     def test_counts_withdrawn_ids_and_does_not_fill_gaps(self) -> None:

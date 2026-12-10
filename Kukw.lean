@@ -8,3 +8,4 @@ public import Kukw.VeilCheck
 public import Kukw.AxiomCheck
 public import Kukw.NextId
 public import Kukw.LinkCheck
+public import Kukw.OLeanHeader

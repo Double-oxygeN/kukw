@@ -99,10 +99,32 @@ def clean_env() -> dict[str, str]:
     }
 
 
+def lean_version() -> str:
+    """The Lean version that `kukw` is built with: that of the toolchain of the repository, such as `4.35.0` for `leanprover/lean4:v4.35.0`."""
+    return (ROOT / "lean-toolchain").read_text(encoding="utf-8").strip().rsplit(":v", 1)[1]
+
+
+def write_header(olean: Path, version: str, githash: str) -> None:
+    """Rewrite the Lean version and the commit in the header of the `.olean` file `olean`, as if another Lean had built it.
+
+    The header has the version in the 33 bytes from byte 7 and the commit in the
+    40 bytes from byte 40, each padded with zero bytes. The file is replaced, not
+    written in place, so that a file that Lake shares with a cache is not changed.
+    """
+    data = bytearray(olean.read_bytes())
+    data[7:40] = version.encode().ljust(33, b"\0")
+    data[40:80] = githash.encode().ljust(40, b"\0")
+    olean.unlink()
+    olean.write_bytes(bytes(data))
+
+
 def setUpModule() -> None:
     result = subprocess.run(["lake", "build", "kukw"], cwd=ROOT, env=clean_env(), capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(f"lake build kukw failed:\n{result.stdout}{result.stderr}")
+
+
+NOT_BUILT = "kukw check-links: the formal package in formal/ is not built\nRun `lake build` in formal/ first.\n"
 
 
 class CheckLinksTest(unittest.TestCase):
@@ -138,8 +160,18 @@ class CheckLinksTest(unittest.TestCase):
             [str(KUKW), "check-links", *args], cwd=cwd or self.project, capture_output=True, text=True, env=clean_env()
         )
 
+    @property
+    def lib(self) -> Path:
+        """The directory where the build of the fixture package writes its `.olean` files."""
+        return self.package / ".lake" / "build" / "lib" / "lean"
+
     def build(self) -> None:
         self.lake("build", "Requirements", "Specs")
+
+    def assert_fails_with(self, stderr: str) -> None:
+        """`kukw check-links` exits with status 1, prints nothing on standard output, and `stderr` alone on standard error."""
+        result = self.check_links()
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (1, "", stderr))
 
     # kukw: tests TRACE_003.reported, TRACE_003.exit_status, TRACE_003.tested_not_checked; checks CriterionLinks.mem_unlinked, CriterionLinks.not_mem_unlinked_of_tested
     def test_reports_a_criterion_to_be_formalized_that_no_spec_links_to(self) -> None:
@@ -161,16 +193,30 @@ class CheckLinksTest(unittest.TestCase):
         self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
         self.assertIn("No problems found.", result.stdout)
 
-    # kukw: tests TRACE_003.run_at_root
+    # kukw: tests TRACE_003.run_at_root, TRACE_003.not_built
     def test_does_not_build(self) -> None:
-        olean = self.package / ".lake" / "build" / "lib" / "lean" / "Specs.olean"
-        result = self.check_links()
-        self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
-        self.assertIn("cannot read the modules Requirements, Specs", result.stderr)
+        olean = self.lib / "Specs.olean"
+        self.assert_fails_with(NOT_BUILT)
         self.assertFalse(olean.exists())
         # The path checked above is where the build writes the module.
         self.build()
         self.assertTrue(olean.exists())
+
+    # kukw: tests TRACE_003.not_built
+    def test_a_root_module_is_not_built(self) -> None:
+        self.lake("build", "Requirements")
+        self.assertFalse((self.lib / "Specs.olean").exists())
+        self.assert_fails_with(NOT_BUILT)
+
+    # kukw: tests TRACE_003.lean_version
+    def test_built_with_another_lean_version(self) -> None:
+        self.build()
+        write_header(self.lib / "Specs" / "Fix.olean", "4.0.0", "0" * 40)
+        result = self.check_links()
+        self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
+        self.assertIn(f"kukw was built with Lean {lean_version()}", result.stderr)
+        self.assertIn("Lean 4.0.0", result.stderr)
+        self.assertIn("must match", result.stderr)
 
     # kukw: tests TRACE_003.run_at_root
     def test_not_at_the_root_of_a_project(self) -> None:
