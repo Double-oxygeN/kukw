@@ -72,7 +72,7 @@ The result is recorded where the project tracks the status of its requirements, 
 
 A finding, from validation or later, sends the requirement back as far as its cause, also when it was validated:
 
-- If the requirement or the spec is wrong or incomplete, including when every criterion holds and the owner does not accept the requirement, it goes back to clarification, as stage "clarified". It is changed under the same ID, unless clarification splits off a separate behavior as a new requirement or withdraws it. The steps after it are repeated for what the change makes stale.
+- If the requirement or the spec is wrong or incomplete, including when every criterion holds and the owner does not accept the requirement, it goes back to clarification, as stage "clarified". A wrong or incomplete requirement is changed under the same ID, unless clarification splits off a separate behavior as a new requirement or withdraws it; a spec that does not match the requirement is changed. The steps after it are repeated for what the change makes stale.
 - If a criterion does not hold because the implementation or the tests are wrong, it goes back to stage "implemented", and they are fixed.
 - An observation that no criterion covers, and that the owner does not want in the requirement, is fixed as a defect or becomes a new requirement. The stage does not change.
 

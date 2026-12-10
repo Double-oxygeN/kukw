@@ -345,8 +345,8 @@ The maintainer decides the cause, reopens the requirement Issue if it was closed
 | "Unknown". | If a criterion does not hold: reopened if it was closed, and `stage: implemented`. Otherwise unchanged. | The cause is found in the bug Issue, and the requirement follows the row of that cause. |
 | An observation that no criterion covers, and that the maintainer does not want stated in the requirement. | Unchanged. | It is fixed as a bug, or becomes a new requirement Issue. |
 
-- After a requirement or a spec is changed, one pull request brings the requirement in `formal/Requirements/` and what the change makes stale in the specs, proofs, implementation and tests up to date. It refers to the requirement Issue with `Refs #123`, closes the bug Issue, if there is one, and sets the labels as for a new requirement: `formal:` to the level that its specs reach, which stays when the change does not touch a criterion marked `formalized` or the specs linked to the requirement.
-- A requirement that went back to `stage: clarified` is not ready for a spec or an implementation until its change is agreed in its Issue, as for a new requirement.
+- When the change to a requirement is agreed in its Issue, or its spec is found not to match it, one pull request makes the change and brings the requirement in `formal/Requirements/` and what the change makes stale in the specs, proofs, implementation and tests up to date. It refers to the requirement Issue with `Refs #123`, closes the bug Issue, if there is one, and sets the labels as for a new requirement: `formal:` to the level that its specs reach, which stays when the change does not touch a criterion marked `formalized` or the specs linked to the requirement.
+- A requirement that went back to `stage: clarified` because it is wrong or incomplete is not ready for a spec or an implementation until its change is agreed in its Issue, as for a new requirement. When only its spec does not match it, the pull request that changes the spec can start at once.
 - After any of these, the requirement is validated again.
 
 ## Coding conventions
