@@ -49,7 +49,7 @@ flowchart LR
 ```
 
 - **Requirements.** When a requirement reaches `stage: clarified`, its content moves into the repository, whether or not it will be formalized (see [Writing a requirement](#writing-a-requirement)). The pull request that adds the requirement links the Issue it was clarified from, and the requirement records the formal level decided during clarification. From then on, the repository is the source of truth for the content. See the [interim arrangements](ROADMAP.md#interim-arrangements) for any gaps in this process.
-- **Status.** The status of a requirement is tracked with the `stage:` and `formal:` labels of its Issue, also after its content has moved into the repository. A maintainer closes the Issue by hand when the requirement has `stage: validated` and has reached its decided formal level. When a requirement is withdrawn (see [Writing a requirement](#writing-a-requirement)), a maintainer closes its Issue with the `wontfix` label and a comment that links to the pull request that withdraws it.
+- **Status.** The status of a requirement is tracked with the `stage:` and `formal:` labels of its Issue, also after its content has moved into the repository. A maintainer closes the Issue by hand when the requirement has `stage: validated` and has reached its decided formal level, and reopens it when a finding sends the requirement back (see [Validating a requirement](#validating-a-requirement)). When a requirement is withdrawn (see [Writing a requirement](#writing-a-requirement)), a maintainer closes its Issue with the `wontfix` label and a comment that links to the pull request that withdraws it.
 - **Open questions.** When an open question is decided, the decision is recorded in a decision record if it falls under [Decisions](#decisions), and in the Issue otherwise. The Issue is then closed with a link to where the decision is recorded.
 - **Decisions in pull requests.** A decision made while working on or reviewing a pull request, and not coming from an open-question Issue, is recorded in a decision record if it falls under [Decisions](#decisions), and in the pull request description (or in the linked Issue) otherwise. Review threads alone are not a record.
 
@@ -85,9 +85,10 @@ Kukw is developed with its own cycle (see [docs/vision.md](docs/vision.md#the-ku
 How much of it is supported by Kukw itself depends on the bootstrapping level stated in the [current state](ROADMAP.md#current-state).
 
 1. **Open an Issue.** New behavior starts as a requirement Issue. Wrong or unexpected behavior is a bug Issue. Other work is a task Issue.
-2. **Clarify.** Discuss open points in the Issue until the requirement is clear. Then move it into the repository (see [above](#moving-information-from-a-to-b)).
+2. **Clarify.** Discuss open points in the Issue until the requirement is clear, and check its acceptance criteria against the accepted decisions it touches, which the Issue lists under "Related decisions". Then move it into the repository (see [above](#moving-information-from-a-to-b)).
 3. **Work in a branch** and open a pull request that links the Issue.
 4. **Review and merge.** A maintainer review and passing checks are required.
+5. **Validate.** A requirement that has reached `stage: implemented` is validated on `main` (see [Validating a requirement](#validating-a-requirement)).
 
 Small fixes (typos, broken links) and the pull requests that set the version for a release (see [Making a release](#making-a-release)) may skip the Issue.
 
@@ -109,7 +110,7 @@ An open question is an Issue of any type labeled `needs: decision`.
 | Group | Meaning |
 | --- | --- |
 | `type:` | Kind of Issue. Exactly one per Issue. |
-| `stage:` | How far a requirement has progressed toward delivery: `draft`, `clarified`, `implemented`, `validated`. Only on requirement Issues. Exactly one. `implemented` is set only when implementation and tests exist and the requirement has reached its decided formal level. |
+| `stage:` | How far a requirement has progressed toward delivery: `draft`, `clarified`, `implemented`, `validated`. Only on requirement Issues. Exactly one. `implemented` is set only when implementation and tests exist and the requirement has reached its decided formal level. A requirement goes back to an earlier stage as described in [Validating a requirement](#validating-a-requirement). |
 | `formal:` | The formal level a requirement has reached: `specified`, `model-checked`, `proved`. Only on requirement Issues. At most one; no label means the formal level is "none". |
 | `scope:` | Whether an Issue is about Kukw as a product (`scope: product`) or about how this repository is developed (`scope: repository`). Exactly one per Issue. See [Scope](#scope). |
 | `area:` | Part of the project affected. The list of areas is maintained on GitHub. |
@@ -314,6 +315,35 @@ A requirement does not link to its artifacts.
   def bar : Nat := sorry -- TODO(#123, #456)
   ```
 - Specs, proofs, implementations and tests link to the requirement they serve (see [Writing trace links](#writing-trace-links)).
+
+<a id="validating-a-requirement"></a>
+
+### Validating a requirement
+
+A requirement is validated, and goes back after a finding, as described in [docs/vision.md](docs/vision.md#validation) and decided in [decision 0011](docs/decisions/0011-validate-a-requirement-against-its-intent-and-go-back-by-cause.md).
+This repository applies it as follows.
+
+- **When.** A requirement is validated on `main`, once the pull request that gives it `stage: implemented` is merged.
+- **Who.** An agent or a contributor may run the checks and draft the record. The maintainer decides whether the requirement is accepted.
+- **How.** Each acceptance criterion is checked by running Kukw as a user would: at the root of this repository, and in a throwaway project where a criterion needs a case that this repository does not have. Running the tests does not count as validation. The statement and the criteria are then checked against the intent of the requirement and against the decisions that its Issue lists under "Related decisions".
+- **Record.** A comment headed `## Validation` on the requirement Issue gives the commit of `main` that was validated, a table with what was observed for each criterion, and the verdict. It lists the observations that no criterion covers, each with the Issue that follows it up. Each round of validation is a new comment.
+- **Accepted.** The maintainer sets `stage: validated`, and closes the Issue when the requirement has also reached its decided formal level (see [Status](#moving-information-from-a-to-b)).
+
+A finding sends the requirement back as far as its cause, also after it was validated.
+A finding outside validation is reported as a bug Issue, whose "Suspected cause" names the cause.
+The maintainer decides the cause, changes the labels of the requirement Issue, and comments there with the cause and the Issue of the finding.
+
+| Cause | Requirement Issue | Then |
+| --- | --- | --- |
+| The requirement is wrong or incomplete. This includes a criterion that contradicts an accepted decision, behavior that the maintainer wants and no criterion states, and a requirement whose criteria all hold and that the maintainer does not accept. | Reopened if it was closed; `stage: clarified`. | It is clarified again in its Issue and changed under the same ID, unless clarification splits off a separate behavior as a new requirement Issue or withdraws the requirement (see [Writing a requirement](#writing-a-requirement)). |
+| The spec does not match the requirement. | Reopened if it was closed; `stage: clarified`. | The spec is changed, and model checking and proofs are repeated. |
+| The implementation or the tests do not match the requirement or the spec, so that a criterion does not hold. | Reopened if it was closed; `stage: implemented`. | A pull request fixes them and closes the bug Issue. |
+| Unknown. | If a criterion does not hold: reopened if it was closed, and `stage: implemented`. Otherwise unchanged. | The cause is found in the bug Issue, and the requirement follows the row of that cause. |
+| An observation that no criterion covers, and that the maintainer does not want stated in the requirement. | Unchanged. | It is fixed as a bug, or becomes a new requirement Issue. |
+
+- After a requirement or a spec is changed, one pull request brings the requirement in `formal/Requirements/` and what the change makes stale in the specs, proofs, implementation and tests up to date. It refers to the requirement Issue with `Refs #123`, closes the bug Issue, if there is one, and sets the labels as for a new requirement.
+- `formal:` stays when the change does not touch a criterion marked `formalized` or the specs linked to the requirement. Otherwise it is lowered to the level that the specs still reach, or removed, until a pull request reaches the decided level again.
+- After any of these, the requirement is validated again.
 
 ## Coding conventions
 

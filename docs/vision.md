@@ -36,6 +36,8 @@ flowchart LR
     spec -. "formal level: specified" .-> impl
     mc -. "formal level: model-checked" .-> impl
     run -- feedback --> req
+    run -. "not accepted<br/>(requirement or spec wrong)" .-> clar
+    run -. "criterion does not hold<br/>(implementation wrong)" .-> impl
     mc -. "counterexample" .-> clar
     proof -. "failed proof" .-> clar
     impl -. "failing test<br/>(requirement or spec wrong)" .-> clar
@@ -44,18 +46,39 @@ flowchart LR
 | Step | Input | Output | Main actor |
 | --- | --- | --- | --- |
 | Requirements | Stakeholder intent, existing docs or code | Requirements in natural language | Human |
-| Clarification | Requirements in natural language | Clarified requirements with stable IDs, their acceptance criteria, and for each criterion whether it is formalized or tested | Agent asks, human answers |
+| Clarification | Requirements in natural language | Clarified requirements with stable IDs, their acceptance criteria, for each criterion whether it is formalized or tested, and the accepted decisions they touch | Agent asks, human answers |
 | Formal spec | Clarified requirements | Veil models of the system and its properties, or Lean definitions and theorems | Agent drafts, human reviews |
 | Model checking | Veil models | Checked models or counterexamples | Tool (Veil) |
 | Proof | Model-checked Veil models, and Lean specs | Lean 4 proofs of the properties | Agent drafts, Lean checks |
 | Implementation & tests | Clarified requirements, and their specs where they exist | Code and tests in the target language, linked to the requirement and its spec | Agent drafts, human reviews |
-| Validation & feedback | Running system | Observations that become new or changed requirements | Human |
+| Validation & feedback | Implemented requirements and the running system | Validated requirements, or the cause for which a requirement goes back; observations that become new or changed requirements | Agent checks, human decides |
 
 A counterexample from model checking, a failed proof, or a failing test is not just an error.
 It is evidence that the requirement, the spec, or the implementation is wrong.
 If the requirement or the spec is wrong, the response is to **go back to clarification**.
 If the implementation is wrong, the response is to fix the implementation.
 In no case is the spec weakened until it passes.
+
+<a id="validation"></a>
+
+### Validation and the way back
+
+A requirement is validated when it is implemented and has reached its decided formal level.
+Validation checks each acceptance criterion in the running system, by using it as a user would, not by running the tests.
+It also checks the requirement against its intent and against the accepted decisions it touches, which clarification lists and checks the criteria against.
+This finds what no model check, proof or test finds: a requirement whose criteria all hold and that is still not what was intended.
+An agent may run the checks and draft the record; the human who owns the requirement decides whether it is accepted.
+The result is recorded where the project tracks the status of its requirements, with the version that was validated and what was observed for each criterion.
+
+A finding, from validation or later, sends the requirement back as far as its cause, also when it was validated:
+
+- If the requirement or the spec is wrong or incomplete, including when every criterion holds and the owner does not accept the requirement, it goes back to clarification, as stage "clarified". It is changed under the same ID, unless clarification splits off a separate behavior as a new requirement or withdraws it. The steps after it are repeated for what the change makes stale.
+- If a criterion does not hold because the implementation or the tests are wrong, it goes back to stage "implemented", and they are fixed.
+- An observation that no criterion covers, and that the owner does not want in the requirement, is fixed as a defect or becomes a new requirement. The stage does not change.
+
+The formal level that the requirement has reached stays when the change does not touch what its specs formalize; otherwise it is lowered to the level that the specs still reach.
+After it goes back, the requirement is validated again.
+The way back is decided in [decision 0011](decisions/0011-validate-a-requirement-against-its-intent-and-go-back-by-cause.md).
 
 ## Principles
 
@@ -99,6 +122,8 @@ When a requirement is ambiguous, Kukw and its agents ask instead of assuming.
 Questions and answers are the means by which ambiguity is removed while a requirement is clarified and formalized, so that the requirement states exactly what is intended.
 This precision is what verification relies on: a model check or a proof against a statement that does not capture the intent can pass vacuously and let unwanted behavior through.
 
+<a id="humans-decide-agents-assist"></a>
+
 ### 7. Humans decide, agents assist
 
 Agents draft clarifying questions, specs, proofs, implementations and tests.
@@ -135,6 +160,6 @@ The current level is stated in the [current state](../ROADMAP.md#current-state),
 | Target project | A project whose development is supported by Kukw. Kukw itself is one. |
 | Adapter | The component that connects Kukw to a target language: code layout, test runner and test generation. |
 | Step | One activity of the Kukw cycle, such as clarification or model checking. |
-| Stage | How far a single requirement has progressed toward delivery: draft, clarified, implemented, validated. |
+| Stage | How far a single requirement has progressed toward delivery: draft, clarified, implemented, validated. A requirement goes back to an earlier stage when a finding shows that it, its spec or its implementation is wrong (see [Validation and the way back](#validation)). |
 | Formal level | The strongest formal guarantee of a requirement: none, specified, model-checked, proved. It is tracked separately from the stage, because not every requirement is formalized. The level a requirement should reach is decided during clarification. |
 | `.kukw/` | Local working state and cache of Kukw. It is not tracked by git. Requirements and specs are stored in tracked locations instead. |
