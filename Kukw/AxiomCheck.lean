@@ -25,8 +25,9 @@ to its acceptance criteria:
   properties and invariants of the model. Each of them must exist, so
   `#gen_theorems` runs before the link.
 * A theorem, linked with the proposition that it proves, is its own proof.
-* Any other declaration, such as an action of a Veil model or a definition, is
-  not a proof, whatever theorems mention it.
+* Any other declaration, such as an action of a Veil model, a definition, or a
+  property linked outside its model, is not a proof, whatever theorems mention
+  it.
 
 The axioms of a theorem include those of every declaration it depends on, so a
 `sorry` in any part of a proof is found. A requirement that no spec links to
@@ -89,7 +90,9 @@ structure UnprovedRequirement where
   requirementId : Name
   /-- The linked declarations that are neither theorems nor properties of a Veil model, such as actions. -/
   notProofs : Array Name := #[]
-  /-- The linked properties of a Veil model that have no verification conditions, linked before `#gen_spec` or outside the model. -/
+  /-- The linked properties and trusted invariants of a Veil model that are linked outside their model, with the model. -/
+  outsideModel : Array (Name × Name) := #[]
+  /-- The linked properties of a Veil model that have no verification conditions, linked inside the model before `#gen_spec`. -/
   withoutConditions : Array Name := #[]
   /-- The theorems of the proofs of the linked properties that do not exist, because `#gen_theorems` did not run before the link. -/
   missingTheorems : Array Name := #[]
@@ -206,7 +209,10 @@ def check (env : Environment) (isChecked : Name → Bool) : Result := Id.run do
           | some true => req := { req with withSorry := req.withSorry.push thm }
           | some false => pure ()
         parts := parts.insert link.decl (.property link.decl proof.size)
-      | .other => req := { req with notProofs := req.notProofs.push link.decl }
+      | .other =>
+        match link.outsideModel with
+        | some model => req := { req with outsideModel := req.outsideModel.push (link.decl, model) }
+        | none => req := { req with notProofs := req.notProofs.push link.decl }
     if proofsPass level decls.toList then
       proved := proved.push (requirementId, (parts.toArray.qsort (Name.lt ·.1 ·.1)).map (·.2))
     else
@@ -214,6 +220,7 @@ def check (env : Environment) (isChecked : Name → Bool) : Result := Id.run do
       unproved := unproved.push {
         requirementId
         notProofs := sorted req.notProofs
+        outsideModel := (req.outsideModel.toList.eraseDups.toArray).qsort (Name.lt ·.1 ·.1)
         withoutConditions := sorted req.withoutConditions
         missingTheorems := sorted req.missingTheorems
         withSorry := sorted req.withSorry }
@@ -228,6 +235,8 @@ def Result.report (result : Result) : String := Id.run do
   for req in result.unproved do
     for decl in req.notProofs do
       lines := lines.push s!"error: {req.requirementId} is to be proved, but it links {privateToUserName decl}, which is neither a theorem nor a property of a Veil model"
+    for (decl, model) in req.outsideModel do
+      lines := lines.push s!"error: {req.requirementId} is to be proved, but it links {privateToUserName decl}, declared in Veil model {privateToUserName model}, outside the model: a property (an invariant or a safety property) is a proof only when it is linked inside its model, after `#gen_theorems`"
     for decl in req.withoutConditions do
       lines := lines.push s!"error: {req.requirementId} is to be proved, but property {privateToUserName decl} has no verification conditions: link it inside its model, after `#gen_spec` and `#gen_theorems`"
     unless req.missingTheorems.isEmpty do

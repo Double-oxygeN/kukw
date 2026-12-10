@@ -45,6 +45,12 @@ structure TraceLink where
   condition that Veil generates, except the alternatives that it does not prove.
   -/
   modelProof : Option (Array Name) := none
+  /--
+  When the declaration is a property or a trusted invariant of a Veil model,
+  linked outside the model, the model. Such a link has no verification
+  conditions.
+  -/
+  outsideModel : Option Name := none
   deriving Repr, BEq, Inhabited
 
 /-- The trace links declared with `formalizes`, collected across imported modules. -/

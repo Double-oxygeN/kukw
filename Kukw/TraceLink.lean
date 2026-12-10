@@ -83,6 +83,36 @@ meta def veilModelProof? (decl : Name) : CommandElabM (Option (Array Name)) := d
     if metadata.kind matches .alternative then none else some (mod.name ++ vc.name)
   return some theorems
 
+-- kukw: implements TRACE_002
+/--
+When `decl` is a property or a trusted invariant of a Veil model other than the
+one that is being elaborated, such as after `end` of its model, the model. They
+are found from the conjunction of the properties and trusted invariants of the
+model, which `#gen_spec` declares and which does not tell them apart, so one
+linked outside its model before `#gen_spec` is not found.
+-/
+meta def veilModelOutside? (decl : Name) : CommandElabM (Option Name) := do
+  let model := decl.getPrefix
+  if let some mod := (Veil.localEnv.getState (← getEnv)).currentModule then
+    if mod.name == model then return none
+  let some value := ((← getEnv).find? (model ++ Veil.assembledInvariantsName)).bind (·.value?)
+    | return none
+  -- The body is a conjunction of applications of the properties, under the
+  -- parameters of the model. The definition also uses the state and the
+  -- theory of the model, which are not properties.
+  let mut body := value
+  while body.isLambda do
+    body := body.bindingBody!
+  let mut pending := [body]
+  while true do
+    let e :: rest := pending | break
+    match e.and? with
+    | some (p, q) => pending := p :: q :: rest
+    | none =>
+      if e.getAppFn.constName? == some decl then return some model
+      pending := rest
+  return none
+
 -- kukw: implements TRACE_001
 /--
 Whether the declaration `decl` is a theorem. A theorem of an imported module
@@ -143,7 +173,8 @@ meta def elabFormalizes : CommandElab := fun stx => do
       if ← isTheoremLike decl then
         throwErrorAt declStx "state the proposition that theorem '{privateToUserName decl}' proves: `formalizes {criterion} as <proposition> with {privateToUserName decl}`"
       let modelProof ← veilModelProof? decl
-      modifyEnv (traceLinkExt.addEntry · { link with decl, modelProof })
+      let outsideModel ← if modelProof.isNone then veilModelOutside? decl else pure none
+      modifyEnv (traceLinkExt.addEntry · { link with decl, modelProof, outsideModel })
 
 end Kukw
 
