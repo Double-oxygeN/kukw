@@ -120,6 +120,10 @@ requirement_area TEST
 /-- Not upper case. -/
 requirement_area Test
 
+/-- error: a requirement area needs its description in the doc comment -/
+#guard_msgs in
+requirement_area NODOC
+
 /-- error: invalid requirement ID 'TEST_01': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000 -/
 #guard_msgs in
 /-- Too few digits. -/
@@ -137,6 +141,12 @@ requirement TEST_0002 where
 /-- error: a requirement needs its statement in the doc comment -/
 #guard_msgs in
 /--   -/
+requirement TEST_002 where
+  title := "x"
+  formalLevel := .none
+
+/-- error: a requirement needs its statement in the doc comment -/
+#guard_msgs in
 requirement TEST_002 where
   title := "x"
   formalLevel := .none
@@ -211,6 +221,18 @@ requirement TEST_008 where
   acceptance
     /--  -/
     criterion it_is_done
+
+-- kukw: tests REQ_003.declared
+/-- error: a criterion needs its statement in the doc comment -/
+#guard_msgs in
+/-- A criterion without a doc comment. -/
+requirement TEST_008 where
+  title := "x"
+  formalLevel := .none
+  acceptance
+    /-- One. -/
+    criterion it_is_done
+    criterion nothing_else
 
 -- kukw: tests REQ_003.marked
 /--
@@ -306,6 +328,11 @@ withdrawn_requirement TEST_001
 /-- error: a withdrawn requirement needs the reason in the doc comment -/
 #guard_msgs in
 /--   -/
+withdrawn_requirement TEST_006
+
+-- kukw: tests REQ_002.reason_required
+/-- error: a withdrawn requirement needs the reason in the doc comment -/
+#guard_msgs in
 withdrawn_requirement TEST_006
 
 -- kukw: tests REQ_002.declared_area; checks RequirementIds.valid_withdrawal

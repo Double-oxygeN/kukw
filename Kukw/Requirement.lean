@@ -73,7 +73,7 @@ The doc comment describes the area.
 requirement_area CORE
 ```
 -/
-syntax (name := requirementAreaCmd) docComment "requirement_area " ident : command
+syntax (name := requirementAreaCmd) (docComment)? "requirement_area " ident : command
 
 -- kukw: implements REQ_003
 /--
@@ -87,7 +87,7 @@ syntax criterionMark := &" formalized" <|> (&" tested " str)
 An acceptance criterion of a requirement: its statement in the doc comment, its
 name, and how it is verified.
 -/
-syntax criterionDecl := docComment &"criterion " ident (criterionMark)?
+syntax criterionDecl := (docComment)? &"criterion " ident (criterionMark)?
 
 -- kukw: implements REQ_003
 /--
@@ -110,20 +110,33 @@ Each criterion is declared as `<ID>.<name>`. When the formal level is "specified
 or higher, each criterion is marked `formalized` or `tested "<reason>"`; when it
 is "none", no criterion is marked.
 -/
-syntax (name := requirementCmd) docComment "requirement " ident " where"
+syntax (name := requirementCmd) (docComment)? "requirement " ident " where"
   ppIndent(ppLine &"title" " := " str ppLine &"formalLevel" " := " term:max
     (ppLine &"acceptance" ppIndent((ppLine atomic(criterionDecl))+))?) : command
 
+-- kukw: implements REQ_002, REQ_003
+/--
+The doc comment `doc?` of a command and its text. The commands take the doc
+comment as optional in their syntax, so that a declaration without one is
+reported with `message` at `ref` instead of failing to parse.
+-/
+meta def requireDocComment (doc? : Option (TSyntax ``Parser.Command.docComment)) (ref : Syntax)
+    (message : MessageData) : CommandElabM (TSyntax ``Parser.Command.docComment × String) := do
+  let some doc := doc?
+    | throwErrorAt ref message
+  return (doc, ← getDocStringText doc)
+
 @[command_elab requirementAreaCmd, inherit_doc requirementAreaCmd]
 meta def elabRequirementArea : CommandElab := fun stx => do
-  let `($doc:docComment requirement_area $area:ident) := stx
+  let `($[$doc?:docComment]? requirement_area $area:ident) := stx
     | throwUnsupportedSyntax
   let name := area.getId
   unless name.isAtomic && isValidAreaPrefix name.toString do
     throwErrorAt area "invalid area prefix '{name}': use an upper-case letter followed by upper-case letters and digits, such as CORE"
   if (requirementAreas (← getEnv)).contains name then
     throwErrorAt area "requirement area '{name}' is already declared"
-  let description := (← getDocStringText doc).trimAscii.toString
+  let (doc, text) ← requireDocComment doc? area "a requirement area needs its description in the doc comment"
+  let description := text.trimAscii.toString
   let declId := mkIdentFrom area (`_root_.Kukw.RequirementArea ++ name)
   elabCommand (← `(
     $doc:docComment
@@ -141,18 +154,19 @@ Reads the criterion `stx` of the requirement `id`, whose formal level is
 `level`, and checks its name, its statement and its mark.
 -/
 meta def readCriterion (id : Name) (level : FormalLevel) (stx : Syntax) : CommandElabM (Ident × Criterion) := do
-  let doc : TSyntax ``Parser.Command.docComment := ⟨stx[0]⟩
   let nameStx : Ident := ⟨stx[2]⟩
   let name := nameStx.getId
   unless name.isAtomic do
     throwErrorAt nameStx "invalid criterion name '{name}': the name of a criterion is one identifier, such as `prints_version`"
   if requirementFieldNames.contains name then
     throwErrorAt nameStx "invalid criterion name '{name}': it is the name of a field of a requirement"
+  let message := "a criterion needs its statement in the doc comment"
+  let (doc, text) ← requireDocComment (stx[0].getOptional?.map (⟨·⟩)) nameStx message
   -- The doc comment is indented in the requirement: its lines are joined without that indentation.
-  let lines := ((← getDocStringText doc).splitOn "\n").map (·.trimAscii.toString)
+  let lines := (text.splitOn "\n").map (·.trimAscii.toString)
   let statement := "\n".intercalate (lines.filter (!·.isEmpty))
   if statement.isEmpty then
-    throwErrorAt doc "a criterion needs its statement in the doc comment"
+    throwErrorAt doc message
   let markStx := stx[3]
   let mark ← if markStx.getNumArgs == 0 then pure none else
     match markStx[0].find? (·.isOfKind strLitKind) with
@@ -174,7 +188,6 @@ meta def readCriterion (id : Name) (level : FormalLevel) (stx : Syntax) : Comman
 -- kukw: implements REQ_002, REQ_003; follows RequirementIds.declare
 @[command_elab requirementCmd, inherit_doc requirementCmd]
 meta def elabRequirement : CommandElab := fun stx => do
-  let doc : TSyntax ``Parser.Command.docComment := ⟨stx[0]⟩
   let id : Ident := ⟨stx[2]⟩
   let title : StrLit := ⟨stx[6]⟩
   let level : Term := ⟨stx[9]⟩
@@ -189,9 +202,11 @@ meta def elabRequirement : CommandElab := fun stx => do
     throwErrorAt id "requirement '{name}' is already declared"
   if (withdrawnRequirementIds env).contains name then
     throwErrorAt id "requirement '{name}' is withdrawn: its ID is never declared again"
-  let statement := (← getDocStringText doc).trimAscii.toString
+  let message := "a requirement needs its statement in the doc comment"
+  let (doc, text) ← requireDocComment (stx[0].getOptional?.map (⟨·⟩)) id message
+  let statement := text.trimAscii.toString
   if statement.isEmpty then
-    throwErrorAt doc "a requirement needs its statement in the doc comment"
+    throwErrorAt doc message
   let formalLevel ← liftTermElabM <| elabFormalLevel name level
   let mut criteria : Array (Ident × Criterion) := #[]
   for criterionStx in criterionStxs do
@@ -201,7 +216,8 @@ meta def elabRequirement : CommandElab := fun stx => do
     criteria := criteria.push (nameStx, criterion)
   let mut criterionIds : Array Ident := #[]
   for (criterionStx, (nameStx, criterion)) in criterionStxs.zip criteria do
-    let criterionDoc : TSyntax ``Parser.Command.docComment := ⟨criterionStx[0]⟩
+    -- `readCriterion` checked that the criterion has a doc comment.
+    let criterionDoc : TSyntax ``Parser.Command.docComment := ⟨criterionStx[0][0]⟩
     let criterionId := mkIdentFrom nameStx (`_root_ ++ criterion.fullName)
     let mark : Term ← match criterion.mark with
       | none => `(none)
@@ -235,12 +251,12 @@ again, and `formalizes` does not link to it. A withdrawal is never removed.
 withdrawn_requirement CORE_002
 ```
 -/
-syntax (name := withdrawnRequirementCmd) docComment "withdrawn_requirement " ident : command
+syntax (name := withdrawnRequirementCmd) (docComment)? "withdrawn_requirement " ident : command
 
 -- kukw: implements REQ_002; follows RequirementIds.withdraw
 @[command_elab withdrawnRequirementCmd, inherit_doc withdrawnRequirementCmd]
 meta def elabWithdrawnRequirement : CommandElab := fun stx => do
-  let `($doc:docComment withdrawn_requirement $id:ident) := stx
+  let `($[$doc?:docComment]? withdrawn_requirement $id:ident) := stx
     | throwUnsupportedSyntax
   let name := id.getId
   let some (area, _) := (if name.isAtomic then splitRequirementId? name.toString else none)
@@ -254,9 +270,11 @@ meta def elabWithdrawnRequirement : CommandElab := fun stx => do
     throwErrorAt id "requirement '{name}' is already withdrawn"
   if (requirementIds env).contains name then
     throwErrorAt id "requirement '{name}' is declared: replace its declaration with the withdrawal"
-  let reason := (← getDocStringText doc).trimAscii.toString
+  let message := "a withdrawn requirement needs the reason in the doc comment"
+  let (doc, text) ← requireDocComment doc? id message
+  let reason := text.trimAscii.toString
   if reason.isEmpty then
-    throwErrorAt doc "a withdrawn requirement needs the reason in the doc comment"
+    throwErrorAt doc message
   let declId := mkIdentFrom id (`_root_ ++ name)
   elabCommand (← `(
     $doc:docComment
