@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-10
+status: accepted
+date: 2026-12-11
 ---
 
 # Call the requirements and specs of a project its formal base, and set their directory in `kukw.config.toml`
