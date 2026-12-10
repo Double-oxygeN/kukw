@@ -162,13 +162,24 @@ def nextId (area : String) : IO UInt32 := do
 
 -- kukw: implements TRACE_003
 /--
+The root modules of the formal package in `formalDir` that `kukw check-links`
+reads: `Requirements`, and `Specs` when the package has its file `Specs.lean`.
+A package without it has no specs yet.
+-/
+def checkLinksModules : IO (Array Name) := do
+  if ← (formalDir / "Specs.lean").pathExists then
+    return #[`Requirements, `Specs]
+  return #[`Requirements]
+
+-- kukw: implements TRACE_003
+/--
 Reports every acceptance criterion marked `formalized` that no spec links to,
-among the requirements and the specs that the root modules `Requirements` and
-`Specs` of the formal package in `formalDir` import, as they were last built.
-Run at the root of the project. Returns the exit code.
+among the requirements and the specs that the root modules `checkLinksModules`
+of the formal package in `formalDir` import, as they were last built. Run at
+the root of the project. Returns the exit code.
 -/
 def checkLinks : IO UInt32 := do
-  let env ← match ← importFormalPackage "check-links" #[`Requirements, `Specs] with
+  let env ← match ← importFormalPackage "check-links" (← checkLinksModules) with
     | .ok env => pure env
     | .error code => return code
   let result := Kukw.LinkCheck.check env

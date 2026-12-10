@@ -19,6 +19,7 @@ a theorem to `first` only.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -39,6 +40,9 @@ path = "{root}"
 name = "Requirements"
 globs = ["Requirements", "Requirements.+"]
 
+"""
+
+SPECS_LIB = """
 [[lean_lib]]
 name = "Specs"
 globs = ["Specs", "Specs.+"]
@@ -135,7 +139,7 @@ class CheckLinksTest(unittest.TestCase):
         self.package = self.project / "formal"
         self.package.mkdir()
         (self.package / "lakefile.toml").write_text(
-            LAKEFILE.format(packages=ROOT / ".lake" / "packages", root=ROOT), encoding="utf-8"
+            LAKEFILE.format(packages=ROOT / ".lake" / "packages", root=ROOT) + SPECS_LIB, encoding="utf-8"
         )
         (self.package / "lean-toolchain").write_text(
             (ROOT / "lean-toolchain").read_text(encoding="utf-8"), encoding="utf-8"
@@ -167,6 +171,14 @@ class CheckLinksTest(unittest.TestCase):
 
     def build(self) -> None:
         self.lake("build", "Requirements", "Specs")
+
+    def remove_specs(self) -> None:
+        """Make the fixture a formal package with requirements and no specs yet: no library `Specs` and no files of it."""
+        (self.package / "lakefile.toml").write_text(
+            LAKEFILE.format(packages=ROOT / ".lake" / "packages", root=ROOT), encoding="utf-8"
+        )
+        (self.package / "Specs.lean").unlink()
+        shutil.rmtree(self.package / "Specs")
 
     def assert_fails_with(self, stderr: str) -> None:
         """`kukw check-links` exits with status 1, prints nothing on standard output, and `stderr` alone on standard error."""
@@ -206,6 +218,22 @@ class CheckLinksTest(unittest.TestCase):
     def test_a_root_module_is_not_built(self) -> None:
         self.lake("build", "Requirements")
         self.assertFalse((self.lib / "Specs.olean").exists())
+        self.assert_fails_with(NOT_BUILT)
+
+    # kukw: tests TRACE_003.without_specs, TRACE_003.reported, TRACE_003.tested_not_checked
+    def test_without_specs(self) -> None:
+        self.remove_specs()
+        self.lake("build", "Requirements")
+        result = self.check_links()
+        self.assertEqual((result.returncode, result.stderr), (1, ""), result.stdout)
+        self.assertIn("Checked the links to 2 criteria marked formalized.", result.stdout)
+        self.assertIn("error: FIX_001.first is marked formalized, but no spec links to it", result.stdout)
+        self.assertIn("error: FIX_001.third is marked formalized, but no spec links to it", result.stdout)
+        self.assertNotIn("FIX_001.second", result.stdout)
+
+    # kukw: tests TRACE_003.without_specs, TRACE_003.not_built
+    def test_without_specs_not_built(self) -> None:
+        self.remove_specs()
         self.assert_fails_with(NOT_BUILT)
 
     # kukw: tests TRACE_003.lean_version
