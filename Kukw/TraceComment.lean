@@ -15,7 +15,7 @@ after `--` in Lean.
 `Kukw.TraceComment.parse?` reads the text of one such comment, without the
 characters that start the comment in its language, such as `--` or `#`. It
 checks the form only: whether the requirements, the criteria and the spec
-declarations exist in the formal package is checked where the comments of a
+declarations exist in the formal base is checked where the comments of a
 project are read.
 -/
 

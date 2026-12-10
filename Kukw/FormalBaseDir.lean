@@ -1,0 +1,97 @@
+module
+
+public import Lake.Toml
+
+/-!
+# The directory of the formal base
+
+Where the `kukw` commands that read the formal base of a project find it: in
+the directory that the setting `formalDir` of the file `kukw.config.toml` at
+the root of the project names, or in `formal/` when the file or the setting is
+missing. Keys that Kukw does not know are accepted, so that a file written for
+a later version of Kukw can still be read, and reported as warnings.
+-/
+
+public section
+
+namespace Kukw.FormalBaseDir
+
+open Lean
+
+/-- The file of the settings of a project, at its root. -/
+def configFile : System.FilePath := "kukw.config.toml"
+
+/-- The key of the setting that names the directory of the formal base. -/
+def key : Name := `formalDir
+
+-- kukw: implements PROJ_001; follows FormalBaseDir.components
+/-- The components of a path: its text split at each `/`, such as `["spec", "formal"]` for `spec/formal`. -/
+def components (p : String) : List String :=
+  p.splitOn "/"
+
+-- kukw: implements PROJ_001; follows FormalBaseDir.componentAllowed
+/-- Whether a component may stand in `formalDir`: it is not empty, `.` or `..`. -/
+def componentAllowed (c : String) : Bool :=
+  c != "" && c != "." && c != ".."
+
+-- kukw: implements PROJ_001; follows FormalBaseDir.allowed
+/-- Whether `formalDir` may be the path `p`: every component of it is allowed. -/
+def allowed (p : String) : Bool :=
+  (components p).all componentAllowed
+
+/-- The settings of a project that Kukw reads from `kukw.config.toml`. -/
+structure Settings where
+  /-- The components of the directory of the formal base, relative to the root of the project. -/
+  formalDir : List String := ["formal"]
+  /-- Whether `formalDir` is set in `kukw.config.toml`. -/
+  formalDirSet : Bool := false
+  /-- The keys of `kukw.config.toml` that Kukw does not know, as they are written in TOML. -/
+  unknownKeys : Array String := #[]
+  deriving BEq, Repr
+
+/-- The directory of the formal base, relative to the root of the project, such as `formal` or `spec/formal`. -/
+def Settings.dir (s : Settings) : System.FilePath :=
+  System.mkFilePath s.formalDir
+
+-- kukw: implements PROJ_001; follows FormalBaseDir.formalDir
+/--
+The settings given by the table `t` of `kukw.config.toml`: the directory of the
+formal base that `formalDir` names, or `formal` when it is missing, and the keys
+other than `formalDir`. An error says why `formalDir` is not a string or not an
+allowed path.
+-/
+def ofTable (t : Lake.Toml.Table) : Except String Settings := do
+  let unknownKeys := (t.keys.filter (· != key)).map Lake.Toml.ppKey
+  match t.find? key with
+  | none => return { unknownKeys }
+  | some (.string _ p) =>
+    unless allowed p do
+      throw s!"`formalDir` is {p.quote}, but it must be a path relative to the root of the project, of one or more components separated by `/`, none of which is empty, `.` or `..`"
+    return { formalDir := components p, formalDirSet := true, unknownKeys }
+  | some _ => throw "`formalDir` must be a string"
+
+-- kukw: implements PROJ_001
+/-- The settings given by the text `input` of `kukw.config.toml`. An error names the file and says what is wrong. -/
+def parse (input : String) : BaseIO (Except String Settings) := do
+  let ictx := Parser.mkInputContext input configFile.toString
+  match ← (Lake.Toml.loadToml ictx).toBaseIO with
+  | .ok t => return (ofTable t).mapError (s!"{configFile}: " ++ ·)
+  | .error log =>
+    let messages ← log.toList.mapM (·.toString)
+    return .error s!"{configFile} is not valid TOML:\n{(String.join messages).trimAsciiEnd}"
+
+-- kukw: implements PROJ_001
+/--
+The settings of the project whose root is the working directory, read from
+`kukw.config.toml` there, or the defaults when there is no such file. It does
+not look for the file in the directories above. An error names the file and
+says what is wrong.
+-/
+def load : IO (Except String Settings) := do
+  unless ← configFile.pathExists do
+    return .ok {}
+  let input ← try IO.FS.readFile configFile
+    catch e => return .error s!"cannot read {configFile}: {e}"
+  parse input
+
+end Kukw.FormalBaseDir

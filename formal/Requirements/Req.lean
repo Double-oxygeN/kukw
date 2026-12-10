@@ -21,9 +21,9 @@ requirement REQ_001 where
   title := "Show the next ID of an area"
   formalLevel := .proved
   acceptance
-    /-- `kukw next-id <AREA>` reads the requirements of the modules that the root module `Requirements` of the formal package imports. -/
+    /-- `kukw next-id <AREA>` reads the requirements of the modules that the root module `Requirements` of the formal base imports. -/
     criterion reads_root_imports formalized
-    /-- `kukw next-id <AREA>` is run at the root of a project, and reads the formal package in `formal/` as it was last built. It does not build it. -/
+    /-- `kukw next-id <AREA>` is run at the root of a project, and reads the formal base in its directory as it was last built. It does not build it. -/
     criterion reads_last_build tested "where it is run and when it reads the build are at the boundary of the model"
     /-- It prints the next ID of the area `<AREA>`, and nothing else, as one line on standard output, and exits with status 0. -/
     criterion prints_id tested "the output and the exit status are at the boundary of the model"
@@ -39,9 +39,9 @@ requirement REQ_001 where
     criterion declared_area_only formalized
     /-- In that case, it prints an error on standard error and exits with status 1. -/
     criterion undeclared_area_error tested "the output and the exit status are at the boundary of the model"
-    /-- If the working directory has no formal package in `formal/`, such as in `formal/` itself, `kukw next-id` prints on standard error that it is run at the root of the project, prints nothing on standard output, and exits with status 1. -/
+    /-- If `formalDir` is not set and the working directory has no formal base in `formal/`, such as in `formal/` itself, `kukw next-id` prints on standard error that it is run at the root of the project, prints nothing on standard output, and exits with status 1. -/
     criterion run_at_root tested "the working directory is at the boundary of the model"
-    /-- If a module that `kukw next-id` reads, the root module `Requirements` or a module that it imports, has no build in `formal/`, such as before the first `lake build`, `kukw next-id` prints on standard error only that the formal package is not built and that it is built with `lake build` in `formal/`, prints nothing on standard output, and exits with status 1. -/
+    /-- If a module that `kukw next-id` reads, the root module `Requirements` or a module that it imports, has no build in the directory of the formal base, such as before the first `lake build`, `kukw next-id` prints on standard error only that the formal base is not built and that it is built with `lake build` in its directory, prints nothing on standard output, and exits with status 1. -/
     criterion not_built tested "the output and the exit status are at the boundary of the model"
     /-- If a module that it reads was last built with another Lean version than `kukw`, it prints on standard error the Lean version of `kukw` and the one that the module was built with, and that they must match, prints nothing on standard output, and exits with status 1. -/
     criterion lean_version tested "the output and the exit status are at the boundary of the model"

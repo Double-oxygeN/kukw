@@ -157,6 +157,7 @@ The current level is stated in the [current state](../ROADMAP.md#current-state),
 | Clarification | A question about a requirement and its answer. |
 | Specification (spec) | A formal description of a requirement, written in Veil or Lean 4. |
 | Property | A statement about a spec that must hold, such as an invariant or a temporal property. |
+| Formal base | The requirements and specs of a target project, which Kukw builds and checks as a Lean package of their own. They live in `formal/` at the root of the project, or in the directory that `kukw.config.toml` sets ([decision 0003](decisions/0003-keep-requirements-and-specs-in-a-formal-package.md), [decision 0012](decisions/0012-call-requirements-and-specs-the-formal-base-and-set-its-directory-in-kukw-config-toml.md)). |
 | Target project | A project whose development is supported by Kukw. Kukw itself is one. |
 | Adapter | The component that connects Kukw to a target language: code layout, test runner and test generation. |
 | Step | One activity of the Kukw cycle, such as clarification or model checking. |

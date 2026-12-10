@@ -9,7 +9,7 @@ public import Kukw.TraceLink.Basic
 
 `Kukw.LinkCheck.check` finds every acceptance criterion marked `formalized`
 that no spec links to with `formalizes`, among the requirements and the specs of
-an environment. `kukw check-links` runs it on the formal package of a project.
+an environment. `kukw check-links` runs it on the formal base of a project.
 
 Criteria marked `tested` are not checked here: the links of tests are comments,
 which the check of the `kukw:` comments reads.

@@ -207,7 +207,8 @@ The diff shows the details, and the pull request explains the reasons.
 
 ### Repository layout
 
-Kukw is laid out like any other target project, as decided in [decision 0003](docs/decisions/0003-keep-requirements-and-specs-in-a-formal-package.md): its requirements and specs live in a Lean package of their own in `formal/`, and its implementation and tests live in the Lake package at the root.
+Kukw is laid out like any other target project, as decided in [decision 0003](docs/decisions/0003-keep-requirements-and-specs-in-a-formal-package.md): its formal base, its requirements and specs, lives in a Lean package of its own in `formal/`, and its implementation and tests live in the Lake package at the root.
+`formal/` is the default directory of the formal base, so this repository has no `kukw.config.toml` ([decision 0012](docs/decisions/0012-call-requirements-and-specs-the-formal-base-and-set-its-directory-in-kukw-config-toml.md)); the tests in `scripts/` run `kukw` with one in fictional projects.
 
 | Path | Holds |
 | --- | --- |

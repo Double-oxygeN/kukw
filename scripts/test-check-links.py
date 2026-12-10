@@ -2,7 +2,7 @@
 """Tests of the command `kukw check-links`, run as a user runs it.
 
 Each case writes a fictional project to a temporary directory, with a formal
-package in `formal/` that has requirements and specs of its own, and runs the
+base in `formal/` that has requirements and specs of its own, and runs the
 built `kukw check-links` at the root of the project, as `scripts/test-next-id.py`
 does for `kukw next-id`. Nothing is written into the repository.
 
@@ -128,7 +128,7 @@ def setUpModule() -> None:
         raise RuntimeError(f"lake build kukw failed:\n{result.stdout}{result.stderr}")
 
 
-NOT_BUILT = "kukw check-links: the formal package in formal/ is not built\nRun `lake build` in formal/ first.\n"
+NOT_BUILT = "kukw check-links: the formal base in formal/ is not built\nRun `lake build` in formal/ first.\n"
 
 
 class CheckLinksTest(unittest.TestCase):
@@ -173,7 +173,7 @@ class CheckLinksTest(unittest.TestCase):
         self.lake("build", "Requirements", "Specs")
 
     def remove_specs(self) -> None:
-        """Make the fixture a formal package with requirements and no specs yet: no library `Specs` and no files of it."""
+        """Make the fixture a formal base with requirements and no specs yet: no library `Specs` and no files of it."""
         (self.package / "lakefile.toml").write_text(
             LAKEFILE.format(packages=ROOT / ".lake" / "packages", root=ROOT), encoding="utf-8"
         )
