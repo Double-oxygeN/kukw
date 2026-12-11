@@ -7,6 +7,7 @@ import Kukw.NextId
 import Kukw.LinkCheck
 import Kukw.OLeanHeader
 import Kukw.Config
+import Kukw.CodeFiles
 
 /-!
 # The `kukw` command
@@ -30,15 +31,16 @@ def usage : String := "usage: kukw --version
 def hasFormalBase (dir : System.FilePath) : IO Bool := do
   return (← (dir / "lakefile.toml").pathExists) || (← (dir / "lakefile.lean").pathExists)
 
--- kukw: implements REQ_001, TRACE_003, PROJ_001, CHECK_001
+-- kukw: implements REQ_001, TRACE_003, PROJ_001, PROJ_002, CHECK_001
 /--
-The directory of the formal base of the project whose root is the working
-directory, as `kukw.config.toml` there sets it, or `formal` by default. Prints
-a warning on standard error for each key of the file that Kukw does not know.
-When the file is wrong, or the directory has no formal base, prints why on
-standard error, for the subcommand `command`, and returns the exit code instead.
+The settings of the project whose root is the working directory, as
+`kukw.config.toml` there sets them, with the directory of the formal base,
+`formal` by default. Prints a warning on standard error for each key of the
+file that Kukw does not know. When the file is wrong, or the directory has no
+formal base, prints why on standard error, for the subcommand `command`, and
+returns the exit code instead.
 -/
-def findFormalBase (command : String) : IO (Except UInt32 System.FilePath) := do
+def findFormalBase (command : String) : IO (Except UInt32 Kukw.Config.Settings) := do
   let config ← Kukw.Config.load
   for key in config.unknownKeys do
     IO.eprintln s!"kukw {command}: warning: {Kukw.Config.file}: unknown key `{key}` is ignored"
@@ -54,7 +56,7 @@ def findFormalBase (command : String) : IO (Except UInt32 System.FilePath) := do
     else
       IO.eprintln s!"kukw {command}: no formal base in {dir}/ of the working directory\nRun it at the root of the project."
     return .error 1
-  return .ok dir
+  return .ok settings
 
 -- kukw: implements REQ_001
 /--
@@ -166,7 +168,7 @@ last built. Run at the root of the project. Returns the exit code.
 -/
 def nextId (area : String) : IO UInt32 := do
   let dir ← match ← findFormalBase "next-id" with
-    | .ok dir => pure dir
+    | .ok settings => pure settings.formalBase.dir
     | .error code => return code
   let env ← match ← importFormalBase "next-id" dir #[`Requirements] with
     | .ok env => pure env
@@ -191,16 +193,46 @@ def rootModules (dir : System.FilePath) : IO (Array Name) := do
     return #[`Requirements, `Specs]
   return #[`Requirements]
 
--- kukw: implements TRACE_003, PROJ_001
+-- kukw: implements PROJ_002
+/--
+Finds the files of the implementation and the tests that the setting `code` of
+`settings` selects, below the working directory, the root of the project.
+Prints a warning on standard error for each pattern that matches no file. When
+entries with different line comments select a file, or the files cannot be
+searched, prints why on standard error, for the subcommand `command`, and
+returns the exit code instead.
+-/
+def findCodeFiles (command : String) (settings : Kukw.Config.Settings) :
+    IO (Except UInt32 Kukw.CodeFiles.Found) := do
+  let result ← try
+      Kukw.CodeFiles.find settings.code settings.formalBase.path
+    catch e =>
+      IO.eprintln s!"kukw {command}: cannot search the files that `code` in {Kukw.Config.file} names: {e}"
+      return .error 1
+  match result with
+  | .ok found =>
+    for pattern in found.unmatched do
+      IO.eprintln s!"kukw {command}: warning: {Kukw.Config.file}: the pattern {pattern.quote} in `code` matches no file"
+    return .ok found
+  | .error message =>
+    IO.eprintln s!"kukw {command}: {Kukw.Config.file}: {message}"
+    return .error 1
+
+-- kukw: implements TRACE_003, PROJ_001, PROJ_002
 /--
 Reports every acceptance criterion marked `formalized` that no spec links to,
 among the requirements and the specs that the root modules `rootModules` of the
 formal base import, as they were last built. Run at the root of the
-project. Returns the exit code.
+project. It also finds the files of the implementation and the tests that
+`code` in `kukw.config.toml` names. Returns the exit code.
 -/
 def checkLinks : IO UInt32 := do
-  let dir ← match ← findFormalBase "check-links" with
-    | .ok dir => pure dir
+  let settings ← match ← findFormalBase "check-links" with
+    | .ok settings => pure settings
+    | .error code => return code
+  let dir := settings.formalBase.dir
+  let _ ← match ← findCodeFiles "check-links" settings with
+    | .ok found => pure found
     | .error code => return code
   let env ← match ← importFormalBase "check-links" dir (← rootModules dir) with
     | .ok env => pure env
@@ -219,7 +251,7 @@ at the root of the project. Returns the exit code.
 -/
 def checkAxioms : IO UInt32 := do
   let dir ← match ← findFormalBase "check-axioms" with
-    | .ok dir => pure dir
+    | .ok settings => pure settings.formalBase.dir
     | .error code => return code
   let env ← match ← importFormalBase "check-axioms" dir (← rootModules dir) with
     | .ok env => pure env

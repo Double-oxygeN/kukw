@@ -1,13 +1,14 @@
 module
 
 public import Kukw.FormalBaseDir
+public import Kukw.CodeFiles
 
 /-!
 # The settings of a project
 
 What the `kukw` commands read from the file `kukw.config.toml` at the root of
 the project, where every setting of a project is kept. Each setting is read by
-the module of its own, such as `Kukw.FormalBaseDir` for `formalDir`, and a
+the module of its own, such as `Kukw.FormalBaseDir` for `formalDir` and `Kukw.CodeFiles` for `code`, and a
 setting that the file leaves out is its default. Keys that Kukw does
 not know are accepted, so that a file written for a later version of Kukw can
 still be read, and reported as warnings.
@@ -26,12 +27,14 @@ open Lean
 def Config.file : System.FilePath := "kukw.config.toml"
 
 /-- The keys of `kukw.config.toml` that Kukw knows. -/
-def Config.knownKeys : List Name := [FormalBaseDir.key]
+def Config.knownKeys : List Name := [FormalBaseDir.key, CodeFiles.key]
 
 /-- The settings of a project that Kukw reads from `kukw.config.toml`, each its default when it is missing. -/
 structure Config.Settings where
   /-- The directory of the formal base, from `formalDir`. -/
   formalBase : FormalBaseDir.Setting := {}
+  /-- The entries of `code`, which name the files of the implementation and the tests: none when it is missing. -/
+  code : Array CodeFiles.Entry := #[]
   deriving BEq, Repr
 
 /--
@@ -42,22 +45,26 @@ wrong.
 structure Config where
   /-- The settings, or an error that names the file and says what is wrong. -/
   settings : Except String Config.Settings := .ok {}
-  /-- The keys of `kukw.config.toml` that Kukw does not know, as they are written in TOML. -/
+  /-- The keys of `kukw.config.toml` that Kukw does not know, as they are written in TOML, such as `formal` or `code.file`. -/
   unknownKeys : Array String := #[]
 
 namespace Config
 
--- kukw: implements PROJ_001; follows FormalBaseDir.formalDir
+-- kukw: implements PROJ_001, PROJ_002; follows FormalBaseDir.formalDir, CodeFiles.readEntry
 /--
 What the table `t` of `kukw.config.toml` gives: the settings that its keys set,
 or an error that names the file and says why a setting is wrong, and the keys
-other than those of `knownKeys`, in either case.
+that Kukw does not know, in either case: the keys other than those of
+`knownKeys`, and those of the entries of `code` other than `files` and
+`lineComment`.
 -/
 def ofTable (t : Lake.Toml.Table) : Config :=
-  let unknownKeys := (t.keys.filter (! knownKeys.contains ·)).map Lake.Toml.ppKey
+  let unknownKeys := (t.keys.filter (! knownKeys.contains ·)).map Lake.Toml.ppKey ++
+    CodeFiles.unknownKeys (t.find? CodeFiles.key)
   let settings : Except String Settings := do
     let formalBase ← (FormalBaseDir.read (t.find? FormalBaseDir.key)).mapError (s!"{file}: {·}")
-    return { formalBase }
+    let code ← (CodeFiles.read (t.find? CodeFiles.key)).mapError (s!"{file}: {·}")
+    return { formalBase, code }
   { settings, unknownKeys }
 
 -- kukw: implements PROJ_001
