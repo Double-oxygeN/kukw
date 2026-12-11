@@ -198,7 +198,8 @@ def rootModules (dir : System.FilePath) : IO (Array Name) := do
 Finds the files of the implementation and the tests that the setting `code` of
 `settings` selects, below the working directory, the root of the project.
 Prints a warning on standard error for each pattern without `!` that matches
-no file, and for each pattern with `!` that excludes no file of its entry. When
+no file, and for each pattern with `!` that excludes no file of its entry, which
+it names by its position. When
 entries with different line comments select a file, or the files cannot be
 searched, prints why on standard error, for the subcommand `command`, and
 returns the exit code instead.
@@ -212,9 +213,11 @@ def findCodeFiles (command : String) (settings : Kukw.Config.Settings) :
       return .error 1
   match result with
   | .ok found =>
-    for pattern in found.unmatched do
-      let what := if pattern.startsWith "!" then "excludes no file that its entry matches" else "matches no file"
-      IO.eprintln s!"kukw {command}: warning: {Kukw.Config.file}: the pattern {pattern.quote} in `code` {what}"
+    for unused in found.unmatched do
+      let what := match unused.entry with
+        | some n => s!"in entry {n} of `code` excludes no file that the entry matches"
+        | none => "in `code` matches no file"
+      IO.eprintln s!"kukw {command}: warning: {Kukw.Config.file}: the pattern {unused.text.quote} {what}"
     return .ok found
   | .error message =>
     IO.eprintln s!"kukw {command}: {Kukw.Config.file}: {message}"

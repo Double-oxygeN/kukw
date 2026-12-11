@@ -180,7 +180,11 @@ run_cmd do
     let expected := #[(path "scripts/a.py", "#"), (path "src/Main.lean", "--"), (path "src/vendor/Lib.lean", "//")]
     unless found.files == expected do
       throwError "expected the files {expected}, got {found.files}"
-    -- `!src/**` matches files, but none that `scripts/*.py` in its own entry matches.
-    unless found.unmatched == #["!nope/**", "!src/**"] do
-      throwError "expected the unmatched patterns #[!nope/**, !src/**], got {found.unmatched}"
+    -- `!nope/**` is reported for each of its entries, and `!src/**` matches files,
+    -- but none that `scripts/*.py` in its own entry matches.
+    let unmatched : Array Unused :=
+      #[{ text := "!nope/**", entry := some 1 }, { text := "!nope/**", entry := some 3 },
+        { text := "!src/**", entry := some 3 }]
+    unless found.unmatched == unmatched do
+      throwError "expected the unmatched patterns {repr unmatched}, got {repr found.unmatched}"
   | .error e => throwError "expected the files, got the error {e}"

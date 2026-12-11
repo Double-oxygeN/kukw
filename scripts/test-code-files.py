@@ -146,13 +146,16 @@ class CodeFilesTest(unittest.TestCase):
     def kukw(self, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run([str(KUKW), *args], cwd=self.project, capture_output=True, text=True, env=clean_env())
 
-    def assert_unmatched(self, *patterns: str) -> None:
-        """`kukw check-links` passes, and warns about exactly the patterns `patterns`, in that order, as not used."""
+    def assert_unmatched(self, *patterns: str | tuple[str, int]) -> None:
+        """`kukw check-links` passes, and warns about exactly the patterns `patterns`, in that order, as not used.
+
+        A pattern with `!` is given with the position of its entry, from 1.
+        """
         result = self.check_links()
         warnings = "".join(
-            f'kukw check-links: warning: kukw.config.toml: the pattern "{p}" in `code` '
-            + ("excludes no file that its entry matches" if p.startswith("!") else "matches no file")
-            + "\n"
+            f'kukw check-links: warning: kukw.config.toml: the pattern "{p[0]}" in entry {p[1]} of `code` excludes no file that the entry matches\n'
+            if isinstance(p, tuple)
+            else f'kukw check-links: warning: kukw.config.toml: the pattern "{p}" in `code` matches no file\n'
             for p in patterns
         )
         self.assertEqual((result.returncode, result.stderr), (0, warnings), result.stdout)
@@ -184,7 +187,7 @@ class CodeFilesTest(unittest.TestCase):
             entry(["src/*.lean", "src/*/*.py", "!src/none/**", "nope/**", "src/Main.lean"], "--"),
             entry(["scripts/*.lean", "scripts/*.py"], "#"),
         )
-        self.assert_unmatched("src/*/*.py", "!src/none/**", "nope/**", "scripts/*.lean")
+        self.assert_unmatched("src/*/*.py", ("!src/none/**", 1), "nope/**", "scripts/*.lean")
 
     # kukw: tests PROJ_002.no_match_warned, PROJ_002.excluded
     def test_warns_about_exclusions_that_exclude_nothing_from_their_entry(self) -> None:
@@ -193,7 +196,10 @@ class CodeFilesTest(unittest.TestCase):
         # `!src/**/*.py` matches no file. `!src/vendor/**` excludes a file and
         # is not reported.
         self.write_config(entry(["src/**/*.lean", "!scripts/**", "!src/**/*.py", "!src/vendor/**"], "--"))
-        self.assert_unmatched("!scripts/**", "!src/**/*.py")
+        self.assert_unmatched(("!scripts/**", 1), ("!src/**/*.py", 1))
+        # A copy of an exclusion is reported for the entry from which it excludes nothing.
+        self.write_config(entry(["scripts/*.py", "!src/vendor/**"], "#"), entry(["src/**/*.lean", "!src/vendor/**"], "--"))
+        self.assert_unmatched(("!src/vendor/**", 1))
 
     # kukw: tests PROJ_002.hidden, PROJ_002.no_match_warned; checks CodeFiles.pathMatches_doubleStar, CodeFiles.hidden_of_componentMatches
     def test_does_not_read_hidden_files_unless_named(self) -> None:

@@ -58,7 +58,7 @@ lineComment = "#"
 ### Where it is checked
 
 * The form of `code` is checked by every `kukw` command that reads `kukw.config.toml`, as the form of `formalDir` is.
-* The files are found by the commands that read them, now only `kukw check-links`. For each pattern without `!` that matches no file, and each pattern with `!` that excludes no file that a pattern of its own entry without `!` matches, the command prints a warning that names the pattern, and its exit status does not change.
+* The files are found by the commands that read them, now only `kukw check-links`. For each pattern without `!` that matches no file, and each pattern with `!` that excludes no file that a pattern of its own entry without `!` matches, the command prints a warning that names the pattern, and the position of its entry for a pattern with `!`, so that a copy of an exclusion in several entries is reported for each entry from which it excludes nothing. Its exit status does not change.
 
 ### Consequences
 
@@ -74,7 +74,7 @@ lineComment = "#"
 ### Confirmation
 
 The spec `CodeFiles` in Kukw's formal base proves what the patterns match, which entries select a file, which files are read with which line comment, and when this is an error.
-The tests of Kukw run `kukw check-links` in fictional projects, and check its warnings about patterns that match no file, the error about a file with two line comments, the files that it does not read, and the errors of a wrong `code` with every command.
+The tests of Kukw run `kukw check-links` in fictional projects, and check its warnings about patterns that match no file and about patterns with `!` that exclude no file of their entry, the error about a file with two line comments, the files that it does not read, and the errors of a wrong `code` with every command.
 
 ## Pros and Cons of the Options
 

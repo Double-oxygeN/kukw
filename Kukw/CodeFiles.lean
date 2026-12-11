@@ -221,16 +221,28 @@ def lineCommentOf (entries : Array Entry) (path : List String) : Except (Array S
     if comments.all (· == c) then .ok (some c)
     else .error (comments.foldl (init := #[]) fun cs c => if cs.contains c then cs else cs.push c)
 
+/-- A pattern that is not used. -/
+structure Unused where
+  /-- The pattern as it is written. -/
+  text : String
+  /--
+  For a pattern with `!`, which excludes no file that a pattern of its own
+  entry without `!` matches, the position of its entry in `code`, from 1.
+  `none` for a pattern without `!`, which matches no file.
+  -/
+  entry : Option Nat := none
+  deriving BEq, Repr, Inhabited
+
 /-- What `find` found. -/
 structure Found where
   /-- The files to read, each as the components of its path relative to the root of the project, with its line comment, in the order of their paths. -/
   files : Array (List String × String) := #[]
   /--
-  The patterns that are not used, as they are written, each once, in the order
-  of the entries: those without `!` that match no file, and those with `!` that
-  exclude no file that a pattern of their own entry without `!` matches.
+  The patterns that are not used, in the order of the entries: those without
+  `!` that match no file, each text once, and those with `!` that exclude no
+  file that a pattern of their own entry without `!` matches, once for each entry.
   -/
-  unmatched : Array String := #[]
+  unmatched : Array Unused := #[]
   deriving Repr, Inhabited
 
 /-- The path of the components `cs`, relative to the directory `root`. -/
@@ -240,9 +252,10 @@ private def pathOf (root : System.FilePath) (cs : List String) : System.FilePath
 /--
 The regular files below the directory `dir` of the root of the project `root`,
 given as the components of their paths relative to `root`, that a pattern among
-`patterns`, the patterns without `!`, matches, in the order of their paths. It does not follow symbolic
-links, does not search the directory of the formal base `formalDir`, and
-searches only the directories below which a pattern may match.
+`patterns` matches, in the order of their paths. `find` passes only the patterns
+without `!`. It does not follow symbolic links, does not search the directory of
+the formal base `formalDir`, and searches only the directories below which a
+pattern may match.
 -/
 private partial def search (root : System.FilePath) (patterns : Array Pattern) (formalDir dir : List String)
     (found : Array (List String)) : IO (Array (List String)) := do
@@ -287,8 +300,9 @@ def find (root : System.FilePath) (entries : Array Entry) (formalDir : List Stri
   let unused (e : Entry) (p : Pattern) : Bool :=
     if p.exclude then !paths.any fun f => p.matches f && e.patterns.any fun q => !q.exclude && q.matches f
     else !paths.any p.matches
-  let unmatched := entries.foldl (init := #[]) fun ts e => e.patterns.foldl (init := ts) fun ts p =>
-    if unused e p && !ts.contains p.text then ts.push p.text else ts
+  let unmatched := (entries.zipIdx.foldl (init := #[]) fun us (e, i) => e.patterns.foldl (init := us) fun us p =>
+    let u : Unused := { text := p.text, entry := if p.exclude then some (i + 1) else none }
+    if unused e p && !us.contains u then us.push u else us)
   return .ok { files, unmatched }
 
 end Kukw.CodeFiles
