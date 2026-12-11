@@ -150,9 +150,15 @@ NOT_BUILT = "kukw check-axioms: the formal base in formal/ is not built\nRun `la
 # The first line of the report.
 CHECKED = re.compile(r"^Checked the axioms of ([0-9]+) declarations\.\n")
 
+# The end of each line that reports a declaration with an axiom that is not allowed.
+ALLOWED = "; only Lean's standard axioms and sorryAx are allowed"
+
 # The line that reports the axiom that `native_decide` adds for `nativeFact`.
 NATIVE_REPORTED = re.compile(
-    r"^error: (nativeFact\.\S+) depends on \1, which is not one of Lean's standard axioms$", re.MULTILINE
+    r"^error: nativeFact uses native_decide, which adds the axiom nativeFact\._native\.native_decide\.ax_\S+"
+    + re.escape(ALLOWED)
+    + "$",
+    re.MULTILINE,
 )
 
 
@@ -249,6 +255,19 @@ class CheckAxiomsTest(unittest.TestCase):
         self.assertNotIn("usesNativeFact", stdout)
         self.assertNotIn("withSorry", stdout)
 
+    # kukw: tests CHECK_001.allowed_axioms, CHECK_001.report; checks DeclarationAxioms.mem_reported
+    def test_reports_in_the_order_of_names(self) -> None:
+        # An axiom of the project is reported as an axiom, and the lines are in
+        # the order of the names that they start with.
+        self.append("Specs/Fix.lean", NATIVE + "\naxiom projAx : 1 = 2\naxiom aAx : True\n")
+        self.build()
+        stdout = self.assert_reports()
+        errors = re.findall(r"^error: .*$", stdout, re.MULTILINE)
+        self.assertEqual(len(errors), 3, stdout)
+        self.assertEqual(errors[0], f"error: aAx is an axiom{ALLOWED}")
+        self.assertRegex(errors[1], NATIVE_REPORTED)
+        self.assertEqual(errors[2], f"error: projAx is an axiom{ALLOWED}")
+
     # kukw: tests CHECK_001.own_axioms, CHECK_001.checked_declarations; checks DeclarationAxioms.mem_ownAxioms
     def test_reports_an_axiom_brought_in_from_outside_the_formal_base(self) -> None:
         # The theorem of `Extra` is not checked, so a checked theorem that uses
@@ -259,7 +278,8 @@ class CheckAxiomsTest(unittest.TestCase):
         self.assertRegex(
             stdout,
             re.compile(
-                r"^error: usesExtraFact depends on extraFact\.\S+, which is not one of Lean's standard axioms$",
+                r"^error: usesExtraFact depends on the axiom extraFact\._native\.native_decide\.ax_\S+ "
+                r"\(from native_decide in extraFact\)" + re.escape(ALLOWED) + "$",
                 re.MULTILINE,
             ),
         )

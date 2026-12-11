@@ -117,7 +117,8 @@ structure Result where
   /--
   The declarations that depend on axioms that are not allowed, with these axioms.
   A declaration is listed only where it brings in such an axiom itself, not
-  through another declaration that is checked.
+  through another declaration that is checked. The declarations, and the axioms
+  of each, are in the order of `userNameLt`.
   -/
   disallowedAxioms : Array AxiomUse := #[]
   /-- The requirements to be proved whose proofs are complete, with the parts of their proofs. -/
@@ -157,6 +158,42 @@ def isInFormalBase (env : Environment) (decl : Name) : Bool :=
 def isInCurrentModule (env : Environment) (decl : Name) : Bool :=
   (env.getModuleIdxFor? decl).isNone
 
+/--
+Whether the name `a` comes before `b` as the report shows them: those of
+private names without their module, compared component by component, and a name
+before the names that it is a prefix of.
+-/
+def userNameLt (a b : Name) : Bool :=
+  let parts (n : Name) : List String := (privateToUserName n).components.map fun
+    | .str _ s => s
+    | c => c.toString
+  decide (parts a < parts b)
+
+/-- The names `names` in the order of `userNameLt`. -/
+def sortByUserName (names : Array Name) : Array Name :=
+  names.qsort userNameLt
+
+/--
+The declaration for which a tactic such as `native_decide` added the axiom
+`ax`, and the tactic: `nat` and `native_decide` for
+`nat._native.native_decide.ax_1_1`. `none` when `ax` is not named as Lean names
+these axioms.
+-/
+def nativeAxiomOrigin? (ax : Name) : Option (Name × Name) :=
+  match ax with
+  | .str tacticPart last =>
+    if !last.startsWith "ax_" then none else
+    -- The tactic is the part between the component `_native` and the last one.
+    let rec go (n : Name) (tactic : List String) : Option (Name × Name) :=
+      match n with
+      | .str pre "_native" =>
+        if tactic.isEmpty || pre.isAnonymous then none
+        else some (pre, tactic.foldl (· ++ Name.mkSimple ·) .anonymous)
+      | .str pre s => go pre (s :: tactic)
+      | _ => none
+    go tacticPart []
+  | _ => none
+
 -- kukw: implements CHECK_001, TRACE_002; follows DeclarationAxioms.ownAxioms, DeclarationAxioms.reported
 /--
 Checks the declarations of `env` for which `isChecked` holds, and the
@@ -181,7 +218,8 @@ def check (env : Environment) (isChecked : Name → Bool) : Result := Id.run do
       | none => #[]
     let own := disallowed.filter fun ax => !used.any fun u => (axiomsOfChecked u).contains ax
     unless own.isEmpty do
-      disallowedAxioms := disallowedAxioms.push { decl, axioms := own.qsort Name.quickLt }
+      disallowedAxioms := disallowedAxioms.push ({ decl, axioms := sortByUserName own } : AxiomUse)
+  disallowedAxioms := disallowedAxioms.qsort (userNameLt ·.decl ·.decl)
   let links := traceLinks env
   let usesSorry (thm : Name) : Bool :=
     ((axioms.find? thm).getD (.ofList (axiomsOf env thm).toList)).contains ``sorryAx
@@ -221,13 +259,13 @@ def check (env : Environment) (isChecked : Name → Bool) : Result := Id.run do
         | some model => req := { req with outsideModel := req.outsideModel.push (link.decl, model) }
         | none => req := { req with notProofs := req.notProofs.push link.decl }
     if proofsPass level decls.toList then
-      proved := proved.push (requirementId, (parts.toArray.qsort (Name.lt ·.1 ·.1)).map (·.2))
+      proved := proved.push (requirementId, (parts.toArray.qsort (userNameLt ·.1 ·.1)).map (·.2))
     else
-      let sorted (names : Array Name) := (NameSet.ofList names.toList).toArray.qsort Name.lt
+      let sorted (names : Array Name) := sortByUserName (NameSet.ofList names.toList).toArray
       unproved := unproved.push {
         requirementId
         notProofs := sorted req.notProofs
-        outsideModel := (req.outsideModel.toList.eraseDups.toArray).qsort (Name.lt ·.1 ·.1)
+        outsideModel := (req.outsideModel.toList.eraseDups.toArray).qsort (userNameLt ·.1 ·.1)
         withoutConditions := sorted req.withoutConditions
         missingTheorems := sorted req.missingTheorems
         withSorry := sorted req.withSorry }
@@ -237,8 +275,40 @@ def check (env : Environment) (isChecked : Name → Bool) : Result := Id.run do
 def Result.report (result : Result) : String := Id.run do
   let names (ns : Array Name) : String := ", ".intercalate (ns.map (toString ∘ privateToUserName)).toList
   let mut lines := #[s!"Checked the axioms of {result.declCount} declarations."]
+  -- The axioms that a tactic such as `native_decide` added for a declaration
+  -- are reported in one line about that declaration, and every other reported
+  -- declaration in a line of its own. The lines are in the order of the names
+  -- that they start with.
+  let theAxioms (axs : Array Name) (text : Name → String) : String :=
+    (if axs.size == 1 then "the axiom " else "the axioms ") ++ ", ".intercalate (axs.map text).toList
+  let axiomText (ax : Name) : String :=
+    let ax := privateToUserName ax
+    match nativeAxiomOrigin? ax with
+    | some (decl, tactic) => s!"{ax} (from {tactic} in {decl})"
+    | none => toString ax
+  let mut axiomLines : Array (Name × String) := #[]
+  let mut added : Array (Name × Name × Array Name) := #[]
   for use in result.disallowedAxioms do
-    lines := lines.push s!"error: {privateToUserName use.decl} depends on {names use.axioms}, which is not one of Lean's standard axioms"
+    let decl := privateToUserName use.decl
+    let others := use.axioms.filter (· != use.decl)
+    let dependsOn := theAxioms others axiomText
+    if use.axioms.contains use.decl then
+      if let some (origin, tactic) := nativeAxiomOrigin? decl then
+        added := match added.findIdx? (fun (o, t, _) => o == origin && t == tactic) with
+          | some i => added.modify i fun (o, t, axs) => (o, t, axs.push decl)
+          | none => added.push (origin, tactic, #[decl])
+        unless others.isEmpty do
+          axiomLines := axiomLines.push (decl, s!"{decl} depends on {dependsOn}")
+      else if others.isEmpty then
+        axiomLines := axiomLines.push (decl, s!"{decl} is an axiom")
+      else
+        axiomLines := axiomLines.push (decl, s!"{decl} is an axiom and depends on {dependsOn}")
+    else
+      axiomLines := axiomLines.push (decl, s!"{decl} depends on {dependsOn}")
+  for (origin, tactic, axs) in added do
+    axiomLines := axiomLines.push (origin, s!"{origin} uses {tactic}, which adds {theAxioms axs toString}")
+  for (_, line) in axiomLines.qsort fun a b => userNameLt a.1 b.1 || (a.1 == b.1 && a.2 < b.2) do
+    lines := lines.push s!"error: {line}; only Lean's standard axioms and sorryAx are allowed"
   for req in result.unproved do
     for decl in req.notProofs do
       lines := lines.push s!"error: {req.requirementId} is to be proved, but it links {privateToUserName decl}, which is neither a theorem nor a property of a Veil model"
