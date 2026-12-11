@@ -7,12 +7,12 @@ public import Kukw.TraceLink.Basic
 /-!
 # Checking the axioms of proofs
 
-`Kukw.AxiomCheck.check` collects the axioms that the declarations of a project
-depend on, and finds what the rules for proofs do not allow:
+`Kukw.AxiomCheck.check` collects the axioms that the declarations of the formal
+base of a project depend on, and finds what the rules for proofs do not allow:
 
 * A declaration depends on an axiom other than Lean's standard ones
-  (`propext`, `Classical.choice` and `Quot.sound`) and `sorryAx`, such as
-  `Lean.ofReduceBool` from `native_decide`, or an `axiom` of the project.
+  (`propext`, `Classical.choice` and `Quot.sound`) and `sorryAx`, such as an
+  axiom that `native_decide` adds, or an `axiom` of the project.
 * A requirement whose decided formal level is "proved", and that a spec links
   to with `formalizes`, has no complete proof.
 
@@ -41,10 +41,12 @@ namespace Kukw.AxiomCheck
 
 open Lean
 
+-- kukw: implements CHECK_001; follows DeclarationAxioms.standardAxioms
 /-- Lean's standard axioms, on which every declaration may depend. -/
 def standardAxioms : NameSet :=
   .ofList [``propext, ``Classical.choice, ``Quot.sound]
 
+-- kukw: implements CHECK_001; follows DeclarationAxioms.allowed
 /-- Whether a declaration may depend on the axiom `ax`, apart from the rules for "proved". -/
 def isAllowedAxiom (ax : Name) : Bool :=
   standardAxioms.contains ax || ax == ``sorryAx
@@ -139,18 +141,23 @@ private instance : MonadEnv EnvM where
 def axiomsOf (env : Environment) (decl : Name) : Array Name :=
   (collectAxioms decl : EnvM (Array Name)).run' env
 
-/-- Whether the declaration `decl` of `env` is in one of the modules `modules` or in a module below one of them. -/
-def isInModules (env : Environment) (modules : List Name) (decl : Name) : Bool :=
+-- kukw: implements CHECK_001; follows DeclarationAxioms.isChecked
+/-- Whether the module `module` belongs to the formal base: it is `Requirements` or `Specs`, or its name starts with one of them. -/
+def isFormalBaseModule (module : Name) : Bool :=
+  (`Requirements).isPrefixOf module || (`Specs).isPrefixOf module
+
+-- kukw: implements CHECK_001; follows DeclarationAxioms.checked
+/-- Whether the declaration `decl` of `env` is declared in a module of the formal base. -/
+def isInFormalBase (env : Environment) (decl : Name) : Bool :=
   match env.getModuleIdxFor? decl with
-  | some idx =>
-    let module := env.header.moduleNames[idx.toNat]!
-    modules.any (·.isPrefixOf module)
+  | some idx => isFormalBaseModule env.header.moduleNames[idx.toNat]!
   | none => false
 
 /-- Whether the declaration `decl` of `env` is declared in the module that is being elaborated. -/
 def isInCurrentModule (env : Environment) (decl : Name) : Bool :=
   (env.getModuleIdxFor? decl).isNone
 
+-- kukw: implements CHECK_001, TRACE_002; follows DeclarationAxioms.ownAxioms, DeclarationAxioms.reported
 /--
 Checks the declarations of `env` for which `isChecked` holds, and the
 requirements declared in `env`, as described in the module documentation.

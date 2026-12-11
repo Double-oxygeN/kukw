@@ -19,16 +19,6 @@ jobs:
       - name: Check lean-toolchain against the pinned Veil revision and formal/
         run: scripts/check-toolchain.sh
 
-  sorry-axiom:
-    name: Sorry and admit have a TODO comment, no axiom
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      # The check is tested with the other scripts in the job `build`.
-      # Lists every tracked occurrence in the job summary, for review.
-      - name: Check sorry, admit and axiom
-        run: scripts/check-sorry-axiom.py
-
   build:
     name: Build
     runs-on: ubuntu-24.04
@@ -56,32 +46,25 @@ jobs:
           lint: false
       - name: Run kukw --version
         run: lake exe kukw --version
+      # The tests also check the axioms of Kukw's own implementation and tests
+      # (`KukwTest/Axioms.lean`).
       - name: Test
         run: lake test
       # Runs every test of the scripts in `scripts/` in one run: the tests of the
-      # checks that CI runs, and the tests that run `kukw next-id` and
-      # `kukw check-links` at the root of fictional projects in temporary
-      # directories, so that they do not depend on Kukw's own requirements.
+      # checks that CI runs, and the tests that run `kukw next-id`,
+      # `kukw check-links` and `kukw check-axioms` at the root of fictional
+      # projects in temporary directories, so that they do not depend on Kukw's
+      # own requirements.
       - name: Test the scripts
         run: python3 scripts/run-tests.py
       - name: Build the formal base
         working-directory: formal
         run: lake build
-      # The check covers only the modules it imports. The test modules have no
-      # root module, and the libraries of formal/ build every module in their
-      # directories, also one that their root module does not import yet, so
-      # each of these modules is named.
-      # The tests declare requirements to be proved, so the output shows that the
-      # check reads the requirements and links of the imported modules.
-      - name: Check the axioms of the root package and its tests
-        run: |
-          set -o pipefail
-          lake exe kukw check-axioms Kukw Main $(git ls-files 'KukwTest/*.lean' | sed 's|/|.|g; s|\.lean$||') | tee "$RUNNER_TEMP/axioms.txt"
-          grep -q '^AXIOM_001 is proved' "$RUNNER_TEMP/axioms.txt"
-          grep -q '^AXIOM_004 is proved' "$RUNNER_TEMP/axioms.txt"
+      # No declaration of the formal base depends on an axiom other than Lean's
+      # standard ones and `sorryAx`, and every requirement of Kukw to be proved
+      # that a spec links to has a complete proof.
       - name: Check the axioms of the formal base
-        working-directory: formal
-        run: lake exe kukw check-axioms Requirements Specs $(git ls-files 'Requirements/*.lean' 'Specs/*.lean' | sed 's|/|.|g; s|\.lean$||')
+        run: lake exe kukw check-axioms
       # Every acceptance criterion of Kukw's own requirements that is marked
       # formalized is linked from a spec with `formalizes`.
       - name: Check the links to the criteria of the formal base

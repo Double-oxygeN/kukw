@@ -11,7 +11,7 @@ Tests for `Kukw.AxiomCheck`.
 The area, the requirements and the models are fictional.
 
 Declarations that the check rejects are added inside `withoutModifyingEnv`, so
-that they do not stay in this module, which the check of this package checks too.
+that they do not stay in this module, whose axioms `KukwTest.Axioms` checks.
 -/
 
 set_option veil.smt.trust false
@@ -366,9 +366,26 @@ run_cmd withoutModifyingEnv do
 -- kukw: tests TRACE_002.missing_proof, TRACE_002.not_proof, TRACE_002.sorry_found; checks RequirementProofs.passes_proved
 #guard proofsPass .proved [] && proofsPass .proved [.theorem false, .property #[(`a, some false)]]
 
+-- The modules of the formal base, whose declarations are checked.
+-- kukw: tests CHECK_001.checked_declarations; checks DeclarationAxioms.isChecked_iff
+#guard isFormalBaseModule `Requirements && isFormalBaseModule `Requirements.Trace &&
+  isFormalBaseModule `Specs && isFormalBaseModule `Specs.Foo.Bar
+-- kukw: tests CHECK_001.checked_declarations; checks DeclarationAxioms.isChecked_iff
+#guard !isFormalBaseModule `Kukw.Requirement && !isFormalBaseModule `Veil &&
+  !isFormalBaseModule `RequirementsX && !isFormalBaseModule `SpecsX.Foo &&
+  !isFormalBaseModule `Foo.Specs && !isFormalBaseModule .anonymous
+
+-- The axioms that a checked declaration may depend on.
+-- kukw: tests CHECK_001.allowed_axioms; checks DeclarationAxioms.allowed_iff
+#guard isAllowedAxiom ``propext && isAllowedAxiom ``Classical.choice && isAllowedAxiom ``Quot.sound &&
+  isAllowedAxiom ``sorryAx
+-- kukw: tests CHECK_001.allowed_axioms; checks DeclarationAxioms.allowed_iff
+#guard !isAllowedAxiom `Lean.ofReduceBool && !isAllowedAxiom `Lean.trustCompiler && !isAllowedAxiom `ownAxiom
+
 -- An axiom of the project is reported, and so is a declaration that brings in an
 -- axiom from outside the checked declarations, but not the declarations that
 -- depend on it through a checked declaration.
+-- kukw: tests CHECK_001.allowed_axioms, CHECK_001.own_axioms, CHECK_001.report; checks DeclarationAxioms.mem_reported, DeclarationAxioms.mem_ownAxioms, DeclarationAxioms.exists_ownAxioms_of_not_allowed
 run_cmd withoutModifyingEnv do
   liftCoreM <| addDecl (.axiomDecl { name := `ownAxiom, levelParams := [], «type» := mkConst ``False, isUnsafe := false })
   elabText "theorem usesOwnAxiom : False := ownAxiom"
@@ -384,3 +401,7 @@ run_cmd withoutModifyingEnv do
     throwError "a declaration that depends on a reported one is reported: {repr result.disallowedAxioms}"
   if result.isOk then
     throwError "the check passed"
+  let lines := result.report.splitOn "\n"
+  unless lines.contains "error: ownAxiom depends on ownAxiom, which is not one of Lean's standard axioms" &&
+      !lines.contains "No problems found." do
+    throwError "unexpected report:\n{result.report}"

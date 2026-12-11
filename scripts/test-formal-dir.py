@@ -3,10 +3,10 @@
 
 The cases write a fictional project to a temporary directory, with its formal
 base in `spec/formal/` and a `kukw.config.toml` at its root, and run the built
-commands that read the formal base, `kukw next-id` and `kukw check-links`, at
-the root of the project, as `scripts/test-next-id.py` and
-`scripts/test-check-links.py` do for a formal base in `formal/`. Nothing is
-written into the repository.
+commands that read the formal base, `kukw next-id`, `kukw check-links` and
+`kukw check-axioms`, at the root of the project, as `scripts/test-next-id.py`,
+`scripts/test-check-links.py` and `scripts/test-check-axioms.py` do for a formal
+base in `formal/`. Nothing is written into the repository.
 
 The fixture package requires Kukw by its path and shares the Lake packages of
 the repository (`.lake/packages`), as `formal/` does. The tests build the
@@ -15,8 +15,9 @@ sources. The fixture is built once for the cases that need its build, and each
 case writes its own `kukw.config.toml`.
 
 The fixture declares the area `FIX`, with `FIX_001`, whose criterion `holds`
-is marked `formalized` and linked from a spec, so `kukw next-id FIX` prints
-`FIX_002` and `kukw check-links` finds no problem.
+is marked `formalized` and linked from a spec with a theorem, so
+`kukw next-id FIX` prints `FIX_002`, and `kukw check-links` and
+`kukw check-axioms` find no problem.
 """
 
 from __future__ import annotations
@@ -91,7 +92,7 @@ FORMAL_DIR = "spec/formal"
 
 CONFIG = f'formalDir = "{FORMAL_DIR}"\n'
 
-COMMANDS = [["next-id", "FIX"], ["check-links"]]
+COMMANDS = [["next-id", "FIX"], ["check-links"], ["check-axioms"]]
 
 
 def clean_env() -> dict[str, str]:
@@ -283,7 +284,7 @@ class FormalDirTest(unittest.TestCase):
 class FormalDirNotBuiltTest(unittest.TestCase):
     """Cases with the fixture in `spec/formal/` of the project, not built."""
 
-    # kukw: tests PROJ_001.every_command, REQ_001.not_built, TRACE_003.not_built
+    # kukw: tests PROJ_001.every_command, REQ_001.not_built, TRACE_003.not_built, CHECK_001.not_built
     def test_names_the_directory_when_not_built(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
