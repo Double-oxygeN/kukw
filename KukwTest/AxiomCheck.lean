@@ -402,6 +402,80 @@ run_cmd withoutModifyingEnv do
   if result.isOk then
     throwError "the check passed"
   let lines := result.report.splitOn "\n"
-  unless lines.contains "error: ownAxiom depends on ownAxiom, which is not one of Lean's standard axioms" &&
+  unless lines.contains "error: ownAxiom is an axiom; only Lean's standard axioms and sorryAx are allowed" &&
+      lines.any (fun line => line.startsWith "error: nativeFact uses native_decide, which adds the axiom nativeFact._native.native_decide.ax_") &&
       !lines.contains "No problems found." do
     throwError "unexpected report:\n{result.report}"
+
+-- Names are ordered as the report shows them: component by component, a name
+-- before the names that it is a prefix of, and private names without their module.
+-- kukw: tests CHECK_001.report
+#guard userNameLt `twiceNative._native.native_decide.ax_1_1 `zAxiom && userNameLt `Specs `Specs.a &&
+  userNameLt `Specs.b `Specs.c.a && !userNameLt `zAxiom `twiceNative && !userNameLt `a `a
+-- kukw: tests CHECK_001.report
+#guard userNameLt (.str (.num `_private.Specs.Foo 0) "b") `c && userNameLt `a (.str (.num `_private.Specs.Foo 0) "b")
+
+-- The declaration and the tactic of an axiom that a tactic such as
+-- `native_decide` adds, as Lean names these axioms.
+-- kukw: tests CHECK_001.report
+#guard nativeAxiomOrigin? `nat._native.native_decide.ax_1_1 == some (`nat, `native_decide)
+-- kukw: tests CHECK_001.report
+#guard nativeAxiomOrigin? `Foo.bar._native.bv_decide.ax_2 == some (`Foo.bar, `bv_decide)
+-- kukw: tests CHECK_001.report
+#guard nativeAxiomOrigin? `viaDecideNative._native.decide.ax_1_1 == some (`viaDecideNative, `decide) &&
+  nativeTacticText `decide == "decide +native" && nativeTacticText `native_decide == "native_decide"
+-- kukw: tests CHECK_001.report
+#guard nativeAxiomOrigin? `projAx == none && nativeAxiomOrigin? `nat._native.native_decide.decl_1 == none &&
+  nativeAxiomOrigin? `_native.native_decide.ax_1 == none && nativeAxiomOrigin? `nat._native.ax_1 == none
+
+-- The axioms that `native_decide` adds for one theorem are reported in one line
+-- about the theorem. A declaration that brings in an axiom from outside the
+-- checked declarations is reported with the axiom, and with the theorem that
+-- `native_decide` added it for. An axiom that depends on an axiom outside the
+-- checked declarations is reported as an axiom with it. The lines are in the
+-- order of the names that they start with, also for a private declaration.
+-- kukw: tests CHECK_001.allowed_axioms, CHECK_001.own_axioms, CHECK_001.report; checks DeclarationAxioms.mem_reported, DeclarationAxioms.mem_ownAxioms
+run_cmd withoutModifyingEnv do
+  for name in [`zAxiom, `aAxiom, `outsideAxiom] do
+    liftCoreM <| addDecl (.axiomDecl { name, levelParams := [], «type» := mkConst ``True, isUnsafe := false })
+  elabText "theorem twiceNative : 2 + 2 = 4 ∧ 3 + 3 = 6 := ⟨by native_decide, by native_decide⟩"
+  elabText "theorem outsideFact : 2 + 2 = 4 := by native_decide"
+  elabText "theorem viaDecideNative : 3 + 3 = 6 := by decide +native"
+  elabText "theorem usesOutside : True ∧ 2 + 2 = 4 := ⟨outsideAxiom, outsideFact⟩"
+  elabText "private theorem mPrivate : True := outsideAxiom"
+  liftCoreM <| addDecl (.axiomDecl { name := `innerAxiom, levelParams := [], «type» := mkSort .zero, isUnsafe := false })
+  liftCoreM <| addDecl (.axiomDecl { name := `outerAxiom, levelParams := [], «type» := mkConst `innerAxiom, isUnsafe := false })
+  let env ← getEnv
+  -- `outsideAxiom`, `outsideFact` and `innerAxiom` stand for declarations
+  -- outside the formal base. `outerAxiom` depends on `innerAxiom` through its type.
+  let result := check env fun decl =>
+    isInCurrentModule env decl &&
+      ![`outsideAxiom, `outsideFact, `innerAxiom].any (·.isPrefixOf (privateToUserName decl))
+  let errors := (result.report.splitOn "\n").filter (·.startsWith "error: ")
+  let allowed := "; only Lean's standard axioms and sorryAx are allowed"
+  let expected := [
+    s!"error: aAxiom is an axiom{allowed}",
+    s!"error: mPrivate depends on the axiom outsideAxiom{allowed}",
+    s!"error: outerAxiom is an axiom and depends on the axiom innerAxiom{allowed}",
+    s!"error: twiceNative uses native_decide, which adds the axioms twiceNative._native.native_decide.ax_1_1, twiceNative._native.native_decide.ax_1_2{allowed}",
+    s!"error: usesOutside depends on the axioms outsideAxiom, outsideFact._native.native_decide.ax_1_1 (from native_decide in outsideFact){allowed}",
+    s!"error: viaDecideNative uses decide +native, which adds the axiom viaDecideNative._native.decide.ax_1_1{allowed}",
+    s!"error: zAxiom is an axiom{allowed}"]
+  unless errors == expected do
+    throwError "unexpected report:\n{result.report}"
+  unless (result.disallowedAxioms.map (privateToUserName ·.decl)).toList ==
+      [`aAxiom, `mPrivate, `outerAxiom, `twiceNative._native.native_decide.ax_1_1, `twiceNative._native.native_decide.ax_1_2,
+        `usesOutside, `viaDecideNative._native.decide.ax_1_1, `zAxiom] do
+    throwError "unexpected order: {repr result.disallowedAxioms}"
+
+-- When the axioms that a tactic added for a theorem bring in other axioms from
+-- outside the checked declarations, the line about the theorem names them too.
+-- kukw: tests CHECK_001.report
+#guard ({ disallowedAxioms := #[
+      { decl := `t._native.native_decide.ax_1_1, axioms := #[`outsideAxiom, `t._native.native_decide.ax_1_1] },
+      { decl := `t._native.native_decide.ax_1_2,
+        axioms := #[`outsideFact._native.native_decide.ax_1_1, `t._native.native_decide.ax_1_2] }] } : Result).report ==
+  "Checked the axioms of 0 declarations.\n" ++
+  "error: t uses native_decide, which adds the axioms t._native.native_decide.ax_1_1, t._native.native_decide.ax_1_2 " ++
+  "and brings in the axioms outsideAxiom, outsideFact._native.native_decide.ax_1_1 (from native_decide in outsideFact); " ++
+  "only Lean's standard axioms and sorryAx are allowed\n"
