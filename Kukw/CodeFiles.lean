@@ -17,8 +17,8 @@ files = ["src/**/*.lean", "!src/Generated/**"]
 lineComment = "--"
 ```
 
-`Kukw.CodeFiles.find` finds the files in the working directory, the root of the
-project, without following symbolic links.
+`Kukw.CodeFiles.find` finds the files below the root of the project, without
+following symbolic links.
 -/
 
 public section
@@ -225,33 +225,33 @@ def lineCommentOf (entries : Array Entry) (path : List String) : Except (Array S
 structure Found where
   /-- The files to read, each as the components of its path relative to the root of the project, with its line comment, in the order of their paths. -/
   files : Array (List String × String) := #[]
-  /-- The patterns that match no file, as they are written, in the order of the entries. -/
+  /-- The patterns that match no file, as they are written, each once, in the order of the entries. -/
   unmatched : Array String := #[]
   deriving Repr, Inhabited
 
-/-- The path of the components `cs`, relative to the working directory. -/
-private def pathOf (cs : List String) : System.FilePath :=
-  if cs.isEmpty then "." else System.mkFilePath cs
+/-- The path of the components `cs`, relative to the directory `root`. -/
+private def pathOf (root : System.FilePath) (cs : List String) : System.FilePath :=
+  cs.foldl (fun (p : System.FilePath) (c : String) => p / c) root
 
 /--
-The regular files below the directory `dir` of the working directory, given as
-the components of its path, that a pattern among `patterns` matches, in the
-order of their paths. It does not follow symbolic links, does not search the
-directory of the formal base `formalDir`, and searches only the directories
-below which a pattern may match.
+The regular files below the directory `dir` of the root of the project `root`,
+given as the components of their paths relative to `root`, that a pattern among
+`patterns` matches, in the order of their paths. It does not follow symbolic
+links, does not search the directory of the formal base `formalDir`, and
+searches only the directories below which a pattern may match.
 -/
-private partial def search (patterns : Array Pattern) (formalDir dir : List String)
+private partial def search (root : System.FilePath) (patterns : Array Pattern) (formalDir dir : List String)
     (found : Array (List String)) : IO (Array (List String)) := do
-  let names := ((← (pathOf dir).readDir).map (·.fileName)).qsort (· < ·)
+  let names := ((← (pathOf root dir).readDir).map (·.fileName)).qsort (· < ·)
   let mut found := found
   for name in names do
     let path := dir ++ [name]
     if formalDir.isPrefixOf path then
       continue
-    match (← (pathOf path).symlinkMetadata).type with
+    match (← (pathOf root path).symlinkMetadata).type with
     | .dir =>
       if patterns.any (mayMatchBelow ·.components path) then
-        found ← search patterns formalDir path found
+        found ← search root patterns formalDir path found
     | .file =>
       if patterns.any (·.matches path) then
         found := found.push path
@@ -261,17 +261,17 @@ private partial def search (patterns : Array Pattern) (formalDir dir : List Stri
 -- kukw: implements PROJ_002; follows CodeFiles.codeFiles
 /--
 Finds the files of the implementation and the tests that the entries `entries`
-select below the working directory, the root of the project, outside the
-directory of the formal base `formalDir`, and the patterns that match no file.
-Returns an error that says which file entries with different line comments
-select, without naming `kukw.config.toml`, and an error of the file system as
-it is thrown.
+select below the root of the project `root`, outside the directory of the formal
+base `formalDir`, and the patterns that match no file. Returns an error that
+says which file entries with different line comments select, without naming
+`kukw.config.toml`, and an error of the file system as it is thrown.
 -/
-def find (entries : Array Entry) (formalDir : List String) : IO (Except String Found) := do
+def find (root : System.FilePath) (entries : Array Entry) (formalDir : List String) :
+    IO (Except String Found) := do
   let patterns := entries.flatMap (·.patterns)
   if patterns.isEmpty then
     return .ok {}
-  let paths ← search patterns formalDir [] #[]
+  let paths ← search root patterns formalDir [] #[]
   let mut files := #[]
   for path in paths do
     match lineCommentOf entries path with
@@ -280,7 +280,8 @@ def find (entries : Array Entry) (formalDir : List String) : IO (Except String F
     | .error cs =>
       let shown := ", ".intercalate (cs.map (·.quote)).toList
       return .error s!"the file {"/".intercalate path} is selected by entries of `code` with different line comments: {shown}"
-  let unmatched := (patterns.filter fun p => !paths.any p.matches).map (·.text)
+  let unmatched := (patterns.filter fun p => !paths.any p.matches).foldl (init := #[]) fun ts p =>
+    if ts.contains p.text then ts else ts.push p.text
   return .ok { files, unmatched }
 
 end Kukw.CodeFiles

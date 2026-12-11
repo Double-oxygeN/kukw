@@ -168,15 +168,15 @@ class CodeFilesTest(unittest.TestCase):
             ),
         )
 
-    # kukw: tests PROJ_002.matched_files, PROJ_002.no_match_warned; checks CodeFiles.mem_codeFiles
+    # kukw: tests PROJ_002.matched_files, PROJ_002.no_match_warned
     def test_finds_the_files_that_the_patterns_match(self) -> None:
         self.write_config(entry(["src/**/*.lean", "README.md"], "--"), entry(["scripts/*.py"], "#"))
         self.assert_unmatched()
 
     # kukw: tests PROJ_002.no_match_warned, PROJ_002.pattern_form; checks CodeFiles.pathMatches_cons
     def test_warns_about_patterns_that_match_no_file(self) -> None:
-        # A pattern with `!` that matches no file is reported too, and so is a
-        # pattern of a file that a pattern of another entry matches.
+        # A pattern with `!` that matches no file is reported too. A pattern
+        # of a file that another pattern also matches, `src/Main.lean`, is not.
         self.write_config(
             entry(["src/*.lean", "src/*/*.py", "!src/none/**", "nope/**", "src/Main.lean"], "--"),
             entry(["scripts/*.lean", "scripts/*.py"], "#"),
@@ -188,7 +188,7 @@ class CodeFilesTest(unittest.TestCase):
         self.write_config(entry(["src/*/Secret.lean", "**/Secret.lean", "src/.*/Secret.lean", "src/.hidden/*"], "--"))
         self.assert_unmatched("src/*/Secret.lean", "**/Secret.lean")
 
-    # kukw: tests PROJ_002.matched_files, PROJ_002.no_match_warned; checks CodeFiles.mem_codeFiles
+    # kukw: tests PROJ_002.matched_files, PROJ_002.no_match_warned
     def test_does_not_read_the_formal_base(self) -> None:
         self.write_config(entry(["formal/**/*.lean", "**/Fix.lean", "src/Main.lean"], "--"))
         self.assert_unmatched("formal/**/*.lean", "**/Fix.lean")

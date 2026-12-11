@@ -205,7 +205,7 @@ returns the exit code instead.
 def findCodeFiles (command : String) (settings : Kukw.Config.Settings) :
     IO (Except UInt32 Kukw.CodeFiles.Found) := do
   let result ← try
-      Kukw.CodeFiles.find settings.code settings.formalBase.path
+      Kukw.CodeFiles.find "." settings.code settings.formalBase.path
     catch e =>
       IO.eprintln s!"kukw {command}: cannot search the files that `code` in {Kukw.Config.file} names: {e}"
       return .error 1
