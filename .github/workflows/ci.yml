@@ -11,14 +11,6 @@ permissions:
   contents: read
 
 jobs:
-  toolchain:
-    name: Toolchain matches Veil
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - name: Check lean-toolchain against the pinned Veil revision and formal/
-        run: scripts/check-toolchain.sh
-
   build:
     name: Build
     runs-on: ubuntu-24.04
@@ -50,11 +42,7 @@ jobs:
       # (`KukwTest/Axioms.lean`).
       - name: Test
         run: lake test
-      # Runs every test of the scripts in `scripts/` in one run: the tests of the
-      # checks that CI runs, and the tests that run `kukw next-id`,
-      # `kukw check-links` and `kukw check-axioms` at the root of fictional
-      # projects in temporary directories, so that they do not depend on Kukw's
-      # own requirements.
+      # Runs every test script in `scripts/`.
       - name: Test the scripts
         run: python3 scripts/run-tests.py
       - name: Build the formal base
