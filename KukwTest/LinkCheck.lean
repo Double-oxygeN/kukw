@@ -56,3 +56,4 @@ run_cmd do
 -- kukw: tests TRACE_003.tested_not_checked; checks CriterionLinks.not_mem_unlinked_of_tested
 #guard unlinkedCriteria #[COVER_001.second, COVER_002.it_is_done] {} == #[]
 #guard (({} : Result).report) == "Checked the links to 0 criteria marked formalized.\nNo problems found.\n"
+#guard (({ formalizedCount := 1 } : Result).report) == "Checked the links to 1 criterion marked formalized.\nNo problems found.\n"

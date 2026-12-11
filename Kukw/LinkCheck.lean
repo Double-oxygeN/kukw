@@ -52,7 +52,8 @@ def check (env : Environment) : Result :=
 -- kukw: implements TRACE_003
 /-- The report of `result`, in lines of text. -/
 def Result.report (result : Result) : String := Id.run do
-  let mut lines := #[s!"Checked the links to {result.formalizedCount} criteria marked formalized."]
+  let criteria := if result.formalizedCount == 1 then "criterion" else "criteria"
+  let mut lines := #[s!"Checked the links to {result.formalizedCount} {criteria} marked formalized."]
   for c in result.unlinked do
     lines := lines.push s!"error: {c.fullName} is marked formalized, but no spec links to it with `formalizes`"
   if result.isOk then

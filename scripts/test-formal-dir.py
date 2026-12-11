@@ -230,6 +230,15 @@ class FormalDirTest(unittest.TestCase):
                 with self.subTest(text=text, args=args):
                     self.assert_fails(args, f"kukw {args[0]}: kukw.config.toml is not valid TOML")
 
+    @unittest.skipIf(os.geteuid() == 0, "root can read a file with mode 000")
+    def test_unreadable_config(self) -> None:
+        self.write_config(CONFIG)
+        self.config_file.chmod(0)
+        for args in COMMANDS:
+            with self.subTest(args=args):
+                stderr = self.assert_fails(args)
+                self.assertEqual(stderr, f"kukw {args[0]}: cannot read kukw.config.toml: permission denied (error code: 13)\n")
+
     # kukw: tests PROJ_001.invalid_config, PROJ_001.unknown_keys_warned; checks FormalBaseDir.formalDir_of_other
     def test_formal_dir_is_not_a_string(self) -> None:
         for value in ["3", "true", '["spec", "formal"]']:
