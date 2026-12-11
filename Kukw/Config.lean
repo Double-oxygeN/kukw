@@ -80,9 +80,11 @@ def parse (input : String) : BaseIO Config := do
 
 -- kukw: implements PROJ_001
 /--
-The error `e` without the file that it names. Lean prints that file on a line
-of its own, after the message, so a message that names the file itself uses
-this error instead.
+An error without the file that it names. Lean prints that file on a line of its
+own, after the message, so a message that names the file itself uses this error
+instead. `noFileOrDirectory` and `interrupted`, whose file is not optional,
+become `otherError` with the same gist; `interrupted` loses its details, the
+text of the error of the OS.
 -/
 def withoutFile : IO.Error → IO.Error
   | .alreadyExists _ code details => .alreadyExists none code details
