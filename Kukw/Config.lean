@@ -80,6 +80,23 @@ def parse (input : String) : BaseIO Config := do
 
 -- kukw: implements PROJ_001
 /--
+The error `e` without the file that it names. Lean prints that file on a line
+of its own, after the message, so a message that names the file itself uses
+this error instead.
+-/
+def withoutFile : IO.Error → IO.Error
+  | .alreadyExists _ code details => .alreadyExists none code details
+  | .invalidArgument _ code details => .invalidArgument none code details
+  | .permissionDenied _ code details => .permissionDenied none code details
+  | .resourceExhausted _ code details => .resourceExhausted none code details
+  | .inappropriateType _ code details => .inappropriateType none code details
+  | .noSuchThing _ code details => .noSuchThing none code details
+  | .noFileOrDirectory _ code _ => .otherError code "no such file or directory"
+  | .interrupted _ code _ => .otherError code "interrupted system call"
+  | e => e
+
+-- kukw: implements PROJ_001
+/--
 What `kukw.config.toml` in the working directory, the root of the project,
 gives, or the defaults when there is no such file. It does not look for the
 file in the directories above.
@@ -88,7 +105,7 @@ def load : IO Config := do
   unless ← file.pathExists do
     return {}
   let input ← try IO.FS.readFile file
-    catch e => return { settings := .error s!"cannot read {file}: {e}" }
+    catch e => return { settings := .error s!"cannot read {file}: {withoutFile e}" }
   parse input
 
 end Config

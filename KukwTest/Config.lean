@@ -89,6 +89,16 @@ run_cmd do
   for input in ["formalDir = ", "formalDir = \"a\"\nformalDir = \"b\"\n", "formalDir \"a\"\n", "[formalDir\n"] do
     expectError input ["kukw.config.toml", "is not valid TOML"]
 
+-- An error of reading the file does not name the file again, after the message
+-- that names it.
+#guard (withoutFile (.permissionDenied (some "kukw.config.toml") 13 "permission denied")).toString
+  == "permission denied (error code: 13)"
+#guard (withoutFile (.noFileOrDirectory "kukw.config.toml" 2 "")).toString
+  == "no such file or directory (error code: 2)"
+#guard (withoutFile (.inappropriateType (some "kukw.config.toml") 21 "is a directory")).toString
+  == "inappropriate type (error code: 21, is a directory)"
+#guard (withoutFile (.userError "oops")).toString == "oops"
+
 /-! ## Keys that Kukw does not know -/
 
 -- The keys of the settings are known.
