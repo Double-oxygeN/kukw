@@ -61,7 +61,7 @@ requirement PROJ_002 where
     criterion one_line_comment formalized
     /-- Kukw does not follow symbolic links. -/
     criterion no_symlinks tested "the file system is at the boundary of the spec"
-    /-- For each pattern that matches no file, with or without `!`, a `kukw` command that reads the files, such as `kukw check-links`, prints a warning that names the pattern on standard error, and its exit status does not change. -/
+    /-- For each pattern without `!` that matches no file, and each pattern with `!` that excludes no file that a pattern of its own entry without `!` matches, a `kukw` command that reads the files, such as `kukw check-links`, prints a warning that names the pattern on standard error, and its exit status does not change. -/
     criterion no_match_warned tested "the output and the exit status are at the boundary of the spec"
     /-- If `code` does not have the form of `entries`, or a pattern does not have the form of `pattern_form`, every `kukw` command that reads `kukw.config.toml` prints on standard error what is wrong, naming `kukw.config.toml`, prints nothing on standard output, and exits with status 1. A command that reads the files does the same for the error of `one_line_comment`. -/
     criterion invalid_code tested "the output and the exit status are at the boundary of the spec"

@@ -163,7 +163,8 @@ run_cmd do
 
 -- The files that the entries select below the root, outside the directory of the
 -- formal base and without hidden directories that no pattern names, each with
--- the line comment of its entry, and the patterns that match no file, each once.
+-- the line comment of its entry, and the patterns that are not used, each once:
+-- those that match no file, and those with `!` that exclude no file of their entry.
 -- kukw: tests PROJ_002.matched_files, PROJ_002.excluded, PROJ_002.hidden, PROJ_002.no_match_warned; checks CodeFiles.mem_codeFiles
 run_cmd do
   let result ← (IO.FS.withTempDir fun root => do
@@ -173,12 +174,13 @@ run_cmd do
       IO.FS.createDirAll (file.parent.getD root)
       IO.FS.writeFile file ""
     find root #[entry ["**/*.lean", "!src/vendor/**", "!scripts/**", "!nope/**"], entry ["src/vendor/*.lean"] "//",
-      entry ["scripts/*.py", "!nope/**"] "#"] ["formal"] : IO _)
+      entry ["scripts/*.py", "!nope/**", "!src/**"] "#"] ["formal"] : IO _)
   match result with
   | .ok found =>
     let expected := #[(path "scripts/a.py", "#"), (path "src/Main.lean", "--"), (path "src/vendor/Lib.lean", "//")]
     unless found.files == expected do
       throwError "expected the files {expected}, got {found.files}"
-    unless found.unmatched == #["!nope/**"] do
-      throwError "expected the unmatched patterns #[!nope/**], got {found.unmatched}"
+    -- `!src/**` matches files, but none that `scripts/*.py` in its own entry matches.
+    unless found.unmatched == #["!nope/**", "!src/**"] do
+      throwError "expected the unmatched patterns #[!nope/**, !src/**], got {found.unmatched}"
   | .error e => throwError "expected the files, got the error {e}"

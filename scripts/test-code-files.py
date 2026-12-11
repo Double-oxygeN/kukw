@@ -147,10 +147,13 @@ class CodeFilesTest(unittest.TestCase):
         return subprocess.run([str(KUKW), *args], cwd=self.project, capture_output=True, text=True, env=clean_env())
 
     def assert_unmatched(self, *patterns: str) -> None:
-        """`kukw check-links` passes, and warns about exactly the patterns `patterns`, in that order."""
+        """`kukw check-links` passes, and warns about exactly the patterns `patterns`, in that order, as not used."""
         result = self.check_links()
         warnings = "".join(
-            f'kukw check-links: warning: kukw.config.toml: the pattern "{p}" in `code` matches no file\n' for p in patterns
+            f'kukw check-links: warning: kukw.config.toml: the pattern "{p}" in `code` '
+            + ("excludes no file that its entry matches" if p.startswith("!") else "matches no file")
+            + "\n"
+            for p in patterns
         )
         self.assertEqual((result.returncode, result.stderr), (0, warnings), result.stdout)
         self.assertIn("No problems found.", result.stdout)
@@ -182,6 +185,15 @@ class CodeFilesTest(unittest.TestCase):
             entry(["scripts/*.lean", "scripts/*.py"], "#"),
         )
         self.assert_unmatched("src/*/*.py", "!src/none/**", "nope/**", "scripts/*.lean")
+
+    # kukw: tests PROJ_002.no_match_warned, PROJ_002.excluded
+    def test_warns_about_exclusions_that_exclude_nothing_from_their_entry(self) -> None:
+        # `!scripts/**` matches a file of the project, but none that
+        # `src/**/*.lean` matches, as a mistyped exclusion would, and
+        # `!src/**/*.py` matches no file. `!src/vendor/**` excludes a file and
+        # is not reported.
+        self.write_config(entry(["src/**/*.lean", "!scripts/**", "!src/**/*.py", "!src/vendor/**"], "--"))
+        self.assert_unmatched("!scripts/**", "!src/**/*.py")
 
     # kukw: tests PROJ_002.hidden, PROJ_002.no_match_warned; checks CodeFiles.pathMatches_doubleStar, CodeFiles.hidden_of_componentMatches
     def test_does_not_read_hidden_files_unless_named(self) -> None:

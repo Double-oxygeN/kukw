@@ -58,7 +58,7 @@ lineComment = "#"
 ### Where it is checked
 
 * The form of `code` is checked by every `kukw` command that reads `kukw.config.toml`, as the form of `formalDir` is.
-* The files are found by the commands that read them, now only `kukw check-links`. For each pattern that matches no file, with or without `!`, the command prints a warning that names the pattern, and its exit status does not change.
+* The files are found by the commands that read them, now only `kukw check-links`. For each pattern without `!` that matches no file, and each pattern with `!` that excludes no file that a pattern of its own entry without `!` matches, the command prints a warning that names the pattern, and its exit status does not change.
 
 ### Consequences
 
@@ -123,6 +123,7 @@ lineComment = "--"
 * **The meaning of `!`.** The style of gitignore was considered, where the last pattern that matches decides, so that a later pattern can include a file again. It was not chosen, because the result would depend on the order of the patterns, which makes the spec and its proof heavier, and including a file again is rarely needed. A separate key `exclude` was also considered: it has the same meaning as `!`, and `!` is shorter and familiar from other tools, such as ripgrep.
 * **A file with two line comments.** Reading such a file once with each line comment was considered. It was not chosen, because a file has one language, so two line comments are a mistake in the setting.
 * **A pattern that matches no file.** Making it an error was considered, so that a misspelled pattern is never missed. It was not chosen, because a project may name files that it does not have yet, such as the tests of a new directory.
+* **A pattern with `!` that excludes nothing.** Counting such a pattern as used when it matches any file of the project was considered. It was not chosen, because a mistyped exclusion, such as `!vendor/**` written for `!src/vendor/**`, would then go unnoticed whenever the project has a `vendor/` at its root. Counting it against its own entry also lets Kukw search only the directories that the patterns without `!` may match.
 
 ## More Information
 
