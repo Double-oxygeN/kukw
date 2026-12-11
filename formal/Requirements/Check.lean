@@ -27,7 +27,7 @@ requirement CHECK_001 where
     criterion no_arguments tested "the command line is at the boundary of the spec"
     /-- It checks exactly the declarations of the modules of the formal base that it reads: `Requirements`, `Specs`, and the modules whose names start with `Requirements.` or `Specs.`; not those of Kukw, Veil or other dependencies. -/
     criterion checked_declarations formalized
-    /-- A checked declaration may depend on Lean's standard axioms (`propext`, `Classical.choice`, `Quot.sound`) and on `sorryAx`; it reports every checked declaration that depends on another axiom, such as an axiom that `native_decide` adds, or an `axiom` of the project, with these axioms. -/
+    /-- A checked declaration may depend on Lean's standard axioms (`propext`, `Classical.choice`, `Quot.sound`) and on `sorryAx`; for every other axiom that a checked declaration depends on, such as an axiom that `native_decide` adds, or an `axiom` of the project, it reports a checked declaration with that axiom, as `own_axioms` states. -/
     criterion allowed_axioms formalized
     /-- A declaration is reported only for the axioms that it brings in itself, not for those that it depends on only through another checked declaration. -/
     criterion own_axioms formalized
