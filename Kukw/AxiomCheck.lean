@@ -194,6 +194,10 @@ def nativeAxiomOrigin? (ax : Name) : Option (Name × Name) :=
     go tacticPart []
   | _ => none
 
+/-- How the report names the tactic `tactic` of `nativeAxiomOrigin?`: `decide +native` for `decide`, which adds an axiom only with `+native`. -/
+def nativeTacticText (tactic : Name) : String :=
+  if tactic == `decide then "decide +native" else tactic.toString
+
 -- kukw: implements CHECK_001, TRACE_002; follows DeclarationAxioms.ownAxioms, DeclarationAxioms.reported
 /--
 Checks the declarations of `env` for which `isChecked` holds, and the
@@ -276,18 +280,20 @@ def Result.report (result : Result) : String := Id.run do
   let names (ns : Array Name) : String := ", ".intercalate (ns.map (toString ∘ privateToUserName)).toList
   let mut lines := #[s!"Checked the axioms of {result.declCount} declarations."]
   -- The axioms that a tactic such as `native_decide` added for a declaration
-  -- are reported in one line about that declaration, and every other reported
-  -- declaration in a line of its own. The lines are in the order of the names
-  -- that they start with.
+  -- are reported in one line about that declaration, with the axioms that they
+  -- bring in, and every other reported declaration in a line of its own. The
+  -- lines are in the order of the names that they start with.
   let theAxioms (axs : Array Name) (text : Name → String) : String :=
     (if axs.size == 1 then "the axiom " else "the axioms ") ++ ", ".intercalate (axs.map text).toList
   let axiomText (ax : Name) : String :=
     let ax := privateToUserName ax
     match nativeAxiomOrigin? ax with
-    | some (decl, tactic) => s!"{ax} (from {tactic} in {decl})"
+    | some (decl, tactic) => s!"{ax} (from {nativeTacticText tactic} in {decl})"
     | none => toString ax
   let mut axiomLines : Array (Name × String) := #[]
-  let mut added : Array (Name × Name × Array Name) := #[]
+  -- For each declaration and tactic: the axioms that the tactic added, and the
+  -- other axioms that these bring in.
+  let mut added : Array (Name × Name × Array Name × Array Name) := #[]
   for use in result.disallowedAxioms do
     let decl := privateToUserName use.decl
     let others := use.axioms.filter (· != use.decl)
@@ -295,18 +301,19 @@ def Result.report (result : Result) : String := Id.run do
     if use.axioms.contains use.decl then
       if let some (origin, tactic) := nativeAxiomOrigin? decl then
         added := match added.findIdx? (fun (o, t, _) => o == origin && t == tactic) with
-          | some i => added.modify i fun (o, t, axs) => (o, t, axs.push decl)
-          | none => added.push (origin, tactic, #[decl])
-        unless others.isEmpty do
-          axiomLines := axiomLines.push (decl, s!"{decl} depends on {dependsOn}")
+          | some i => added.modify i fun (o, t, axs, brought) => (o, t, axs.push decl, brought ++ others)
+          | none => added.push (origin, tactic, #[decl], others)
       else if others.isEmpty then
         axiomLines := axiomLines.push (decl, s!"{decl} is an axiom")
       else
         axiomLines := axiomLines.push (decl, s!"{decl} is an axiom and depends on {dependsOn}")
     else
       axiomLines := axiomLines.push (decl, s!"{decl} depends on {dependsOn}")
-  for (origin, tactic, axs) in added do
-    axiomLines := axiomLines.push (origin, s!"{origin} uses {tactic}, which adds {theAxioms axs toString}")
+  for (origin, tactic, axs, brought) in added do
+    let brought := sortByUserName (NameSet.ofList brought.toList).toArray
+    let bringsIn := if brought.isEmpty then "" else s!" and brings in {theAxioms brought axiomText}"
+    axiomLines := axiomLines.push
+      (origin, s!"{origin} uses {nativeTacticText tactic}, which adds {theAxioms axs toString}{bringsIn}")
   for (_, line) in axiomLines.qsort fun a b => userNameLt a.1 b.1 || (a.1 == b.1 && a.2 < b.2) do
     lines := lines.push s!"error: {line}; only Lean's standard axioms and sorryAx are allowed"
   for req in result.unproved do
