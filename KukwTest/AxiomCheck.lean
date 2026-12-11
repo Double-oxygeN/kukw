@@ -428,8 +428,9 @@ run_cmd withoutModifyingEnv do
 -- The axioms that `native_decide` adds for one theorem are reported in one line
 -- about the theorem. A declaration that brings in an axiom from outside the
 -- checked declarations is reported with the axiom, and with the theorem that
--- `native_decide` added it for. The lines are in the order of the names that
--- they start with, also for a private declaration.
+-- `native_decide` added it for. An axiom that depends on an axiom outside the
+-- checked declarations is reported as an axiom with it. The lines are in the
+-- order of the names that they start with, also for a private declaration.
 -- kukw: tests CHECK_001.allowed_axioms, CHECK_001.own_axioms, CHECK_001.report; checks DeclarationAxioms.mem_reported, DeclarationAxioms.mem_ownAxioms
 run_cmd withoutModifyingEnv do
   for name in [`zAxiom, `aAxiom, `outsideAxiom] do
@@ -438,21 +439,26 @@ run_cmd withoutModifyingEnv do
   elabText "theorem outsideFact : 2 + 2 = 4 := by native_decide"
   elabText "theorem usesOutside : True ∧ 2 + 2 = 4 := ⟨outsideAxiom, outsideFact⟩"
   elabText "private theorem mPrivate : True := outsideAxiom"
+  liftCoreM <| addDecl (.axiomDecl { name := `innerAxiom, levelParams := [], «type» := mkSort .zero, isUnsafe := false })
+  liftCoreM <| addDecl (.axiomDecl { name := `outerAxiom, levelParams := [], «type» := mkConst `innerAxiom, isUnsafe := false })
   let env ← getEnv
-  -- `outsideAxiom` and `outsideFact` stand for declarations outside the formal base.
+  -- `outsideAxiom`, `outsideFact` and `innerAxiom` stand for declarations
+  -- outside the formal base. `outerAxiom` depends on `innerAxiom` through its type.
   let result := check env fun decl =>
-    isInCurrentModule env decl && ![`outsideAxiom, `outsideFact].any (·.isPrefixOf (privateToUserName decl))
+    isInCurrentModule env decl &&
+      ![`outsideAxiom, `outsideFact, `innerAxiom].any (·.isPrefixOf (privateToUserName decl))
   let errors := (result.report.splitOn "\n").filter (·.startsWith "error: ")
   let allowed := "; only Lean's standard axioms and sorryAx are allowed"
   let expected := [
     s!"error: aAxiom is an axiom{allowed}",
     s!"error: mPrivate depends on the axiom outsideAxiom{allowed}",
+    s!"error: outerAxiom is an axiom and depends on the axiom innerAxiom{allowed}",
     s!"error: twiceNative uses native_decide, which adds the axioms twiceNative._native.native_decide.ax_1_1, twiceNative._native.native_decide.ax_1_2{allowed}",
     s!"error: usesOutside depends on the axioms outsideAxiom, outsideFact._native.native_decide.ax_1_1 (from native_decide in outsideFact){allowed}",
     s!"error: zAxiom is an axiom{allowed}"]
   unless errors == expected do
     throwError "unexpected report:\n{result.report}"
   unless (result.disallowedAxioms.map (privateToUserName ·.decl)).toList ==
-      [`aAxiom, `mPrivate, `twiceNative._native.native_decide.ax_1_1, `twiceNative._native.native_decide.ax_1_2,
+      [`aAxiom, `mPrivate, `outerAxiom, `twiceNative._native.native_decide.ax_1_1, `twiceNative._native.native_decide.ax_1_2,
         `usesOutside, `zAxiom] do
     throwError "unexpected order: {repr result.disallowedAxioms}"
