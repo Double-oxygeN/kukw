@@ -19,7 +19,7 @@
 - [ ] The title follows the [commit message rules](https://github.com/Double-oxygeN/kukw/blob/main/CONTRIBUTING.md#commits): one line, Conventional Commits.
 - [ ] CI passes.
 - [ ] No spec, property or theorem was weakened to make a check pass.
-- [ ] Every `sorry` and `admit` is tracked, and there is no `axiom` (see [the rules](https://github.com/Double-oxygeN/kukw/blob/main/CONTRIBUTING.md#rules-for-specs-and-proofs)). The Issues referenced by every `sorry` and `admit` in the repository are open (see the [current state](https://github.com/Double-oxygeN/kukw/blob/main/ROADMAP.md#current-state) for where they are listed).
+- [ ] There is no `axiom`, and no `sorry` or `admit` in the implementation or the tests (see [the rules](https://github.com/Double-oxygeN/kukw/blob/main/CONTRIBUTING.md#rules-for-specs-and-proofs)).
 - [ ] Documentation is updated, or no update is needed.
 - [ ] Decisions made in this pull request are recorded where [CONTRIBUTING.md](https://github.com/Double-oxygeN/kukw/blob/main/CONTRIBUTING.md#moving-information-from-a-to-b) says.
 
