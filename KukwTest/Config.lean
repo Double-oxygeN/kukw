@@ -9,9 +9,9 @@ meta import Kukw.Config
 Tests for `Kukw.Config`.
 
 The settings are read from TOML text, as `kukw.config.toml` gives it, and
-tested against the spec `FormalBaseDir` in the formal base: each test checks the
-claims of the theorems that its `kukw:` comment names after `checks`, with
-representative values.
+tested against the specs `FormalBaseDir` and `CodeFiles` in the formal base:
+each test checks the claims of the theorems that its `kukw:` comment names after
+`checks`, with representative values.
 -/
 
 open Kukw Kukw.Config
@@ -53,7 +53,7 @@ meta def formalDirSet (path : List String) : Settings :=
 
 -- Without the file, or without a setting, every setting is its default.
 -- kukw: tests PROJ_001.formal_dir; checks FormalBaseDir.formalDir_nil, FormalBaseDir.formalDir_of_lookup_none
-#guard ({} : Config).settings matches .ok { formalBase := { path := ["formal"], set := false } }
+#guard ({} : Config).settings matches .ok { formalBase := { path := ["formal"], set := false }, code := #[] }
 run_cmd do
   expectSettings "" {}
   expectSettings "# no settings\n" {}
@@ -66,6 +66,25 @@ run_cmd do
   expectSettings "\"formalDir\" = 'requirements'\n" (formalDirSet ["requirements"])
   -- Without a line break at the end.
   expectSettings "formalDir = \"spec/formal\"" (formalDirSet ["spec", "formal"])
+
+/-- The entry of the patterns written as `files`, with the line comment `lineComment`. -/
+meta def codeEntry (files : List String) (lineComment : String) : CodeFiles.Entry :=
+  { patterns := (files.map fun f => (CodeFiles.readPattern f).get!).toArray, lineComment }
+
+-- Without `code`, no entries, so no files are read.
+-- kukw: tests PROJ_002.not_set; checks CodeFiles.codeFiles_nil
+#guard ({} : Settings).code.isEmpty
+run_cmd do
+  expectSettings "formalDir = \"spec\"\n" (formalDirSet ["spec"])
+
+-- Each `[[code]]` table is an entry, with its patterns in the order written and its line comment.
+-- kukw: tests PROJ_002.entries; checks CodeFiles.readEntry_of_allowed
+run_cmd do
+  expectSettings "[[code]]\nfiles = [\"Kukw/**/*.lean\", \"Main.lean\"]\nlineComment = \"--\"\n\n[[code]]\nfiles = [\"src/**/*.py\", \"!src/vendor/**\"]\nlineComment = \"#\"\n"
+    { code := #[codeEntry ["Kukw/**/*.lean", "Main.lean"] "--", codeEntry ["src/**/*.py", "!src/vendor/**"] "#"] }
+  expectSettings "code = [{ files = [\"a/*.lean\"], lineComment = \"--\" }]\nformalDir = \"spec\""
+    { formalBase := { path := ["spec"], set := true }, code := #[codeEntry ["a/*.lean"] "--"] }
+  expectSettings "code = []\n" {}
 
 /-! ## Errors -/
 
@@ -102,7 +121,7 @@ run_cmd do
 /-! ## Keys that Kukw does not know -/
 
 -- The keys of the settings are known.
-#guard knownKeys.contains `formalDir
+#guard knownKeys.contains `formalDir && knownKeys.contains `code
 
 -- Other keys do not change the settings, and are kept as written to be reported.
 -- kukw: tests PROJ_001.unknown_keys_ignored, PROJ_001.unknown_keys_warned; checks FormalBaseDir.formalDir_congr, FormalBaseDir.formalDir_cons
@@ -121,3 +140,48 @@ run_cmd do
 run_cmd do
   expectError "formalDir = 3\nlater = 1\n" ["`formalDir` must be a string"] #["later"]
   expectError "later = 1\nformalDir = \"../x\"\n" ["`formalDir` is \"../x\""] #["later"]
+
+/-! ## Errors in `code` -/
+
+-- A value of `code` that is not an array of tables is an error that names the file.
+-- kukw: tests PROJ_002.entries, PROJ_002.invalid_code
+run_cmd do
+  for v in ["\"src/*.lean\"", "3", "[\"src/*.lean\"]", "{ files = [\"a\"], lineComment = \"--\" }"] do
+    expectError s!"code = {v}\n" ["kukw.config.toml", "`code` must be an array of tables"]
+
+-- An entry without `files` or `lineComment`, or with a value of the wrong type, is an error.
+-- kukw: tests PROJ_002.entries, PROJ_002.invalid_code
+run_cmd do
+  expectError "[[code]]\nlineComment = \"--\"\n" ["kukw.config.toml", "has no `files`"]
+  expectError "[[code]]\nfiles = [\"a\"]\n" ["kukw.config.toml", "has no `lineComment`"]
+  expectError "[[code]]\nfiles = \"a\"\nlineComment = \"--\"\n" ["`files` in `code` must be an array of strings"]
+  expectError "[[code]]\nfiles = [1]\nlineComment = \"--\"\n" ["`files` in `code` must be an array of strings"]
+  expectError "[[code]]\nfiles = [\"a\"]\nlineComment = 1\n" ["`lineComment` in `code` must be a string"]
+
+-- A pattern that is not allowed is an error that names the file and the pattern.
+-- kukw: tests PROJ_002.pattern_form, PROJ_002.invalid_code; checks CodeFiles.readEntry_of_readPattern_none, CodeFiles.components_of_readPattern
+run_cmd do
+  for p in ["", "!", "/abs/*.lean", "../x", "src//a", "src/", "./src", "!../x"] do
+    expectError s!"[[code]]\nfiles = [\"ok/*.lean\", {p.quote}]\nlineComment = \"--\"\n"
+      ["kukw.config.toml", s!"the pattern {p.quote} in `code` is not allowed"]
+
+-- An entry whose patterns all exclude files, or that has none, is an error.
+-- kukw: tests PROJ_002.entries, PROJ_002.invalid_code; checks CodeFiles.readEntry_of_all_exclude
+run_cmd do
+  expectError "[[code]]\nfiles = [\"!a/**\", \"!b\"]\nlineComment = \"--\"\n"
+    ["kukw.config.toml", "has no pattern without `!`"]
+  expectError "[[code]]\nfiles = []\nlineComment = \"--\"\n" ["kukw.config.toml", "has no pattern without `!`"]
+
+-- A line comment that is empty or has whitespace is an error.
+-- kukw: tests PROJ_002.entries, PROJ_002.invalid_code; checks CodeFiles.readEntry_of_lineComment, CodeFiles.readEntry_some
+run_cmd do
+  for c in ["", " ", "-- ", "a b"] do
+    expectError s!"[[code]]\nfiles = [\"a\"]\nlineComment = {c.quote}\n"
+      ["kukw.config.toml", s!"`lineComment` in `code` is {c.quote}"]
+
+-- A key of an entry other than `files` and `lineComment` is a key that Kukw does not know, reported once.
+-- kukw: tests PROJ_001.unknown_keys_warned
+run_cmd do
+  expectSettings "[[code]]\nfiles = [\"a\"]\nlineComment = \"--\"\nexclude = [\"b\"]\n[[code]]\nfiles = [\"c\"]\nlineComment = \"#\"\nexclude = 1\n"
+    { code := #[codeEntry ["a"] "--", codeEntry ["c"] "#"] } #["code.exclude"]
+  expectError "[[code]]\nfile = [\"a\"]\nlineComment = \"--\"\n" ["has no `files`"] #["code.file"]

@@ -1,5 +1,6 @@
 module
 
+public import Specs.CodeFiles
 public import Specs.CriterionLinks
 public import Specs.DeclarationAxioms
 public import Specs.FormalBaseDir
