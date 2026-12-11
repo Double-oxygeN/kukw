@@ -163,8 +163,9 @@ run_cmd do
 
 -- The files that the entries select below the root, outside the directory of the
 -- formal base and without hidden directories that no pattern names, each with
--- the line comment of its entry, and the patterns that are not used, each once:
--- those that match no file, and those with `!` that exclude no file of their entry.
+-- the line comment of its entry, and the patterns that are not used: those
+-- without `!` that match no file, each once, and those with `!` that exclude no
+-- file of their entry, once for each entry.
 -- kukw: tests PROJ_002.matched_files, PROJ_002.excluded, PROJ_002.hidden, PROJ_002.no_match_warned; checks CodeFiles.mem_codeFiles
 run_cmd do
   let result ← (IO.FS.withTempDir fun root => do

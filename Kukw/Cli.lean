@@ -198,11 +198,10 @@ def rootModules (dir : System.FilePath) : IO (Array Name) := do
 Finds the files of the implementation and the tests that the setting `code` of
 `settings` selects, below the working directory, the root of the project.
 Prints a warning on standard error for each pattern without `!` that matches
-no file, and for each pattern with `!` that excludes no file of its entry, which
-it names by its position. When
-entries with different line comments select a file, or the files cannot be
-searched, prints why on standard error, for the subcommand `command`, and
-returns the exit code instead.
+no file, and for each pattern with `!` that excludes no file of its entry,
+naming the entry by its position. When entries with different line comments
+select a file, or the files cannot be searched, prints why on standard error,
+for the subcommand `command`, and returns the exit code instead.
 -/
 def findCodeFiles (command : String) (settings : Kukw.Config.Settings) :
     IO (Except UInt32 Kukw.CodeFiles.Found) := do
