@@ -59,8 +59,14 @@ def veil_error(root: Path) -> str | None:
     where = checkout.relative_to(root).as_posix()
     if not checkout.is_dir():
         return f"{where} does not exist; run 'lake build' at the root to check out Veil {rev}"
+    # Without a ceiling, git would find the repository that contains the
+    # checkout, such as the project itself, when the checkout is not one.
     head = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=checkout, env=git_env(), capture_output=True, text=True
+        ["git", "rev-parse", "HEAD"],
+        cwd=checkout,
+        env={**git_env(), "GIT_CEILING_DIRECTORIES": str(checkout.resolve().parent)},
+        capture_output=True,
+        text=True,
     )
     if head.returncode != 0:
         return f"{where} is not a git checkout of Veil: {head.stderr.strip()}"
@@ -227,6 +233,17 @@ class CheckTest(unittest.TestCase):
         self.assertIsNotNone(error)
         self.assertIn(".lake/packages/veil does not exist", error)
         self.assertIn(self.veil_rev, error)
+
+    def test_veil_not_a_checkout(self) -> None:
+        # The project is a repository of its own, as this one is, so the
+        # error does not name the revision of the project instead.
+        git(self.root, "init", "-q")
+        git(self.root, "commit", "-q", "--allow-empty", "-m", "project")
+        veil = self.root / ".lake" / "packages" / "veil"
+        (veil / ".git").rename(self.root / "veil.git")
+        error = veil_error(self.root)
+        self.assertIsNotNone(error)
+        self.assertTrue(error.startswith(".lake/packages/veil is not a git checkout of Veil"), error)
 
     def test_no_veil_in_manifest(self) -> None:
         (self.root / MANIFEST).write_text(json.dumps({"packages": []}), encoding="utf-8")
