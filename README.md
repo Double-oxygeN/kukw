@@ -43,7 +43,6 @@ Kukw is a Lean 4 package built with Lake.
    ```bash
    lake test
    python3 scripts/run-tests.py
-   scripts/check-toolchain.sh
    lake exe kukw check-axioms
    lake exe kukw check-links
    ```

@@ -217,10 +217,10 @@ Kukw is laid out like any other target project, as decided in [decision 0003](do
 | `Kukw/` | The implementation, which projects that depend on Kukw use. |
 | `Main.lean` | The `kukw` executable, which runs the command of `Kukw/Cli.lean`. |
 | `KukwTest/` | The tests in Lean. A module tests the module of `Kukw/` of the same name; `KukwTest/Axioms.lean` checks the axioms of the implementation and the tests, and imports every module of both. |
-| `scripts/` | Scripts that CI runs, their tests, and the tests that run the `kukw` command as a user runs it, such as `scripts/test-next-id.py`. A test file is named `test-*.py` or `*-test.py`, so that `scripts/run-tests.py` runs it with the others. |
+| `scripts/` | Scripts that CI runs, their tests, the tests that run the `kukw` command as a user runs it, such as `scripts/test-next-id.py`, and the tests that check the files of this repository, such as `scripts/test-toolchain.py`. A test file is named `test-*.py` or `*-test.py`, so that `scripts/run-tests.py` runs it with the others. |
 | `.kukw/` | Local working state and cache of Kukw. Ignored by git; nothing tracked is stored in it. |
 
-- `formal/` is a Lake package that requires the root package with `path = ".."` and shares its dependencies. Build it with `lake build` in `formal/`. Its `lean-toolchain` and the revisions in its `lake-manifest.json` are the same as those of the root package: after changing them in the root package, run `lake update` in `formal/` too.
+- `formal/` is a Lake package that requires the root package with `path = ".."` and shares its dependencies. Build it with `lake build` in `formal/`. Its `lean-toolchain` and the revisions in its `lake-manifest.json` are the same as those of the root package: after changing them in the root package, run `lake update` in `formal/` too. `scripts/test-toolchain.py` checks this.
 - A new module in `formal/Requirements/` or `formal/Specs/` is imported from the root module of its library, `formal/Requirements.lean` or `formal/Specs.lean`: `lake build` in `formal/` builds every module in these directories, but the `kukw` commands read only the modules that the root modules import.
 - Every Lean file uses Lean's module system: it starts with `module`, marks what other modules use as `public`, and marks code that runs while elaborating as `meta`. A test that evaluates code with `#guard` or `run_cmd` also imports what it tests with `meta import`, in addition to the import it otherwise needs (`public import` for a file that uses the requirement commands). What both commands and the `kukw` command read, such as an environment extension, is not `meta`, and is kept in a module of its own, such as `Kukw/Requirement/Basic.lean`, which the module of the commands imports with `public meta import`, so that the commands also run in the modules that import it.
 - `Requirements` imports from Kukw only the commands that declare requirements, and does not import Veil.
@@ -344,7 +344,7 @@ The maintainer decides the cause, reopens the requirement Issue if it was closed
 ## Coding conventions
 
 - Lean 4 code follows the naming conventions of the Lean 4 core library and Mathlib.
-- The Lean toolchain in `lean-toolchain` matches the pinned Veil revision. See [decision 0001](docs/decisions/0001-align-lean-toolchain-with-veil.md).
+- The Lean toolchain in `lean-toolchain` matches the pinned Veil revision. See [decision 0001](docs/decisions/0001-align-lean-toolchain-with-veil.md). `scripts/test-toolchain.py` checks this after `lake build`, with the checkout of Veil in `.lake/packages/`.
 - Public definitions have doc comments.
 - Comments in source code, scripts and workflows explain the code. They do not refer to decision records or repeat what those records decide.
 
