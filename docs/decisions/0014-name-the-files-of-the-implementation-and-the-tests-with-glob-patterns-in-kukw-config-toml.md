@@ -64,7 +64,7 @@ lineComment = "#"
 
 * Good, because a project in any language, or in several, names its files with one form, and no language is built into Kukw.
 * Good, because a project leaves out vendored or generated code with a pattern with `!`, without listing the rest.
-* Good, because hidden directories, the formal base and the targets of symbolic links are not read unless a pattern names them, so the build directories of most tools are left out without a setting.
+* Good, because hidden directories are not read unless a pattern names them, and the formal base and the targets of symbolic links are never read, so the build directories of most tools are left out without a setting.
 * Good, because the meaning of the patterns is defined on paths in Lean, so the spec of the setting proves which files are read.
 * Bad, because a file whose name starts with `!` cannot be named by a pattern.
 * Bad, because an exclusion that applies to every entry is written in each entry.
