@@ -12,3 +12,4 @@ public import Kukw.OLeanHeader
 public import Kukw.FormalBaseDir
 public import Kukw.Config
 public import Kukw.CodeFiles
+public import Kukw.TraceCommentCheck

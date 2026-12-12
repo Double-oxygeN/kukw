@@ -8,6 +8,7 @@ import Kukw.LinkCheck
 import Kukw.OLeanHeader
 import Kukw.Config
 import Kukw.CodeFiles
+import Kukw.TraceCommentCheck
 
 /-!
 # The `kukw` command
@@ -222,26 +223,54 @@ def findCodeFiles (command : String) (settings : Kukw.Config.Settings) :
     IO.eprintln s!"kukw {command}: {Kukw.Config.file}: {message}"
     return .error 1
 
--- kukw: implements TRACE_003, PROJ_001, PROJ_002
+-- kukw: implements TRACE_005
+/--
+Reads the text of the files `files` of the implementation and the tests, each
+given as the components of its path relative to the working directory, the
+root of the project, with its line comment. When a file cannot be read, or is
+not valid UTF-8, prints which file and why on standard error, for the
+subcommand `command`, and returns the exit code instead.
+-/
+def readCodeFiles (command : String) (files : Array (List String × String)) :
+    IO (Except UInt32 (Array Kukw.TraceCommentCheck.CodeFile)) := do
+  let mut read := #[]
+  for (components, lineComment) in files do
+    let path := "/".intercalate components
+    let bytes ← try IO.FS.readBinFile path
+      catch e =>
+        IO.eprintln s!"kukw {command}: cannot read {path}: {Kukw.Config.withoutFile e}"
+        return .error 1
+    let some text := String.fromUTF8? bytes
+      | IO.eprintln s!"kukw {command}: cannot read {path}: it is not valid UTF-8"
+        return .error 1
+    read := read.push { path, lineComment, text }
+  return .ok read
+
+-- kukw: implements TRACE_003, TRACE_005, PROJ_001, PROJ_002
 /--
 Reports every acceptance criterion marked `formalized` that no spec links to,
 among the requirements and the specs that the root modules `rootModules` of the
-formal base import, as they were last built. Run at the root of the
-project. It also finds the files of the implementation and the tests that
-`code` in `kukw.config.toml` names. Returns the exit code.
+formal base import, as they were last built, and checks against them the trace
+link comments of the files of the implementation and the tests that `code` in
+`kukw.config.toml` names. Run at the root of the project. It reads the files
+after the formal base, so that a formal base that cannot be read is reported
+alone, and before it prints the report. Returns the exit code.
 -/
 def checkLinks : IO UInt32 := do
   let settings ← match ← findFormalBase "check-links" with
     | .ok settings => pure settings
     | .error code => return code
   let dir := settings.formalBase.dir
-  let _ ← match ← findCodeFiles "check-links" settings with
+  let found ← match ← findCodeFiles "check-links" settings with
     | .ok found => pure found
     | .error code => return code
   let env ← match ← importFormalBase "check-links" dir (← rootModules dir) with
     | .ok env => pure env
     | .error code => return code
-  let result := Kukw.LinkCheck.check env
+  let files ← match ← readCodeFiles "check-links" found.files with
+    | .ok files => pure files
+    | .error code => return code
+  let result := Kukw.LinkCheck.check env (if settings.code.isEmpty then none else some files)
   IO.print result.report
   return if result.isOk then 0 else 1
 

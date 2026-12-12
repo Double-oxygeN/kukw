@@ -65,11 +65,11 @@ requirement TRACE_003 where
   acceptance
     /-- `kukw check-links`, run at the root of a project, reads the requirements and the specs of the modules that the root modules `Requirements` and `Specs` of the formal base import, in its directory, as they were last built, and does not build them. -/
     criterion run_at_root tested "where it is run and when it reads the build are at the boundary of the spec"
-    /-- It reports exactly the criteria marked `formalized`, of every declared requirement, that no `formalizes` links to. -/
+    /-- As linked by no spec, it reports exactly the criteria marked `formalized`, of every declared requirement, that no `formalizes` links to. -/
     criterion reported formalized
-    /-- It exits with status 1 when it reports a criterion, and with status 0 otherwise. -/
+    /-- It exits with status 1 when it reports a criterion here or anything under `TRACE_005`, and with status 0 otherwise. -/
     criterion exit_status tested "the exit status is at the boundary of the spec"
-    /-- It does not report criteria marked `tested`, which the links of tests cover. -/
+    /-- It does not report a criterion marked `tested` as linked by no spec; whether a test links to it is `TRACE_005.untested`. -/
     criterion tested_not_checked formalized
     /-- If a module that `kukw check-links` reads, the root module `Requirements`, the root module `Specs` when `Specs.lean` exists in the directory of the formal base, or a module that they import, has no build in that directory, such as before the first `lake build`, `kukw check-links` prints on standard error only that the formal base is not built and that it is built with `lake build` in its directory, prints nothing on standard output, and exits with status 1. -/
     criterion not_built tested "the output and the exit status are at the boundary of the spec"
@@ -97,3 +97,43 @@ requirement TRACE_004 where
     criterion read
     /-- A trace link that does not have this form is an error that says what is wrong, for example: an unknown kind, no reference, a reference that is not a requirement ID after `implements` or not a criterion after `tests`, `checks` after `implements` or `follows` after `tests`, or no declaration after `follows` or `checks`. -/
     criterion malformed
+
+/--
+Kukw shall check the `kukw:` trace link comments of the implementation and the
+tests of a project against its formal base. It shall report:
+
+- every comment of a wrong form;
+- every requirement or acceptance criterion that a comment names and that is
+  not declared, or that is withdrawn;
+- every spec declaration that a comment names and that does not exist in the
+  formal base, or that `checks` names and that is not a proposition;
+- every criterion marked `tested` that no comment of a test links to.
+-/
+requirement TRACE_005 where
+  title := "Check the trace link comments of the implementation and the tests"
+  formalLevel := .proved
+  acceptance
+    /-- `kukw check-links` reads the files that the setting `code` of `kukw.config.toml` names (`PROJ_002`). In each file it reads every line whose text, after leading whitespace, starts with the line comment of the file. It reads the rest of such a line as a trace link comment, as `TRACE_004` describes. It does not lex the file otherwise, so text in a string or in a block comment is read only if it is on such a line. -/
+    criterion reads_comments tested "which files it reads is at the boundary of the spec"
+    /-- It reports every trace link comment that `TRACE_004` reads into an error, with that error. -/
+    criterion malformed formalized
+    /-- It reports every requirement after `implements` that is not declared in the formal base. If the requirement is withdrawn, it reports it as withdrawn. -/
+    criterion requirement_resolved formalized
+    /-- It reports every reference after `tests` that is not a declared criterion of a declared requirement. If the requirement is withdrawn, it reports it as withdrawn. -/
+    criterion criterion_resolved formalized
+    /-- It reports every name after `follows` or `checks` that is not a declaration of a module of the formal base that it reads. A declaration of Kukw or of another dependency of the formal base does not count. -/
+    criterion declaration_resolved formalized
+    /-- It reports every name after `checks` that is a declaration of the formal base but is neither a theorem nor a property of a Veil model. A property is recognized as `formalizes` recognizes it. -/
+    criterion checks_proposition formalized
+    /-- It reports every criterion marked `tested`, of every declared requirement, that no well-formed `tests` comment names. It does not report a criterion marked `formalized`, or one without a mark, for lack of a test. -/
+    criterion untested formalized
+    /-- It reports nothing else from the comments. In particular, a comment whose references and declarations all resolve is not reported, and neither is text that `TRACE_004` does not read as a trace link. -/
+    criterion nothing_else formalized
+    /-- The report names the file and the line of each comment that it reports, and the number of trace link comments and of criteria marked `tested` that it checked. -/
+    criterion report tested "the report is output, at the boundary of the spec"
+    /-- If the setting `code` is missing, it reads no files, says in the report that it read no comments because the setting is missing, and checks as if no comment existed. Every criterion marked `tested` is then reported. -/
+    criterion not_configured tested "which files it reads is at the boundary of the spec"
+    /-- If a file that it reads cannot be read, or is not valid UTF-8, it prints on standard error which file and why, prints nothing on standard output, and exits with status 1. -/
+    criterion unreadable_file tested "the output and the exit status are at the boundary of the spec"
+    /-- It exits with status 1 when it reports anything under this requirement, and with status 0 when it reports nothing here and nothing under `TRACE_003`. -/
+    criterion exit_status tested "the exit status is at the boundary of the spec"

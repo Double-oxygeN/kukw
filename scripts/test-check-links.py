@@ -13,7 +13,9 @@ sources.
 
 The fixture declares `FIX_001`, to be proved, with the criteria `first` and
 `third` marked `formalized` and `second` marked `tested`, and a spec that links
-a theorem to `first` only.
+a theorem to `first` only. The project has a test that links to `second`, which
+`kukw.config.toml` names, so that the check of the trace link comments, which
+`scripts/test-trace-comments.py` tests, reports nothing unless a case removes it.
 """
 
 from __future__ import annotations
@@ -93,6 +95,11 @@ formalizes FIX_001.first as True with first_holds
 
 LINK_THIRD = "\npublic theorem third_holds : True := trivial\nformalizes FIX_001.third as True with third_holds\n"
 
+CONFIG = '[[code]]\nfiles = ["tests/*.py"]\nlineComment = "#"\n'
+
+# The test of the project, which links to the criterion marked `tested`.
+TEST = "# kukw: tests FIX_001.second\ndef test_second(): pass\n"
+
 
 def clean_env() -> dict[str, str]:
     """The environment without the search path and the toolchain of a Lake that runs the tests, and without GitHub's variables."""
@@ -148,6 +155,9 @@ class CheckLinksTest(unittest.TestCase):
             file = self.package / path
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(source, encoding="utf-8")
+        (self.project / "kukw.config.toml").write_text(CONFIG, encoding="utf-8")
+        (self.project / "tests").mkdir()
+        (self.project / "tests" / "test_fix.py").write_text(TEST, encoding="utf-8")
         # Resolve the dependencies, so that the cases do not depend on whether
         # they are resolved. This builds no module of the fixture.
         self.lake("env", "true")
@@ -205,6 +215,20 @@ class CheckLinksTest(unittest.TestCase):
         self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
         self.assertIn("No problems found.", result.stdout)
 
+    # A criterion marked `tested` that no test links to is reported by the
+    # check of the comments, not as linked by no spec, and fails the check.
+    # kukw: tests TRACE_003.tested_not_checked, TRACE_003.exit_status; checks CriterionLinks.not_mem_unlinked_of_tested
+    def test_a_criterion_marked_tested_without_a_test(self) -> None:
+        with (self.package / "Specs" / "Fix.lean").open("a", encoding="utf-8") as file:
+            file.write(LINK_THIRD)
+        (self.project / "tests" / "test_fix.py").write_text("def test_second(): pass\n", encoding="utf-8")
+        self.build()
+        result = self.check_links()
+        self.assertEqual((result.returncode, result.stderr), (1, ""), result.stdout)
+        lines = result.stdout.splitlines()
+        self.assertIn("error: FIX_001.second is marked tested, but no test links to it with `tests`", lines)
+        self.assertEqual([line for line in lines if "no spec links" in line], [])
+
     # kukw: tests TRACE_003.run_at_root, TRACE_003.not_built
     def test_does_not_build(self) -> None:
         olean = self.lib / "Specs.olean"
@@ -213,6 +237,13 @@ class CheckLinksTest(unittest.TestCase):
         # The path checked above is where the build writes the module.
         self.build()
         self.assertTrue(olean.exists())
+
+    # A formal base that is not built is reported alone, also when a file of
+    # the tests cannot be read, because the files are read after it.
+    # kukw: tests TRACE_003.not_built
+    def test_not_built_with_a_file_that_cannot_be_read(self) -> None:
+        (self.project / "tests" / "test_fix.py").write_bytes(b"\xff\xfe\n")
+        self.assert_fails_with(NOT_BUILT)
 
     # kukw: tests TRACE_003.not_built
     def test_a_root_module_is_not_built(self) -> None:
