@@ -48,7 +48,7 @@ def Result.isOk (result : Result) : Bool :=
 /--
 Checks the links to the criteria of the requirements declared in `env`, and the
 trace link comments of the files `files` of the implementation and the tests,
-which is `none` when `code` in `kukw.config.toml` names no files.
+which is `none` when `code` in `kukw.config.toml` is missing or empty.
 -/
 def check (env : Environment) (files : Option (Array TraceCommentCheck.CodeFile)) : Result :=
   let all := Kukw.criteria env

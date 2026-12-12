@@ -210,8 +210,8 @@ structure CodeFile where
 structure Result where
   /--
   The number of files whose comments it read, or `none` when `code` in
-  `kukw.config.toml` names no files, because it is missing, so that it read no
-  comments.
+  `kukw.config.toml` is missing or empty, so that it read no comments. When
+  `code` is set and its patterns match no file, it is `some 0`.
   -/
   fileCount : Option Nat := none
   /-- The number of trace link comments that it read. -/
@@ -229,9 +229,9 @@ def Result.isOk (result : Result) : Bool :=
 -- kukw: implements TRACE_005
 /--
 Checks the trace link comments of the files `files` against the formal base of
-`env`. `files` is `none` when `code` in `kukw.config.toml` names no files, so
-that the check reads no comments and every criterion marked `tested` is
-reported.
+`env`. `files` is `none` when `code` in `kukw.config.toml` is missing or
+empty, so that the check reads no comments and every criterion marked `tested`
+is reported.
 -/
 def check (env : Environment) (files : Option (Array CodeFile)) : Result :=
   let fb := FormalBase.ofEnv env
