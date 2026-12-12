@@ -86,32 +86,14 @@ meta def veilModelProof? (decl : Name) : CommandElabM (Option (Array Name)) := d
 -- kukw: implements TRACE_002
 /--
 When `decl` is a property or a trusted invariant of a Veil model other than the
-one that is being elaborated, such as after `end` of its model, the model. They
-are found from the conjunction of the properties and trusted invariants of the
-model, which `#gen_spec` declares and which does not tell them apart, so one
-linked outside its model before `#gen_spec` is not found.
+one that is being elaborated, such as after `end` of its model, the model, as
+`veilPropertyModel?` finds it. One linked outside its model before `#gen_spec`
+is not found.
 -/
 meta def veilModelOutside? (decl : Name) : CommandElabM (Option Name) := do
-  let model := decl.getPrefix
   if let some mod := (Veil.localEnv.getState (← getEnv)).currentModule then
-    if mod.name == model then return none
-  let some value := ((← getEnv).find? (model ++ Veil.assembledInvariantsName)).bind (·.value?)
-    | return none
-  -- The body is a conjunction of applications of the properties, under the
-  -- parameters of the model. The definition also uses the state and the
-  -- theory of the model, which are not properties.
-  let mut body := value
-  while body.isLambda do
-    body := body.bindingBody!
-  let mut pending := [body]
-  while true do
-    let e :: rest := pending | break
-    match e.and? with
-    | some (p, q) => pending := p :: q :: rest
-    | none =>
-      if e.getAppFn.constName? == some decl then return some model
-      pending := rest
-  return none
+    if mod.name == decl.getPrefix then return none
+  return veilPropertyModel? (← getEnv) decl
 
 -- kukw: implements TRACE_001
 /--

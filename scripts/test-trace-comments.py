@@ -1,0 +1,306 @@
+#!/usr/bin/env python3
+"""Tests of the check of the trace link comments of the implementation and the tests, run as a user runs `kukw check-links`.
+
+The cases write a fictional project to a temporary directory, with its formal
+base in `formal/`, files of its implementation and tests around it, and a
+`kukw.config.toml` at its root that names them, and run the built command
+`kukw check-links` at the root of the project. Nothing is written into the
+repository.
+
+The fixture package requires Kukw by its path and shares the Lake packages of
+the repository (`.lake/packages`), as `formal/` does. The tests build the
+command `.lake/build/bin/kukw` before the cases, so that they test the current
+sources. The formal base is built once, and each case writes its own files and
+`kukw.config.toml`.
+
+The formal base declares `FIX_001`, to be proved, with the criterion `holds`
+marked `formalized`, which a spec links to, and `shown` and `printed` marked
+`tested`, and the withdrawn `FIX_002`. Its spec declares the theorem
+`Fix.holds_thm` and the definition `Fix.helper`.
+
+The texts of the files of the project are written as lists of lines, so that
+no line of this file that is not a trace link of its own starts with `#` and
+`kukw:`.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+KUKW = ROOT / ".lake" / "build" / "bin" / "kukw"
+
+LAKEFILE = """\
+name = "fixture"
+packagesDir = "{packages}"
+
+[[require]]
+name = "kukw"
+path = "{root}"
+
+[[lean_lib]]
+name = "Requirements"
+globs = ["Requirements", "Requirements.+"]
+
+[[lean_lib]]
+name = "Specs"
+globs = ["Specs", "Specs.+"]
+"""
+
+MODULES = {
+    "Requirements.lean": """\
+module
+
+public import Kukw.Requirement
+public import Requirements.Fix
+""",
+    "Requirements/Fix.lean": """\
+module
+
+public import Kukw.Requirement
+
+/-- A fictional area. -/
+requirement_area FIX
+
+/-- The system shall show and print what holds. -/
+requirement FIX_001 where
+  title := "Show and print"
+  formalLevel := .proved
+  acceptance
+    /-- It holds. -/
+    criterion holds formalized
+    /-- It is shown. -/
+    criterion shown tested "what is shown is at the boundary of the model"
+    /-- It is printed. -/
+    criterion printed tested "what is printed is at the boundary of the model"
+
+/-- Replaced by FIX_001. -/
+withdrawn_requirement FIX_002
+""",
+    "Specs.lean": """\
+module
+
+public import Specs.Fix
+""",
+    "Specs/Fix.lean": """\
+module
+
+public import Kukw.TraceLink
+public import Requirements.Fix
+
+namespace Fix
+
+public theorem holds_thm : True := trivial
+
+public def helper : Nat := 1
+
+end Fix
+
+formalizes FIX_001.holds as True with Fix.holds_thm
+""",
+}
+
+CONFIG = """\
+[[code]]
+files = ["src/**/*.lean"]
+lineComment = "--"
+
+[[code]]
+files = ["tests/*.py"]
+lineComment = "#"
+"""
+
+# The files of the project, as lists of lines, whose comments resolve.
+MAIN = ["-- kukw: implements FIX_001; follows Fix.helper", "def main := 1"]
+TESTS = ["# kukw: tests FIX_001.shown; checks Fix.holds_thm", "# kukw: tests FIX_001.printed", "def test(): pass"]
+
+
+def clean_env() -> dict[str, str]:
+    """The environment without the search path and the toolchain of a Lake that runs the tests, and without GitHub's variables."""
+    return {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("LEAN_PATH", "ELAN_TOOLCHAIN") and not k.startswith("GITHUB_")
+    }
+
+
+def setUpModule() -> None:
+    result = subprocess.run(["lake", "build", "kukw"], cwd=ROOT, env=clean_env(), capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"lake build kukw failed:\n{result.stdout}{result.stderr}")
+
+
+def lake(package: Path, *args: str) -> None:
+    """Run Lake in `package` and raise an error if it fails."""
+    result = subprocess.run(["lake", *args], cwd=package, capture_output=True, text=True, env=clean_env())
+    if result.returncode != 0:
+        raise RuntimeError(f"lake {' '.join(args)} failed:\n{result.stdout}{result.stderr}")
+
+
+class TraceCommentsTest(unittest.TestCase):
+    """Cases with the formal base built once, in `formal/` of the project."""
+
+    project: Path
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.project = Path(tmp.name)
+        package = cls.project / "formal"
+        package.mkdir()
+        (package / "lakefile.toml").write_text(
+            LAKEFILE.format(packages=ROOT / ".lake" / "packages", root=ROOT), encoding="utf-8"
+        )
+        (package / "lean-toolchain").write_text((ROOT / "lean-toolchain").read_text(encoding="utf-8"), encoding="utf-8")
+        for path, source in MODULES.items():
+            file = package / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(source, encoding="utf-8")
+        lake(package, "build", "Requirements", "Specs")
+
+    def setUp(self) -> None:
+        self.written: list[Path] = []
+        self.addCleanup(self.remove_written)
+        self.write("kukw.config.toml", CONFIG.splitlines())
+        self.write("src/Main.lean", MAIN)
+        self.write("tests/test_main.py", TESTS)
+
+    def remove_written(self) -> None:
+        for file in self.written:
+            if file.exists():
+                file.chmod(0o644)
+                file.unlink()
+
+    def write(self, path: str, lines: list[str]) -> Path:
+        """Write the lines `lines` to the file `path` of the project, which the case removes when it ends."""
+        file = self.project / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        self.written.append(file)
+        return file
+
+    def check_links(self) -> subprocess.CompletedProcess[str]:
+        """Run `kukw check-links` at the root of the project."""
+        return subprocess.run(
+            [str(KUKW), "check-links"], cwd=self.project, capture_output=True, text=True, env=clean_env()
+        )
+
+    def assert_reports(self, lines: list[str]) -> None:
+        """`kukw check-links` exits with status 1, prints nothing on standard error, and prints `lines` on standard output."""
+        result = self.check_links()
+        self.assertEqual((result.returncode, result.stderr, result.stdout), (1, "", "\n".join(lines) + "\n"))
+
+    # kukw: tests TRACE_005.reads_comments, TRACE_005.report, TRACE_005.exit_status, TRACE_003.exit_status
+    # kukw: tests TRACE_005.malformed, TRACE_005.requirement_resolved, TRACE_005.criterion_resolved; checks TraceComments.malformed_mem_problems, TraceComments.undeclaredRequirement_mem_problems, TraceComments.withdrawnRequirement_mem_problems, TraceComments.undeclaredCriterion_mem_problems, TraceComments.withdrawnCriterion_mem_problems
+    # kukw: tests TRACE_005.declaration_resolved, TRACE_005.checks_proposition, TRACE_005.untested; checks TraceComments.unknownDeclaration_mem_problems, TraceComments.notProposition_mem_problems, TraceComments.untested_mem_problems
+    def test_reports_every_problem(self) -> None:
+        self.write(
+            "src/Main.lean",
+            MAIN
+            + [
+                "-- kukw: implement FIX_001",
+                "-- kukw: implements FIX_009, FIX_002",
+                "-- kukw: implements FIX_001; follows Fix.gone, Kukw.traceLinks",
+            ],
+        )
+        self.write(
+            "tests/test_main.py",
+            ["# kukw: tests FIX_001.shown; checks Fix.holds_thm", "# kukw: tests FIX_001.gone, FIX_002.shown; checks Fix.helper"],
+        )
+        self.assert_reports(
+            [
+                "Checked the links to 1 criterion marked formalized.",
+                "Checked 6 trace link comments in 2 files, and the tests of 2 criteria marked tested.",
+                "error: src/Main.lean:3: malformed trace link comment: unknown kind `implement`: expected `implements` or `tests`",
+                "error: src/Main.lean:4: `implements` names FIX_009, which is not a declared requirement",
+                "error: src/Main.lean:4: `implements` names FIX_002, which is withdrawn",
+                "error: src/Main.lean:5: `follows` names Fix.gone, which is not a declaration of the formal base",
+                "error: src/Main.lean:5: `follows` names Kukw.traceLinks, which is not a declaration of the formal base",
+                "error: tests/test_main.py:2: `tests` names FIX_001.gone, which is not an acceptance criterion of a declared requirement",
+                "error: tests/test_main.py:2: `tests` names FIX_002.shown, whose requirement FIX_002 is withdrawn",
+                "error: tests/test_main.py:2: `checks` names Fix.helper, which is neither a theorem nor a property of a Veil model",
+                "error: FIX_001.printed is marked tested, but no test links to it with `tests`",
+            ]
+        )
+
+    # kukw: tests TRACE_005.exit_status, TRACE_005.report, TRACE_003.exit_status; checks TraceComments.commentProblems_implements_eq_nil, TraceComments.commentProblems_tests_eq_nil
+    def test_passes_when_every_link_resolves(self) -> None:
+        result = self.check_links()
+        self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
+        self.assertEqual(
+            result.stdout,
+            "Checked the links to 1 criterion marked formalized.\n"
+            "Checked 3 trace link comments in 2 files, and the tests of 2 criteria marked tested.\n"
+            "No problems found.\n",
+        )
+
+    # Only the lines of the named files whose text starts with their line
+    # comment are read, also when they are in a string.
+    # kukw: tests TRACE_005.reads_comments, TRACE_005.nothing_else; checks TraceComments.problems_cons_of_read_none
+    def test_reads_the_comment_lines_of_the_named_files(self) -> None:
+        self.write(
+            "tests/test_main.py",
+            TESTS
+            + [
+                "x = 1  # kukw: implements FIX_009",
+                "-- kukw: implements FIX_009",
+                "# see kukw: implements FIX_009",
+                's = """',
+                "   # kukw: implements FIX_008",
+                '"""',
+            ],
+        )
+        self.write("src/Notes.txt", ["-- kukw: implements FIX_009"])
+        self.write("other/Bad.lean", ["-- kukw: implements FIX_009"])
+        self.assert_reports(
+            [
+                "Checked the links to 1 criterion marked formalized.",
+                "Checked 4 trace link comments in 2 files, and the tests of 2 criteria marked tested.",
+                "error: tests/test_main.py:8: `implements` names FIX_008, which is not a declared requirement",
+            ]
+        )
+
+    # kukw: tests TRACE_005.not_configured, TRACE_005.untested; checks TraceComments.untested_mem_problems
+    def test_without_code(self) -> None:
+        for config in [None, ['formalDir = "formal"']]:
+            with self.subTest(config=config):
+                (self.project / "kukw.config.toml").unlink(missing_ok=True)
+                if config is not None:
+                    self.write("kukw.config.toml", config)
+                self.write("src/Main.lean", ["-- kukw: implements FIX_009"])
+                self.assert_reports(
+                    [
+                        "Checked the links to 1 criterion marked formalized.",
+                        "Read no trace link comments, because kukw.config.toml sets no `code`.",
+                        "Checked the tests of 2 criteria marked tested.",
+                        "error: FIX_001.shown is marked tested, but no test links to it with `tests`",
+                        "error: FIX_001.printed is marked tested, but no test links to it with `tests`",
+                    ]
+                )
+
+    # kukw: tests TRACE_005.unreadable_file
+    def test_a_file_that_is_not_valid_utf8(self) -> None:
+        (self.project / "src" / "Main.lean").write_bytes(b"-- kukw: implements FIX_001\n\xff\xfe\n")
+        result = self.check_links()
+        self.assertEqual(
+            (result.returncode, result.stdout, result.stderr),
+            (1, "", "kukw check-links: cannot read src/Main.lean: it is not valid UTF-8\n"),
+        )
+
+    # kukw: tests TRACE_005.unreadable_file
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads a file without permission")
+    def test_a_file_that_cannot_be_read(self) -> None:
+        (self.project / "tests" / "test_main.py").chmod(0)
+        result = self.check_links()
+        self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
+        self.assertTrue(result.stderr.startswith("kukw check-links: cannot read tests/test_main.py: "), result.stderr)
+        self.assertEqual(len(result.stderr.splitlines()), 1, result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

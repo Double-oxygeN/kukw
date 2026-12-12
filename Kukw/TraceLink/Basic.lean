@@ -65,6 +65,43 @@ initialize traceLinkExt : SimplePersistentEnvExtension TraceLink (Array TraceLin
 def traceLinks (env : Environment) : Array TraceLink :=
   allEntries traceLinkExt env
 
+/--
+The name of the conjunction of the properties and trusted invariants of a Veil
+model, below the name of the model, as `#gen_spec` declares it. It is
+`Veil.assembledInvariantsName`, which is written here so that a program that
+reads an environment does not import Veil; the tests check that they agree.
+-/
+def veilInvariantsName : Name := `Invariants
+
+-- kukw: implements TRACE_002, TRACE_005
+/--
+When the declaration `decl` of `env` is a property or a trusted invariant of a
+Veil model, the model, found from the conjunction of the properties and
+trusted invariants of the model, which `#gen_spec` declares and which does not
+tell them apart. A property of a model whose `#gen_spec` has not run yet is not
+found. `formalizes` recognizes the properties linked outside their model with
+it, and `kukw check-links` the properties that a `kukw:` comment names.
+-/
+def veilPropertyModel? (env : Environment) (decl : Name) : Option Name := Id.run do
+  let model := decl.getPrefix
+  let some value := (env.find? (model ++ veilInvariantsName)).bind (·.value?)
+    | return none
+  -- The body is a conjunction of applications of the properties, under the
+  -- parameters of the model. The definition also uses the state and the
+  -- theory of the model, which are not properties.
+  let mut body := value
+  while body.isLambda do
+    body := body.bindingBody!
+  let mut pending := [body]
+  while true do
+    let e :: rest := pending | break
+    match e.and? with
+    | some (p, q) => pending := p :: q :: rest
+    | none =>
+      if e.getAppFn.constName? == some decl then return some model
+      pending := rest
+  return none
+
 end Kukw
 
 end

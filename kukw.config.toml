@@ -1,0 +1,10 @@
+# The settings of Kukw for this repository. The formal base is in `formal/`,
+# the default directory.
+
+[[code]]
+files = ["Kukw/**/*.lean", "KukwTest/**/*.lean", "Main.lean"]
+lineComment = "--"
+
+[[code]]
+files = ["scripts/*.py"]
+lineComment = "#"

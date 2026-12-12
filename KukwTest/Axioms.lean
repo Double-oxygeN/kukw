@@ -12,6 +12,7 @@ import all Kukw.OLeanHeader
 import all Kukw.Requirement
 import all Kukw.Requirement.Basic
 import all Kukw.TraceComment
+import all Kukw.TraceCommentCheck
 import all Kukw.TraceLink
 import all Kukw.TraceLink.Basic
 import all Kukw.VeilCheck
@@ -26,6 +27,7 @@ import all KukwTest.OLeanHeader
 import all KukwTest.Requirement
 import all KukwTest.Requirement.Basic
 import all KukwTest.TraceComment
+import all KukwTest.TraceCommentCheck
 import all KukwTest.TraceLink
 import all KukwTest.TraceLink.Imported
 import all KukwTest.Version
