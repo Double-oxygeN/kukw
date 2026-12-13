@@ -25,7 +25,7 @@ requirement PROJ_001 where
     criterion formal_dir formalized
     /-- `formalDir` is allowed when it is a path of one or more components separated by `/`, none of which is empty, `.` or `..`, so it is not absolute. -/
     criterion path_form formalized
-    /-- The directory of the formal base, resolved without following symbolic links, is strictly below the root of the project. -/
+    /-- The directory of the formal base that Kukw reads is strictly below the root of the project. -/
     criterion inside_root formalized
     /-- A key of `kukw.config.toml` other than `formalDir` does not change the directory of the formal base. -/
     criterion unknown_keys_ignored formalized
@@ -37,6 +37,8 @@ requirement PROJ_001 where
     criterion invalid_config tested "the output and the exit status are at the boundary of the spec"
     /-- If `formalDir` is set and its directory has no formal base, the command prints on standard error that the directory set by `formalDir` in `kukw.config.toml` has no formal base, prints nothing on standard output, and exits with status 1. -/
     criterion no_formal_base tested "the output and the exit status are at the boundary of the spec"
+    /-- If the directory of the formal base, or a directory between it and the root of the project, is a symbolic link, the command prints on standard error that it does not read the formal base through a symbolic link, naming the link, prints nothing on standard output, and exits with status 1. -/
+    criterion symlink_rejected tested "the output and the exit status are at the boundary of the spec"
 
 /--
 Kukw shall read the files of the implementation and the tests of a project, and

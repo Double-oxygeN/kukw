@@ -177,7 +177,9 @@ class FormalDirTest(unittest.TestCase):
             self.assertIn(part, result.stderr)
         return result.stderr
 
-    # kukw: tests PROJ_001.every_command, PROJ_001.formal_dir; checks FormalBaseDir.formalDir_of_allowed
+    # The fixture is in `spec/formal/`, a nested directory below the root, and
+    # nothing else in the project is a formal base.
+    # kukw: tests PROJ_001.every_command, PROJ_001.formal_dir, PROJ_001.inside_root; checks FormalBaseDir.formalDir_of_allowed, FormalBaseDir.inside_root
     def test_reads_the_directory_that_formal_dir_sets(self) -> None:
         self.write_config(CONFIG)
         for args in COMMANDS:
@@ -268,6 +270,53 @@ class FormalDirTest(unittest.TestCase):
                         "kukw.config.toml: `formalDir` is",
                         "must be a path relative to the root",
                     )
+
+    # kukw: tests PROJ_001.symlink_rejected, PROJ_001.inside_root; checks FormalBaseDir.readDir_of_firstLink_some, FormalBaseDir.inside_root
+    def test_rejects_a_symbolic_link_on_the_way(self) -> None:
+        # Each case is the setting, the symbolic link with its target, and the
+        # directory of the formal base. A link is rejected whether its target
+        # is the formal base, another directory inside the project, the root,
+        # a directory outside the project or nothing.
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        cases = [
+            ('formalDir = "link"\n', "link", self.package, "link"),
+            ('formalDir = "alias/formal"\n', "alias", self.project / "spec", "alias/formal"),
+            ('formalDir = "spec/link"\n', "spec/link", Path("formal"), "spec/link"),
+            (None, "formal", Path(FORMAL_DIR), "formal"),
+            (None, "formal", Path("."), "formal"),
+            ('formalDir = "ext"\n', "ext", Path(outside.name), "ext"),
+            ('formalDir = "gone"\n', "gone", self.project / "gone-target", "gone"),
+        ]
+        for config, link, target, directory in cases:
+            path = self.project / link
+            path.symlink_to(target, target_is_directory=True)
+            try:
+                if config is not None:
+                    self.write_config(config)
+                for args in COMMANDS:
+                    with self.subTest(config=config, link=link, target=str(target), args=args):
+                        stderr = self.assert_fails(args)
+                        self.assertEqual(
+                            stderr,
+                            f"kukw {args[0]}: {link} is a symbolic link, and kukw does not read the formal base in {directory}/ through a symbolic link\n",
+                        )
+            finally:
+                path.unlink()
+                self.config_file.unlink(missing_ok=True)
+
+    # kukw: tests PROJ_001.inside_root; checks FormalBaseDir.readDir_of_firstLink_none, FormalBaseDir.inside_root
+    def test_reads_the_directory_beside_a_symbolic_link(self) -> None:
+        # Symbolic links that are not on the way to the directory, also to it
+        # and inside it, do not keep Kukw from reading it.
+        links = [self.project / "other", self.project / "spec" / "alias", self.package / "self"]
+        for link in links:
+            link.symlink_to(self.package, target_is_directory=True)
+            self.addCleanup(link.unlink)
+        self.write_config(CONFIG)
+        for args in COMMANDS:
+            with self.subTest(args=args):
+                self.assert_works(args)
 
     # kukw: tests PROJ_001.no_formal_base
     def test_the_directory_has_no_formal_base(self) -> None:

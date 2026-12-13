@@ -37,9 +37,10 @@ def hasFormalBase (dir : System.FilePath) : IO Bool := do
 The settings of the project whose root is the working directory, as
 `kukw.config.toml` there sets them, with the directory of the formal base,
 `formal` by default. Prints a warning on standard error for each key of the
-file that Kukw does not know. When the file is wrong, or the directory has no
-formal base, prints why on standard error, for the subcommand `command`, and
-returns the exit code instead.
+file that Kukw does not know. When the file is wrong, the directory or a
+directory on the way to it is a symbolic link, or the directory has no formal
+base, prints why on standard error, for the subcommand `command`, and returns
+the exit code instead.
 -/
 def findFormalBase (command : String) : IO (Except UInt32 Kukw.Config.Settings) := do
   let config ← Kukw.Config.load
@@ -51,6 +52,9 @@ def findFormalBase (command : String) : IO (Except UInt32 Kukw.Config.Settings) 
       IO.eprintln s!"kukw {command}: {message}"
       return .error 1
   let dir := settings.formalBase.dir
+  if let some link ← settings.formalBase.symlink? then
+    IO.eprintln s!"kukw {command}: {System.mkFilePath link} is a symbolic link, and kukw does not read the formal base in {dir}/ through a symbolic link"
+    return .error 1
   unless ← hasFormalBase dir do
     if settings.formalBase.set then
       IO.eprintln s!"kukw {command}: the directory {dir}/ that `formalDir` in {Kukw.Config.file} sets has no formal base"

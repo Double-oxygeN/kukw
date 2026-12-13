@@ -7,7 +7,8 @@ public import Lake.Toml
 
 The setting `formalDir` of `kukw.config.toml`, which `Kukw.Config` reads: the
 directory of the formal base, relative to the root of the project, or `formal`
-when the setting is missing.
+when the setting is missing. Kukw does not read the formal base through a
+symbolic link: `firstLink` finds one on the way to the directory.
 -/
 
 public section
@@ -45,6 +46,43 @@ structure Setting where
 /-- The directory of the formal base, relative to the root of the project, such as `formal` or `spec/formal`. -/
 def Setting.dir (s : Setting) : System.FilePath :=
   System.mkFilePath s.path
+
+-- kukw: implements PROJ_001; follows FormalBaseDir.firstLink
+/--
+The first directory on the way from the directory `d` down through the
+components `cs` that `isLink` says is a symbolic link, or `none` when there is
+none.
+-/
+def firstLink [Monad m] (isLink : List String → m Bool) (d : List String) :
+    List String → m (Option (List String))
+  | [] => pure none
+  | c :: cs => do
+    if ← isLink (d ++ [c]) then
+      return some (d ++ [c])
+    firstLink isLink (d ++ [c]) cs
+
+-- kukw: implements PROJ_001
+/--
+Whether the path with the components `p`, relative to the working directory, is
+a symbolic link, without following it. A path that does not exist or cannot be
+read is not one: the directory then has no formal base, which is reported as
+such.
+-/
+def isSymlink (p : List String) : IO Bool := do
+  try
+    return (← (System.mkFilePath p).symlinkMetadata).type == .symlink
+  catch _ =>
+    return false
+
+-- kukw: implements PROJ_001; follows FormalBaseDir.readDir
+/--
+The first directory on the way from the working directory, the root of the
+project, to the directory of the formal base of `s` that is a symbolic link,
+including that directory itself, as the components of its path relative to the
+root, or `none` when there is none.
+-/
+def Setting.symlink? (s : Setting) : IO (Option (List String)) :=
+  firstLink isSymlink [] s.path
 
 -- kukw: implements PROJ_001; follows FormalBaseDir.formalDir
 /--

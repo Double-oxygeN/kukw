@@ -59,6 +59,22 @@ meta def readsError (v : Option Lake.Toml.Value) (parts : List String) : Bool :=
 #guard readsAs (str "formal") { path := ["formal"], set := true }
 #guard ({ path := ["spec", "formal"] } : Setting).dir == System.mkFilePath ["spec", "formal"]
 
+-- The path that Kukw passes to the operating system, relative to the root of
+-- the project, has exactly the components of the directory of the formal base,
+-- each allowed, so the file system resolves it below the root, as the
+-- assumption of the spec states, when no directory on the way is a symbolic
+-- link. A component may start with `.`.
+-- kukw: tests PROJ_001.inside_root; checks FormalBaseDir.inside_root
+#guard [none, some (str "formal"), some (str "spec/formal"), some (str ".kukw/formal"),
+    some (str "spec/.formal"), some (str "a/..b/c.")].all fun v =>
+  match read v with
+  | .ok s => s.dir.components == s.path && s.path != [] && s.path.all componentAllowed &&
+      ! s.dir.isAbsolute
+  | .error _ => false
+#guard (read none).toOption.map (·.dir.components) == some ["formal"]
+#guard (read (some (str "spec/formal"))).toOption.map (·.dir.components) == some ["spec", "formal"]
+#guard (read (some (str ".kukw/formal"))).toOption.map (·.dir.components) == some [".kukw", "formal"]
+
 -- A path that is not allowed is an error that names the setting and the value.
 -- kukw: tests PROJ_001.path_form, PROJ_001.invalid_config; checks FormalBaseDir.formalDir_of_not_allowed
 #guard ["", "/abs/formal", "../formal", "spec/../formal", "./formal", "spec/", "spec//formal"].all
@@ -69,3 +85,23 @@ meta def readsError (v : Option Lake.Toml.Value) (parts : List String) : Bool :=
 #guard [Lake.Toml.Value.integer .missing 3, .boolean .missing true, .array .missing #[str "spec"],
     .table' .missing {}].all
   fun v => readsError v ["`formalDir` must be a string"]
+
+/-! ## Symbolic links -/
+
+/-- The first symbolic link on the way down through `cs` from the root of the project, where the directories `links` are symbolic links. -/
+meta def firstLinkAmong (links : List (List String)) (cs : List String) : Option (List String) :=
+  Id.run (firstLink (fun p => pure (links.contains p)) [] cs)
+
+-- Without a symbolic link on the way, the directory is read.
+-- kukw: tests PROJ_001.inside_root; checks FormalBaseDir.readDir_of_firstLink_none, FormalBaseDir.inside_root
+#guard firstLinkAmong [] ["spec", "formal"] == none
+#guard firstLinkAmong [["formal"], ["spec", "other"], ["spec", "formal", "Specs"]] ["spec", "formal"] == none
+
+-- A symbolic link on the way, or the directory itself, is found relative to
+-- the root, the first one when there are several.
+-- kukw: tests PROJ_001.symlink_rejected; checks FormalBaseDir.readDir_of_firstLink_some
+#guard firstLinkAmong [["formal"]] ["formal"] == some ["formal"]
+#guard firstLinkAmong [["spec", "formal"]] ["spec", "formal"] == some ["spec", "formal"]
+#guard firstLinkAmong [["spec"]] ["spec", "formal"] == some ["spec"]
+#guard firstLinkAmong [["spec", "formal"], ["spec"]] ["spec", "formal"] == some ["spec"]
+#guard firstLinkAmong [["a", "b"]] ["a", "b", "c", "d"] == some ["a", "b"]
