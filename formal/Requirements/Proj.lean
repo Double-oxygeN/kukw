@@ -35,7 +35,7 @@ requirement PROJ_001 where
     criterion every_command tested "which files a command reads is at the boundary of the spec"
     /-- If `kukw.config.toml` is not valid TOML, or `formalDir` is not a string or not allowed by `path_form`, the command prints on standard error what is wrong, naming `kukw.config.toml`, prints nothing on standard output, and exits with status 1. -/
     criterion invalid_config tested "the output and the exit status are at the boundary of the spec"
-    /-- If `formalDir` is set and its directory has no formal base, the command prints on standard error that the directory set by `formalDir` in `kukw.config.toml` has no formal base, prints nothing on standard output, and exits with status 1. -/
+    /-- If `formalDir` is set, neither its directory nor a directory between it and the root of the project is a symbolic link, and its directory has no formal base, the command prints on standard error that the directory set by `formalDir` in `kukw.config.toml` has no formal base, prints nothing on standard output, and exits with status 1. -/
     criterion no_formal_base tested "the output and the exit status are at the boundary of the spec"
     /-- If the directory of the formal base, or a directory between it and the root of the project, is a symbolic link, the command prints on standard error that it does not read the formal base through a symbolic link, naming the link, prints nothing on standard output, and exits with status 1. -/
     criterion symlink_rejected tested "the output and the exit status are at the boundary of the spec"
