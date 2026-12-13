@@ -134,5 +134,3 @@ dir = "spec/formal"
 ## More Information
 
 The setting and the rules above are the acceptance criteria of `PROJ_001`, clarified in [#28](https://github.com/Double-oxygeN/kukw/issues/28).
-
-What this record says about symbolic links, that the directory is strictly below the root "resolved without following symbolic links" and that Kukw follows a symbolic link inside the project that points outside it, is replaced by [decision 0015](0015-reject-a-directory-of-the-formal-base-reached-through-a-symbolic-link.md).

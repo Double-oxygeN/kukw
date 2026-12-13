@@ -36,7 +36,8 @@ Chosen option: "Reject a directory of the formal base reached through a symbolic
 * Before it reads the formal base, every `kukw` command that reads it asks the file system, without following symbolic links, whether the directory of the formal base, or a directory between it and the root of the project, is a symbolic link. If one is, the command says which, and exits with status 1. This applies to the default `formal` too.
 * Symbolic links above the root, in the path of the working directory, are not checked: the file system has already resolved the working directory.
 * The files and directories inside the directory of the formal base are read by Lake, which Kukw does not control. Kukw does not check them, and the requirement says nothing about them.
-* This replaces what decision 0012 says about symbolic links: the directory is strictly below the root of the project also when symbolic links are followed, and Kukw does not follow a symbolic link to it.
+
+This replaces part of decision 0012, which stays accepted for the rest: the directory of the formal base is strictly below the root of the project also when symbolic links are followed, and Kukw does not follow a symbolic link to it, instead of being below the root "resolved without following symbolic links", with a symbolic link that points outside the project followed as the file system does.
 
 ### Consequences
 
