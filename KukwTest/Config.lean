@@ -95,7 +95,7 @@ run_cmd do
     expectError s!"formalDir = {p.quote}\n" ["kukw.config.toml", "`formalDir`", p.quote]
 
 -- A value that is not a string is an error that names the file.
--- kukw: tests PROJ_001.invalid_config; checks FormalBaseDir.formalDir_of_other
+-- kukw: tests PROJ_001.string_value, PROJ_001.invalid_config; checks FormalBaseDir.formalDir_of_other
 run_cmd do
   for v in ["3", "true", "[\"spec\", \"formal\"]", "{ dir = \"spec\" }"] do
     expectError s!"formalDir = {v}\n" ["kukw.config.toml", "`formalDir` must be a string"]

@@ -75,4 +75,4 @@ Kukw resolves the directory and the root to their real paths, and rejects the di
 
 ## More Information
 
-The rules above are the acceptance criteria `inside_root` and `symlink_rejected` of `PROJ_001`, clarified again in [#28](https://github.com/Double-oxygeN/kukw/issues/28) after [#87](https://github.com/Double-oxygeN/kukw/issues/87).
+The rules above are the acceptance criteria `inside_root`, `no_symlink` and `symlink_rejected` of `PROJ_001`, clarified again in [#28](https://github.com/Double-oxygeN/kukw/issues/28) after [#87](https://github.com/Double-oxygeN/kukw/issues/87).

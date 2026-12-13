@@ -242,7 +242,7 @@ class FormalDirTest(unittest.TestCase):
                 stderr = self.assert_fails(args)
                 self.assertEqual(stderr, f"kukw {args[0]}: cannot read kukw.config.toml: permission denied (error code: 13)\n")
 
-    # kukw: tests PROJ_001.invalid_config, PROJ_001.unknown_keys_warned; checks FormalBaseDir.formalDir_of_other
+    # kukw: tests PROJ_001.string_value, PROJ_001.invalid_config, PROJ_001.unknown_keys_warned; checks FormalBaseDir.formalDir_of_other
     def test_formal_dir_is_not_a_string(self) -> None:
         for value in ["3", "true", '["spec", "formal"]']:
             # The file ends without a line break, as some editors write it.
@@ -271,7 +271,7 @@ class FormalDirTest(unittest.TestCase):
                         "must be a path relative to the root",
                     )
 
-    # kukw: tests PROJ_001.symlink_rejected, PROJ_001.inside_root; checks FormalBaseDir.readDir_of_firstLink_some, FormalBaseDir.inside_root
+    # kukw: tests PROJ_001.symlink_rejected, PROJ_001.no_symlink, PROJ_001.inside_root; checks FormalBaseDir.readDir_eq_some_iff, FormalBaseDir.firstLink_eq_some, FormalBaseDir.inside_root
     def test_rejects_a_symbolic_link_on_the_way(self) -> None:
         # Each case is the setting, the symbolic link with its target, and the
         # directory of the formal base. A link is rejected whether its target
@@ -305,7 +305,7 @@ class FormalDirTest(unittest.TestCase):
                 path.unlink()
                 self.config_file.unlink(missing_ok=True)
 
-    # kukw: tests PROJ_001.inside_root; checks FormalBaseDir.readDir_of_firstLink_none, FormalBaseDir.inside_root
+    # kukw: tests PROJ_001.no_symlink, PROJ_001.inside_root; checks FormalBaseDir.readDir_eq_some_iff, FormalBaseDir.inside_root
     def test_reads_the_directory_beside_a_symbolic_link(self) -> None:
         # Symbolic links that are not on the way to the directory, also to it
         # and inside it, do not keep Kukw from reading it.

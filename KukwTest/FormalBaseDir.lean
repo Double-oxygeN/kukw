@@ -81,7 +81,7 @@ meta def readsError (v : Option Lake.Toml.Value) (parts : List String) : Bool :=
   fun p => readsError (str p) ["`formalDir`", p.quote]
 
 -- A value that is not a string is an error.
--- kukw: tests PROJ_001.invalid_config; checks FormalBaseDir.formalDir_of_other
+-- kukw: tests PROJ_001.string_value, PROJ_001.invalid_config; checks FormalBaseDir.formalDir_of_other
 #guard [Lake.Toml.Value.integer .missing 3, .boolean .missing true, .array .missing #[str "spec"],
     .table' .missing {}].all
   fun v => readsError v ["`formalDir` must be a string"]
@@ -92,14 +92,15 @@ meta def readsError (v : Option Lake.Toml.Value) (parts : List String) : Bool :=
 meta def firstLinkAmong (links : List (List String)) (cs : List String) : Option (List String) :=
   Id.run (firstLink (fun p => pure (links.contains p)) [] cs)
 
--- Without a symbolic link on the way, the directory is read.
--- kukw: tests PROJ_001.inside_root; checks FormalBaseDir.readDir_of_firstLink_none, FormalBaseDir.inside_root
+-- Without a symbolic link on the way, none is found: links beside the way,
+-- and below the directory, are not looked at.
+-- kukw: tests PROJ_001.no_symlink; checks FormalBaseDir.firstLink_eq_none_iff
 #guard firstLinkAmong [] ["spec", "formal"] == none
 #guard firstLinkAmong [["formal"], ["spec", "other"], ["spec", "formal", "Specs"]] ["spec", "formal"] == none
 
 -- A symbolic link on the way, or the directory itself, is found relative to
 -- the root, the first one when there are several.
--- kukw: tests PROJ_001.symlink_rejected; checks FormalBaseDir.readDir_of_firstLink_some
+-- kukw: tests PROJ_001.no_symlink; checks FormalBaseDir.firstLink_eq_some
 #guard firstLinkAmong [["formal"]] ["formal"] == some ["formal"]
 #guard firstLinkAmong [["spec", "formal"]] ["spec", "formal"] == some ["spec", "formal"]
 #guard firstLinkAmong [["spec"]] ["spec", "formal"] == some ["spec"]

@@ -25,19 +25,23 @@ requirement PROJ_001 where
     criterion formal_dir formalized
     /-- `formalDir` is allowed when it is a path of one or more components separated by `/`, none of which is empty, `.` or `..`, so it is not absolute. -/
     criterion path_form formalized
+    /-- A value of `formalDir` that is not a string is an error. -/
+    criterion string_value formalized
     /-- The directory of the formal base that Kukw reads is strictly below the root of the project. -/
     criterion inside_root formalized
+    /-- Kukw reads the directory of the formal base only when neither it nor a directory between it and the root of the project is a symbolic link. Otherwise, the symbolic link that Kukw finds is the first such directory on the way down from the root. -/
+    criterion no_symlink formalized
     /-- A key of `kukw.config.toml` other than `formalDir` does not change the directory of the formal base. -/
     criterion unknown_keys_ignored formalized
     /-- For each key of `kukw.config.toml` that Kukw does not know, such as a key other than `formalDir` and `code`, a `kukw` command that reads the file prints a warning that names the key on standard error, and its exit status does not change. -/
     criterion unknown_keys_warned tested "the output and the exit status are at the boundary of the spec"
     /-- Every `kukw` command that reads the formal base, run at the root of the project, reads `kukw.config.toml` in the working directory only, without a command or an option of its own, reads the formal base from its directory, and names that directory in its messages. -/
     criterion every_command tested "which files a command reads is at the boundary of the spec"
-    /-- If `kukw.config.toml` is not valid TOML, or `formalDir` is not a string or not allowed by `path_form`, the command prints on standard error what is wrong, naming `kukw.config.toml`, prints nothing on standard output, and exits with status 1. -/
+    /-- If `kukw.config.toml` is not valid TOML, or `formalDir` is an error by `string_value` or `path_form`, the command prints on standard error what is wrong, naming `kukw.config.toml`, prints nothing on standard output, and exits with status 1. -/
     criterion invalid_config tested "the output and the exit status are at the boundary of the spec"
     /-- If `formalDir` is set, neither its directory nor a directory between it and the root of the project is a symbolic link, and its directory has no formal base, the command prints on standard error that the directory set by `formalDir` in `kukw.config.toml` has no formal base, prints nothing on standard output, and exits with status 1. -/
     criterion no_formal_base tested "the output and the exit status are at the boundary of the spec"
-    /-- If the directory of the formal base, or a directory between it and the root of the project, is a symbolic link, the command prints on standard error that it does not read the formal base through a symbolic link, naming the link, prints nothing on standard output, and exits with status 1. -/
+    /-- If Kukw does not read the directory of the formal base because of a symbolic link, as `no_symlink` states, the command prints on standard error that it does not read the formal base through a symbolic link, naming the link that `no_symlink` finds, prints nothing on standard output, and exits with status 1. -/
     criterion symlink_rejected tested "the output and the exit status are at the boundary of the spec"
 
 /--

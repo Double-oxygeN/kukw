@@ -37,8 +37,13 @@ Assumptions, which Kukw cannot detect when they are broken:
 The files and directories inside the directory of the formal base are read by
 Lake, which Kukw does not control, and the spec says nothing about them.
 
-The links at the end of the module state, for each theorem, the proposition
-that formalizes an acceptance criterion of `PROJ_001`.
+## Acceptance criteria
+
+The links at the end of the module state, for each theorem that formalizes an
+acceptance criterion of `PROJ_001`, the proposition that it proves. The other
+theorems, `splitSlash_ne_nil`, `resolve_of_firstLink`,
+`componentAllowed_of_formalDir`, `ne_nil_of_formalDir` and
+`formalDir_of_readDir`, are lemmas of these proofs.
 -/
 
 public section
@@ -202,6 +207,58 @@ theorem resolve_of_firstLink {links : Links} {root d cs : List String}
       simp only [hnone]
       simpa [List.append_assoc] using this
 
+/-! ## Theorems on symbolic links -/
+
+/-- `firstLink` finds no symbolic link exactly when no directory on the way down through `cs` is one. -/
+theorem firstLink_eq_none_iff {isLink : List String → Bool} {d cs : List String} :
+    firstLink isLink d cs = none ↔ ∀ k < cs.length, isLink (d ++ cs.take (k + 1)) = false := by
+  induction cs generalizing d with
+  | nil => simp [firstLink]
+  | cons c cs ih =>
+    simp only [firstLink]
+    split
+    · rename_i hl
+      refine iff_of_false (by simp) ?_
+      intro hall
+      have := hall 0 (by simp)
+      simp [hl] at this
+    · rename_i hl
+      rw [ih]
+      constructor
+      · intro hall k hk
+        cases k with
+        | zero => simpa using hl
+        | succ j =>
+          have := hall j (by simp at hk; omega)
+          simpa [List.append_assoc] using this
+      · intro hall k hk
+        have := hall (k + 1) (by simp; omega)
+        simpa [List.append_assoc] using this
+
+/-- What `firstLink` finds is a symbolic link on the way down through `cs`, and no directory above it on the way is one. -/
+theorem firstLink_eq_some {isLink : List String → Bool} {d cs p : List String}
+    (h : firstLink isLink d cs = some p) :
+    ∃ k < cs.length, p = d ++ cs.take (k + 1) ∧ isLink p = true ∧
+      ∀ j < k, isLink (d ++ cs.take (j + 1)) = false := by
+  induction cs generalizing d with
+  | nil => simp [firstLink] at h
+  | cons c cs ih =>
+    simp only [firstLink] at h
+    split at h
+    · rename_i hl
+      simp only [Option.some.injEq] at h
+      subst h
+      exact ⟨0, by simp, by simp, hl, by simp⟩
+    · rename_i hl
+      obtain ⟨k, hk, hp, hlink, hbefore⟩ := ih h
+      refine ⟨k + 1, by simp; omega, by simp [hp, List.append_assoc], hlink, ?_⟩
+      intro j hj
+      cases j with
+      | zero => simpa using hl
+      | succ j =>
+        have := hbefore j (by omega)
+        simpa [List.append_assoc] using this
+
 /-! ## Theorems on the directory of the formal base -/
 
 /-- Without `kukw.config.toml`, the directory of the formal base is `formal`. -/
@@ -255,16 +312,6 @@ theorem ne_nil_of_formalDir {s : Settings} {cs : List String} (h : formalDir s =
     · cases h
   · cases h
 
-/-- A directory that `formalDir` gives and on the way to which there is no symbolic link is the directory that Kukw reads. -/
-theorem readDir_of_firstLink_none {s : Settings} {isLink : List String → Bool} {cs : List String}
-    (h : formalDir s = some cs) (hl : firstLink isLink [] cs = none) : readDir s isLink = some cs := by
-  simp [readDir, h, hl]
-
-/-- A directory that `formalDir` gives is an error when it or a directory on the way to it is a symbolic link. -/
-theorem readDir_of_firstLink_some {s : Settings} {isLink : List String → Bool} {cs p : List String}
-    (h : formalDir s = some cs) (hl : firstLink isLink [] cs = some p) : readDir s isLink = none := by
-  simp [readDir, h, hl]
-
 /-- The directory that Kukw reads is the one that `formalDir` gives. -/
 theorem formalDir_of_readDir {s : Settings} {isLink : List String → Bool} {cs : List String}
     (h : readDir s isLink = some cs) : formalDir s = some cs ∧ firstLink isLink [] cs = none := by
@@ -277,6 +324,22 @@ theorem formalDir_of_readDir {s : Settings} {isLink : List String → Bool} {cs 
       simp only [Option.some.injEq] at h
       subst h
       exact ⟨hdir, by simpa using hlink⟩
+
+/--
+Kukw reads a directory of the formal base exactly when `formalDir` gives it and
+neither it nor a directory between it and the root of the project is a symbolic
+link.
+-/
+theorem readDir_eq_some_iff {s : Settings} {isLink : List String → Bool} {cs : List String} :
+    readDir s isLink = some cs ↔
+      formalDir s = some cs ∧ ∀ k < cs.length, isLink (cs.take (k + 1)) = false := by
+  constructor
+  · intro h
+    obtain ⟨hdir, hl⟩ := formalDir_of_readDir h
+    exact ⟨hdir, by simpa using firstLink_eq_none_iff.mp hl⟩
+  · rintro ⟨hdir, hall⟩
+    have hl : firstLink isLink [] cs = none := firstLink_eq_none_iff.mpr (by simpa using hall)
+    simp [readDir, hdir, hl]
 
 /--
 The directory of the formal base that Kukw reads, given which directories below
@@ -328,6 +391,25 @@ formalizes PROJ_001.path_form
   as ∀ (s : Settings) (p : String), s.lookup key = some (.string p) → allowed p = false →
     formalDir s = none
   with formalDir_of_not_allowed
+
+formalizes PROJ_001.string_value
+  as ∀ s : Settings, s.lookup key = some .other → formalDir s = none
+  with formalDir_of_other
+
+formalizes PROJ_001.no_symlink
+  as ∀ (s : Settings) (isLink : List String → Bool) (cs : List String),
+    readDir s isLink = some cs ↔
+      formalDir s = some cs ∧ ∀ k < cs.length, isLink (cs.take (k + 1)) = false
+  with readDir_eq_some_iff
+formalizes PROJ_001.no_symlink
+  as ∀ (isLink : List String → Bool) (d cs : List String),
+    firstLink isLink d cs = none ↔ ∀ k < cs.length, isLink (d ++ cs.take (k + 1)) = false
+  with firstLink_eq_none_iff
+formalizes PROJ_001.no_symlink
+  as ∀ (isLink : List String → Bool) (d cs p : List String), firstLink isLink d cs = some p →
+    ∃ k < cs.length, p = d ++ cs.take (k + 1) ∧ isLink p = true ∧
+      ∀ j < k, isLink (d ++ cs.take (j + 1)) = false
+  with firstLink_eq_some
 
 formalizes PROJ_001.inside_root
   as ∀ (s : Settings) (links : Links) (root cs : List String),
