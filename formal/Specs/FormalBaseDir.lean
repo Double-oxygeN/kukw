@@ -20,8 +20,7 @@ base itself: it asks the file system, without following symbolic links, whether
 each directory on the way to it from the root of the project is a symbolic link
 (`readDir`), and then passes the components of the directory, joined into a
 relative path, to the operating system, with the root of the project as the
-working directory. The tests of the implementation check the claim of each
-theorem with representative values.
+working directory.
 
 Assumptions, which Kukw cannot detect when they are broken:
 
@@ -43,7 +42,9 @@ The links at the end of the module state, for each theorem that formalizes an
 acceptance criterion of `PROJ_001`, the proposition that it proves. The other
 theorems, `splitSlash_ne_nil`, `resolve_of_firstLink`,
 `componentAllowed_of_formalDir`, `ne_nil_of_formalDir` and
-`formalDir_of_readDir`, are lemmas of these proofs.
+`formalDir_of_readDir`, are lemmas of these proofs. The tests of the
+implementation check the claim of each linked theorem with representative
+values; the lemmas are checked only through the theorems whose proofs use them.
 -/
 
 public section
