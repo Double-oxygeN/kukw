@@ -296,7 +296,7 @@ A finding sends the requirement back as far as its cause, also after it was vali
 - A requirement that the maintainer does not accept during validation is clarified again in its own Issue; the `## Validation` comment records the finding.
 - Any other finding outside validation is reported as a bug Issue. Its "Suspected cause" is the reporter's guess, and its options name the rows of the table below; an observation that no criterion covers is reported as "Unknown" or "The requirement is wrong or incomplete".
 
-The maintainer decides the cause, reopens the requirement Issue if it was closed, changes its `stage:` label (and its `formal:` label only for a spec that does not match the requirement), and comments there with the cause and the Issue or comment of the finding.
+The maintainer decides the cause, reopens the requirement Issue if it was closed, changes its "Related decisions" to the current records if they name deleted records or numbers from before the renumbering in #91 (see [Decisions](#decisions)), changes its `stage:` label (and its `formal:` label only for a spec that does not match the requirement), and comments there with the cause and the Issue or comment of the finding.
 
 | Cause | Requirement Issue | Then |
 | --- | --- | --- |
@@ -347,7 +347,7 @@ A decision record holds one choice, and [docs/decisions/](docs/decisions/) holds
 
 Writing a record:
 
-- Copy [the template](docs/decisions/adr-template.md) to `docs/decisions/NNNN-title-with-dashes.md`, numbered after the highest number in [docs/decisions/](docs/decisions/).
+- Copy [the template](docs/decisions/adr-template.md) to `docs/decisions/NNNN-title-with-dashes.md`, numbered after the highest number that a record has had since the records were renumbered in #91, deleted records included (see the history of [docs/decisions/](docs/decisions/)). A number is never reused.
 - Propose the record in a pull request with `status: proposed`. The status of a record is `proposed` or `accepted`; other statuses of MADR, such as `rejected` or `superseded by`, are not used.
 - If the proposal is accepted, set `status: accepted` in the pull request; the record takes effect when the pull request is merged.
 - If the proposal is rejected, close the pull request, or remove the record from it; the pull request keeps the reasoning.
