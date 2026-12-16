@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-05
+date: 2026-12-16
 ---
 
 # Use Markdown Architectural Decision Records
@@ -9,7 +9,7 @@ date: 2026-12-05
 
 Kukw is a framework for requirements-driven development, and it is developed with its own approach.
 The reasons behind decisions about architecture, formats and tools must stay available to future contributors, both humans and AI agents.
-How should these decisions be recorded?
+In which format are these decisions recorded?
 
 ## Decision Drivers
 
@@ -33,10 +33,6 @@ Chosen option: "MADR 4.0", because it is plain Markdown stored in the repository
 * Good, because the fixed structure makes it possible for Kukw to read decisions in the future.
 * Bad, because writing a record takes more effort than leaving a comment in an Issue.
 
-### Confirmation
-
-Decision records are stored in `docs/decisions/`, follow [the template](adr-template.md), and are reviewed in pull requests.
-
 ## Pros and Cons of the Options
 
 ### MADR 4.0
@@ -59,6 +55,5 @@ Decision records are stored in `docs/decisions/`, follow [the template](adr-temp
 
 ## More Information
 
-* Records are numbered sequentially (`NNNN-title-with-dashes.md`) and proposed in pull requests with `status: proposed`. An accepted proposal is set to `status: accepted` in its pull request and takes effect when the pull request is merged.
-* An accepted record is not changed in substance. A new record supersedes it, and the old record's status is set to `superseded by ADR-NNNN`.
-* Once Kukw can track decisions itself, migrating these records into Kukw's own format will be decided in a new record.
+How the records are written and kept is decided in [decision 0001](0001-keep-each-decision-record-to-one-current-choice.md), and stated in [CONTRIBUTING.md](../../CONTRIBUTING.md#decisions).
+Migrating these records into Kukw's own format, once Kukw can track decisions itself, is listed in the decisions to revisit in [ROADMAP.md](../../ROADMAP.md#revisit).

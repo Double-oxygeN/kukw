@@ -68,7 +68,7 @@ Validation checks each acceptance criterion in the running system, by using it a
 It also checks the requirement against its intent and against the accepted decisions it touches, which clarification lists and checks the criteria against.
 This finds what no model check, proof or test finds: a requirement whose criteria all hold and that is still not what was intended.
 An agent may run the checks and draft the record; the human who owns the requirement decides whether it is accepted.
-The result is recorded where the project tracks the status of its requirements, with the version that was validated and what was observed for each criterion.
+The result is recorded where the project tracks the status of its requirements, with the version that was validated, what was observed for each criterion, and the verdict. Observations that no criterion covers are recorded with it, each with where it is followed up.
 
 A finding, from validation or later, sends the requirement back as far as its cause, also when it was validated:
 
@@ -78,7 +78,6 @@ A finding, from validation or later, sends the requirement back as far as its ca
 
 The change to the requirement or the spec sets the formal level that the requirement has reached to the level that its specs reach; it stays when the change does not touch what they formalize. When the spec does not match the requirement, the level is lowered at once, because the level it claimed does not hold.
 After it goes back, the requirement is validated again.
-The way back is decided in [decision 0011](decisions/0011-validate-a-requirement-against-its-intent-and-go-back-by-cause.md).
 
 ## Principles
 
@@ -157,7 +156,7 @@ The current level is stated in the [current state](../ROADMAP.md#current-state),
 | Clarification | A question about a requirement and its answer. |
 | Specification (spec) | A formal description of a requirement, written in Veil or Lean 4. |
 | Property | A statement about a spec that must hold, such as an invariant or a temporal property. |
-| Formal base | The requirements and specs of a target project, which Kukw builds and checks as a Lean package of their own. They live in `formal/` at the root of the project, or in the directory that `kukw.config.toml` sets ([decision 0003](decisions/0003-keep-requirements-and-specs-in-a-formal-package.md), [decision 0012](decisions/0012-call-requirements-and-specs-the-formal-base-and-set-its-directory-in-kukw-config-toml.md)). |
+| Formal base | The requirements and specs of a target project, which Kukw builds and checks as a Lean package of their own. They live in `formal/` at the root of the project, or in the directory that `kukw.config.toml` sets (see [docs/formal-base.md](formal-base.md)). |
 | Target project | A project whose development is supported by Kukw. Kukw itself is one. |
 | Adapter | The component that connects Kukw to a target language: code layout, test runner and test generation. |
 | Step | One activity of the Kukw cycle, such as clarification or model checking. |
