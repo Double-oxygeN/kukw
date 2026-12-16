@@ -7,7 +7,7 @@ date: 2026-12-16
 
 ## Context and Problem Statement
 
-Every artifact links back to the requirement it serves ([principle 5](../vision.md#5-traceability)).
+Every artifact links back to the requirement it serves ([principle 5](../vision.md#traceability)).
 Specs import the requirements, so a link from a spec can be a reference to a declaration.
 A Veil model declares its properties and actions as Lean declarations, but its syntax gives properties no place for a doc comment or an attribute, while Lean commands, including those that a library defines, can be written inside the model.
 How does a spec link to the acceptance criteria that it formalizes?

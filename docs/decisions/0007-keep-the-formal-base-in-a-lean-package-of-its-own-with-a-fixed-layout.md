@@ -15,7 +15,7 @@ Where do the requirements, specs, model checks and proofs of a target project li
 ## Decision Drivers
 
 * Kukw is laid out like any other target project, so that developing Kukw exercises what other projects do.
-* The layout works for a project in any language, and can be added to an existing project (principles [3](../vision.md#3-adoptable-by-existing-projects) and [4](../vision.md#4-language-agnostic-targets) of the vision).
+* The layout works for a project in any language, and can be added to an existing project (principles [3](../vision.md#adoptable-by-existing-projects) and [4](../vision.md#language-agnostic-targets) of the vision).
 * Kukw can find the requirements and specs of a project without knowing how that project is organized.
 * The implementation does not depend on the requirements and specs, and projects that depend on a project do not receive them.
 

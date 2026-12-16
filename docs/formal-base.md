@@ -46,7 +46,7 @@ flowchart BT
 An arrow points from a library to a library it may import.
 
 - `Requirements` imports from Kukw only the commands that declare requirements, `Kukw.Requirement`, and does not import Veil, so that requirements are built without Veil.
-- `Specs` imports Veil, the requirements its links need, and from Kukw what Kukw provides for writing specs, such as `Kukw.TraceLink`.
+- `Specs` imports Veil, the requirements its links need, and from Kukw only what Kukw provides for writing specs, such as `Kukw.TraceLink`.
 - A spec does not import the implementation it models: the implementation follows the model, not the other way round.
 - The implementation and the tests of the project do not depend on the formal base. They live where the language of the project puts them, and link to the requirements with trace links, as `TRACE_004` states, not by importing them.
 

@@ -16,7 +16,7 @@ Information is separated by how often it changes.
 | Category | What | Where |
 | --- | --- | --- |
 | A: Fluid | Unclarified requirements, themes, open questions, bugs, tasks, and their status; decisions that are not recorded in a decision record (see [Moving information from A to B](#moving-information-from-a-to-b)) | GitHub: Issues, sub-issues, labels, milestones, pull request descriptions |
-| B: Stable | Vision, rules, the form of the formal base, decision records, clarified requirements, specs, proofs | This repository: [docs/vision.md](docs/vision.md), this file, [AGENTS.md](AGENTS.md), [docs/formal-base.md](docs/formal-base.md), [docs/decisions/](docs/decisions/), templates, and the requirement and spec files |
+| B: Stable | Vision, rules, the form of the formal base and of trace links from code, decision records, clarified requirements, specs, proofs | This repository: [docs/vision.md](docs/vision.md), this file, [AGENTS.md](AGENTS.md), [docs/formal-base.md](docs/formal-base.md), [docs/trace-links.md](docs/trace-links.md), [docs/decisions/](docs/decisions/), templates, and the requirement and spec files |
 | C: Time-bound | The v1.0 goal, the current milestone, the current state, interim arrangements, decisions to revisit | [ROADMAP.md](ROADMAP.md) only |
 
 Rules:
@@ -243,7 +243,7 @@ Clarified requirements are written as [docs/formal-base.md](docs/formal-base.md#
 
 ### Writing trace links
 
-Specs, implementations and tests link to the requirements they serve: specs and tests link to the individual acceptance criteria (`TRACE_001`, `TRACE_004`), and the implementation and the tests also name the spec declarations they follow and check (`TRACE_004`).
+Specs, implementations and tests link to the requirements they serve: specs and tests link to the individual acceptance criteria (`TRACE_001`, `TRACE_004`), and the implementation and the tests also name the spec declarations they follow and check ([docs/trace-links.md](docs/trace-links.md)).
 A requirement does not link to its artifacts.
 
 - **Specs** link the declarations that formalize an acceptance criterion with the `formalizes` command of `Kukw.TraceLink`, written after the declarations it names. It names a criterion, never the requirement alone. Lean checks the criterion and the declarations when `formal/` is built.
@@ -264,23 +264,7 @@ A requirement does not link to its artifacts.
 
   - Other declarations, such as the actions of a Veil model, may be linked to a requirement whose decided formal level is below "proved".
 
-- **Implementation** (`Kukw/`, `Main.lean`) and **tests** (`KukwTest/`, and the tests in `scripts/`) link with a comment `-- kukw: implements <ID>` or `-- kukw: tests <ID>.<name>` on a comment-only line directly above the declaration or command they link, above its doc comment if it has one. The implementation links the requirement; a test links the criteria it checks, also a criterion marked `formalized` when the test checks the claim of the spec with representative values. A test written in another language uses the line comment of that language, such as `# kukw: tests REQ_001.prints_id` directly above a test method in Python. The marker `kukw:` is matched without regard to case, and this repository always writes it in lower case. Several references are separated by commas, and several such lines may stand above the same declaration or command. These links are not checked when the code is built: `kukw check-links` checks that they name declared requirements and criteria of requirements that are not withdrawn, and that every criterion marked `tested` has a test that links to it. It reads every line of the files that `kukw.config.toml` names whose text, after leading whitespace, starts with their line comment, also in a string or a block comment, so a line of a fixture or an example that starts with the line comment and `kukw:` is written another way, such as in a string of its own. Review checks that a comment stands directly above the declaration or the command that it links.
-
-  ```lean
-  -- kukw: implements CORE_001
-  /-- Entry point of the `kukw` command. -/
-  public def main (args : List String) : IO UInt32 := do
-  ```
-
-  - Code that follows a declaration of a spec, such as a function of the spec or an action of a Veil model, names it after a semicolon and `follows`; a test that checks the claim of a theorem or a property of a spec with representative values names it after a semicolon and `checks`, also a test that runs the `kukw` command as a user does. A declaration is named by its full Lean name in `formal/`, written as identifiers separated by dots without `«»`, such as `RequirementIdText.nextNumber`; several names are separated by commas. `follows` stands only after `implements` and `checks` only after `tests`, and `checks` names only theorems and properties. A named declaration does not have to be linked with `formalizes`. Kukw reads this form with `Kukw.TraceComment.parse?`. `kukw check-links` checks that every name is a declaration of `formal/`, and that `checks` names a theorem or a property of a Veil model. Review checks that the implementation and the tests that relate to a spec name its declarations.
-
-    ```lean
-    -- kukw: implements CORE_001; follows Version.render
-    def render (v : Version) : String := ...
-
-    -- kukw: tests CORE_001.semantic_version; checks Version.render_isSemVer
-    #guard ...
-    ```
+- **Implementation** (`Kukw/`, `Main.lean`) and **tests** (`KukwTest/`, and the tests in `scripts/`) link with `kukw:` comments, as [docs/trace-links.md](docs/trace-links.md) describes: `--` in Lean and `#` in the Python tests in `scripts/`, as `kukw.config.toml` sets. This repository always writes the marker `kukw:` in lower case. A test that runs the `kukw` command as a user does names the theorems and properties whose claims it checks after `checks`, like any other test. `kukw check-links` checks the comments (`TRACE_005`). Review checks that a comment stands directly above the declaration or the command that it links, and that the implementation and the tests that relate to a spec name its declarations.
 
 <a id="rules-for-specs-and-proofs"></a>
 
@@ -326,6 +310,8 @@ The maintainer decides the cause, reopens the requirement Issue if it was closed
 - A requirement that went back to `stage: clarified` because it is wrong or incomplete is not ready for a spec or an implementation until its change is agreed in its Issue, as for a new requirement. When only its spec does not match it, the pull request that changes the spec can start at once.
 - After any of these, the requirement is validated again.
 
+<a id="coding-conventions"></a>
+
 ## Coding conventions
 
 - Lean 4 code follows the naming conventions of the Lean 4 core library and Mathlib.
@@ -354,14 +340,14 @@ When a decision record is required, the rules are updated in the same pull reque
 A decision record holds one choice, and [docs/decisions/](docs/decisions/) holds only the records whose choices hold:
 
 - A record decides one question among its considered options. It states the context, the decision drivers, the considered options, the chosen option with its reasons, and the consequences, at the level of the choice. A question with several parts is decided in several records.
-- The rules that follow from the choice are stated where they apply: the behavior of Kukw in its requirements, the form of the formal base in [docs/formal-base.md](docs/formal-base.md), and the development of this repository in this file. The record names the requirements, documents and sections that state them, and does not restate them. Such a rule changes without a new record, as long as the choice stays.
-- When a choice changes, a new record decides it, and the same pull request deletes the record that it supersedes and updates the links to it from other records. The new record names the record it supersedes, by its number and title, in its context. A record is never replaced in part. A deleted record is read in the history of the repository. Once the pull request is merged, the open requirement Issues that list the deleted record under "Related decisions" are changed to list the new one.
+- The rules that follow from the choice are stated where they apply: the behavior of Kukw in its requirements, the form of the formal base in [docs/formal-base.md](docs/formal-base.md), the trace links of the code of a project in [docs/trace-links.md](docs/trace-links.md), and the development of this repository in this file. The record names the requirements, documents and sections that state them, and does not restate them. Such a rule changes without a new record, as long as the choice stays.
+- When a choice changes, a new record decides it, and the same pull request deletes the record that it supersedes and updates the links to it from other records. The new record names the record it supersedes, by its number and title, in its context. A record is never replaced in part. A choice that is dropped without a replacement, such as a setting that Kukw removes, is dropped by deleting its record. A deleted record is read in the history of the repository. Once the pull request is merged, the open requirement Issues that list the deleted record under "Related decisions" are changed to list the new one.
 - The other documents of this repository, the requirements, the specs and the code state their rules themselves, and neither link to decision records nor cite their numbers. Why a rule is as it is can be found from its history, through the pull request and the record that changed it.
 
 Writing a record:
 
 - Copy [the template](docs/decisions/adr-template.md) to `docs/decisions/NNNN-title-with-dashes.md`, numbered after the highest number in [docs/decisions/](docs/decisions/).
-- Propose the record in a pull request with `status: proposed`.
+- Propose the record in a pull request with `status: proposed`. The status of a record is `proposed` or `accepted`; other statuses of MADR, such as `rejected` or `superseded by`, are not used.
 - If the proposal is accepted, set `status: accepted` in the pull request; the record takes effect when the pull request is merged.
 - If the proposal is rejected, close the pull request, or remove the record from it; the pull request keeps the reasoning.
 - An accepted record is not changed in substance; its choice changes only by a new record, as above. Editorial changes, such as a fixed link, are allowed.

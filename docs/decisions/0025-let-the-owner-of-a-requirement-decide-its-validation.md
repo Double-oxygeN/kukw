@@ -13,7 +13,7 @@ Who decides the result of validation?
 
 ## Decision Drivers
 
-* Humans own the requirements and approve the decisions; agents assist ([principle 7](../vision.md#7-humans-decide-agents-assist)).
+* Humans own the requirements and approve the decisions; agents assist ([principle 7](../vision.md#humans-decide-agents-assist)).
 * The owner spends time on the judgment, not on what an agent can do.
 
 ## Considered Options

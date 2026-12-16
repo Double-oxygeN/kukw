@@ -11,6 +11,7 @@ When Kukw's own mechanisms check this project, they treat it like any other targ
 - [CONTRIBUTING.md](CONTRIBUTING.md): where information lives, planning, Issues, labels, branches, commits and pull requests. Agents follow it like any contributor.
 - GitHub Issues: themes, open questions, unclarified requirements and the status of requirements. Read them with `gh` (for example `gh issue list --label "type: theme"`).
 - [docs/formal-base.md](docs/formal-base.md): the form of the formal base, its requirements and specs, in every target project.
+- [docs/trace-links.md](docs/trace-links.md): the trace link comments of the implementation and the tests in every target project.
 - [docs/decisions/](docs/decisions/): the choices that hold, one per record (MADR 4.0). Do not reopen them without a new decision record.
 
 ## Rules for agents

@@ -28,7 +28,7 @@ How do the implementation and the tests link to requirements and acceptance crit
 ## Decision Outcome
 
 Chosen option: "A line comment of its own, with the marker `kukw:`, directly above the artifact", because it needs nothing from Kukw, can be written in any language that has line comments, and also stands above a test that is a command.
-The form of the comments is stated by `TRACE_004`, their check by `TRACE_005`, and the files that Kukw reads by `PROJ_002`.
+Where a comment stands is described in [docs/trace-links.md](../trace-links.md#placement); the form of the comments is stated by `TRACE_004`, their check by `TRACE_005`, and the files that Kukw reads by `PROJ_002`.
 
 ### Consequences
 

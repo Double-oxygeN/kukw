@@ -9,7 +9,7 @@ date: 2026-12-16
 
 The decision records of Kukw held the detailed rules that follow from their choices, and many of these rules were also acceptance criteria of requirements or rules in `CONTRIBUTING.md`.
 So when such a rule changed, a new record had to replace a part of an earlier one, which stayed accepted for the rest and did not point to the new one.
-By the end of v0.2, four records replaced parts of six earlier ones, and a reader of an earlier record alone read rules that no longer held.
+By [#90](https://github.com/Double-oxygeN/kukw/pull/90), four records replaced parts of four earlier ones, and a reader of an earlier record alone read rules that no longer held.
 The documents linked to the records to justify their rules, so the current rules could only be put together by reading every later record ([#91](https://github.com/Double-oxygeN/kukw/issues/91)).
 
 How are decision records written and kept?
@@ -17,7 +17,7 @@ How are decision records written and kept?
 ## Decision Drivers
 
 * Every record that a reader finds in `docs/decisions/` holds as written.
-* Each rule is stated once, where it applies: the behavior of Kukw in its requirements, the form of the formal base in [docs/formal-base.md](../formal-base.md), and the development of this repository in [CONTRIBUTING.md](../../CONTRIBUTING.md).
+* Each rule is stated once, where it applies: the behavior of Kukw in its requirements, the form of the formal base in [docs/formal-base.md](../formal-base.md), the trace links of the code of a project in [docs/trace-links.md](../trace-links.md), and the development of this repository in [CONTRIBUTING.md](../../CONTRIBUTING.md).
 * A change to a rule that follows from a choice does not need a new record; a change to the choice does.
 * The reasons for past choices can still be found.
 
@@ -47,10 +47,6 @@ The rules on numbering, status and review are in [CONTRIBUTING.md](../../CONTRIB
 * Bad, because a question with several parts becomes several short records.
 * Neutral, because a document no longer links a rule to the record behind it, and the reader follows the history instead.
 
-### Confirmation
-
-Review checks that a new record decides one choice, names where its rules are stated, and deletes the record it supersedes, and that no other document links to a record.
-
 ## Pros and Cons of the Options
 
 ### One current choice per record; a superseded record is deleted, and the documents do not cite records
@@ -75,5 +71,5 @@ Review checks that a new record decides one choice, names where its rules are st
 
 ## More Information
 
-This record was made when all records were rewritten at once, in [#91](https://github.com/Double-oxygeN/kukw/issues/91): the records `0001` to `0015` before it were replaced by the records `0001` to `0050`, each holding one of the choices that still held.
+This record was made when all records were rewritten at once, in [#91](https://github.com/Double-oxygeN/kukw/issues/91): the records `0001` to `0015` before it were replaced by the records `0001` to `0054`, each holding one of the choices that still held.
 A record number in an Issue, a pull request or a commit before that change refers to the records as they were before it, which are read in the history of the repository.

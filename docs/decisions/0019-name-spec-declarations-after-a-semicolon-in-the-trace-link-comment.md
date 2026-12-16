@@ -26,7 +26,7 @@ How do the implementation and the tests name the spec declarations they relate t
 ## Decision Outcome
 
 Chosen option: "After a semicolon in the same comment", because the requirement and the spec declarations of one artifact then stand together, the links to requirements stay as they are, and one comment is read the same way in every language.
-The form is stated by `TRACE_004`, and the check of the names by `TRACE_005`.
+The form is stated by `TRACE_004`, what a comment names is described in [docs/trace-links.md](../trace-links.md#what-a-comment-names), and the check of the names by `TRACE_005`.
 
 ### Consequences
 
