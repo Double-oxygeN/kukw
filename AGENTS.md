@@ -10,7 +10,9 @@ When Kukw's own mechanisms check this project, they treat it like any other targ
 - [ROADMAP.md](ROADMAP.md): the v1.0 goal, the current milestone, the current state, interim arrangements, and decisions to revisit.
 - [CONTRIBUTING.md](CONTRIBUTING.md): where information lives, planning, Issues, labels, branches, commits and pull requests. Agents follow it like any contributor.
 - GitHub Issues: themes, open questions, unclarified requirements and the status of requirements. Read them with `gh` (for example `gh issue list --label "type: theme"`).
-- [docs/decisions/](docs/decisions/): decisions that are already made (MADR 4.0). Do not reopen them without a new decision record.
+- [docs/formal-base.md](docs/formal-base.md): the form of the formal base, its requirements and specs, in every target project.
+- [docs/trace-links.md](docs/trace-links.md): the trace link comments of the implementation and the tests in every target project.
+- [docs/decisions/](docs/decisions/): the choices that hold, one per record (MADR 4.0). Do not reopen them without a new decision record.
 
 ## Rules for agents
 
@@ -40,7 +42,7 @@ Kukw exists to remove ambiguity from requirements by asking questions. Agents wo
 
 - Draw diagrams in Markdown as Mermaid code blocks, never as ASCII art.
 - Keep the categories of information apart (see [CONTRIBUTING.md](CONTRIBUTING.md#where-information-lives)): do not put time-bound statements into stable documents, and do not copy GitHub content into the repository.
-- Write decision records in MADR 4.0 format, starting from [the template](docs/decisions/adr-template.md).
+- Write decision records in MADR 4.0 format, starting from [the template](docs/decisions/adr-template.md), one choice per record, as described in [CONTRIBUTING.md](CONTRIBUTING.md#decisions). Other documents and code do not link to decision records or cite their numbers.
 
 ### Before finishing
 

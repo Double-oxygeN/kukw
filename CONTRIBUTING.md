@@ -16,7 +16,7 @@ Information is separated by how often it changes.
 | Category | What | Where |
 | --- | --- | --- |
 | A: Fluid | Unclarified requirements, themes, open questions, bugs, tasks, and their status; decisions that are not recorded in a decision record (see [Moving information from A to B](#moving-information-from-a-to-b)) | GitHub: Issues, sub-issues, labels, milestones, pull request descriptions |
-| B: Stable | Vision, rules, decision records, clarified requirements, specs, proofs | This repository: [docs/vision.md](docs/vision.md), this file, [AGENTS.md](AGENTS.md), [docs/decisions/](docs/decisions/), templates, and the requirement and spec files |
+| B: Stable | Vision, rules, the form of the formal base and of trace links from code, decision records, clarified requirements, specs, proofs | This repository: [docs/vision.md](docs/vision.md), this file, [AGENTS.md](AGENTS.md), [docs/formal-base.md](docs/formal-base.md), [docs/trace-links.md](docs/trace-links.md), [docs/decisions/](docs/decisions/), templates, and the requirement and spec files |
 | C: Time-bound | The v1.0 goal, the current milestone, the current state, interim arrangements, decisions to revisit | [ROADMAP.md](ROADMAP.md) only |
 
 Rules:
@@ -207,13 +207,13 @@ The diff shows the details, and the pull request explains the reasons.
 
 ### Repository layout
 
-Kukw is laid out like any other target project, as decided in [decision 0003](docs/decisions/0003-keep-requirements-and-specs-in-a-formal-package.md): its formal base, its requirements and specs, lives in a Lean package of its own in `formal/`, and its implementation and tests live in the Lake package at the root.
-`formal/` is the default directory of the formal base, so the `kukw.config.toml` of this repository does not set `formalDir` ([decision 0012](docs/decisions/0012-call-requirements-and-specs-the-formal-base-and-set-its-directory-in-kukw-config-toml.md)); it names the files of the implementation and the tests with `code` ([decision 0014](docs/decisions/0014-name-the-files-of-the-implementation-and-the-tests-with-glob-patterns-in-kukw-config-toml.md)).
+Kukw is laid out like any other target project, as [docs/formal-base.md](docs/formal-base.md) describes: its formal base, its requirements and specs, lives in a Lean package of its own in `formal/`, and its implementation and tests live in the Lake package at the root.
+`formal/` is the default directory of the formal base, so the `kukw.config.toml` of this repository does not set `formalDir` (`PROJ_001`); it names the files of the implementation and the tests with `code` (`PROJ_002`).
 
 | Path | Holds |
 | --- | --- |
 | `formal/Requirements/` | Kukw's own clarified requirements, one module per requirement area (see [Writing a requirement](#writing-a-requirement)). |
-| `formal/Specs/` | Kukw's own specs. Each module holds one Veil model, its properties, its model checks and the proofs of its properties, or the Lean definitions of one part of the system and the theorems about them ([decision 0006](docs/decisions/0006-formalize-in-lean-without-veil-what-needs-no-transition-system.md)), and is named after what it models, not after a requirement area. |
+| `formal/Specs/` | Kukw's own specs. Each module holds one Veil model, its properties, its model checks and the proofs of its properties, or the Lean definitions of one part of the system and the theorems about them ([docs/formal-base.md](docs/formal-base.md#specs)), and is named after what it models, not after a requirement area. |
 | `Kukw/` | The implementation, which projects that depend on Kukw use. |
 | `Main.lean` | The `kukw` executable, which runs the command of `Kukw/Cli.lean`. |
 | `KukwTest/` | The tests in Lean. A module tests the module of `Kukw/` of the same name; `KukwTest/Axioms.lean` checks the axioms of the implementation and the tests, and imports every module of both. |
@@ -224,42 +224,26 @@ Kukw is laid out like any other target project, as decided in [decision 0003](do
 - `formal/` is a Lake package that requires the root package with `path = ".."` and shares its dependencies. Build it with `lake build` in `formal/`. Its `lean-toolchain` and the revisions in its `lake-manifest.json` are the same as those of the root package: after changing them in the root package, run `lake update` in `formal/` too. `scripts/test-toolchain.py` checks this.
 - A new module in `formal/Requirements/` or `formal/Specs/` is imported from the root module of its library, `formal/Requirements.lean` or `formal/Specs.lean`: `lake build` in `formal/` builds every module in these directories, but the `kukw` commands read only the modules that the root modules import.
 - Every Lean file uses Lean's module system: it starts with `module`, marks what other modules use as `public`, and marks code that runs while elaborating as `meta`. A test that evaluates code with `#guard` or `run_cmd` also imports what it tests with `meta import`, in addition to the import it otherwise needs (`public import` for a file that uses the requirement commands). What both commands and the `kukw` command read, such as an environment extension, is not `meta`, and is kept in a module of its own, such as `Kukw/Requirement/Basic.lean`, which the module of the commands imports with `public meta import`, so that the commands also run in the modules that import it.
-- `Requirements` imports from Kukw only the commands that declare requirements, and does not import Veil.
-- A module of `Specs` that holds a Veil model imports Veil with `public import Veil`. `Specs` imports the requirements it links to, and from Kukw only what Kukw provides for writing specs, such as `Kukw.TraceLink`. A spec does not import the implementation it models.
-- The root package does not depend on `formal/`. Kukw's implementation and tests link to its requirements with trace links (see [Writing trace links](#writing-trace-links)), not by importing them.
+- The libraries of `formal/` import as [docs/formal-base.md](docs/formal-base.md#imports) describes. The root package does not depend on `formal/`: Kukw's implementation and tests link to its requirements with trace links (see [Writing trace links](#writing-trace-links)), not by importing them.
 
 <a id="writing-a-requirement"></a>
 
 ### Writing a requirement
 
-Clarified requirements are Lean declarations, as decided in [decision 0002](docs/decisions/0002-write-requirements-as-lean-declarations.md).
+Clarified requirements are written as [docs/formal-base.md](docs/formal-base.md#requirements) describes. In this repository:
 
-- Each requirement area has one module, `formal/Requirements/<Area>.lean`, named after the prefix of the area with only its first letter in upper case, such as `Req.lean` for `REQ`. It starts with `module` and `public import Kukw.Requirement`, and declares the area with `requirement_area` and then its requirements with `requirement`. A new area module is imported from `formal/Requirements.lean`. Requirement areas are independent of the `area:` labels on GitHub.
-- The ID of a requirement is the prefix of its area, an underscore, and the number after the highest number used in the area so far, counting withdrawn IDs, starting at `001` and padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`. `lake exe kukw next-id <AREA>`, run at the root of the repository after `lake build` in `formal/`, prints it. An ID is never changed or reused, and a requirement stays in the module of its prefix. A requirement that is not clarified yet has no ID and is referred to by the number of its Issue, such as `#123`.
-- The doc comment is the statement of the requirement. `formalLevel` is the formal level decided during clarification. The `acceptance` section declares the acceptance criteria, if there are any, as decided in [decision 0009](docs/decisions/0009-link-specs-and-tests-to-named-acceptance-criteria.md): each with a doc comment that states it and a name, which links use as `<ID>.<name>`.
-- A criterion states one claim, so that a property, a theorem or a test can be linked to it on its own; a claim that is partly formalized and partly tested is split into two criteria. Together, the criteria cover the statement. Names are short, in `snake_case`, and say what the criterion is about, such as `prints_id`.
-- During clarification, each criterion of a requirement whose decided formal level is "specified" or higher is marked `formalized`, when a spec formalizes it, or `tested` with the reason why it is not, such as the boundary of the model. A criterion is marked `tested` only when it cannot be formalized well, not because it is easier to test. The criteria of a requirement whose formal level is "none" are not marked.
-- The statement and the acceptance criteria explain the requirement on their own. What was learned during clarification is written into them; the questions themselves are not recorded. Write only what the requirement demands, and keep it short. If a requirement becomes complex, try to split it into simpler requirements.
-- A requirement that is no longer wanted is withdrawn, as decided in [decision 0007](docs/decisions/0007-withdraw-a-requirement-with-a-declaration-that-keeps-its-id.md): its declaration is replaced by `withdrawn_requirement <ID>` in the module of its area, whose doc comment gives the reason, such as `/-- Replaced by CORE_005, which covers both cases. -/`. The links to it are removed in the same pull request, and its Issue is closed as described under [Status](#moving-information-from-a-to-b). A withdrawal is never removed, and a requirement leaves its module only by being withdrawn: Kukw cannot detect a violation of either rule, so review checks them.
-- The requirement holds no status and no links to its artifacts. Its status is kept in the labels of its Issue (see [above](#moving-information-from-a-to-b)), and artifacts link to the requirement (see [Writing trace links](#writing-trace-links)).
-
-```lean
-/-- Kukw shall print its version with `kukw --version`. -/
-requirement CORE_001 where
-  title := "Show the version"
-  formalLevel := .proved
-  acceptance
-    /-- `kukw --version` prints `kukw` followed by the version on standard output. -/
-    criterion prints_version tested "the output is at the boundary of the model"
-    /-- The version follows Semantic Versioning. -/
-    criterion semantic_version formalized
-```
+- Each requirement area has one module, `formal/Requirements/<Area>.lean`, named after the prefix of the area with only its first letter in upper case, such as `Req.lean` for `REQ`. It declares the area with `requirement_area` and then its requirements with `requirement`. A new area module is imported from `formal/Requirements.lean`. Requirement areas are independent of the `area:` labels on GitHub.
+- `lake exe kukw next-id <AREA>`, run at the root of the repository after `lake build` in `formal/`, prints the ID of the next requirement of an area. A requirement that is not clarified yet has no ID and is referred to by the number of its Issue, such as `#123`.
+- Names of criteria are short, in `snake_case`, and say what the criterion is about, such as `prints_id`.
+- Write only what the requirement demands, and keep it short.
+- When a requirement is withdrawn, the links to it are removed in the same pull request, and its Issue is closed as described under [Status](#moving-information-from-a-to-b). Review checks that no withdrawal is removed, and that a requirement leaves its module only by being withdrawn.
+- The status of a requirement is kept in the labels of its Issue (see [above](#moving-information-from-a-to-b)), and artifacts link to the requirement (see [Writing trace links](#writing-trace-links)).
 
 <a id="writing-trace-links"></a>
 
 ### Writing trace links
 
-Specs, implementations and tests link to the requirements they serve, as decided in [decision 0004](docs/decisions/0004-link-specs-with-a-command-and-lean-code-with-comments.md); specs and tests link to the individual acceptance criteria, as decided in [decision 0009](docs/decisions/0009-link-specs-and-tests-to-named-acceptance-criteria.md); the implementation and the tests also name the spec declarations they follow and check, as decided in [decision 0010](docs/decisions/0010-link-implementation-and-tests-to-spec-declarations.md).
+Specs, implementations and tests link to the requirements they serve: specs and tests link to the individual acceptance criteria (`TRACE_001`, `TRACE_004`), and the implementation and the tests also name the spec declarations they follow and check ([docs/trace-links.md](docs/trace-links.md)).
 A requirement does not link to its artifacts.
 
 - **Specs** link the declarations that formalize an acceptance criterion with the `formalizes` command of `Kukw.TraceLink`, written after the declarations it names. It names a criterion, never the requirement alone. Lean checks the criterion and the declarations when `formal/` is built.
@@ -280,32 +264,16 @@ A requirement does not link to its artifacts.
 
   - Other declarations, such as the actions of a Veil model, may be linked to a requirement whose decided formal level is below "proved".
 
-- **Implementation** (`Kukw/`, `Main.lean`) and **tests** (`KukwTest/`, and the tests in `scripts/`) link with a comment `-- kukw: implements <ID>` or `-- kukw: tests <ID>.<name>` on a comment-only line directly above the declaration or command they link, above its doc comment if it has one. The implementation links the requirement; a test links the criteria it checks, also a criterion marked `formalized` when the test checks the claim of the spec with representative values. A test written in another language uses the line comment of that language, such as `# kukw: tests REQ_001.prints_id` directly above a test method in Python. The marker `kukw:` is matched without regard to case, and this repository always writes it in lower case. Several references are separated by commas, and several such lines may stand above the same declaration or command. These links are not checked when the code is built: `kukw check-links` checks that they name declared requirements and criteria of requirements that are not withdrawn, and that every criterion marked `tested` has a test that links to it. It reads every line of the files that `kukw.config.toml` names whose text, after leading whitespace, starts with their line comment, also in a string or a block comment, so a line of a fixture or an example that starts with the line comment and `kukw:` is written another way, such as in a string of its own. Review checks that a comment stands directly above the declaration or the command that it links.
-
-  ```lean
-  -- kukw: implements CORE_001
-  /-- Entry point of the `kukw` command. -/
-  public def main (args : List String) : IO UInt32 := do
-  ```
-
-  - Code that follows a declaration of a spec, such as a function of the spec or an action of a Veil model, names it after a semicolon and `follows`; a test that checks the claim of a theorem or a property of a spec with representative values names it after a semicolon and `checks`, also a test that runs the `kukw` command as a user does. A declaration is named by its full Lean name in `formal/`, written as identifiers separated by dots without `«»`, such as `RequirementIdText.nextNumber`; several names are separated by commas. `follows` stands only after `implements` and `checks` only after `tests`, and `checks` names only theorems and properties. A named declaration does not have to be linked with `formalizes`. Kukw reads this form with `Kukw.TraceComment.parse?`. `kukw check-links` checks that every name is a declaration of `formal/`, and that `checks` names a theorem or a property of a Veil model. Review checks that the implementation and the tests that relate to a spec name its declarations.
-
-    ```lean
-    -- kukw: implements CORE_001; follows Version.render
-    def render (v : Version) : String := ...
-
-    -- kukw: tests CORE_001.semantic_version; checks Version.render_isSemVer
-    #guard ...
-    ```
+- **Implementation** (`Kukw/`, `Main.lean`) and **tests** (`KukwTest/`, and the tests in `scripts/`) link with `kukw:` comments, as [docs/trace-links.md](docs/trace-links.md) describes: `--` in Lean and `#` in the Python tests in `scripts/`, as `kukw.config.toml` sets. This repository always writes the marker `kukw:` in lower case. A test that runs the `kukw` command as a user does names the theorems and properties whose claims it checks after `checks`, like any other test. `kukw check-links` checks the comments (`TRACE_005`). Review checks that a comment stands directly above the declaration or the command that it links, and that the implementation and the tests that relate to a spec name its declarations.
 
 <a id="rules-for-specs-and-proofs"></a>
 
 ### Rules for specs and proofs
 
 - **Never weaken a spec to make a check pass.** If a counterexample, a failed proof or a failing test suggests that the requirement or the spec is wrong, go back to clarification. If the implementation is wrong, fix the implementation.
-- **No `axiom`, and no `sorry` or `admit` in the implementation or the tests.** Assumptions, such as assumptions about the environment, are stated explicitly in the spec, so that they stay linked to the requirement. No declaration of `Kukw/` or `KukwTest/` depends on an axiom other than Lean's standard ones, except the declarations listed in `KukwTest/Axioms.lean`, which depend on `sorryAx` to test its check; `lake test` checks this. `Main.lean` only runs `Kukw.Cli.main`, and is not checked. `kukw check-axioms` checks `formal/` ([decision 0013](docs/decisions/0013-check-the-axioms-of-the-formal-base-at-the-root-and-of-kukw-in-its-tests.md)).
+- **No `axiom`, and no `sorry` or `admit` in the implementation or the tests.** Assumptions, such as assumptions about the environment, are stated explicitly in the spec, so that they stay linked to the requirement. No declaration of `Kukw/` or `KukwTest/` depends on an axiom other than Lean's standard ones, except the declarations listed in `KukwTest/Axioms.lean`, which depend on `sorryAx` to test its check; `lake test` checks this. `Main.lean` only runs `Kukw.Cli.main`, and is not checked. `kukw check-axioms` checks `formal/` (`CHECK_001`).
 - **A proof is checked by Lean.** A requirement reaches the formal level "proved" (`formal: proved`) only when its proofs are complete without trusting an SMT solver and without any axiom other than Lean's standard ones (`propext`, `Classical.choice`, `Quot.sound`). The library `Specs` in `formal/` sets `veil.smt.trust` to `false` and `veil.violationIsError` to `true`; a spec does not change either option. A goal that Veil cannot reconstruct is proved by hand, or, in the proofs of a requirement below "proved", left as `sorry`.
-- **Proofs of a requirement to be proved are complete when they are linked.** Its spec links only properties of Veil models, inside their models after `#gen_theorems`, and theorems with their propositions, and is merged with its complete proofs ([decision 0005](docs/decisions/0005-check-the-axioms-of-proofs-by-the-decided-formal-level.md), [decision 0009](docs/decisions/0009-link-specs-and-tests-to-named-acceptance-criteria.md)). `kukw check-axioms` checks this.
+- **Proofs of a requirement to be proved are complete when they are linked.** Its spec links only properties of Veil models, inside their models after `#gen_theorems`, and theorems with their propositions, and is merged with its complete proofs (`TRACE_002`). `kukw check-axioms` checks this.
 - **Every criterion to be formalized is formalized, and every criterion to be tested is tested.** `kukw check-links` checks that a spec links to every criterion marked `formalized`, and a test to every criterion marked `tested`.
 - Specs, proofs, implementations and tests link to the requirement they serve (see [Writing trace links](#writing-trace-links)).
 
@@ -313,12 +281,12 @@ A requirement does not link to its artifacts.
 
 ### Validating a requirement
 
-A requirement is validated, and goes back after a finding, as described in [docs/vision.md](docs/vision.md#validation) and decided in [decision 0011](docs/decisions/0011-validate-a-requirement-against-its-intent-and-go-back-by-cause.md).
+A requirement is validated, and goes back after a finding, as described in [docs/vision.md](docs/vision.md#validation).
 This repository applies it as follows.
 
 - **When.** A requirement is validated on `main`, once the pull request that gives it `stage: implemented` is merged.
 - **Who.** An agent or a contributor may run the checks and draft the record. The maintainer decides whether the requirement is accepted.
-- **How.** Each acceptance criterion is checked by running Kukw as a user would: at the root of this repository, and in a throwaway project where a criterion needs a case that this repository does not have. Running the tests does not count as validation. The statement and the criteria are then checked against the intent of the requirement and against the decisions that its Issue lists under "Related decisions". If the Issue has no "Related decisions", they are added, and the criteria are checked against them, before the requirement is validated.
+- **How.** Each acceptance criterion is checked by running Kukw as a user would: at the root of this repository, and in a throwaway project where a criterion needs a case that this repository does not have. Running the tests does not count as validation. The statement and the criteria are then checked against the intent of the requirement and against the decisions that its Issue lists under "Related decisions". If the Issue has no "Related decisions", they are added, and if they name records that were deleted or numbers from before the records were renumbered, they are changed to the current records; the criteria are checked against them before the requirement is validated.
 - **Record.** A comment headed `## Validation` on the requirement Issue gives the commit of `main` that was validated, a table with what was observed for each criterion, and the verdict. It lists the observations that no criterion covers, each with the Issue that follows it up. Each round of validation is a new comment.
 - **Accepted.** The maintainer sets `stage: validated`, and closes the Issue when the requirement has also reached its decided formal level (see [Status](#moving-information-from-a-to-b)).
 
@@ -328,7 +296,7 @@ A finding sends the requirement back as far as its cause, also after it was vali
 - A requirement that the maintainer does not accept during validation is clarified again in its own Issue; the `## Validation` comment records the finding.
 - Any other finding outside validation is reported as a bug Issue. Its "Suspected cause" is the reporter's guess, and its options name the rows of the table below; an observation that no criterion covers is reported as "Unknown" or "The requirement is wrong or incomplete".
 
-The maintainer decides the cause, reopens the requirement Issue if it was closed, changes its `stage:` label (and its `formal:` label only for a spec that does not match the requirement), and comments there with the cause and the Issue or comment of the finding.
+The maintainer decides the cause, reopens the requirement Issue if it was closed, changes its "Related decisions" to the current records if they name deleted records or numbers from before the renumbering in #91 (see [Decisions](#decisions)), changes its `stage:` label (and its `formal:` label only for a spec that does not match the requirement), and comments there with the cause and the Issue or comment of the finding.
 
 | Cause | Requirement Issue | Then |
 | --- | --- | --- |
@@ -342,10 +310,12 @@ The maintainer decides the cause, reopens the requirement Issue if it was closed
 - A requirement that went back to `stage: clarified` because it is wrong or incomplete is not ready for a spec or an implementation until its change is agreed in its Issue, as for a new requirement. When only its spec does not match it, the pull request that changes the spec can start at once.
 - After any of these, the requirement is validated again.
 
+<a id="coding-conventions"></a>
+
 ## Coding conventions
 
 - Lean 4 code follows the naming conventions of the Lean 4 core library and Mathlib.
-- The Lean toolchain in `lean-toolchain` matches the pinned Veil revision. See [decision 0001](docs/decisions/0001-align-lean-toolchain-with-veil.md). `scripts/test-toolchain.py` checks this after `lake build`, with the checkout of Veil in `.lake/packages/`.
+- The Lean toolchain in `lean-toolchain` matches the `lean-toolchain` of the pinned Veil revision, a tag or a commit and never a moving branch, and Lean and Veil are upgraded together, in one pull request. `scripts/test-toolchain.py` checks this after `lake build`, with the checkout of Veil in `.lake/packages/`.
 - Public definitions have doc comments.
 - Comments in source code, scripts and workflows explain the code. They do not refer to decision records or repeat what those records decide.
 
@@ -360,23 +330,31 @@ The maintainer decides the cause, reopens the requirement Issue if it was closed
 
 ## Decisions
 
-Decisions about the architecture, the formats or the tools of Kukw that choose one option among alternatives are recorded as Architecture Decision Records (ADRs) in [docs/decisions/](docs/decisions/), following [MADR 4.0](https://adr.github.io/madr/) (see [decision 0000](docs/decisions/0000-use-markdown-architectural-decision-records.md)).
+Decisions about the architecture, the formats or the tools of Kukw that choose one option among alternatives are recorded as Architecture Decision Records (ADRs) in [docs/decisions/](docs/decisions/), following [MADR 4.0](https://adr.github.io/madr/).
 A change to the v1.0 goal is also recorded in a decision record.
 
-A change to the rules in this file, in [AGENTS.md](AGENTS.md) or in the Issue and pull request templates does not need a decision record, unless it also makes a decision described above (for example, it supersedes an accepted record).
+A change to the rules in this file, in [AGENTS.md](AGENTS.md) or in the Issue and pull request templates does not need a decision record, unless it also makes a decision described above (for example, it changes the choice of an accepted record).
 The change itself is the record, and the description of its pull request gives the reason.
 When a decision record is required, the rules are updated in the same pull request.
 
-Decision records:
+A decision record holds one choice, and [docs/decisions/](docs/decisions/) holds only the records whose choices hold:
 
-- Copy [the template](docs/decisions/adr-template.md) to `docs/decisions/NNNN-title-with-dashes.md`, using the next free number.
-- Propose the record in a pull request with `status: proposed`.
+- A record decides one question among its considered options. It states the context, the decision drivers, the considered options, the chosen option with its reasons, and the consequences, at the level of the choice. A question with several parts is decided in several records.
+- The rules that follow from the choice are stated where they apply: the behavior of Kukw in its requirements, the form of the formal base in [docs/formal-base.md](docs/formal-base.md), the trace links of the code of a project in [docs/trace-links.md](docs/trace-links.md), the Kukw cycle and validation in [docs/vision.md](docs/vision.md), the v1.0 goal in [ROADMAP.md](ROADMAP.md#v1-goal), and the development of this repository in this file. The record names the requirements, documents and sections that state them, and does not restate them. Such a rule changes without a new record, as long as the choice stays.
+- When a choice changes, a new record decides it, and the same pull request deletes the record that it supersedes and updates the links to it from other records. The new record names the record it supersedes, by its number and title, in its context. A record is never replaced in part. A choice that is dropped without a replacement, such as a setting that Kukw removes, is dropped by deleting its record. A deleted record is read in the history of the repository. Once the pull request is merged, the open requirement Issues that list the deleted record under "Related decisions" are changed to list the new one; a closed requirement Issue is changed when it is reopened, before it is validated again (see [Validating a requirement](#validating-a-requirement)).
+- The records were renumbered once, when they were rewritten in [#91](https://github.com/Double-oxygeN/kukw/issues/91). A record number in an Issue, a pull request or a commit before that change refers to the records as they were before it, which are read in the history of the repository, last on `main` at 9d4f10e.
+- The other documents of this repository, the requirements, the specs and the code state their rules themselves, and neither link to decision records nor cite their numbers. Why a rule is as it is can be found from its history, through the pull request and the record that changed it.
+
+Writing a record:
+
+- Copy [the template](docs/decisions/adr-template.md) to `docs/decisions/NNNN-title-with-dashes.md`, numbered after the highest number that a record has had since the records were renumbered in #91, deleted records included (see the history of [docs/decisions/](docs/decisions/)). A number is never reused.
+- Propose the record in a pull request with `status: proposed`. The status of a record is `proposed` or `accepted`; other statuses of MADR, such as `rejected` or `superseded by`, are not used.
 - If the proposal is accepted, set `status: accepted` in the pull request; the record takes effect when the pull request is merged.
-- If the proposal is rejected, either merge it with `status: rejected` to keep the reasoning, or close the pull request.
-- An accepted record is not changed in substance. A new record supersedes it, and the old record's status is set to `superseded by ADR-NNNN`.
+- If the proposal is rejected, close the pull request, or remove the record from it; the pull request keeps the reasoning.
+- An accepted record is not changed in substance; its choice changes only by a new record, as above. Editorial changes, such as a fixed link, are allowed.
 - A decision record describes the situation at the time it was made, so it may contain time-bound facts.
-- A decision record decides about Kukw itself or for every target project, Kukw included. It contains nothing that only describes how this repository applies Kukw to itself, such as the names of its requirement areas, the contents of its `formal/` or its CI steps for them. Those are rules in this file, and the pull request that makes them gives the reasons. Removing such parts from an accepted record does not change it in substance.
-- A record that names a condition for revisiting it is listed in the decisions to revisit in [ROADMAP.md](ROADMAP.md#revisit).
+- A decision record decides about Kukw itself or for every target project, Kukw included. It contains nothing that only describes how this repository applies Kukw to itself, such as the names of its requirement areas, the contents of its `formal/` or its CI steps for them. Those are rules in this file, and the pull request that makes them gives the reasons.
+- A choice that is to be reconsidered at a stated point is listed in the decisions to revisit in [ROADMAP.md](ROADMAP.md#revisit), and its record refers to that list.
 
 ## Versioning and releases
 

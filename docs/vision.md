@@ -68,17 +68,20 @@ Validation checks each acceptance criterion in the running system, by using it a
 It also checks the requirement against its intent and against the accepted decisions it touches, which clarification lists and checks the criteria against.
 This finds what no model check, proof or test finds: a requirement whose criteria all hold and that is still not what was intended.
 An agent may run the checks and draft the record; the human who owns the requirement decides whether it is accepted.
-The result is recorded where the project tracks the status of its requirements, with the version that was validated and what was observed for each criterion.
+The result is recorded where the project tracks the status of its requirements, with the version that was validated, what was observed for each criterion, and the verdict. Observations that no criterion covers are recorded with it, each with where it is followed up.
+When the owner accepts it, the requirement reaches the stage "validated", and it is done when it has also reached its decided formal level.
 
 A finding, from validation or later, sends the requirement back as far as its cause, also when it was validated:
 
 - If the requirement or the spec is wrong or incomplete, including when every criterion holds and the owner does not accept the requirement, it goes back to clarification, as stage "clarified". A wrong or incomplete requirement is changed under the same ID, unless clarification splits off a separate behavior as a new requirement or withdraws it; a spec that does not match the requirement is changed. The steps after it are repeated for what the change makes stale.
 - If a criterion does not hold because the implementation or the tests are wrong, it goes back to stage "implemented", and they are fixed.
 - An observation that no criterion covers, and that the owner does not want in the requirement, is fixed as a defect or becomes a new requirement. The stage does not change.
+- While the cause is not known, the requirement goes back to stage "implemented" if a criterion does not hold, and otherwise keeps its stage. Once the cause is known, it follows the case of that cause.
+
+A requirement that goes back no longer counts as done.
 
 The change to the requirement or the spec sets the formal level that the requirement has reached to the level that its specs reach; it stays when the change does not touch what they formalize. When the spec does not match the requirement, the level is lowered at once, because the level it claimed does not hold.
 After it goes back, the requirement is validated again.
-The way back is decided in [decision 0011](decisions/0011-validate-a-requirement-against-its-intent-and-go-back-by-cause.md).
 
 ## Principles
 
@@ -96,11 +99,15 @@ The formal level decided for a requirement may be "none" (clarified, but not for
 For a requirement that is formalized, it is also decided for each of its acceptance criteria whether a spec formalizes it or tests check it, and why.
 The framework keeps this explicit, so that it is always visible which guarantees exist and which do not.
 
+<a id="adoptable-by-existing-projects"></a>
+
 ### 3. Adoptable by existing projects
 
 Kukw can be introduced into an existing codebase at any time.
 Existing behavior is captured as requirements only where it is needed, starting from the parts that change or carry the most risk.
 Code that is not linked to any requirement is allowed, and it stays visible as such.
+
+<a id="language-agnostic-targets"></a>
 
 ### 4. Language-agnostic targets
 
@@ -111,10 +118,14 @@ Implementations and tests are produced in whatever language the target project u
 Agents write them with the verified model as a reference, and traceability keeps them linked to it.
 Target languages are supported through adapters, so new languages can be added without changing the core.
 
+<a id="traceability"></a>
+
 ### 5. Traceability
 
 Every artifact links back to the requirement it serves: requirement ↔ spec ↔ proof ↔ implementation ↔ test.
 When a requirement changes, Kukw can tell which downstream artifacts are now stale.
+
+<a id="questions-over-guesses"></a>
 
 ### 6. Questions over guesses
 
@@ -157,7 +168,7 @@ The current level is stated in the [current state](../ROADMAP.md#current-state),
 | Clarification | A question about a requirement and its answer. |
 | Specification (spec) | A formal description of a requirement, written in Veil or Lean 4. |
 | Property | A statement about a spec that must hold, such as an invariant or a temporal property. |
-| Formal base | The requirements and specs of a target project, which Kukw builds and checks as a Lean package of their own. They live in `formal/` at the root of the project, or in the directory that `kukw.config.toml` sets ([decision 0003](decisions/0003-keep-requirements-and-specs-in-a-formal-package.md), [decision 0012](decisions/0012-call-requirements-and-specs-the-formal-base-and-set-its-directory-in-kukw-config-toml.md)). |
+| Formal base | The requirements and specs of a target project, which Kukw builds and checks as a Lean package of their own. They live in `formal/` at the root of the project, or in the directory that `kukw.config.toml` sets (see [docs/formal-base.md](formal-base.md)). |
 | Target project | A project whose development is supported by Kukw. Kukw itself is one. |
 | Adapter | The component that connects Kukw to a target language: code layout, test runner and test generation. |
 | Step | One activity of the Kukw cycle, such as clarification or model checking. |
