@@ -17,7 +17,7 @@ How are decision records written and kept?
 ## Decision Drivers
 
 * Every record that a reader finds in `docs/decisions/` holds as written.
-* Each rule is stated once, where it applies: the behavior of Kukw in its requirements, the form of the formal base in [docs/formal-base.md](../formal-base.md), the trace links of the code of a project in [docs/trace-links.md](../trace-links.md), and the development of this repository in [CONTRIBUTING.md](../../CONTRIBUTING.md).
+* Each rule is stated once, where it applies: the behavior of Kukw in its requirements, the form of the formal base in [docs/formal-base.md](../formal-base.md), the trace links of the code of a project in [docs/trace-links.md](../trace-links.md), the Kukw cycle and validation in [docs/vision.md](../vision.md), and the development of this repository in [CONTRIBUTING.md](../../CONTRIBUTING.md).
 * A change to a rule that follows from a choice does not need a new record; a change to the choice does.
 * The reasons for past choices can still be found.
 
