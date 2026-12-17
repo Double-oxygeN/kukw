@@ -26,16 +26,7 @@ A change to this goal is recorded in a [decision record](docs/decisions/).
 
 <a id="current-milestone"></a>
 
-## Current milestone: v0.2 — Precise trace links
-
-Make the trace links of a requirement precise and checked by Kukw, and write down how a requirement is validated, from what was learned by taking the first requirements of Kukw through the cycle by hand in v0.1.
-v0.2 does not reach bootstrapping level B1: Kukw reports links to requirements that are not declared, but not yet the status of requirements.
-
-Its scope and exit criteria are in the description of the GitHub Milestone [v0.2](https://github.com/Double-oxygeN/kukw/milestone/3).
-
-<a id="next-milestone"></a>
-
-## Next milestone: v0.3 — Status of requirements
+## Current milestone: v0.3 — Status of requirements
 
 Reach bootstrapping level [B1](docs/vision.md#bootstrapping): Kukw reads the status of each requirement of a target project and reports it together with its trace links, and the development of Kukw uses the report.
 This is the part of goal 3 of the [v1.0 goal](#v1-goal) that v0.2 leaves open: Kukw checks that the status of each requirement is consistent, and that a requirement has reached its decided formal level before it counts as implemented.
