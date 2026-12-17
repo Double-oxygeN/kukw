@@ -77,6 +77,7 @@ requirement FIX_001 where
   acceptance
     /-- It holds. -/
     criterion holds formalized
+      shall "do what it states"
 """,
     "Specs.lean": """\
 module

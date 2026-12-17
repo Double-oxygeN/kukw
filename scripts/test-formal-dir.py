@@ -70,6 +70,7 @@ requirement FIX_001 where
   acceptance
     /-- It holds. -/
     criterion holds formalized
+      shall "do what it states"
 """,
     "Specs.lean": """\
 module
@@ -179,14 +180,14 @@ class FormalDirTest(unittest.TestCase):
 
     # The fixture is in `spec/formal/`, a nested directory below the root, and
     # nothing else in the project is a formal base.
-    # kukw: tests PROJ_001.every_command, PROJ_001.formal_dir, PROJ_001.inside_root; checks FormalBaseDir.formalDir_of_allowed, FormalBaseDir.inside_root
+    # kukw: tests PROJ_001.every_command, PROJ_001.reads_formal_dir, PROJ_001.inside_root; checks FormalBaseDir.formalDir_of_allowed, FormalBaseDir.inside_root
     def test_reads_the_directory_that_formal_dir_sets(self) -> None:
         self.write_config(CONFIG)
         for args in COMMANDS:
             with self.subTest(args=args):
                 self.assert_works(args)
 
-    # kukw: tests PROJ_001.formal_dir, PROJ_001.every_command; checks FormalBaseDir.formalDir_nil, FormalBaseDir.formalDir_of_lookup_none
+    # kukw: tests PROJ_001.default_dir, PROJ_001.every_command; checks FormalBaseDir.formalDir_nil, FormalBaseDir.formalDir_of_lookup_none
     def test_without_the_setting_reads_formal(self) -> None:
         # The fixture is not in `formal/`, so the commands say that there is
         # none there, as without the file.
@@ -242,7 +243,7 @@ class FormalDirTest(unittest.TestCase):
                 stderr = self.assert_fails(args)
                 self.assertEqual(stderr, f"kukw {args[0]}: cannot read kukw.config.toml: permission denied (error code: 13)\n")
 
-    # kukw: tests PROJ_001.string_value, PROJ_001.invalid_config, PROJ_001.unknown_keys_warned; checks FormalBaseDir.formalDir_of_other
+    # kukw: tests PROJ_001.rejects_other_path, PROJ_001.invalid_config, PROJ_001.unknown_keys_warned; checks FormalBaseDir.formalDir_of_other
     def test_formal_dir_is_not_a_string(self) -> None:
         for value in ["3", "true", '["spec", "formal"]']:
             # The file ends without a line break, as some editors write it.
@@ -256,7 +257,7 @@ class FormalDirTest(unittest.TestCase):
                         "kukw.config.toml: `formalDir` must be a string",
                     )
 
-    # kukw: tests PROJ_001.invalid_config, PROJ_001.path_form, PROJ_001.unknown_keys_warned; checks FormalBaseDir.formalDir_of_not_allowed, FormalBaseDir.allowed_slash_append, FormalBaseDir.allowed_empty
+    # kukw: tests PROJ_001.invalid_config, PROJ_001.rejects_other_path, PROJ_001.unknown_keys_warned; checks FormalBaseDir.formalDir_of_not_allowed, FormalBaseDir.allowed_slash_append, FormalBaseDir.allowed_empty
     def test_formal_dir_is_not_allowed(self) -> None:
         # Each of these paths names the fixture, from the root or from below
         # it, but is not allowed.

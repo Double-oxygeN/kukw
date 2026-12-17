@@ -43,18 +43,18 @@ meta def commentOf (entries : Array Entry) (f : String) : String :=
 /-! ## Components -/
 
 -- A pattern component without characters matches only the empty sequence.
--- kukw: tests PROJ_002.pattern_form; checks CodeFiles.wild_nil
+-- kukw: tests PROJ_002.matching; checks CodeFiles.wild_nil
 #guard wildS "" "" && !wildS "" "a"
 
 -- `*` matches any sequence of characters, and `*` alone matches every component.
--- kukw: tests PROJ_002.pattern_form; checks CodeFiles.wild_star, CodeFiles.wild_star_nil
+-- kukw: tests PROJ_002.matching; checks CodeFiles.wild_star, CodeFiles.wild_star_nil
 #guard ["", "a", "Cli.lean", "a*b", "x/y"].all (wildS "*")
 #guard wildS "*.lean" "Cli.lean" && wildS "*.lean" ".lean" && !wildS "*.lean" "Cli.py" &&
   !wildS "*.lean" "Cli.lean.bak"
 #guard wildS "a*b*c" "abc" && wildS "a*b*c" "aXXbYYc" && wildS "*b" "abb" && !wildS "a*b*c" "acb"
 
 -- Every other character matches itself only: `?`, `[...]` and `{...}` have no special meaning.
--- kukw: tests PROJ_002.pattern_form; checks CodeFiles.wild_char
+-- kukw: tests PROJ_002.matching; checks CodeFiles.wild_char
 #guard wildS "Main.lean" "Main.lean" && !wildS "Main.lean" "main.lean" && !wildS "abc" "ab" &&
   !wildS "ab" "abc"
 #guard wildS "a?c" "a?c" && !wildS "a?c" "abc" && !wildS "[ab]" "a" && wildS "[ab]" "[ab]" &&
@@ -69,11 +69,11 @@ meta def commentOf (entries : Array Entry) (f : String) : String :=
 /-! ## Paths -/
 
 -- A pattern without components matches only the empty path.
--- kukw: tests PROJ_002.pattern_form; checks CodeFiles.pathMatches_nil
+-- kukw: tests PROJ_002.matching; checks CodeFiles.pathMatches_nil
 #guard pathMatches [] [] && !pathMatches [] ["a"]
 
 -- `**` matches zero or more components that are not hidden.
--- kukw: tests PROJ_002.pattern_form, PROJ_002.hidden; checks CodeFiles.pathMatches_doubleStar
+-- kukw: tests PROJ_002.matching, PROJ_002.hidden; checks CodeFiles.pathMatches_doubleStar
 #guard (pat "Kukw/**/*.lean").matches (path "Kukw/Cli.lean") &&
   (pat "Kukw/**/*.lean").matches (path "Kukw/Requirement/Basic.lean") &&
   (pat "Kukw/**").matches (path "Kukw/a/b/c.txt") && (pat "**").matches (path "a")
@@ -83,7 +83,7 @@ meta def commentOf (entries : Array Entry) (f : String) : String :=
   (pat "src/.hidden/**").matches (path "src/.hidden/x.lean")
 
 -- Another component of a pattern matches one component of the path.
--- kukw: tests PROJ_002.pattern_form; checks CodeFiles.pathMatches_cons
+-- kukw: tests PROJ_002.matching; checks CodeFiles.pathMatches_cons
 #guard (pat "scripts/*.py").matches (path "scripts/run-tests.py") &&
   !(pat "scripts/*.py").matches (path "scripts/sub/x.py") &&
   !(pat "scripts/*.py").matches (path "scripts") && !(pat "Main.lean").matches (path "src/Main.lean")
@@ -91,7 +91,7 @@ meta def commentOf (entries : Array Entry) (f : String) : String :=
 /-! ## Patterns -/
 
 -- A pattern without `!` is read into its components, and one with `!` excludes files.
--- kukw: tests PROJ_002.pattern_form; checks CodeFiles.readPattern_of_not_exclude, CodeFiles.readPattern_exclude
+-- kukw: tests PROJ_002.accepts_pattern; checks CodeFiles.readPattern_of_allowed, CodeFiles.readPattern_exclude_of_allowed
 #guard readPattern "src/**/*.lean" ==
   some { text := "src/**/*.lean", exclude := false, components := ["src", "**", "*.lean"] }
 #guard readPattern "!src/vendor/**" ==
@@ -99,33 +99,33 @@ meta def commentOf (entries : Array Entry) (f : String) : String :=
 #guard readPattern "a/!b" == some { text := "a/!b", exclude := false, components := ["a", "!b"] }
 
 -- A pattern that is not a path of allowed components, after an optional `!`, is not allowed.
--- kukw: tests PROJ_002.pattern_form; checks CodeFiles.components_of_readPattern
+-- kukw: tests PROJ_002.rejects_other_pattern; checks CodeFiles.components_of_readPattern, CodeFiles.readPattern_of_not_allowed, CodeFiles.readPattern_exclude_of_not_allowed
 #guard ["", "!", "/abs", "!/abs", "a//b", "a/", "../x", "./x", "src/./x", "!../x", "!!x/.."].all
   fun s => readPattern s == none
 
 -- A line comment is allowed when it is not empty and has no whitespace.
--- kukw: tests PROJ_002.entries; checks CodeFiles.readEntry_some, CodeFiles.readEntry_of_lineComment
+-- kukw: tests PROJ_002.accepts_code, PROJ_002.rejects_other_code; checks CodeFiles.readEntry_some, CodeFiles.readEntry_of_lineComment
 #guard ["--", "#", "//", ";", "REM"].all lineCommentAllowed &&
   ["", " ", "-- ", "a b", "\t#"].all (!lineCommentAllowed ·)
 
 /-! ## Entries -/
 
 -- An entry selects a path that a pattern without `!` matches and no pattern with `!` matches.
--- kukw: tests PROJ_002.excluded; checks CodeFiles.selects_iff
+-- kukw: tests PROJ_002.selects; checks CodeFiles.selects_iff
 #guard (entry ["src/**/*.py", "!src/vendor/**"]).selects (path "src/a.py") &&
   !(entry ["src/**/*.py", "!src/vendor/**"]).selects (path "src/vendor/x.py") &&
   !(entry ["src/**/*.py", "!src/vendor/**"]).selects (path "src/a.lean") &&
   !(entry ["src/**/*.py", "!src/vendor/**"]).selects (path "src/vendor")
 
 -- The order of the patterns does not matter.
--- kukw: tests PROJ_002.excluded; checks CodeFiles.selects_perm
+-- kukw: tests PROJ_002.selects; checks CodeFiles.selects_perm
 #guard [path "src/a.py", path "src/vendor/x.py", path "src/b/c.py"].all fun p =>
   (entry ["src/**/*.py", "!src/vendor/**"]).selects p == (entry ["!src/vendor/**", "src/**/*.py"]).selects p
 
 /-! ## Line comments -/
 
 -- A file is read with the line comment of the entries that select it, and not read when none does.
--- kukw: tests PROJ_002.matched_files, PROJ_002.excluded; checks CodeFiles.lineCommentOf_some
+-- kukw: tests PROJ_002.matched_files, PROJ_002.selects; checks CodeFiles.lineCommentOf_some
 #guard commentOf #[entry ["**/*.lean"], entry ["scripts/*.py"] "#"] "Kukw/Cli.lean" == "--"
 #guard commentOf #[entry ["**/*.lean"], entry ["scripts/*.py"] "#"] "scripts/a.py" == "#"
 #guard commentOf #[entry ["**/*.lean"], entry ["scripts/*.py"] "#"] "README.md" == "none"
@@ -166,7 +166,7 @@ run_cmd do
 -- the line comment of its entry, and the patterns that are not used: those
 -- without `!` that match no file, each once, and those with `!` that exclude no
 -- file of their entry, once for each entry.
--- kukw: tests PROJ_002.matched_files, PROJ_002.excluded, PROJ_002.hidden, PROJ_002.no_match_warned; checks CodeFiles.mem_codeFiles
+-- kukw: tests PROJ_002.matched_files, PROJ_002.selects, PROJ_002.hidden, PROJ_002.no_match_warned; checks CodeFiles.mem_codeFiles
 run_cmd do
   let result ← (IO.FS.withTempDir fun root => do
     for f in ["src/Main.lean", "src/vendor/Lib.lean", "src/.hidden/Secret.lean", "formal/Requirements.lean",

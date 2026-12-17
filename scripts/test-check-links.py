@@ -72,10 +72,13 @@ requirement FIX_001 where
   acceptance
     /-- The first thing holds. -/
     criterion first formalized
+      shall "do what it states"
     /-- The second thing is done. -/
     criterion second tested "what is done is at the boundary of the model"
+      shall "do what it states"
     /-- The third thing holds. -/
     criterion third formalized
+      shall "do what it states"
 """,
     "Specs.lean": """\
 module
@@ -195,7 +198,7 @@ class CheckLinksTest(unittest.TestCase):
         result = self.check_links()
         self.assertEqual((result.returncode, result.stdout, result.stderr), (1, "", stderr))
 
-    # kukw: tests TRACE_003.reported, TRACE_003.exit_status, TRACE_003.tested_not_checked; checks CriterionLinks.mem_unlinked, CriterionLinks.not_mem_unlinked_of_tested
+    # kukw: tests TRACE_003.reported, TRACE_003.exit_status; checks CriterionLinks.mem_unlinked, CriterionLinks.not_mem_unlinked_of_tested
     def test_reports_a_criterion_to_be_formalized_that_no_spec_links_to(self) -> None:
         self.build()
         result = self.check_links()
@@ -217,7 +220,7 @@ class CheckLinksTest(unittest.TestCase):
 
     # A criterion marked `tested` that no test links to is reported by the
     # check of the comments, not as linked by no spec, and fails the check.
-    # kukw: tests TRACE_003.tested_not_checked, TRACE_003.exit_status; checks CriterionLinks.not_mem_unlinked_of_tested
+    # kukw: tests TRACE_003.reported, TRACE_003.exit_status; checks CriterionLinks.not_mem_unlinked_of_tested
     def test_a_criterion_marked_tested_without_a_test(self) -> None:
         with (self.package / "Specs" / "Fix.lean").open("a", encoding="utf-8") as file:
             file.write(LINK_THIRD)
@@ -251,7 +254,7 @@ class CheckLinksTest(unittest.TestCase):
         self.assertFalse((self.lib / "Specs.olean").exists())
         self.assert_fails_with(NOT_BUILT)
 
-    # kukw: tests TRACE_003.without_specs, TRACE_003.reported, TRACE_003.tested_not_checked; checks CriterionLinks.mem_unlinked, CriterionLinks.not_mem_unlinked_of_tested
+    # kukw: tests TRACE_003.without_specs, TRACE_003.reported; checks CriterionLinks.mem_unlinked, CriterionLinks.not_mem_unlinked_of_tested
     def test_without_specs(self) -> None:
         self.remove_specs()
         self.lake("build", "Requirements")

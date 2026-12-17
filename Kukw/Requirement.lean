@@ -19,16 +19,26 @@ requirement CORE_001 where
   title := "Show the version"
   formalLevel := .specified
   acceptance
-    /-- `kukw --version` prints `kukw` followed by the version on standard output. -/
+    /-- `kukw --version` prints the version of Kukw. -/
     criterion prints_version tested "the output is at the boundary of the model"
+      when "`kukw --version` is run"
+      shall "print `kukw` followed by its version on standard output"
     /-- The version follows Semantic Versioning. -/
     criterion semantic_version formalized
+      shall "show its version in the form of Semantic Versioning"
 ```
 
 Each criterion is declared as `<ID>.<name>`, such as `CORE_001.prints_version`,
 so that specs and tests link to it. When the decided formal level of the
 requirement is "specified" or higher, each criterion is marked `formalized` or
 `tested` with the reason; when it is "none", no criterion is marked.
+
+Each criterion gives its pattern of EARS after its name and its mark: the
+keywords `where` (a feature), `while` (a state), `when` (an event) or `if` (an
+unwanted behavior), and `shall` (the response), in this order, each followed by
+the text of its slot. Every keyword but `shall` may be left out, and `when` and
+`if` are not both given. The doc comment summarizes the criterion in readable
+text.
 
 A clarified requirement is withdrawn with `withdrawn_requirement`, which replaces
 its declaration and keeps its ID, so that the ID is never declared again:
@@ -83,12 +93,23 @@ or `tested` with the reason why it is not formalized.
 -/
 syntax criterionMark := &" formalized" <|> (&" tested " str)
 
--- kukw: implements REQ_003
+-- kukw: implements REQ_005
+/--
+The pattern of EARS of an acceptance criterion: the keywords `where`, `while`,
+`when` or `if`, and `shall`, in this order, each followed by the text of its
+slot. Every keyword but `shall` may be left out, and `when` and `if` are not
+both given.
+-/
+syntax criterionPattern :=
+  ppIndent((ppLine &"where " str)? (ppLine &"while " str)? (ppLine ((&"when " str) <|> ("if " str)))?
+    ppLine &"shall " str)
+
+-- kukw: implements REQ_003, REQ_005
 /--
 An acceptance criterion of a requirement: its statement in the doc comment, its
-name, and how it is verified.
+name, how it is verified, and its pattern of EARS.
 -/
-syntax criterionDecl := (docComment)? &"criterion " ident (criterionMark)?
+syntax criterionDecl := (docComment)? &"criterion " ident (criterionMark)? criterionPattern
 
 -- kukw: implements REQ_003
 /--
@@ -103,13 +124,16 @@ requirement CORE_001 where
   title := "Show the version"
   formalLevel := .specified
   acceptance
-    /-- `kukw --version` prints `kukw` followed by the version on standard output. -/
+    /-- `kukw --version` prints the version of Kukw. -/
     criterion prints_version tested "the output is at the boundary of the model"
+      when "`kukw --version` is run"
+      shall "print `kukw` followed by its version on standard output"
 ```
 
 Each criterion is declared as `<ID>.<name>`. When the formal level is "specified"
 or higher, each criterion is marked `formalized` or `tested "<reason>"`; when it
-is "none", no criterion is marked.
+is "none", no criterion is marked. The mark is followed by the pattern of EARS
+of the criterion (`criterionPattern`).
 -/
 syntax (name := requirementCmd) (docComment)? "requirement " ident " where"
   ppIndent(ppLine &"title" " := " str ppLine &"formalLevel" " := " term:max
@@ -153,10 +177,41 @@ meta def elabRequirementArea : CommandElab := fun stx => do
 meta def requirementFieldNames : List Name :=
   [`id, `statement, `title, `formalLevel, `acceptance]
 
--- kukw: implements REQ_003
+-- kukw: implements REQ_005
+/--
+The text of the slot `stx` of a pattern, written after `keyword`, in the
+criterion `name`. A slot that is empty or blank is an error.
+-/
+meta def readSlot (name : Name) (keyword : String) (stx : Syntax) : CommandElabM String := do
+  let text := (stx.isStrLit?.getD "").trimAscii.toString
+  if text.isEmpty then
+    throwErrorAt stx "the slot after `{keyword}` of criterion '{name}' is empty: write its text"
+  return text
+
+-- kukw: implements REQ_005
+/--
+Reads the pattern `stx` of the criterion `name`: the text of each of its slots.
+The parser has already checked the keywords and their order.
+-/
+meta def readPattern (name : Name) (stx : Syntax) : CommandElabM CriterionPattern := do
+  -- An optional slot is a node with no argument, or with one node of its keyword and its text.
+  let slot? (opt : Syntax) : CommandElabM (Option (String × String)) := do
+    if opt.getNumArgs == 0 then return none
+    let some keyword := opt.find? (·.isAtom) | return none
+    let some text := opt.find? (·.isOfKind strLitKind) | return none
+    let keyword := keyword.getAtomVal.trimAscii.toString
+    return some (keyword, ← readSlot name keyword text)
+  let feature := (← slot? stx[0]).map (·.2)
+  let state := (← slot? stx[1]).map (·.2)
+  let trigger := (← slot? stx[2]).map fun (keyword, text) =>
+    if keyword == "if" then CriterionTrigger.unwanted text else .event text
+  let response ← readSlot name "shall" stx[4]
+  return { feature, state, trigger, response }
+
+-- kukw: implements REQ_003, REQ_005
 /--
 Reads the criterion `stx` of the requirement `id`, whose formal level is
-`level`, and checks its name, its statement and its mark.
+`level`, and checks its name, its statement, its mark and its pattern.
 -/
 meta def readCriterion (id : Name) (level : FormalLevel) (stx : Syntax) : CommandElabM (Ident × Criterion) := do
   let nameStx : Ident := ⟨stx[2]⟩
@@ -188,9 +243,10 @@ meta def readCriterion (id : Name) (level : FormalLevel) (stx : Syntax) : Comman
   | _, none =>
     throwErrorAt nameStx "criterion '{name}' needs a mark: the formal level of requirement '{id}' is not `none`, so mark the criterion `formalized` or `tested \"<reason>\"`"
   | _, some _ => pure ()
-  return (nameStx, { requirementId := id, name, statement, mark })
+  let pattern ← readPattern name stx[4]
+  return (nameStx, { requirementId := id, name, statement, pattern, mark })
 
--- kukw: implements REQ_002, REQ_003, REQ_004; follows RequirementIds.declare
+-- kukw: implements REQ_002, REQ_003, REQ_004, REQ_005; follows RequirementIds.declare
 @[command_elab requirementCmd, inherit_doc requirementCmd]
 meta def elabRequirement : CommandElab := fun stx => do
   let id : Ident := ⟨stx[2]⟩
@@ -228,11 +284,18 @@ meta def elabRequirement : CommandElab := fun stx => do
       | none => `(none)
       | some .formalized => `(some Kukw.CriterionMark.formalized)
       | some (.tested reason) => `(some (Kukw.CriterionMark.tested $(quote reason)))
+    let trigger : Term ← match criterion.pattern.trigger with
+      | none => `(none)
+      | some (.event text) => `(some (Kukw.CriterionTrigger.event $(quote text)))
+      | some (.unwanted text) => `(some (Kukw.CriterionTrigger.unwanted $(quote text)))
+    let pattern : Term ← `(
+      { feature := $(quote criterion.pattern.feature), state := $(quote criterion.pattern.state),
+        trigger := $trigger, response := $(quote criterion.pattern.response) : Kukw.CriterionPattern })
     elabCommand (← `(
       $criterionDoc:docComment
       @[expose] public def $criterionId : Kukw.Criterion :=
         { requirementId := $(quote name), name := $(quote criterion.name),
-          statement := $(quote criterion.statement), mark := $mark }))
+          statement := $(quote criterion.statement), pattern := $pattern, mark := $mark }))
     criterionIds := criterionIds.push criterionId
   let declId := mkIdentFrom id (`_root_ ++ name)
   elabCommand (← `(

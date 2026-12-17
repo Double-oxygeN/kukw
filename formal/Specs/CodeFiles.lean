@@ -20,8 +20,10 @@ files of a project are the paths of its regular files, found without following
 symbolic links. The tests of the implementation check the claim of each theorem
 with representative values.
 
-The links at the end of the module state, for each theorem, the proposition
-that formalizes an acceptance criterion of `PROJ_002`.
+The links at the end of the module state, for each theorem that formalizes an
+acceptance criterion of `PROJ_002`, the proposition that it proves. The other
+theorems, `readPattern_of_not_exclude`, `readPattern_exclude` and
+`mapM_eq_none`, are lemmas of these proofs.
 -/
 
 public section
@@ -310,6 +312,30 @@ theorem readPattern_exclude (s : String) :
     readPattern ("!" ++ s) = if allowed s then some { exclude := true, components := components s } else none := by
   simp [readPattern, String.toList_append]
 
+/-- A text that does not start with `!` and is an allowed path is read as a pattern that includes files. -/
+theorem readPattern_of_allowed {s : String} (h : s.toList.head? ≠ some '!') (ha : allowed s = true) :
+    readPattern s = some { exclude := false, components := components s } := by
+  rw [readPattern_of_not_exclude h]
+  simp [ha]
+
+/-- A text that does not start with `!` and is not an allowed path is not a pattern. -/
+theorem readPattern_of_not_allowed {s : String} (h : s.toList.head? ≠ some '!') (ha : allowed s = false) :
+    readPattern s = none := by
+  rw [readPattern_of_not_exclude h]
+  simp [ha]
+
+/-- `!` followed by an allowed path is read as a pattern that excludes files. -/
+theorem readPattern_exclude_of_allowed {s : String} (ha : allowed s = true) :
+    readPattern ("!" ++ s) = some { exclude := true, components := components s } := by
+  rw [readPattern_exclude]
+  simp [ha]
+
+/-- `!` followed by a text that is not an allowed path is not a pattern. -/
+theorem readPattern_exclude_of_not_allowed {s : String} (ha : allowed s = false) :
+    readPattern ("!" ++ s) = none := by
+  rw [readPattern_exclude]
+  simp [ha]
+
 /-- A pattern that is read has one or more components, none of which is empty, `.` or `..`. -/
 theorem components_of_readPattern {s : String} {p : Pattern} (h : readPattern s = some p) :
     p.components ≠ [] ∧ ∀ c ∈ p.components, componentAllowed c = true := by
@@ -570,55 +596,60 @@ end
 section
 open CodeFiles FormalBaseDir
 
-formalizes PROJ_002.entries
+formalizes PROJ_002.rejects_other_code
   as ∀ (files : List String) (lineComment : String) (e : Entry), readEntry files lineComment = some e →
     (∃ p ∈ e.patterns, p.exclude = false) ∧ lineCommentAllowed lineComment = true ∧ e.lineComment = lineComment
   with readEntry_some
-formalizes PROJ_002.entries
+formalizes PROJ_002.rejects_other_code
   as ∀ (files : List String) (s : String), s ∈ files → readPattern s = none →
     ∀ lineComment : String, readEntry files lineComment = none
   with readEntry_of_readPattern_none
-formalizes PROJ_002.entries
+formalizes PROJ_002.rejects_other_code
   as ∀ (files : List String) (ps : List Pattern), files.mapM readPattern = some ps →
     (∀ p ∈ ps, p.exclude = true) → ∀ lineComment : String, readEntry files lineComment = none
   with readEntry_of_all_exclude
-formalizes PROJ_002.entries
+formalizes PROJ_002.rejects_other_code
   as ∀ lineComment : String, lineCommentAllowed lineComment = false →
     ∀ files : List String, readEntry files lineComment = none
   with readEntry_of_lineComment
-formalizes PROJ_002.entries
+formalizes PROJ_002.accepts_code
   as ∀ (files : List String) (ps : List Pattern) (lineComment : String), files.mapM readPattern = some ps →
     (∃ p ∈ ps, p.exclude = false) → lineCommentAllowed lineComment = true →
     readEntry files lineComment = some { patterns := ps, lineComment }
   with readEntry_of_allowed
 
-formalizes PROJ_002.pattern_form
-  as ∀ s : String, s.toList.head? ≠ some '!' →
-    readPattern s = if allowed s then some { exclude := false, components := components s } else none
-  with readPattern_of_not_exclude
-formalizes PROJ_002.pattern_form
-  as ∀ s : String,
-    readPattern ("!" ++ s) = if allowed s then some { exclude := true, components := components s } else none
-  with readPattern_exclude
-formalizes PROJ_002.pattern_form
+formalizes PROJ_002.accepts_pattern
+  as ∀ s : String, s.toList.head? ≠ some '!' → allowed s = true →
+    readPattern s = some { exclude := false, components := components s }
+  with readPattern_of_allowed
+formalizes PROJ_002.accepts_pattern
+  as ∀ s : String, allowed s = true → readPattern ("!" ++ s) = some { exclude := true, components := components s }
+  with readPattern_exclude_of_allowed
+formalizes PROJ_002.rejects_other_pattern
+  as ∀ s : String, s.toList.head? ≠ some '!' → allowed s = false → readPattern s = none
+  with readPattern_of_not_allowed
+formalizes PROJ_002.rejects_other_pattern
+  as ∀ s : String, allowed s = false → readPattern ("!" ++ s) = none
+  with readPattern_exclude_of_not_allowed
+formalizes PROJ_002.rejects_other_pattern
   as ∀ (s : String) (p : Pattern), readPattern s = some p →
     p.components ≠ [] ∧ ∀ c ∈ p.components, componentAllowed c = true
   with components_of_readPattern
-formalizes PROJ_002.pattern_form as ∀ cs : List Char, wild [] cs = true ↔ cs = [] with wild_nil
-formalizes PROJ_002.pattern_form
+formalizes PROJ_002.matching as ∀ cs : List Char, wild [] cs = true ↔ cs = [] with wild_nil
+formalizes PROJ_002.matching
   as ∀ ps cs : List Char, wild ('*' :: ps) cs = true ↔ ∃ pre suf, cs = pre ++ suf ∧ wild ps suf = true
   with wild_star
-formalizes PROJ_002.pattern_form
+formalizes PROJ_002.matching
   as ∀ p : Char, p ≠ '*' → ∀ ps cs : List Char,
     wild (p :: ps) cs = true ↔ ∃ suf, cs = p :: suf ∧ wild ps suf = true
   with wild_char
-formalizes PROJ_002.pattern_form as ∀ cs : List Char, wild ['*'] cs = true with wild_star_nil
-formalizes PROJ_002.pattern_form as ∀ cs : List String, pathMatches [] cs = true ↔ cs = [] with pathMatches_nil
-formalizes PROJ_002.pattern_form
+formalizes PROJ_002.matching as ∀ cs : List Char, wild ['*'] cs = true with wild_star_nil
+formalizes PROJ_002.matching as ∀ cs : List String, pathMatches [] cs = true ↔ cs = [] with pathMatches_nil
+formalizes PROJ_002.matching
   as ∀ ps cs : List String, pathMatches (doubleStar :: ps) cs = true ↔
     ∃ pre suf, cs = pre ++ suf ∧ (∀ c ∈ pre, hidden c = false) ∧ pathMatches ps suf = true
   with pathMatches_doubleStar
-formalizes PROJ_002.pattern_form
+formalizes PROJ_002.matching
   as ∀ p : String, p ≠ doubleStar → ∀ ps cs : List String, pathMatches (p :: ps) cs = true ↔
     ∃ c suf, cs = c :: suf ∧ componentMatches p c = true ∧ pathMatches ps suf = true
   with pathMatches_cons
@@ -635,12 +666,12 @@ formalizes PROJ_002.hidden
     ∃ pre suf, cs = pre ++ suf ∧ (∀ c ∈ pre, hidden c = false) ∧ pathMatches ps suf = true
   with pathMatches_doubleStar
 
-formalizes PROJ_002.excluded
+formalizes PROJ_002.selects
   as ∀ (e : Entry) (path : List String), e.selects path = true ↔
     (∃ p ∈ e.patterns, p.exclude = false ∧ p.matches path = true) ∧
       ∀ p ∈ e.patterns, p.exclude = true → p.matches path = false
   with selects_iff
-formalizes PROJ_002.excluded
+formalizes PROJ_002.selects
   as ∀ (e : Entry) (ps : List Pattern), e.patterns.Perm ps → ∀ path : List String,
     ({ patterns := ps, lineComment := e.lineComment } : Entry).selects path = e.selects path
   with selects_perm

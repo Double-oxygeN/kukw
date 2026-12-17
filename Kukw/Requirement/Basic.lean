@@ -60,7 +60,38 @@ inductive CriterionMark where
   | tested (reason : String)
   deriving Repr, DecidableEq, Inhabited
 
--- kukw: implements REQ_003
+-- kukw: implements REQ_005
+/--
+The condition of a pattern of EARS that comes right before its response: an
+event, written after `when`, or an unwanted behavior, written after `if`. A
+pattern has at most one of them.
+-/
+inductive CriterionTrigger where
+  /-- An event, written after `when`: the pattern is event-driven. -/
+  | event (text : String)
+  /-- An unwanted behavior, written after `if`: the pattern is about unwanted behavior. -/
+  | unwanted (text : String)
+  deriving Repr, DecidableEq, Inhabited
+
+-- kukw: implements REQ_005
+/--
+The pattern of EARS of an acceptance criterion: the text of each of its slots,
+in any language, as written after its keyword. A pattern with a response alone
+is ubiquitous. There is no slot for the system: the response is what the system
+whose requirement it is does.
+-/
+structure CriterionPattern where
+  /-- The feature, written after `where`, if the pattern has one. -/
+  feature : Option String := none
+  /-- The state, written after `while`, if the pattern has one. -/
+  state : Option String := none
+  /-- The event or the unwanted behavior, written after `when` or `if`, if the pattern has one. -/
+  trigger : Option CriterionTrigger := none
+  /-- What the system does, written after `shall`. -/
+  response : String
+  deriving Repr, DecidableEq, Inhabited
+
+-- kukw: implements REQ_003, REQ_005
 /--
 An acceptance criterion of a requirement. It is declared in the `acceptance`
 section of the `requirement` command, as `<ID>.<name>`, such as
@@ -73,6 +104,8 @@ structure Criterion where
   name : Name
   /-- What the criterion states, in natural language. It is the doc comment of the criterion. -/
   statement : String
+  /-- The pattern of EARS of the criterion, with the text of each of its slots. -/
+  pattern : CriterionPattern
   /-- How the criterion is verified, or `none` when the decided formal level of the requirement is "none". -/
   mark : Option CriterionMark := none
   deriving Repr, DecidableEq, Inhabited

@@ -225,30 +225,30 @@ class NextIdTest(unittest.TestCase):
                     self.assertIn(name, result.stderr)
                 self.assertIn("must match", result.stderr)
 
-    # kukw: tests REQ_001.prints_id, REQ_001.highest_plus_one, REQ_002.withdrawn_counted; checks RequirementIds.next_id_is_next, RequirementIds.next_id_unused
+    # kukw: tests REQ_001.prints_id, REQ_001.shows_next, REQ_001.fresh; checks RequirementIds.next_id_is_next, RequirementIds.next_id_unused
     def test_counts_withdrawn_ids_and_does_not_fill_gaps(self) -> None:
         self.build()
         self.assert_prints("FIX", "FIX_006")
 
-    # kukw: tests REQ_001.first_is_001; checks RequirementIdText.idText_nextNumber_nil
+    # kukw: tests REQ_001.shows_next; checks RequirementIdText.idText_nextNumber_nil
     def test_area_without_requirements(self) -> None:
         self.build()
         self.assert_prints("EMPTY", "EMPTY_001")
 
-    # kukw: tests REQ_001.undeclared_area_error; checks RequirementIds.next_id_in_declared_area
+    # kukw: tests REQ_001.undeclared_error; checks RequirementIds.next_id_in_declared_area
     def test_area_not_declared(self) -> None:
         self.build()
         for area in ["NOPE", "fix", ""]:
             with self.subTest(area=area):
                 self.assert_fails([area], "not declared")
 
-    # kukw: tests REQ_001.reads_root_imports, REQ_001.undeclared_area_error; checks RequirementIds.next_id_in_declared_area
+    # kukw: tests REQ_001.undeclared_no_id, REQ_001.undeclared_error; checks RequirementIds.next_id_in_declared_area
     def test_area_in_a_module_that_the_root_module_does_not_import(self) -> None:
         self.build()
         self.assertTrue((self.package / ".lake" / "build" / "lib" / "lean" / "Requirements" / "Hidden.olean").exists())
         self.assert_fails(["HIDDEN"], "not declared")
 
-    # kukw: tests REQ_001.reads_last_build, REQ_002.withdrawn_counted; checks RequirementIds.next_id_is_next
+    # kukw: tests REQ_001.reads_last_build, REQ_001.shows_next; checks RequirementIds.next_id_is_next
     def test_reads_the_last_build(self) -> None:
         self.build()
         with (self.package / "Requirements" / "Fix.lean").open("a", encoding="utf-8") as file:

@@ -441,7 +441,7 @@ formalizes TRACE_005.untested
       x ∈ fb.criteria ∧ x.mark = .tested ∧
         ∀ c ∈ comments, ∀ crs ds, c.read = some (.ok (.tests crs ds)) → (x.requirementId, x.name) ∉ crs
   with untested_mem_problems
-formalizes TRACE_005.untested
+formalizes TRACE_005.nothing_else
   as ∀ (Loc : Type) (fb : FormalBase) (comments : List (Comment Loc)) (x : Criterion),
     x.mark ≠ .tested → .untested x ∉ problems fb comments
   with untested_not_mem_problems

@@ -95,9 +95,10 @@ individual shown_used : Bool
 individual shown_not_next : Bool
 -- Ghost: `kukw next-id` showed an ID of an area that is not declared.
 individual shown_undeclared : Bool
--- Ghost: an ID was withdrawn although it was already withdrawn or its area is
--- not declared.
-individual invalid_withdrawal : Bool
+-- Ghost: an ID was withdrawn although it was already withdrawn.
+individual rewithdrawn : Bool
+-- Ghost: an ID was withdrawn although its area is not declared.
+individual withdrawn_undeclared : Bool
 
 #gen_state
 
@@ -121,7 +122,8 @@ after_init {
   shown_used := false
   shown_not_next := false
   shown_undeclared := false
-  invalid_withdrawal := false
+  rewithdrawn := false
+  withdrawn_undeclared := false
 }
 
 -- A change to the module `f` is accepted only if every module that imports `f`
@@ -159,8 +161,10 @@ action withdraw (a : area) (n : num) (f : file) {
   require area_in a f
   require ∀ x g, sees x f ∧ sees x g → ¬ wd_in a n g
   require ¬ linked a n
-  if withdrawn a n ∨ ¬ area_declared a then
-    invalid_withdrawal := true
+  if withdrawn a n then
+    rewithdrawn := true
+  if ¬ area_declared a then
+    withdrawn_undeclared := true
   decl_in a n G := false
   wd_in a n f := true
   used a n := true
@@ -214,8 +218,10 @@ safety [area_once] area_in A F ∧ area_in A G → F = G
 safety [declared_in_area] decl_in A N F → ∃ G, sees F G ∧ area_in A G
 -- A link names a requirement that is declared, so not withdrawn.
 safety [link_declared] linked A N → declared A N
--- An ID is withdrawn only once, and only in a declared area.
-safety [valid_withdrawal] invalid_withdrawal = false
+-- An ID is withdrawn only once.
+safety [withdrawn_once] rewithdrawn = false
+-- An ID is withdrawn only in a declared area.
+safety [withdrawal_area_declared] withdrawn_undeclared = false
 -- The IDs that were used are exactly those that are declared or withdrawn:
 -- nothing is removed without a trace. The properties above rely on them.
 invariant [used_recorded] used A N → declared A N ∨ withdrawn A N
@@ -231,15 +237,15 @@ invariant [recorded_used] decl_in A N F ∨ wd_in A N F → used A N
 
 -- The properties that formalize the criteria. Kukw finds their proof: every
 -- theorem that `#gen_theorems` adds for the verification conditions of the model.
-formalizes REQ_001.reads_root_imports with next_id_is_next
-formalizes REQ_001.highest_plus_one with next_id_is_next, next_id_unused
-formalizes REQ_001.first_is_001 with next_id_is_next
-formalizes REQ_001.declared_area_only with next_id_in_declared_area
-formalizes REQ_002.replaces_declaration with declared_or_withdrawn, withdrawal_in_area_module
-formalizes REQ_002.never_redeclared with never_redeclared, declared_or_withdrawn, valid_withdrawal
-formalizes REQ_002.declared_area with valid_withdrawal
+formalizes REQ_001.shows_next with next_id_is_next
+formalizes REQ_001.fresh with next_id_unused
+formalizes REQ_001.undeclared_no_id with next_id_in_declared_area
+formalizes REQ_002.in_area_module with withdrawal_in_area_module
+formalizes REQ_002.not_declared with declared_or_withdrawn
+formalizes REQ_002.never_redeclared with never_redeclared
+formalizes REQ_002.withdrawn_once with withdrawn_once
+formalizes REQ_002.declared_area with withdrawal_area_declared
 formalizes REQ_002.no_link_to_withdrawn with link_declared
-formalizes REQ_002.withdrawn_counted with next_id_unused, next_id_is_next
 formalizes REQ_004.declared_once with area_once
 formalizes REQ_004.declared_area with declared_in_area
 

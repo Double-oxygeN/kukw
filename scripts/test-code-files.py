@@ -179,7 +179,7 @@ class CodeFilesTest(unittest.TestCase):
         self.write_config(entry(["src/**/*.lean", "README.md"], "--"), entry(["scripts/*.py"], "#"))
         self.assert_unmatched()
 
-    # kukw: tests PROJ_002.no_match_warned, PROJ_002.pattern_form; checks CodeFiles.pathMatches_cons
+    # kukw: tests PROJ_002.no_match_warned, PROJ_002.matching; checks CodeFiles.pathMatches_cons
     def test_warns_about_patterns_that_match_no_file(self) -> None:
         # A pattern with `!` that matches no file is reported too. A pattern
         # of a file that another pattern also matches, `src/Main.lean`, is not.
@@ -189,7 +189,7 @@ class CodeFilesTest(unittest.TestCase):
         )
         self.assert_unmatched("src/*/*.py", ("!src/none/**", 1), "nope/**", "scripts/*.lean")
 
-    # kukw: tests PROJ_002.no_match_warned, PROJ_002.excluded
+    # kukw: tests PROJ_002.no_match_warned, PROJ_002.selects
     def test_warns_about_exclusions_that_exclude_nothing_from_their_entry(self) -> None:
         # `!scripts/**` matches a file of the project, but none that
         # `src/**/*.lean` matches, as a mistyped exclusion would, and
@@ -221,12 +221,12 @@ class CodeFilesTest(unittest.TestCase):
         self.write_config(entry(["linked/*.lean", "Linked.lean", "src/Main.lean"], "--"))
         self.assert_unmatched("linked/*.lean", "Linked.lean")
 
-    # kukw: tests PROJ_002.one_line_comment, PROJ_002.invalid_code; checks CodeFiles.lineCommentOf_none, CodeFiles.codeFiles_eq_none
+    # kukw: tests PROJ_002.one_line_comment, PROJ_002.ambiguous_line_comment; checks CodeFiles.lineCommentOf_none, CodeFiles.codeFiles_eq_none
     def test_a_file_with_two_line_comments_is_an_error(self) -> None:
         self.write_config(entry(["src/**/*.lean"], "--"), entry(["src/Sub/*.lean"], "//"), entry(["src/*/Deep.lean"], "--"))
         self.assert_conflict("src/Sub/Deep.lean", "--", "//")
 
-    # kukw: tests PROJ_002.excluded, PROJ_002.one_line_comment; checks CodeFiles.selects_iff, CodeFiles.lineCommentOf_some
+    # kukw: tests PROJ_002.selects, PROJ_002.one_line_comment; checks CodeFiles.selects_iff, CodeFiles.lineCommentOf_some
     def test_a_pattern_with_bang_excludes_files_from_its_entry(self) -> None:
         # Without the exclusion, both entries select `src/vendor/Lib.lean`.
         self.write_config(entry(["src/**/*.lean"], "--"), entry(["src/vendor/*.lean"], "//"))
@@ -243,7 +243,7 @@ class CodeFilesTest(unittest.TestCase):
         )
         self.assert_conflict("src/vendor/Lib.lean", "--", "//")
 
-    # kukw: tests PROJ_002.invalid_code, PROJ_002.entries, PROJ_002.pattern_form
+    # kukw: tests PROJ_002.invalid_code, PROJ_002.rejects_other_code, PROJ_002.rejects_other_pattern
     def test_invalid_code_is_an_error_of_every_command(self) -> None:
         for text, message in [
             ('code = "src/*.lean"\n', "`code` must be an array of tables"),

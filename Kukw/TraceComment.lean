@@ -9,7 +9,7 @@ public import Kukw.Requirement.Basic
 The implementation and the tests of a project link to requirements, acceptance
 criteria and spec declarations with `kukw:` line comments, such as
 `kukw: implements REQ_001; follows RequirementIdText.nextNumber` or
-`kukw: tests REQ_001.highest_plus_one; checks RequirementIdText.lt_nextNumber`
+`kukw: tests REQ_001.shows_next; checks RequirementIdText.lt_nextNumber`
 after `--` in Lean.
 
 `Kukw.TraceComment.parse?` reads the text of one such comment, without the
@@ -47,14 +47,14 @@ def TraceComment.Kind.declarationWord : TraceComment.Kind → String
 -- kukw: implements TRACE_004
 /--
 A trace link comment of the implementation or the tests, such as
-`kukw: tests REQ_001.highest_plus_one; checks RequirementIdText.lt_nextNumber`.
+`kukw: tests REQ_001.shows_next; checks RequirementIdText.lt_nextNumber`.
 -/
 structure TraceComment where
   /-- The kind of the link. -/
   kind : TraceComment.Kind
   /--
   The requirements, after `implements`, or the acceptance criteria, after
-  `tests`, in the order written, such as `REQ_001` or `REQ_001.highest_plus_one`.
+  `tests`, in the order written, such as `REQ_001` or `REQ_001.shows_next`.
   -/
   references : Array Name
   /--
@@ -75,7 +75,7 @@ private def splitWord (s : String) : String × String :=
   let word := cs.takeWhile (!·.isWhitespace)
   (String.ofList word, (String.ofList (cs.drop word.length)).trimAscii.toString)
 
-/-- Whether `s` is an atomic identifier without escapes, such as `highest_plus_one`. -/
+/-- Whether `s` is an atomic identifier without escapes, such as `shows_next`. -/
 private def isIdent (s : String) : Bool :=
   match s.toList with
   | c :: cs => isIdFirst c && cs.all isIdRest

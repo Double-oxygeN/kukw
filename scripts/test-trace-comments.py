@@ -73,10 +73,13 @@ requirement FIX_001 where
   acceptance
     /-- It holds. -/
     criterion holds formalized
+      shall "do what it states"
     /-- It is shown. -/
     criterion shown tested "what is shown is at the boundary of the model"
+      shall "do what it states"
     /-- It is printed. -/
     criterion printed tested "what is printed is at the boundary of the model"
+      shall "do what it states"
 
 /-- Replaced by FIX_001. -/
 withdrawn_requirement FIX_002

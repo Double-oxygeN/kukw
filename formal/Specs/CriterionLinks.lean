@@ -66,7 +66,7 @@ formalizes TRACE_003.reported
   as ∀ (criteria : List Criterion) (linked : List String),
     unlinked criteria linked = [] ↔ ∀ c ∈ criteria, c.mark = .formalized → c.name ∈ linked
   with unlinked_eq_nil
-formalizes TRACE_003.tested_not_checked
+formalizes TRACE_003.reported
   as ∀ (criteria : List Criterion) (linked : List String) (c : Criterion),
     c.mark = .tested → c ∉ unlinked criteria linked
   with not_mem_unlinked_of_tested
