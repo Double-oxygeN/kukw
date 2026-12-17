@@ -315,7 +315,8 @@ theorem readPattern_exclude (s : String) :
 /-- A text that does not start with `!` and is an allowed path is read as a pattern that includes files. -/
 theorem readPattern_of_allowed {s : String} (h : s.toList.head? ≠ some '!') (ha : allowed s = true) :
     readPattern s = some { exclude := false, components := components s } := by
-  rw [readPattern_of_not_exclude h, if_pos ha]
+  rw [readPattern_of_not_exclude h]
+  simp [ha]
 
 /-- A text that does not start with `!` and is not an allowed path is not a pattern. -/
 theorem readPattern_of_not_allowed {s : String} (h : s.toList.head? ≠ some '!') (ha : allowed s = false) :
@@ -326,7 +327,8 @@ theorem readPattern_of_not_allowed {s : String} (h : s.toList.head? ≠ some '!'
 /-- `!` followed by an allowed path is read as a pattern that excludes files. -/
 theorem readPattern_exclude_of_allowed {s : String} (ha : allowed s = true) :
     readPattern ("!" ++ s) = some { exclude := true, components := components s } := by
-  rw [readPattern_exclude, if_pos ha]
+  rw [readPattern_exclude]
+  simp [ha]
 
 /-- `!` followed by a text that is not an allowed path is not a pattern. -/
 theorem readPattern_exclude_of_not_allowed {s : String} (ha : allowed s = false) :

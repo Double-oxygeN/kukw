@@ -19,11 +19,11 @@ requirement CORE_001 where
   title := "Show the version"
   formalLevel := .specified
   acceptance
-    /-- When `kukw --version` is run, Kukw prints `kukw` followed by its version on standard output. -/
+    /-- `kukw --version` prints the version of Kukw. -/
     criterion prints_version tested "the output is at the boundary of the model"
       when "`kukw --version` is run"
       shall "print `kukw` followed by its version on standard output"
-    /-- Kukw shows its version in the form of Semantic Versioning. -/
+    /-- The version follows Semantic Versioning. -/
     criterion semantic_version formalized
       shall "show its version in the form of Semantic Versioning"
 ```
@@ -124,7 +124,7 @@ requirement CORE_001 where
   title := "Show the version"
   formalLevel := .specified
   acceptance
-    /-- When `kukw --version` is run, Kukw prints `kukw` followed by its version on standard output. -/
+    /-- `kukw --version` prints the version of Kukw. -/
     criterion prints_version tested "the output is at the boundary of the model"
       when "`kukw --version` is run"
       shall "print `kukw` followed by its version on standard output"
