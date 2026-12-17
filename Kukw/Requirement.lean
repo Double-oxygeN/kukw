@@ -37,8 +37,8 @@ Each criterion gives its pattern of EARS after its name and its mark: the
 keywords `where` (a feature), `while` (a state), `when` (an event) or `if` (an
 unwanted behavior), and `shall` (the response), in this order, each followed by
 the text of its slot. Every keyword but `shall` may be left out, and `when` and
-`if` are not both given. The doc comment states the criterion as one readable
-sentence.
+`if` are not both given. The doc comment summarizes the criterion in readable
+text.
 
 A clarified requirement is withdrawn with `withdrawn_requirement`, which replaces
 its declaration and keeps its ID, so that the ID is never declared again:

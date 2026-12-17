@@ -106,7 +106,7 @@ After its name and its mark, a criterion gives the keywords of its pattern, each
 - The keywords come in the order of the table, and every keyword but `shall` may be left out. A criterion has at most one of `when` and `if`. There is no `then` after `if`.
 - There is no slot for the system: the subject of every criterion is the system whose requirement it is, and the slot after `shall` holds what it does, such as `"report an error"`.
 - The keywords are fixed, and the text of the slots may be in any language.
-- The doc comment states the criterion as readable text, in the language of the project, and says the same as its slots, so that it can be read on its own.
+- The doc comment summarizes the criterion in natural, readable text, in the language of the project, rather than repeating its slots. It can be read on its own. It may leave out details that the slots state, but it does not contradict them or claim more than they do.
 
 The criteria are written as follows:
 
