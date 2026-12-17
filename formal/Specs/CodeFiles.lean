@@ -20,8 +20,10 @@ files of a project are the paths of its regular files, found without following
 symbolic links. The tests of the implementation check the claim of each theorem
 with representative values.
 
-The links at the end of the module state, for each theorem, the proposition
-that formalizes an acceptance criterion of `PROJ_002`.
+The links at the end of the module state, for each theorem that formalizes an
+acceptance criterion of `PROJ_002`, the proposition that it proves. The other
+theorems, `readPattern_of_not_exclude`, `readPattern_exclude` and
+`mapM_eq_none`, are lemmas of these proofs.
 -/
 
 public section

@@ -41,8 +41,8 @@ Lake, which Kukw does not control, and the spec says nothing about them.
 The links at the end of the module state, for each theorem that formalizes an
 acceptance criterion of `PROJ_001`, the proposition that it proves. The other
 theorems, `splitSlash_ne_nil`, `resolve_of_firstLink`,
-`componentAllowed_of_formalDir`, `ne_nil_of_formalDir` and
-`formalDir_of_readDir`, are lemmas of these proofs. The tests of the
+`componentAllowed_of_formalDir`, `ne_nil_of_formalDir`, `formalDir_of_readDir`
+and `allowed_iff`, are lemmas of these proofs. The tests of the
 implementation check the claim of each linked theorem with representative
 values; the lemmas are checked only through the theorems whose proofs use them.
 -/

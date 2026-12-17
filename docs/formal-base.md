@@ -106,12 +106,12 @@ After its name and its mark, a criterion gives the keywords of its pattern, each
 - The keywords come in the order of the table, and every keyword but `shall` may be left out. A criterion has at most one of `when` and `if`. There is no `then` after `if`.
 - There is no slot for the system: the subject of every criterion is the system whose requirement it is, and the slot after `shall` holds what it does, such as `"report an error"`.
 - The keywords are fixed, and the text of the slots may be in any language.
-- The doc comment states the criterion as one readable sentence, in the language of the project, and says the same as its slots.
+- The doc comment states the criterion as readable text, in the language of the project, and says the same as its slots, so that it can be read on its own.
 
 The criteria are written as follows:
 
 - A criterion states only behavior that a user of the system observes. How the system works inside, such as the function that reads an ID, is left to the specs.
-- A form that a user writes or reads, such as the syntax of a declaration or the form of an ID, is stated as a pair of criteria in one requirement: a Ubiquitous criterion that the system accepts the form, "accept as the … a …", and an Unwanted criterion that anything else is an error. Other criteria refer to the form through that behavior, such as "the ID that `requirement` accepts as the ID of a requirement".
+- A form that a user writes or reads, such as the syntax of a declaration or the form of an ID, is stated as a pair of criteria in one requirement: a criterion that the system accepts the form, "accept as the … a …", which is Ubiquitous, or State-driven when the form applies only in a state, and an Unwanted criterion, with the same state, that anything else is an error. Other criteria refer to the form through that behavior, such as "the ID that `requirement` accepts as the ID of a requirement".
 - A term is written out in each criterion that uses it, rather than defined once.
 - A criterion states one claim, so that a property, a theorem or a test can be linked to it on its own: one condition, with one or more responses of the same mark. Responses with different marks, such as a response that is formalized and one that is tested, are split into two criteria with the same condition. Together, the criteria cover the statement.
 

@@ -242,7 +242,7 @@ class NextIdTest(unittest.TestCase):
             with self.subTest(area=area):
                 self.assert_fails([area], "not declared")
 
-    # kukw: tests REQ_001.shows_next, REQ_001.undeclared_error; checks RequirementIds.next_id_in_declared_area
+    # kukw: tests REQ_001.undeclared_no_id, REQ_001.undeclared_error; checks RequirementIds.next_id_in_declared_area
     def test_area_in_a_module_that_the_root_module_does_not_import(self) -> None:
         self.build()
         self.assertTrue((self.package / ".lake" / "build" / "lib" / "lean" / "Requirements" / "Hidden.olean").exists())
