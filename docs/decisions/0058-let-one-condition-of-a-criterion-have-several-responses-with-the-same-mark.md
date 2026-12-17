@@ -26,7 +26,7 @@ Does a criterion have one response, or may it have several?
 ## Decision Outcome
 
 Chosen option: "Several responses, all with the same mark", because the extra criteria of one response each repeat a condition and serve no link, and responses with different marks are still split, so that every link still covers its whole criterion.
-A criterion still states one claim: what the system does under one condition, with all its responses, which each link covers as a whole.
+A criterion still states one claim: one condition, with its responses of one mark, which each link covers as a whole.
 The rules that follow are to be stated by the requirement that [#100](https://github.com/Double-oxygeN/kukw/issues/100) clarifies, and in [docs/formal-base.md](../formal-base.md#requirements).
 
 ### Consequences
