@@ -15,7 +15,7 @@ Information is separated by how often it changes.
 
 | Category | What | Where |
 | --- | --- | --- |
-| A: Fluid | Unclarified requirements, themes, open questions, bugs, tasks, and their status; the scope of a milestone, the order of its work and its exit criteria; decisions that are not recorded in a decision record (see [Moving information from A to B](#moving-information-from-a-to-b)) | GitHub: Issues, sub-issues, labels, milestones and their descriptions, pull request descriptions |
+| A: Fluid | Unclarified requirements, themes, open questions, bugs, tasks, and their status; the scope of a milestone, the order of its work and its own exit criteria (the exit criteria that every milestone has are in [Planning](#planning)); decisions that are not recorded in a decision record (see [Moving information from A to B](#moving-information-from-a-to-b)) | GitHub: Issues, sub-issues, labels, milestones and their descriptions, pull request descriptions |
 | B: Stable | Vision, rules, the form of the formal base and of trace links from code, decision records, clarified requirements, specs, proofs | This repository: [docs/vision.md](docs/vision.md), this file, [AGENTS.md](AGENTS.md), [docs/formal-base.md](docs/formal-base.md), [docs/trace-links.md](docs/trace-links.md), [docs/decisions/](docs/decisions/), templates, and the requirement and spec files |
 | C: Time-bound | The v1.0 goal, the goal of the current milestone and of the next milestone, the current state, interim arrangements, decisions to revisit | [ROADMAP.md](ROADMAP.md) only |
 
@@ -144,7 +144,7 @@ The examples do not decide by file: a change to [docs/vision.md](docs/vision.md)
 
 The open GitHub Milestones are the current milestone, `v1.0`, and the next milestone from the time it is planned until it becomes the current milestone.
 
-- The description of a GitHub Milestone states its scope, the order of its work and the exit criteria of that milestone alone, and links to its goal in [ROADMAP.md](ROADMAP.md). When an Issue is assigned to the milestone or removed from it, the description is updated in the same step if the scope changes. [ROADMAP.md](ROADMAP.md) changes only when the goal changes.
+- The description of the GitHub Milestone of the current milestone, and of the next milestone once it is planned, states its scope, the order of its work and the exit criteria of that milestone alone, and links to its goal in [ROADMAP.md](ROADMAP.md). When an Issue is assigned to the milestone or removed from it, the description is updated in the same step if the scope changes. [ROADMAP.md](ROADMAP.md) changes only when the goal changes.
 - Issues planned for the current milestone are assigned to it.
 - From the time the next milestone is planned until it becomes the current milestone, the Issues chosen for it are assigned to it.
 - Issues are assigned to `v1.0` only when it is decided that they are done in the v1.0 release itself. Work that the v1.0 goal needs but that may be done in an earlier milestone has no milestone until it is scheduled.

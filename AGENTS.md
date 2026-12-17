@@ -7,7 +7,7 @@ When Kukw's own mechanisms check this project, they treat it like any other targ
 ## Read first
 
 - [docs/vision.md](docs/vision.md): purpose, the Kukw cycle, principles and terminology.
-- [ROADMAP.md](ROADMAP.md): the v1.0 goal, the goal of the current milestone, the current state, interim arrangements, and decisions to revisit. The scope of the current milestone and its exit criteria are in the description of its GitHub Milestone.
+- [ROADMAP.md](ROADMAP.md): the v1.0 goal, the goal of the current milestone (and of the next milestone, once it is planned), the current state, interim arrangements, and decisions to revisit. The scope of a milestone and its own exit criteria are in the description of its GitHub Milestone, and the exit criteria that every milestone has are in [CONTRIBUTING.md](CONTRIBUTING.md#planning).
 - [CONTRIBUTING.md](CONTRIBUTING.md): where information lives, planning, Issues, labels, branches, commits and pull requests. Agents follow it like any contributor.
 - GitHub Issues: themes, open questions, unclarified requirements and the status of requirements. Read them with `gh` (for example `gh issue list --label "type: theme"`).
 - [docs/formal-base.md](docs/formal-base.md): the form of the formal base, its requirements and specs, in every target project.

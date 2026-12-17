@@ -4,7 +4,7 @@ This file collects the time-bound information of the project: the goal for v1.0,
 Other documents link to the sections below instead of repeating their content.
 
 - How milestones are planned and changed is described in [CONTRIBUTING.md](CONTRIBUTING.md#planning).
-- The scope of a milestone, the order of its work and its exit criteria are in the description of its GitHub Milestone, not in this file.
+- The scope of a milestone, the order of its work and its own exit criteria are in the description of its GitHub Milestone, not in this file. The exit criteria that every milestone has are in [CONTRIBUTING.md](CONTRIBUTING.md#planning).
 - Themes and open questions are managed as GitHub Issues (see [CONTRIBUTING.md](CONTRIBUTING.md#where-information-lives)).
 
 <a id="v1-goal"></a>
