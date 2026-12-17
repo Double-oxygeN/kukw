@@ -22,7 +22,7 @@ Information is separated by how often it changes.
 Rules:
 
 - Category B documents do not contain time-bound statements (such as "until v0.1" or "once X exists"). They link to the relevant section of [ROADMAP.md](ROADMAP.md) instead.
-- Category C information is written only in [ROADMAP.md](ROADMAP.md).
+- Category C information is written only in [ROADMAP.md](ROADMAP.md). When a milestone is closed, its goal is no longer time-bound: it leaves [ROADMAP.md](ROADMAP.md) and is kept in the description of its GitHub Milestone (see [Making a release](#making-a-release)).
   Other documents link to its sections, never to individual entries in them.
   When an interim arrangement ends, its entry is removed, and the stable documents need no change.
   When a decision to revisit is reconsidered, any resulting change is made as described in [Decisions](#decisions).
@@ -144,7 +144,7 @@ The examples do not decide by file: a change to [docs/vision.md](docs/vision.md)
 
 The open GitHub Milestones are the current milestone, `v1.0`, and the next milestone from the time it is planned until it becomes the current milestone.
 
-- The description of the GitHub Milestone of the current milestone, and of the next milestone once it is planned, states its scope, the order of its work and the exit criteria of that milestone alone, and links to its goal in [ROADMAP.md](ROADMAP.md). When an Issue is assigned to the milestone or removed from it, the description is updated in the same step if the scope changes. When the milestone is closed, its goal is copied into the description (see [Making a release](#making-a-release)). [ROADMAP.md](ROADMAP.md) changes only when the goal changes.
+- The description of the GitHub Milestone of the current milestone, and of the next milestone once it is planned, states its scope, the order of its work and the exit criteria of that milestone alone, and links to its goal in [ROADMAP.md](ROADMAP.md). When an Issue is assigned to the milestone or removed from it, the description is updated in the same step if the scope changes. When the milestone is closed, its goal is copied into the description (see [Making a release](#making-a-release)). A change of its scope does not change [ROADMAP.md](ROADMAP.md) unless its goal changes.
 - Issues planned for the current milestone are assigned to it.
 - From the time the next milestone is planned until it becomes the current milestone, the Issues chosen for it are assigned to it.
 - Issues are assigned to `v1.0` only when it is decided that they are done in the v1.0 release itself. Work that the v1.0 goal needs but that may be done in an earlier milestone has no milestone until it is scheduled.
