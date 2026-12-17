@@ -15,9 +15,9 @@ Information is separated by how often it changes.
 
 | Category | What | Where |
 | --- | --- | --- |
-| A: Fluid | Unclarified requirements, themes, open questions, bugs, tasks, and their status; decisions that are not recorded in a decision record (see [Moving information from A to B](#moving-information-from-a-to-b)) | GitHub: Issues, sub-issues, labels, milestones, pull request descriptions |
+| A: Fluid | Unclarified requirements, themes, open questions, bugs, tasks, and their status; the scope of a milestone, the order of its work and its exit criteria; decisions that are not recorded in a decision record (see [Moving information from A to B](#moving-information-from-a-to-b)) | GitHub: Issues, sub-issues, labels, milestones and their descriptions, pull request descriptions |
 | B: Stable | Vision, rules, the form of the formal base and of trace links from code, decision records, clarified requirements, specs, proofs | This repository: [docs/vision.md](docs/vision.md), this file, [AGENTS.md](AGENTS.md), [docs/formal-base.md](docs/formal-base.md), [docs/trace-links.md](docs/trace-links.md), [docs/decisions/](docs/decisions/), templates, and the requirement and spec files |
-| C: Time-bound | The v1.0 goal, the current milestone, the current state, interim arrangements, decisions to revisit | [ROADMAP.md](ROADMAP.md) only |
+| C: Time-bound | The v1.0 goal, the goal of the current milestone and of the next milestone, the current state, interim arrangements, decisions to revisit | [ROADMAP.md](ROADMAP.md) only |
 
 Rules:
 
@@ -73,11 +73,12 @@ flowchart LR
 ```
 
 - **v1.0 goal.** Defined in [ROADMAP.md](ROADMAP.md#v1-goal). A change to it is recorded in a decision record.
-- **Current milestone.** The milestone being worked on is planned in detail. It has a version number, a scope and exit criteria. It is described in [ROADMAP.md](ROADMAP.md#current-milestone) and exists as a GitHub Milestone.
+- **Current milestone.** The milestone being worked on is planned in detail. It has a version number, a goal, a scope and exit criteria. Its goal is stated in [ROADMAP.md](ROADMAP.md#current-milestone). Its scope, the order of its work and the exit criteria of that milestone alone are stated in the description of its GitHub Milestone (see [Milestones](#milestones)).
 - **Themes.** Planned work is grouped into themes. A theme is an Issue labeled `type: theme`, and the work that belongs to it is attached as sub-issues. Themes have no milestone, no version number and no fixed order, and they may be added, split, merged or closed at any time. Sub-issues of a theme are scheduled individually (see [Milestones](#milestones)).
-- **Planning the next milestone.** When the current milestone is about to be completed, the next one is planned: its scope is taken from one or more themes based on feedback from the current one, and it gets the next version number. A GitHub Milestone is created for it, and the plan is proposed in a pull request that adds a "Next milestone" section to [ROADMAP.md](ROADMAP.md), next to the current milestone. When the current milestone is closed and released, the "Next milestone" section replaces the "Current milestone" section.
+- **Planning the next milestone.** When the current milestone is about to be completed, the next one is planned: its scope is taken from one or more themes based on feedback from the current one, and it gets the next version number. A GitHub Milestone is created for it, with its scope, the order of its work and its own exit criteria in its description, and the plan is proposed in a pull request that adds a "Next milestone" section with its goal to [ROADMAP.md](ROADMAP.md), next to the current milestone. When the current milestone is closed and released, the "Next milestone" section replaces the "Current milestone" section.
 - **The whole cycle from the start.** Every milestone leaves the whole Kukw cycle runnable, even if some steps are done by hand. Milestones automate or deepen steps; they do not add steps one after another.
 - **Dogfooding gate.** A milestone is done only when its features exist for every target project and have been used on Kukw's own requirements.
+- **Exit criteria.** Every milestone has these exit criteria, in addition to those in the description of its GitHub Milestone: every Issue of its GitHub Milestone is closed; every requirement of the milestone is validated and has reached its decided formal level; the features of the milestone are used on Kukw's own requirements and, where they check something, in the CI of this repository; CI is green.
 
 ## Workflow overview
 
@@ -143,6 +144,7 @@ The examples do not decide by file: a change to [docs/vision.md](docs/vision.md)
 
 The open GitHub Milestones are the current milestone, `v1.0`, and the next milestone from the time it is planned until it becomes the current milestone.
 
+- The description of a GitHub Milestone states its scope, the order of its work and the exit criteria of that milestone alone, and links to its goal in [ROADMAP.md](ROADMAP.md). When an Issue is assigned to the milestone or removed from it, the description is updated in the same step if the scope changes. [ROADMAP.md](ROADMAP.md) changes only when the goal changes.
 - Issues planned for the current milestone are assigned to it.
 - From the time the next milestone is planned until it becomes the current milestone, the Issues chosen for it are assigned to it.
 - Issues are assigned to `v1.0` only when it is decided that they are done in the v1.0 release itself. Work that the v1.0 goal needs but that may be done in an earlier milestone has no milestone until it is scheduled.
@@ -360,7 +362,7 @@ Writing a record:
 
 - Kukw uses [Semantic Versioning](https://semver.org/). While the major version is 0, minor versions may contain breaking changes.
 - Releases are tagged `vX.Y.Z` on `main` and published as GitHub Releases with release notes.
-- A milestone is closed and released when its exit criteria in [ROADMAP.md](ROADMAP.md#current-milestone) are met.
+- A milestone is closed and released when its exit criteria are met (see [Planning](#planning)).
 - `Kukw.version` in `Kukw/Version.lean` is what `kukw --version` prints. Between releases, it is the version of the next release followed by `-dev`, such as `0.2.0-dev`.
 
 <a id="making-a-release"></a>

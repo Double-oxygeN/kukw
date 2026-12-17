@@ -1,9 +1,10 @@
 # Kukw Roadmap
 
-This file collects the time-bound information of the project: the goal for v1.0, the current milestone (and the next milestone, from the time it is planned until it becomes the current milestone), the current state, interim arrangements that apply until a stated condition is met, and decisions to revisit at a stated point.
+This file collects the time-bound information of the project: the goal for v1.0, the goal of the current milestone (and of the next milestone, from the time it is planned until it becomes the current milestone), the current state, interim arrangements that apply until a stated condition is met, and decisions to revisit at a stated point.
 Other documents link to the sections below instead of repeating their content.
 
 - How milestones are planned and changed is described in [CONTRIBUTING.md](CONTRIBUTING.md#planning).
+- The scope of a milestone, the order of its work and its exit criteria are in the description of its GitHub Milestone, not in this file.
 - Themes and open questions are managed as GitHub Issues (see [CONTRIBUTING.md](CONTRIBUTING.md#where-information-lives)).
 
 <a id="v1-goal"></a>
@@ -28,18 +29,18 @@ A change to this goal is recorded in a [decision record](docs/decisions/).
 ## Current milestone: v0.2 — Precise trace links
 
 Make the trace links of a requirement precise and checked by Kukw, and write down how a requirement is validated, from what was learned by taking the first requirements of Kukw through the cycle by hand in v0.1.
-The Issues of this milestone are assigned to the GitHub Milestone [v0.2](https://github.com/Double-oxygeN/kukw/milestone/3).
-
-- **Links to acceptance criteria.** Each acceptance criterion of a requirement can be referenced, and specs and tests link to individual criteria. Kukw finds the proofs of a requirement to be proved from the properties linked to it, and reports the criteria that nothing links to.
-- **Links to spec declarations.** The implementation and the tests link to the spec declarations they follow and check, in addition to the requirement. Its form is decided together with the links to criteria, so that the form of trace links changes only once.
-- **Report of links to requirements that are not declared.** Kukw reports every `kukw:` comment in the implementation and the tests of a target project that names a requirement or a criterion that is not declared or that is withdrawn, in the new form of trace links, and every criterion marked `tested` that no test links to. It also resolves the names of spec declarations in these comments. It reads the files of the implementation and the tests that the setting `code` of `kukw.config.toml` names with glob patterns.
-- **Validation.** The cycle describes how a requirement is validated and how it goes back after failed validation, and `CONTRIBUTING.md` applies it to this repository. The bugs found while validating the requirements of v0.1 are then handled as it describes.
-- **Directory of the formal base.** Kukw reads the directory of the formal base, its requirements and specs, from `kukw.config.toml`, with `formal/` as the default, and `kukw check-axioms` checks the formal base when it is run at the root of a project, as `kukw next-id` does.
-
-Each of these that changes the behavior of Kukw is a requirement of Kukw and goes through the cycle, up to the formal level decided during clarification, and each decision among alternatives is recorded in a decision record.
 v0.2 does not reach bootstrapping level B1: Kukw reports links to requirements that are not declared, but not yet the status of requirements.
 
-Exit criteria: every Issue of the GitHub Milestone v0.2 is closed, and every requirement of the milestone is validated and has reached its decided formal level; the features of the milestone are used on Kukw's own requirements and in the CI of this repository: Kukw's own specs, implementation and tests use the new trace links, the CI runs the report of links to requirements on Kukw's implementation and tests, and it runs `kukw check-axioms` at the root of the repository; CI is green.
+Its scope and exit criteria are in the description of the GitHub Milestone [v0.2](https://github.com/Double-oxygeN/kukw/milestone/3).
+
+<a id="next-milestone"></a>
+
+## Next milestone: v0.3 — Status of requirements
+
+Reach bootstrapping level [B1](docs/vision.md#bootstrapping): Kukw reads the status of each requirement of a target project and reports it together with its trace links, and the development of Kukw uses the report.
+This is the part of goal 3 of the [v1.0 goal](#v1-goal) that v0.2 leaves open: Kukw checks that the status of each requirement is consistent, and that a requirement has reached its decided formal level before it counts as implemented.
+
+Its scope, the order of its work and its exit criteria are in the description of the GitHub Milestone [v0.3](https://github.com/Double-oxygeN/kukw/milestone/4).
 
 <a id="current-state"></a>
 

@@ -8,7 +8,7 @@ Kukw is developed with Kukw itself.
 ## Documentation
 
 - [Vision](docs/vision.md): purpose, the Kukw cycle and principles
-- [Roadmap](ROADMAP.md): v1.0 goal, current milestone and interim arrangements
+- [Roadmap](ROADMAP.md): v1.0 goal, goal of the current milestone and interim arrangements
 - [The formal base](docs/formal-base.md): the form of the requirements and specs of a target project
 - [Trace links](docs/trace-links.md): the trace link comments of the code of a target project
 - [Contributing](CONTRIBUTING.md): development workflow and rules
