@@ -134,7 +134,7 @@ meta def elabRequirementArea : CommandElab := fun stx => do
     | throwUnsupportedSyntax
   let name := area.getId
   unless name.isAtomic && isValidAreaPrefix name.toString do
-    throwErrorAt area "invalid area prefix '{name}': use an upper-case letter followed by upper-case letters and digits, such as CORE"
+    throwErrorAt area "invalid area prefix '{name}': use an upper-case letter from A to Z followed by such letters and digits 0 to 9, such as CORE"
   if (requirementAreas (← getEnv)).contains name then
     throwErrorAt area "requirement area '{name}' is already declared"
   let message := "a requirement area needs its description in the doc comment"

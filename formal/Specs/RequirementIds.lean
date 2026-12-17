@@ -46,8 +46,8 @@ Assumptions, which Kukw cannot detect when they are broken:
   that removes a declaration without a withdrawal.
 - The root module imports every module of requirements (`root_sees_all`).
   Without it, two modules that no module imports together can declare the same
-  ID, and `kukw next-id` misses the IDs of a module that the root module does
-  not import.
+  ID or the same area, and `kukw next-id` misses the IDs of a module that the
+  root module does not import. `area_once` rests on it.
 
 ## Acceptance criteria
 

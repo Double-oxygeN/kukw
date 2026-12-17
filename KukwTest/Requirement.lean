@@ -116,9 +116,9 @@ run_cmd do
   !isValidAreaPrefix "CO_RE" && !isValidAreaPrefix "CO-RE" && !isValidAreaPrefix "ÄB" && !isValidAreaPrefix "AÄ"
 
 -- ID parsing: an ID of the form is read as its area and its number.
--- kukw: tests REQ_004.id_form; checks RequirementIdText.idText_readId
+-- kukw: tests REQ_004.id_form; checks RequirementIdText.readId_idText
 #guard splitRequirementId? "CORE_001" == some ("CORE", "001")
--- kukw: tests REQ_004.id_form; checks RequirementIdText.idText_readId
+-- kukw: tests REQ_004.id_form; checks RequirementIdText.readId_idText
 #guard splitRequirementId? "A2_1234" == some ("A2", "1234")
 -- Another text is not an ID.
 -- kukw: tests REQ_004.id_form; checks RequirementIdText.idText_readId
@@ -137,13 +137,13 @@ run_cmd do
 requirement_area TEST
 
 -- kukw: tests REQ_004.prefix_form
-/-- error: invalid area prefix 'Test': use an upper-case letter followed by upper-case letters and digits, such as CORE -/
+/-- error: invalid area prefix 'Test': use an upper-case letter from A to Z followed by such letters and digits 0 to 9, such as CORE -/
 #guard_msgs in
 /-- Not upper case. -/
 requirement_area Test
 
 -- kukw: tests REQ_004.prefix_form
-/-- error: invalid area prefix 'Foo.TEST': use an upper-case letter followed by upper-case letters and digits, such as CORE -/
+/-- error: invalid area prefix 'Foo.TEST': use an upper-case letter from A to Z followed by such letters and digits 0 to 9, such as CORE -/
 #guard_msgs in
 /-- Not atomic. -/
 requirement_area Foo.TEST

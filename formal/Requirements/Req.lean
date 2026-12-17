@@ -109,7 +109,7 @@ requirement REQ_004 where
     criterion id_form formalized
     /-- An area and a number have only one ID, so that two different IDs, such as `CORE_001` and `CORE_0001`, never name the same area and number. -/
     criterion one_text formalized
-    /-- A requirement names an ID of an area that is declared in its module or in a module that its module imports. Another ID is an error. -/
+    /-- A requirement names an ID of an area that is declared in its module or in a module that its module imports. Another ID is an error. A withdrawal does the same, as `REQ_002.declared_area` states. -/
     criterion declared_area formalized
     /-- Specs and the `kukw` command can read the declared areas, with their descriptions, from the built environment. -/
     criterion readable tested "the environment is at the boundary of the model"
