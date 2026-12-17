@@ -450,7 +450,7 @@ requirement TEST_005 where
   title := "x"
   formalLevel := .none
 
--- kukw: tests REQ_002.withdrawn_once; checks RequirementIds.valid_withdrawal
+-- kukw: tests REQ_002.withdrawn_once; checks RequirementIds.withdrawn_once
 /-- error: requirement 'TEST_005' is already withdrawn -/
 #guard_msgs in
 /-- Withdrawn twice. -/
@@ -473,7 +473,7 @@ withdrawn_requirement TEST_006
 #guard_msgs in
 withdrawn_requirement TEST_006
 
--- kukw: tests REQ_002.declared_area; checks RequirementIds.valid_withdrawal
+-- kukw: tests REQ_002.declared_area; checks RequirementIds.withdrawal_area_declared
 /-- error: requirement area 'NOPE' is not declared: declare it with `requirement_area NOPE` -/
 #guard_msgs in
 /-- Undeclared area. -/
