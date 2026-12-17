@@ -21,7 +21,7 @@ requirement PROJ_001 where
   title := "Read the directory of the formal base from kukw.config.toml"
   formalLevel := .proved
   acceptance
-    /-- When `kukw.config.toml` sets `formalDir`, the `kukw` commands read the formal base from that directory, relative to the root of the project. -/
+    /-- When `kukw.config.toml` sets `formalDir` to a valid path, the `kukw` commands read the formal base from that directory, relative to the root of the project. -/
     criterion reads_formal_dir formalized
       when "a `kukw` command that reads the formal base is run at the root of a project whose `kukw.config.toml` sets `formalDir` to a path that it accepts as the value of `formalDir`"
       shall "read the formal base from the directory that `formalDir` names, relative to the root of the project"
