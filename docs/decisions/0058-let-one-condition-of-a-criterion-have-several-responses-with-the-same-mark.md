@@ -8,7 +8,7 @@ date: 2026-12-17
 ## Context and Problem Statement
 
 Acceptance criteria are written in [EARS](https://alistairmavin.com/ears/), as decided in [#67](https://github.com/Double-oxygeN/kukw/issues/67).
-A criterion is marked `formalized` or `tested` during clarification, and a claim that is partly formalized and partly tested is split into two criteria.
+A criterion of a requirement whose decided formal level is "specified" or higher is marked `formalized` or `tested` during clarification, and a claim that is partly formalized and partly tested is split into two criteria; the criteria of other requirements have no mark.
 Under one condition, the system often does several things, such as "print an error on standard error and exit with status 1".
 In the [trial](https://github.com/Double-oxygeN/kukw/issues/67#issuecomment-7572824575), allowing one response per criterion turned 21 criteria into 35, and allowing several turned them into 30. No link needed the 5 extra criteria.
 Does a criterion have one response, or may it have several?
