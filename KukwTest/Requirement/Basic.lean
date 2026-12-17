@@ -44,7 +44,7 @@ run_cmd do
   unless areas.any (fun area => area.name == `TEST && area.description == "A fictional area for tests.") do
     Lean.throwError m!"the area TEST of the imported module is not read: {repr areas}"
 
--- kukw: tests REQ_002.replaces_declaration; checks RequirementIds.withdrawal_in_area_module
+-- kukw: tests REQ_002.in_area_module; checks RequirementIds.withdrawal_in_area_module
 /-- error: requirement 'TEST_006' must be withdrawn in the module that declares its area 'TEST', KukwTest.Requirement -/
 #guard_msgs in
 /-- Withdrawn outside the module of its area. -/

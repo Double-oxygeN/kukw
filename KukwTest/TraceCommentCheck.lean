@@ -30,7 +30,7 @@ meta def text (lines : List String) : String :=
 
 /-- A criterion of a fictional requirement. -/
 meta def crit (id name : Name) (mark : Option CriterionMark) : Criterion :=
-  { requirementId := id, name, statement := "", mark }
+  { requirementId := id, name, statement := "", pattern := { response := "do it" }, mark }
 
 /--
 A fictional formal base: `REQ_001` with the criteria `a`, marked `formalized`,

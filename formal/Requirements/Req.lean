@@ -21,30 +21,42 @@ requirement REQ_001 where
   title := "Show the next ID of an area"
   formalLevel := .proved
   acceptance
-    /-- `kukw next-id <AREA>` reads the requirements of the modules that the root module `Requirements` of the formal base imports. -/
-    criterion reads_root_imports formalized
-    /-- `kukw next-id <AREA>` is run at the root of a project, and reads the formal base in its directory as it was last built. It does not build it. -/
-    criterion reads_last_build tested "where it is run and when it reads the build are at the boundary of the model"
-    /-- It prints the next ID of the area `<AREA>`, and nothing else, as one line on standard output, and exits with status 0. -/
+    /-- When `kukw next-id <AREA>` is run at the root of a project for a declared area, Kukw shows the ID that `requirement` accepts as the ID of a requirement of the area with the number one more than the highest number among the IDs of the area that are declared or withdrawn in the root module `Requirements` or in a module that it imports, or with the number 1 if there is none. Gaps between numbers are not filled. -/
+    criterion shows_next formalized
+      when "`kukw next-id <AREA>` is run at the root of a project, for an area `<AREA>` declared in the root module `Requirements` of the formal base or in a module that it imports"
+      shall "show the ID that `requirement` accepts as the ID of a requirement of the area `<AREA>` with the number one more than the highest number among the IDs of the area that are declared or withdrawn in the root module `Requirements` or in a module that it imports, or with the number 1 if there is none, without filling gaps between numbers"
+    /-- When `kukw next-id <AREA>` is run at the root of a project for a declared area, Kukw shows an ID that is not declared or withdrawn in the root module `Requirements` or in a module that it imports. -/
+    criterion fresh formalized
+      when "`kukw next-id <AREA>` is run at the root of a project, for an area `<AREA>` declared in the root module `Requirements` of the formal base or in a module that it imports"
+      shall "show an ID that is not declared or withdrawn in the root module `Requirements` or in a module that it imports"
+    /-- When `kukw next-id <AREA>` is run at the root of a project for a declared area, Kukw prints the ID, and nothing else, as one line on standard output, and exits with status 0. -/
     criterion prints_id tested "the output and the exit status are at the boundary of the model"
-    /-- The number is the highest number among the IDs of the area that are declared or withdrawn, plus one. Gaps between numbers are not filled. -/
-    criterion highest_plus_one formalized
-    /-- If no ID of the area is declared or withdrawn, the number is `001`. -/
-    criterion first_is_001 formalized
-    /-- The number is padded with leading zeros to three digits; the number after `999` is `1000`. -/
-    criterion three_digits formalized
-    /-- The ID is the prefix of the area, an underscore and the number, so that IDs with different numbers differ. -/
-    criterion id_form formalized
-    /-- If `<AREA>` is not declared in the modules that it reads, `kukw next-id` shows no ID. -/
-    criterion declared_area_only formalized
-    /-- In that case, it prints an error on standard error and exits with status 1. -/
-    criterion undeclared_area_error tested "the output and the exit status are at the boundary of the model"
-    /-- If `formalDir` is not set and the working directory has no formal base in `formal/`, such as in `formal/` itself, `kukw next-id` prints on standard error that it is run at the root of the project, prints nothing on standard output, and exits with status 1. -/
+      when "`kukw next-id <AREA>` is run at the root of a project, for an area `<AREA>` declared in the root module `Requirements` of the formal base or in a module that it imports"
+      shall "print the ID, and nothing else, as one line on standard output, and exit with status 0"
+    /-- When `kukw next-id <AREA>` is run, Kukw reads the formal base as it was last built, and does not build it. -/
+    criterion reads_last_build tested "when it reads the build is at the boundary of the model"
+      when "`kukw next-id <AREA>` is run"
+      shall "read the formal base as it was last built, and not build it"
+    /-- If `kukw next-id <AREA>` is run and `<AREA>` is not declared in the root module `Requirements` or in a module that it imports, Kukw shows no ID. -/
+    criterion undeclared_no_id formalized
+      if "`kukw next-id <AREA>` is run and `<AREA>` is not declared in the root module `Requirements` of the formal base or in a module that it imports"
+      shall "show no ID"
+    /-- If `kukw next-id <AREA>` is run and `<AREA>` is not declared in the root module `Requirements` or in a module that it imports, Kukw prints an error on standard error, prints nothing on standard output, and exits with status 1. -/
+    criterion undeclared_error tested "the output and the exit status are at the boundary of the model"
+      if "`kukw next-id <AREA>` is run and `<AREA>` is not declared in the root module `Requirements` of the formal base or in a module that it imports"
+      shall "print an error on standard error, print nothing on standard output, and exit with status 1"
+    /-- If `kukw next-id <AREA>` is run where `formalDir` is not set and the working directory has no formal base in `formal/`, such as in `formal/` itself, Kukw prints on standard error that it is run at the root of the project, prints nothing on standard output, and exits with status 1. -/
     criterion run_at_root tested "the working directory is at the boundary of the model"
-    /-- If a module that `kukw next-id` reads, the root module `Requirements` or a module that it imports, has no build in the directory of the formal base, such as before the first `lake build`, `kukw next-id` prints on standard error only that the formal base is not built and that it is built with `lake build` in its directory, prints nothing on standard output, and exits with status 1. -/
+      if "`kukw next-id <AREA>` is run where `formalDir` is not set and the working directory has no formal base in `formal/`, such as in `formal/` itself"
+      shall "print on standard error that it is run at the root of the project, print nothing on standard output, and exit with status 1"
+    /-- If `kukw next-id <AREA>` is run and the root module `Requirements` or a module that it imports has no build in the directory of the formal base, such as before the first `lake build`, Kukw prints on standard error only that the formal base is not built and that it is built with `lake build` in its directory, prints nothing on standard output, and exits with status 1. -/
     criterion not_built tested "the output and the exit status are at the boundary of the model"
-    /-- If a module that it reads was last built with another Lean version than `kukw`, it prints on standard error the Lean version of `kukw` and the one that the module was built with, and that they must match, prints nothing on standard output, and exits with status 1. -/
+      if "`kukw next-id <AREA>` is run and the root module `Requirements` of the formal base or a module that it imports has no build in the directory of the formal base, such as before the first `lake build`"
+      shall "print on standard error only that the formal base is not built and that it is built with `lake build` in its directory, print nothing on standard output, and exit with status 1"
+    /-- If `kukw next-id <AREA>` is run and the root module `Requirements` or a module that it imports was last built with another Lean version than `kukw`, Kukw prints on standard error the Lean version of `kukw` and the one that the module was built with, and that they must match, prints nothing on standard output, and exits with status 1. -/
     criterion lean_version tested "the output and the exit status are at the boundary of the model"
+      if "`kukw next-id <AREA>` is run and the root module `Requirements` of the formal base or a module that it imports was last built with another Lean version than `kukw`"
+      shall "print on standard error the Lean version of `kukw` and the one that the module was built with, and that they must match, print nothing on standard output, and exit with status 1"
 
 /--
 Kukw shall let a clarified requirement be withdrawn: its content is removed, and
@@ -55,39 +67,89 @@ requirement REQ_002 where
   title := "Withdraw a requirement and keep its ID"
   formalLevel := .proved
   acceptance
-    /-- A requirement is withdrawn by replacing its declaration with a withdrawal of the same ID in the module of its area; a withdrawal in another module is an error. -/
-    criterion replaces_declaration formalized
-    /-- The doc comment of the withdrawal gives the reason; a withdrawal without a reason is an error. -/
+    /-- Kukw accepts as the withdrawal of a requirement `withdrawn_requirement` followed by its ID, with a doc comment that gives the reason, written in place of the declaration of the requirement in the module that declares its area. -/
+    criterion accepts_withdrawal tested "the syntax and doc comments are read by Lean, outside the model"
+      shall "accept as the withdrawal of a requirement `withdrawn_requirement` followed by its ID, with a doc comment that gives the reason, written in place of the declaration of the requirement in the module that declares its area"
+    /-- If a withdrawal is written in a module other than the one that declares the area of its ID, Kukw reports an error. -/
+    criterion in_area_module formalized
+      if "a withdrawal is written in a module other than the one that declares the area of its ID"
+      shall "report an error"
+    /-- If a withdrawal has no doc comment, or one that is empty or blank, Kukw reports an error. -/
     criterion reason_required tested "doc comments are read by Lean, outside the model"
-    /-- Declaring a requirement whose ID is withdrawn is an error, also in another module. Withdrawing an ID that is already withdrawn is an error. An ID cannot be both declared and withdrawn. -/
-    criterion never_redeclared formalized
-    /-- A withdrawal names an ID of a declared area. -/
+      if "a withdrawal has no doc comment, or one that is empty or blank"
+      shall "report an error"
+    /-- If a withdrawal names an ID whose area is not declared, Kukw reports an error. -/
     criterion declared_area formalized
-    /-- The ID of a withdrawal has the same form as the ID of a requirement. -/
-    criterion id_form tested "the text of names is parsed by Lean, outside the model"
-    /-- A trace link to a withdrawn requirement with `formalizes` is an error. -/
+      if "a withdrawal names an ID whose area is not declared"
+      shall "report an error"
+    /-- While no withdrawal has been removed, and every requirement that left the module of its area was withdrawn, if a requirement is declared with an ID that is declared or withdrawn, in the same module or in another one, Kukw reports an error. -/
+    criterion never_redeclared formalized
+      while "no withdrawal has been removed, and every requirement that left the module of its area was withdrawn"
+      if "a requirement is declared with an ID that is declared or withdrawn, in the same module or in another one"
+      shall "report an error"
+    /-- If an ID that is withdrawn is withdrawn again, Kukw reports an error. -/
+    criterion withdrawn_once formalized
+      if "an ID that is withdrawn is withdrawn again"
+      shall "report an error"
+    /-- If a withdrawal names an ID that is declared as a requirement in its module or in a module that its module imports, Kukw reports an error. -/
+    criterion not_declared formalized
+      if "a withdrawal names an ID that is declared as a requirement in its module or in a module that its module imports"
+      shall "report an error"
+    /-- If `formalizes` names a withdrawn requirement or a criterion of it, Kukw reports an error. -/
     criterion no_link_to_withdrawn formalized
-    /-- Withdrawn IDs count when the next ID of an area is computed. -/
-    criterion withdrawn_counted formalized
+      if "`formalizes` names a withdrawn requirement or a criterion of it"
+      shall "report an error"
 
 /--
-Kukw shall let each acceptance criterion of a requirement be declared with a
-name, and, when the decided formal level is "specified" or higher, with a mark
-that says whether it is formalized or tested, so that links can name a single
-criterion.
+Kukw shall let a clarified requirement be declared with its statement, and each
+of its acceptance criteria with a statement, a name and, when the decided formal
+level is "specified" or higher, a mark that says whether it is formalized or
+tested, so that links can name a single criterion.
 -/
 requirement REQ_003 where
-  title := "Declare acceptance criteria with names and marks"
+  title := "Declare a requirement with its statement and acceptance criteria"
   formalLevel := .none
   acceptance
-    /-- A criterion is declared in the `acceptance` section of `requirement`, with a doc comment that states it and a name, and becomes the declaration `<ID>.<name>`. A criterion without a statement is an error. -/
-    criterion declared
-    /-- Two criteria of one requirement with the same name are an error. -/
+    /-- If a requirement has no doc comment, or one that is empty or blank, Kukw reports an error. -/
+    criterion rejects_no_statement
+      if "a requirement has no doc comment, or one that is empty or blank"
+      shall "report an error"
+    /-- Kukw accepts as the statement of a criterion, in the `acceptance` section of `requirement`, a doc comment that is not blank, and as its name, after the keyword `criterion`, one identifier other than the name of a field of a requirement. -/
+    criterion accepts_criterion
+      shall "accept as the statement of a criterion, in the `acceptance` section of `requirement`, a doc comment that is not blank, and as its name, after the keyword `criterion`, one identifier other than the name of a field of a requirement"
+    /-- If a criterion has no doc comment or one that is empty or blank, or a name of several components or the name of a field of a requirement, Kukw reports an error. -/
+    criterion rejects_other_criterion
+      if "a criterion has no doc comment or one that is empty or blank, or a name of several components or the name of a field of a requirement"
+      shall "report an error"
+    /-- When a requirement `<ID>` is declared with a criterion named `<name>`, Kukw declares the criterion as `<ID>.<name>`. -/
+    criterion declared_as
+      when "a requirement `<ID>` is declared with a criterion named `<name>`"
+      shall "declare the criterion as `<ID>.<name>`"
+    /-- If two criteria of one requirement have the same name, Kukw reports an error. -/
     criterion unique_name
-    /-- When the decided formal level is "specified" or higher, each criterion is marked `formalized` or `tested "<reason>"`; a missing mark or an empty reason is an error. When it is "none", a mark is an error. -/
-    criterion marked
+      if "two criteria of one requirement have the same name"
+      shall "report an error"
+    /-- While the decided formal level of a requirement is "specified" or higher, Kukw accepts as the mark of a criterion of it `formalized`, or `tested` followed by a string that is not blank, the reason why it is not formalized. -/
+    criterion accepts_mark
+      while "the decided formal level of a requirement is \"specified\" or higher"
+      shall "accept as the mark of a criterion of it `formalized`, or `tested` followed by a string that is not blank, the reason why it is not formalized"
+    /-- While the decided formal level of a requirement is "specified" or higher, if a criterion of it has no mark, or is marked `tested` with an empty or blank reason, Kukw reports an error. -/
+    criterion rejects_missing_mark
+      while "the decided formal level of a requirement is \"specified\" or higher"
+      if "a criterion of it has no mark, or is marked `tested` with an empty or blank reason"
+      shall "report an error"
+    /-- While the decided formal level of a requirement is "none", Kukw accepts a criterion of it without a mark. -/
+    criterion accepts_no_mark
+      while "the decided formal level of a requirement is \"none\""
+      shall "accept a criterion of it without a mark"
+    /-- While the decided formal level of a requirement is "none", if a criterion of it has a mark, Kukw reports an error. -/
+    criterion rejects_mark
+      while "the decided formal level of a requirement is \"none\""
+      if "a criterion of it has a mark"
+      shall "report an error"
     /-- The `kukw` command can read the criteria of each requirement, with their names and marks, from the built environment. -/
     criterion readable
+      shall "let the `kukw` command read from the built environment the criteria of each requirement, with their names and marks"
 
 /--
 Kukw shall let a project declare its requirement areas, each once, with a prefix
@@ -99,17 +161,56 @@ requirement REQ_004 where
   title := "Declare requirement areas and the form of IDs"
   formalLevel := .proved
   acceptance
-    /-- An area is declared with `requirement_area <PREFIX>`, with a doc comment that describes it. An area without a description, with no doc comment or an empty one, is an error. -/
-    criterion declared tested "doc comments are read by Lean, outside the model"
-    /-- The prefix is an upper-case letter from `A` to `Z`, followed by such letters and the digits `0` to `9`, such as `CORE`. Another prefix is an error. -/
-    criterion prefix_form formalized
-    /-- Declaring an area that is already declared is an error, also when it is declared in another module. -/
+    /-- Kukw accepts as the declaration of an area `requirement_area` followed by a prefix that it accepts as the prefix of an area, with a doc comment that describes the area. -/
+    criterion accepts_area tested "doc comments are read by Lean, outside the model"
+      shall "accept as the declaration of an area `requirement_area` followed by a prefix that it accepts as the prefix of an area, with a doc comment that describes the area"
+    /-- If the declaration of an area has no doc comment, or one that is empty or blank, Kukw reports an error. -/
+    criterion no_description tested "doc comments are read by Lean, outside the model"
+      if "the declaration of an area has no doc comment, or one that is empty or blank"
+      shall "report an error"
+    /-- Kukw accepts as the prefix of an area an upper-case letter from `A` to `Z`, followed by such letters and the digits `0` to `9`, such as `CORE`. -/
+    criterion accepts_prefix formalized
+      shall "accept as the prefix of an area an upper-case letter from `A` to `Z`, followed by such letters and the digits `0` to `9`, such as `CORE`"
+    /-- If the prefix of an area is not an upper-case letter from `A` to `Z` followed by such letters and the digits `0` to `9`, Kukw reports an error. -/
+    criterion rejects_other_prefix formalized
+      if "the prefix of an area is not an upper-case letter from `A` to `Z` followed by such letters and the digits `0` to `9`"
+      shall "report an error"
+    /-- If an area is declared that is already declared, in the same module or in another one, Kukw reports an error. -/
     criterion declared_once formalized
-    /-- The ID of a requirement is the prefix of an area, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`. Another ID is an error. -/
-    criterion id_form formalized
-    /-- An area and a number have only one ID, so that two different IDs, such as `CORE_001` and `CORE_0001`, never name the same area and number. -/
-    criterion one_text formalized
-    /-- A requirement names an ID of an area that is declared in its module or in a module that its module imports. Another ID is an error. A withdrawal does the same, as `REQ_002.declared_area` states. -/
+      if "an area is declared that is already declared, in the same module or in another one"
+      shall "report an error"
+    /-- Kukw accepts as the ID of a requirement or of a withdrawal a prefix that it accepts as the prefix of an area, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`. -/
+    criterion accepts_id formalized
+      shall "accept as the ID of a requirement or of a withdrawal a prefix that it accepts as the prefix of an area, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`"
+    /-- If the ID of a requirement or of a withdrawal is not a prefix that it accepts as the prefix of an area, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_0001`, `CORE_01` or `CORE_000`, Kukw reports an error. -/
+    criterion rejects_other_id formalized
+      if "the ID of a requirement or of a withdrawal is not a prefix that it accepts as the prefix of an area, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_0001`, `CORE_01` or `CORE_000`"
+      shall "report an error"
+    /-- If a requirement names an ID whose area is not declared in its module or in a module that its module imports, Kukw reports an error. -/
     criterion declared_area formalized
+      if "a requirement names an ID whose area is not declared in its module or in a module that its module imports"
+      shall "report an error"
     /-- Specs and the `kukw` command can read the declared areas, with their descriptions, from the built environment. -/
     criterion readable tested "the environment is at the boundary of the model"
+      shall "let specs and the `kukw` command read from the built environment the declared areas, with their descriptions"
+
+/--
+Kukw shall accept an acceptance criterion of a requirement only when it gives
+one of the patterns of EARS, with fixed keywords and a string for each slot, so
+that every criterion states its condition and its response in places of their
+own.
+-/
+requirement REQ_005 where
+  title := "Write acceptance criteria in EARS"
+  formalLevel := .none
+  acceptance
+    /-- Kukw accepts as the pattern of a criterion, after its name and its mark, the keywords `where`, `while`, `when` or `if`, and `shall`, in this order, each followed by a string that is not blank, in any language. Every keyword but `shall` may be left out, and `when` and `if` are not both given. This holds whatever the decided formal level of the requirement. -/
+    criterion accepts_pattern
+      shall "accept as the pattern of a criterion, after its name and its mark, the keywords `where`, `while`, `when` or `if`, and `shall`, in this order, each followed by a string that is not blank, in any language, where every keyword but `shall` may be left out and `when` and `if` are not both given, whatever the decided formal level of its requirement"
+    /-- If the pattern of a criterion has no `shall`, has both `when` and `if`, has a keyword twice or its keywords in another order, or has a slot whose string is empty or blank, Kukw reports an error. -/
+    criterion rejects_other_pattern
+      if "the pattern of a criterion has no `shall`, has both `when` and `if`, has a keyword twice or its keywords in another order, or has a slot whose string is empty or blank"
+      shall "report an error"
+    /-- The `kukw` command can read the slots of each criterion, each with its keyword, from the built environment, beside its name and its mark. -/
+    criterion readable
+      shall "let the `kukw` command read from the built environment the slots of each criterion, each with its keyword, beside its name and its mark"

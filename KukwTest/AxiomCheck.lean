@@ -29,6 +29,7 @@ requirement AXIOM_001 where
   acceptance
     /-- There is at most one leader. -/
     criterion one_leader formalized
+      shall "do what it states"
 
 /-- The system shall elect a leader only when there is none. -/
 requirement AXIOM_002 where
@@ -37,6 +38,7 @@ requirement AXIOM_002 where
   acceptance
     /-- A leader is elected only when there is none. -/
     criterion elect_without_leader formalized
+      shall "do what it states"
 
 /-- The system shall do something that no spec formalizes yet. -/
 requirement AXIOM_003 where
@@ -45,6 +47,7 @@ requirement AXIOM_003 where
   acceptance
     /-- Something is done. -/
     criterion it_is_done formalized
+      shall "do what it states"
 
 /-- The system shall do something that a theorem proved by hand formalizes. -/
 requirement AXIOM_004 where
@@ -53,6 +56,7 @@ requirement AXIOM_004 where
   acceptance
     /-- Something holds. -/
     criterion holds formalized
+      shall "do what it states"
 
 /-- The result of `check` for the declarations of this module. -/
 meta def checkThisModule : CommandElabM Result := do
@@ -72,7 +76,7 @@ meta def elabText (cmd : String) : CommandElabM Unit := do
 
 /-- Declares the requirement `id` to be proved, with the criterion `<id>.c`. -/
 meta def declareProved (id : String) (level := ".proved") : CommandElabM Unit :=
-  elabText s!"/-- The system shall do something. -/\nrequirement {id} where\n  title := \"x\"\n  formalLevel := {level}\n  acceptance\n    /-- Something. -/\n    criterion c formalized"
+  elabText s!"/-- The system shall do something. -/\nrequirement {id} where\n  title := \"x\"\n  formalLevel := {level}\n  acceptance\n    /-- Something. -/\n    criterion c formalized\n      shall \"do it\""
 
 /-- The names of `decls` as written, sorted. -/
 meta def userNames (decls : Array Name) : Array Name :=

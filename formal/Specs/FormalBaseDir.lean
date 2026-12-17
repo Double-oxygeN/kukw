@@ -174,6 +174,16 @@ theorem allowed_iff (p : String) :
     allowed p = true ↔ ∀ c ∈ components p, c ≠ "" ∧ c ≠ "." ∧ c ≠ ".." := by
   simp [allowed, componentAllowed, and_assoc]
 
+/-- A path whose components are none of empty, `.` and `..` is allowed. -/
+theorem allowed_of_components {p : String} (h : ∀ c ∈ components p, c ≠ "" ∧ c ≠ "." ∧ c ≠ "..") :
+    allowed p = true :=
+  (allowed_iff p).mpr h
+
+/-- An allowed path has no component that is empty, `.` or `..`: any other path is not allowed. -/
+theorem components_of_allowed {p : String} (h : allowed p = true) :
+    ∀ c ∈ components p, c ≠ "" ∧ c ≠ "." ∧ c ≠ ".." :=
+  (allowed_iff p).mp h
+
 /-- An absolute path, which starts with `/`, is not allowed: its first component is empty. -/
 theorem allowed_slash_append (p : String) : allowed ("/" ++ p) = false := by
   simp [allowed, components, splitSlash, componentAllowed]
@@ -373,27 +383,30 @@ end
 section
 open FormalBaseDir
 
-formalizes PROJ_001.formal_dir as formalDir [] = some ["formal"] with formalDir_nil
-formalizes PROJ_001.formal_dir
+formalizes PROJ_001.default_dir as formalDir [] = some ["formal"] with formalDir_nil
+formalizes PROJ_001.default_dir
   as ∀ s : Settings, s.lookup key = none → formalDir s = some ["formal"]
   with formalDir_of_lookup_none
-formalizes PROJ_001.formal_dir
+formalizes PROJ_001.reads_formal_dir
   as ∀ (s : Settings) (p : String), s.lookup key = some (.string p) → allowed p = true →
     formalDir s = some (components p)
   with formalDir_of_allowed
 
-formalizes PROJ_001.path_form
-  as ∀ p : String, allowed p = true ↔ ∀ c ∈ components p, c ≠ "" ∧ c ≠ "." ∧ c ≠ ".."
-  with allowed_iff
-formalizes PROJ_001.path_form as ∀ p : String, components p ≠ [] with components_ne_nil
-formalizes PROJ_001.path_form as ∀ p : String, allowed ("/" ++ p) = false with allowed_slash_append
-formalizes PROJ_001.path_form as allowed "" = false with allowed_empty
-formalizes PROJ_001.path_form
+formalizes PROJ_001.accepts_path
+  as ∀ p : String, (∀ c ∈ components p, c ≠ "" ∧ c ≠ "." ∧ c ≠ "..") → allowed p = true
+  with allowed_of_components
+formalizes PROJ_001.accepts_path as ∀ p : String, components p ≠ [] with components_ne_nil
+formalizes PROJ_001.rejects_other_path
+  as ∀ p : String, allowed p = true → ∀ c ∈ components p, c ≠ "" ∧ c ≠ "." ∧ c ≠ ".."
+  with components_of_allowed
+formalizes PROJ_001.rejects_other_path as ∀ p : String, allowed ("/" ++ p) = false with allowed_slash_append
+formalizes PROJ_001.rejects_other_path as allowed "" = false with allowed_empty
+formalizes PROJ_001.rejects_other_path
   as ∀ (s : Settings) (p : String), s.lookup key = some (.string p) → allowed p = false →
     formalDir s = none
   with formalDir_of_not_allowed
 
-formalizes PROJ_001.string_value
+formalizes PROJ_001.rejects_other_path
   as ∀ s : Settings, s.lookup key = some .other → formalDir s = none
   with formalDir_of_other
 

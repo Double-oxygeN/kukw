@@ -21,10 +21,13 @@ requirement COVER_001 where
   acceptance
     /-- The first thing holds. -/
     criterion first formalized
+      shall "do what it states"
     /-- The second thing is done. -/
     criterion second tested "what is done is at the boundary of the model"
+      shall "do what it states"
     /-- The third thing holds. -/
     criterion third formalized
+      shall "do what it states"
 
 /-- The system shall do something that is not formalized. -/
 requirement COVER_002 where
@@ -33,6 +36,7 @@ requirement COVER_002 where
   acceptance
     /-- Something is done. -/
     criterion it_is_done
+      shall "do what it states"
 
 /-- A theorem proved by hand. -/
 public theorem cover_first : True := trivial
@@ -45,7 +49,7 @@ meta def testFile : TraceCommentCheck.CodeFile :=
 -- The criterion marked `formalized` that no spec links to is reported; the
 -- criteria marked `tested` or not marked are not, as linked by no spec. The
 -- report of the comments follows.
--- kukw: tests TRACE_003.reported, TRACE_003.tested_not_checked; checks CriterionLinks.mem_unlinked, CriterionLinks.not_mem_unlinked_of_tested
+-- kukw: tests TRACE_003.reported; checks CriterionLinks.mem_unlinked, CriterionLinks.not_mem_unlinked_of_tested
 run_cmd do
   let result := check (← Lean.getEnv) (some #[testFile])
   unless result.unlinked.map (·.fullName) == #[`COVER_001.third] && result.formalizedCount == 2 do
@@ -70,7 +74,7 @@ run_cmd do
 #guard unlinkedCriteria #[COVER_001.first, COVER_001.third] (.ofList [`COVER_001.first]) == #[COVER_001.third]
 -- kukw: tests TRACE_003.reported; checks CriterionLinks.unlinked_eq_nil
 #guard unlinkedCriteria #[COVER_001.first, COVER_001.third] (.ofList [`COVER_001.first, `COVER_001.third]) == #[]
--- kukw: tests TRACE_003.tested_not_checked; checks CriterionLinks.not_mem_unlinked_of_tested
+-- kukw: tests TRACE_003.reported; checks CriterionLinks.not_mem_unlinked_of_tested
 #guard unlinkedCriteria #[COVER_001.second, COVER_002.it_is_done] {} == #[]
 #guard (({ comments := { fileCount := some 0 } } : Result).report) ==
   "Checked the links to 0 criteria marked formalized.\nChecked 0 trace link comments in 0 files, and the tests of 0 criteria marked tested.\nNo problems found.\n"

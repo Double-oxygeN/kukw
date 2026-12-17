@@ -231,15 +231,15 @@ invariant [recorded_used] decl_in A N F ∨ wd_in A N F → used A N
 
 -- The properties that formalize the criteria. Kukw finds their proof: every
 -- theorem that `#gen_theorems` adds for the verification conditions of the model.
-formalizes REQ_001.reads_root_imports with next_id_is_next
-formalizes REQ_001.highest_plus_one with next_id_is_next, next_id_unused
-formalizes REQ_001.first_is_001 with next_id_is_next
-formalizes REQ_001.declared_area_only with next_id_in_declared_area
-formalizes REQ_002.replaces_declaration with declared_or_withdrawn, withdrawal_in_area_module
-formalizes REQ_002.never_redeclared with never_redeclared, declared_or_withdrawn, valid_withdrawal
+formalizes REQ_001.shows_next with next_id_is_next
+formalizes REQ_001.fresh with next_id_unused
+formalizes REQ_001.undeclared_no_id with next_id_in_declared_area
+formalizes REQ_002.in_area_module with withdrawal_in_area_module
+formalizes REQ_002.not_declared with declared_or_withdrawn
+formalizes REQ_002.never_redeclared with never_redeclared
+formalizes REQ_002.withdrawn_once with valid_withdrawal
 formalizes REQ_002.declared_area with valid_withdrawal
 formalizes REQ_002.no_link_to_withdrawn with link_declared
-formalizes REQ_002.withdrawn_counted with next_id_unused, next_id_is_next
 formalizes REQ_004.declared_once with area_once
 formalizes REQ_004.declared_area with declared_in_area
 

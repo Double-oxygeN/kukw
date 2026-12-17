@@ -26,7 +26,7 @@ body:
     id: acceptance
     attributes:
       label: Acceptance criteria
-      description: How can we tell that the requirement is met? Leave open points as questions.
+      description: How can we tell that the requirement is met? Clarification writes each criterion in a pattern of EARS, as docs/formal-base.md describes; a draft may still be prose. Leave open points as questions.
   - type: textarea
     id: open-questions
     attributes:

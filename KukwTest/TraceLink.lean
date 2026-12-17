@@ -23,8 +23,10 @@ requirement LINK_001 where
   acceptance
     /-- There is at most one leader. -/
     criterion one_leader formalized
+      shall "do what it states"
     /-- A leader is elected only when there is none. -/
     criterion elect_without_leader formalized
+      shall "do what it states"
 
 /-- The successor of a number shall be greater than it. -/
 requirement LINK_002 where
@@ -33,6 +35,7 @@ requirement LINK_002 where
   acceptance
     /-- The successor of a number is greater than it. -/
     criterion greater formalized
+      shall "do what it states"
 
 veil module LinkTest
 
@@ -57,12 +60,12 @@ formalizes LINK_001.elect_without_leader with single_leader
 #gen_spec
 
 -- A property and an action are linked to a criterion by their names inside the model.
--- kukw: tests TRACE_001.criterion_resolved
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.links
 formalizes LINK_001.one_leader with single_leader
--- kukw: tests TRACE_001.criterion_resolved
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.links
 formalizes LINK_001.elect_without_leader with elect
 -- A criterion of a requirement declared in an imported module is linked in the same way.
--- kukw: tests TRACE_001.criterion_resolved
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.links
 formalizes TEST_001.it_is_done with single_leader
 
 end LinkTest
@@ -79,7 +82,7 @@ formalizes LINK_002.greater as ∀ n : Nat, n < Nat.succ n with lt_succ'
 formalizes LINK_002.greater as ∀ k : Nat, k + 1 > k with lt_succ'
 
 -- A theorem of an imported module is linked in the same way.
--- kukw: tests TRACE_001.criterion_resolved, TRACE_001.proposition_checked
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.links, TRACE_001.proposition_checked
 formalizes LINK_002.greater as ∀ n : Nat, n < n + 1 with importedLtSucc
 
 /-- A definition that the proposition of a link does not unfold. -/
@@ -91,7 +94,7 @@ public theorem double_one : double 1 = 2 := rfl
 -- The links are recorded with the full names of the criteria and the declarations.
 -- A link to a property records the theorems of the verification conditions of
 -- its model, except the alternatives in the style of transitions.
--- kukw: tests TRACE_001.criterion_resolved, TRACE_002.veil_proof; checks RequirementProofs.mem_proof
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.links, TRACE_002.veil_proof; checks RequirementProofs.mem_proof
 run_cmd do
   let links := traceLinks (← Lean.getEnv)
   let find (criterion decl : Lean.Name) : Lean.Elab.Command.CommandElabM TraceLink := do
@@ -120,33 +123,33 @@ run_cmd do
   unless imported.hasProposition do
     Lean.throwError m!"the link to an imported theorem is not recorded with its proposition: {repr imported}"
 
--- kukw: tests TRACE_001.criterion_resolved
+-- kukw: tests TRACE_001.unresolved
 /-- error: Unknown constant `LINK_001.no_such_criterion` -/
 #guard_msgs in
 formalizes LINK_001.no_such_criterion with LinkTest.single_leader
 
--- kukw: tests TRACE_001.criterion_resolved
+-- kukw: tests TRACE_001.unresolved
 /-- error: 'LinkTest.single_leader' is not an acceptance criterion: name one as `<ID>.<name>`, declared with `requirement` -/
 #guard_msgs in
 formalizes LinkTest.single_leader with LinkTest.single_leader
 
--- kukw: tests TRACE_001.criterion_resolved
+-- kukw: tests TRACE_001.unresolved
 /-- error: Unknown constant `LinkTest.no_such_property` -/
 #guard_msgs in
 formalizes LINK_001.one_leader with LinkTest.no_such_property
 
--- kukw: tests TRACE_001.requirement_alone_rejected
+-- kukw: tests TRACE_001.rejects_other_link
 /-- error: 'LINK_001' is a requirement: link one of its acceptance criteria, `LINK_001.<name>` -/
 #guard_msgs in
 formalizes LINK_001 with LinkTest.single_leader
 
 -- `TEST_005` is withdrawn in `KukwTest.Requirement`.
--- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.criterion_resolved; checks RequirementIds.link_declared
+-- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.unresolved; checks RequirementIds.link_declared
 /-- error: requirement 'TEST_005' is withdrawn: a spec does not link to it -/
 #guard_msgs in
 formalizes TEST_005 with LinkTest.single_leader
 
--- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.criterion_resolved; checks RequirementIds.link_declared
+-- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.unresolved; checks RequirementIds.link_declared
 /-- error: requirement 'TEST_005' is withdrawn: a spec does not link to it -/
 #guard_msgs in
 formalizes TEST_005.it_is_done with LinkTest.single_leader
@@ -180,12 +183,12 @@ formalizes LINK_002.greater as _ with lt_succ'
 #guard_msgs in
 formalizes LINK_002.greater as ∀ n : Nat, n < _ with lt_succ'
 
--- kukw: tests TRACE_001.proposition_checked
+-- kukw: tests TRACE_001.rejects_other_link
 /-- error: a link with `as` names one theorem, which proves the proposition: write one link for each proposition -/
 #guard_msgs in
 formalizes LINK_002.greater as ∀ n : Nat, n < n + 1 with lt_succ', lt_succ'
 
--- kukw: tests TRACE_001.proposition_checked
+-- kukw: tests TRACE_001.proposition_needed
 /-- error: 'LinkTest.single_leader' is not a theorem: `as` states the proposition that a theorem proves -/
 #guard_msgs in
 formalizes LINK_002.greater as True with LinkTest.single_leader
