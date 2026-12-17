@@ -48,7 +48,7 @@ The rules that follow are to be stated by the requirement that [#100](https://gi
 
 ### Consequences
 
-* Good, because every criterion is a pattern of EARS, with a mark and with links, and the check of coverage covers forms as well.
+* Good, because every criterion is a pattern of EARS, marked and linked like the others, and the check of coverage covers forms as well.
 * Good, because a requirement does not change when only the inside of the system changes.
 * Bad, because a term that several criteria use is repeated in each of them.
 * Bad, because a form takes two criteria, one that accepts it and one that rejects the rest.

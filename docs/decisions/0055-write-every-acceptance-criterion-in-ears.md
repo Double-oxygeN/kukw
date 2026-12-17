@@ -44,7 +44,7 @@ Are acceptance criteria written in EARS, and which of them?
 
 ## Decision Outcome
 
-Chosen option: "EARS for every criterion", because the trial found implicit conditions, unstated errors and an ambiguity in requirements of every formal level, including one whose decided formal level is "none", and because one rule for every requirement and every target project needs no setting and no second form of criteria.
+Chosen option: "EARS for every criterion", because the trial found implicit conditions, unstated errors and an ambiguity in requirements of both formal levels that it covered, "proved" and "none", and because one rule for every requirement and every target project needs no setting and no second form of criteria.
 The rules that follow are to be stated by the requirement that [#100](https://github.com/Double-oxygeN/kukw/issues/100) clarifies, and in [docs/formal-base.md](../formal-base.md#requirements).
 
 ### Consequences

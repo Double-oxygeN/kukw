@@ -8,7 +8,7 @@ date: 2026-12-17
 ## Context and Problem Statement
 
 Acceptance criteria are written in [EARS](https://alistairmavin.com/ears/), as decided in [#67](https://github.com/Double-oxygeN/kukw/issues/67).
-A criterion is declared with the `criterion` syntax of the `requirement` command, with a name, a mark and a doc comment that states it.
+A criterion is declared with the `criterion` syntax of the `requirement` command, with a name, a doc comment that states it and, when the decided formal level of its requirement is "specified" or higher, a mark.
 A pattern has slots, such as the trigger after "When" and the response after "shall".
 How does a criterion give its pattern in Lean, so that the pattern can be checked?
 
