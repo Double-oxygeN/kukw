@@ -26,7 +26,7 @@ Can a criterion combine patterns?
 
 Chosen option: "Combinations, with the keywords in the order of EARS", because a state and an event, or a state and an unwanted case, then each keep a slot of their own, which a reviewer compares with a guard and a transition of a spec.
 The keywords come in the order of EARS: a feature, a state, then an event or an unwanted case but not both, then the response.
-The concrete syntax is to be stated by the requirement that [#100](https://github.com/Double-oxygeN/kukw/issues/100) clarifies.
+The concrete syntax is to be stated by the requirement that [#100](https://github.com/Double-oxygeN/kukw/issues/100) clarifies, and in [docs/formal-base.md](../formal-base.md#requirements).
 
 ### Consequences
 

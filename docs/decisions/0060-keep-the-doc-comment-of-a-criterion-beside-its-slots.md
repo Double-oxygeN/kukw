@@ -19,14 +19,13 @@ Does a criterion keep its doc comment beside its slots?
 
 ## Considered Options
 
-* The doc comment stays, as the readable statement of the criterion
+* The doc comment stays, required, as the readable statement of the criterion
 * No doc comment; the statement is put together from the slots
 
 ## Decision Outcome
 
-Chosen option: "The doc comment stays, as the readable statement of the criterion", because a sentence put together from fixed keywords and slots in another language does not read naturally, and the doc comment lets a criterion be read as written by the project.
-The doc comment stays required.
-The rules that follow are to be stated by the requirement that [#100](https://github.com/Double-oxygeN/kukw/issues/100) clarifies.
+Chosen option: "The doc comment stays, required, as the readable statement of the criterion", because a sentence put together from fixed keywords and slots in another language does not read naturally, and the doc comment lets a criterion be read as written by the project.
+The rules that follow are to be stated by the requirement that [#100](https://github.com/Double-oxygeN/kukw/issues/100) clarifies, and in [docs/formal-base.md](../formal-base.md#requirements).
 
 ### Consequences
 
@@ -35,7 +34,7 @@ The rules that follow are to be stated by the requirement that [#100](https://gi
 
 ## Pros and Cons of the Options
 
-### The doc comment stays, as the readable statement of the criterion
+### The doc comment stays, required, as the readable statement of the criterion
 
 * Good, because the hover and the outputs of the `kukw` command can show the sentence as written.
 * Bad, because a criterion holds its content twice.

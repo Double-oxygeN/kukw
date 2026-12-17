@@ -45,7 +45,7 @@ Are acceptance criteria written in EARS, and which of them?
 ## Decision Outcome
 
 Chosen option: "EARS for every criterion", because the trial found implicit conditions, unstated errors and an ambiguity in requirements of every formal level, including one whose decided formal level is "none", and because one rule for every requirement and every target project needs no setting and no second form of criteria.
-The rules that follow are to be stated by the requirement that [#100](https://github.com/Double-oxygeN/kukw/issues/100) clarifies.
+The rules that follow are to be stated by the requirement that [#100](https://github.com/Double-oxygeN/kukw/issues/100) clarifies, and in [docs/formal-base.md](../formal-base.md#requirements).
 
 ### Consequences
 
@@ -53,7 +53,7 @@ The rules that follow are to be stated by the requirement that [#100](https://gi
 * Good, because a property, a theorem or a test can be compared with the condition of the criterion it is linked to, which guards against a property that holds vacuously.
 * Bad, because only the shape is checked: the text of a slot can be as vague in a pattern as in free prose, and clarification still judges its content.
 * Bad, because the requirements of every project are rewritten, and the syntax of `requirement` changes in a way that breaks them.
-* Neutral, because the draft that wrote the criteria from the intent of their requirements kept their number about the same (21 before, 24 after), while the trial that transliterated them made it grow by half (30 to 35).
+* Neutral, because the draft that wrote the criteria from the intent of their requirements kept their number about the same (21 before, 24 after, not counting 4 definitions that became criteria of behavior), while the trial that transliterated them made it grow to 30 with several responses in a criterion and to 35 with one.
 
 ## Pros and Cons of the Options
 

@@ -27,7 +27,7 @@ How does a criterion give its pattern in Lean, so that the pattern can be checke
 ## Decision Outcome
 
 Chosen option: "Fixed keywords in the `criterion` syntax, with a string for each slot", because Lean then rejects a missing slot or a wrong combination in any language, and the slots are recorded apart.
-The concrete syntax is to be stated by the requirement that [#100](https://github.com/Double-oxygeN/kukw/issues/100) clarifies.
+The concrete syntax is to be stated by the requirement that [#100](https://github.com/Double-oxygeN/kukw/issues/100) clarifies, and in [docs/formal-base.md](../formal-base.md#requirements).
 
 ### Consequences
 

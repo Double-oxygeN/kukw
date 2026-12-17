@@ -27,7 +27,7 @@ Where is the system named?
 
 Chosen option: "No slot for the system: the subject is always the system whose requirement it is", because every requirement of a project is on the same system, so a slot would repeat it in every criterion, and a name declared once would add a setting that only a rendering uses.
 The slot after `shall` holds what the system does.
-The rules that follow are to be stated by the requirement that [#100](https://github.com/Double-oxygeN/kukw/issues/100) clarifies.
+The rules that follow are to be stated by the requirement that [#100](https://github.com/Double-oxygeN/kukw/issues/100) clarifies, and in [docs/formal-base.md](../formal-base.md#requirements).
 
 ### Consequences
 

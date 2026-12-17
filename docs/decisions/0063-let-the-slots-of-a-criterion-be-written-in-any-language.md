@@ -24,7 +24,7 @@ In which language are criteria written?
 ## Decision Outcome
 
 Chosen option: "Fixed keywords, and the slots in any language", because the keywords are syntax, which carries the pattern, so the check of the pattern does not depend on the text of the slots.
-The rules that follow are to be stated by the requirement that [#100](https://github.com/Double-oxygeN/kukw/issues/100) clarifies.
+The rules that follow are to be stated by the requirement that [#100](https://github.com/Double-oxygeN/kukw/issues/100) clarifies, and in [docs/formal-base.md](../formal-base.md#requirements).
 
 ### Consequences
 

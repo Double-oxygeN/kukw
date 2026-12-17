@@ -27,7 +27,7 @@ Which parts of a requirement are written in EARS?
 ## Decision Outcome
 
 Chosen option: "The acceptance criteria only", because specs and tests are linked to the criteria, so that is where the patterns are compared with them, and because the statement keeps its purpose, which no pattern has a place for.
-The rules that follow are to be stated by the requirement that [#100](https://github.com/Double-oxygeN/kukw/issues/100) clarifies.
+The rules that follow are to be stated by the requirement that [#100](https://github.com/Double-oxygeN/kukw/issues/100) clarifies, and in [docs/formal-base.md](../formal-base.md#requirements).
 
 ### Consequences
 
