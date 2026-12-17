@@ -30,6 +30,20 @@ requirement TEST_005 where
   title := "x"
   formalLevel := .none
 
+-- An area that an imported module declares is not declared again.
+-- kukw: tests REQ_004.declared_once; checks RequirementIds.area_once
+/-- error: requirement area 'TEST' is already declared -/
+#guard_msgs in
+/-- Declared again in another module. -/
+requirement_area TEST
+
+-- The areas of an imported module are read with their descriptions.
+-- kukw: tests REQ_004.readable
+run_cmd do
+  let areas := declaredRequirementAreas (← Lean.getEnv)
+  unless areas.any (fun area => area.name == `TEST && area.description == "A fictional area for tests.") do
+    Lean.throwError m!"the area TEST of the imported module is not read: {repr areas}"
+
 -- kukw: tests REQ_002.replaces_declaration; checks RequirementIds.withdrawal_in_area_module
 /-- error: requirement 'TEST_006' must be withdrawn in the module that declares its area 'TEST', KukwTest.Requirement -/
 #guard_msgs in

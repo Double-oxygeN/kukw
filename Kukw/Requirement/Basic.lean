@@ -34,6 +34,7 @@ inductive FormalLevel where
   | proved
   deriving Repr, DecidableEq, Inhabited
 
+-- kukw: implements REQ_004
 /--
 A requirement area. It is declared with the `requirement_area` command, as
 `Kukw.RequirementArea.<prefix>`, so that Lean rejects an area that is declared
@@ -107,12 +108,14 @@ structure WithdrawnRequirement where
   reason : String
   deriving Repr, Inhabited
 
-/-- Whether `s` is a valid area prefix: an upper-case letter, followed by upper-case letters and digits. -/
+-- kukw: implements REQ_004; follows RequirementIdText.isAreaPrefix
+/-- Whether `s` is a valid area prefix: an upper-case letter from `A` to `Z`, followed by such letters and the digits `0` to `9`. -/
 def isValidAreaPrefix (s : String) : Bool :=
   match s.toList with
   | c :: cs => c.isUpper && cs.all fun c => c.isUpper || c.isDigit
   | [] => false
 
+-- kukw: implements REQ_004; follows RequirementIdText.readId
 /--
 Splits a requirement ID such as `CORE_001` into its area prefix `CORE` and its number `001`.
 Returns `none` if the ID does not have this form: the number must be padded with
@@ -130,12 +133,14 @@ def splitRequirementId? (s : String) : Option (String × String) :=
       none
   | _ => none
 
-/-- The prefixes of the declared requirement areas. -/
-initialize requirementAreaExt : SimplePersistentEnvExtension Name NameSet ←
+-- kukw: implements REQ_004
+/-- The declared requirement areas, with their descriptions. -/
+initialize requirementAreaExt : SimplePersistentEnvExtension RequirementArea NameSet ←
   registerSimplePersistentEnvExtension {
     name := `Kukw.requirementAreaExt
-    addEntryFn := NameSet.insert
-    addImportedFn := fun modules => modules.foldl (fun set entries => entries.foldl NameSet.insert set) {}
+    addEntryFn := fun set area => set.insert area.name
+    addImportedFn := fun modules =>
+      modules.foldl (fun set entries => entries.foldl (fun set area => set.insert area.name) set) {}
   }
 
 /-- The IDs of the declared requirements, with the formal level decided for each. -/
@@ -171,9 +176,15 @@ def allEntries [Inhabited α] [Inhabited σ] (ext : SimplePersistentEnvExtension
     (fun entries i => entries ++ ext.getModuleEntries env i) #[]
   imported ++ (ext.getEntries env).reverse.toArray
 
+-- kukw: implements REQ_004
+/-- The requirement areas declared in `env`, with their descriptions, in the order they are declared. -/
+def declaredRequirementAreas (env : Environment) : Array RequirementArea :=
+  allEntries requirementAreaExt env
+
+-- kukw: implements REQ_004
 /-- The prefixes of the requirement areas declared in `env`. -/
 def requirementAreas (env : Environment) : NameSet :=
-  (allEntries requirementAreaExt env).foldl NameSet.insert {}
+  (declaredRequirementAreas env).foldl (fun set area => set.insert area.name) {}
 
 /-- The requirements declared in `env`, with the formal level decided for each. -/
 def requirementFormalLevels (env : Environment) : NameMap FormalLevel :=

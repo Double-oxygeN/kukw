@@ -64,9 +64,10 @@ meta def elabFormalLevel (id : Name) (level : Term) : TermElabM FormalLevel := d
   | some ``FormalLevel.proved => return .proved
   | _ => throwErrorAt level "the formal level of requirement '{id}' is not a constant: write it as `.none`, `.specified`, `.modelChecked` or `.proved`"
 
+-- kukw: implements REQ_004
 /--
 Declares a requirement area. Its prefix is used in the IDs of its requirements.
-The doc comment describes the area.
+The doc comment describes the area, and must not be empty.
 
 ```lean
 /-- The core of Kukw. -/
@@ -126,6 +127,7 @@ meta def requireDocComment (doc? : Option (TSyntax ``Parser.Command.docComment))
     | throwErrorAt ref message
   return (doc, ← getDocStringText doc)
 
+-- kukw: implements REQ_004; follows RequirementIds.declare_area
 @[command_elab requirementAreaCmd, inherit_doc requirementAreaCmd]
 meta def elabRequirementArea : CommandElab := fun stx => do
   let `($[$doc?:docComment]? requirement_area $area:ident) := stx
@@ -135,14 +137,17 @@ meta def elabRequirementArea : CommandElab := fun stx => do
     throwErrorAt area "invalid area prefix '{name}': use an upper-case letter followed by upper-case letters and digits, such as CORE"
   if (requirementAreas (← getEnv)).contains name then
     throwErrorAt area "requirement area '{name}' is already declared"
-  let (doc, text) ← requireDocComment doc? area "a requirement area needs its description in the doc comment"
+  let message := "a requirement area needs its description in the doc comment"
+  let (doc, text) ← requireDocComment doc? area message
   let description := text.trimAscii.toString
+  if description.isEmpty then
+    throwErrorAt doc message
   let declId := mkIdentFrom area (`_root_.Kukw.RequirementArea ++ name)
   elabCommand (← `(
     $doc:docComment
     @[expose] public def $declId : Kukw.RequirementArea :=
       { name := $(quote name), description := $(quote description) }))
-  modifyEnv (requirementAreaExt.addEntry · name)
+  modifyEnv (requirementAreaExt.addEntry · { name, description })
 
 /-- The names of the fields of `Requirement`, which a criterion does not take as its name. -/
 meta def requirementFieldNames : List Name :=
@@ -185,7 +190,7 @@ meta def readCriterion (id : Name) (level : FormalLevel) (stx : Syntax) : Comman
   | _, some _ => pure ()
   return (nameStx, { requirementId := id, name, statement, mark })
 
--- kukw: implements REQ_002, REQ_003; follows RequirementIds.declare
+-- kukw: implements REQ_002, REQ_003, REQ_004; follows RequirementIds.declare
 @[command_elab requirementCmd, inherit_doc requirementCmd]
 meta def elabRequirement : CommandElab := fun stx => do
   let id : Ident := ⟨stx[2]⟩

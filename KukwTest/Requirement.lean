@@ -69,10 +69,20 @@ run_cmd do
     Lean.throwError m!"the criteria of TEST_001 are not recorded: {repr recorded}"
 
 -- The area is declared with its description.
+-- kukw: tests REQ_004.declared
 #guard RequirementArea.TEST.name == `TEST
+-- kukw: tests REQ_004.declared
 #guard RequirementArea.TEST.description == "A fictional area for tests."
 
+-- The area is recorded with its description, so that the `kukw` command can read it.
+-- kukw: tests REQ_004.readable
+run_cmd do
+  let recorded := (declaredRequirementAreas (← Lean.getEnv)).filter (·.name == `TEST)
+  unless recorded.map (·.description) == #["A fictional area for tests."] do
+    Lean.throwError m!"the area TEST is not recorded with its description: {repr recorded}"
+
 -- The area and the requirements are registered.
+-- kukw: tests REQ_004.readable
 run_cmd do
   let env ← Lean.getEnv
   unless (requirementAreas env).contains `TEST do
@@ -89,6 +99,7 @@ run_cmd do
 
 -- The area and the requirements are public, with their values exposed, so that
 -- other modules, such as specs, can refer to them and read them.
+-- kukw: tests REQ_004.readable
 run_cmd do
   let env := (← Lean.getEnv).setExporting true
   for id in [`Kukw.RequirementArea.TEST, `TEST_001, `TEST_1000, `TEST_001.it_is_done] do
@@ -97,33 +108,66 @@ run_cmd do
     unless info.hasValue do
       Lean.throwError m!"the value of declaration {id} is not exposed"
 
--- ID parsing.
-#guard splitRequirementId? "CORE_001" == some ("CORE", "001")
-#guard splitRequirementId? "A2_1234" == some ("A2", "1234")
-#guard splitRequirementId? "CORE_01" == none
-#guard splitRequirementId? "CORE_000" == none
-#guard splitRequirementId? "CORE_0001" == none
-#guard splitRequirementId? "CORE_01000" == none
-#guard splitRequirementId? "Core_001" == none
-#guard splitRequirementId? "CORE_00a" == none
-#guard splitRequirementId? "CORE_X_001" == none
-#guard splitRequirementId? "_001" == none
-#guard splitRequirementId? "2CORE_001" == none
+-- The prefix of an area.
+-- kukw: tests REQ_004.prefix_form; checks RequirementIdText.isAreaPrefix_iff
+#guard isValidAreaPrefix "CORE" && isValidAreaPrefix "A2" && isValidAreaPrefix "Z" && isValidAreaPrefix "A0Z9"
+-- kukw: tests REQ_004.prefix_form; checks RequirementIdText.isAreaPrefix_iff
+#guard !isValidAreaPrefix "" && !isValidAreaPrefix "Core" && !isValidAreaPrefix "2CORE" &&
+  !isValidAreaPrefix "CO_RE" && !isValidAreaPrefix "CO-RE" && !isValidAreaPrefix "ÄB" && !isValidAreaPrefix "AÄ"
 
+-- ID parsing: an ID of the form is read as its area and its number.
+-- kukw: tests REQ_004.id_form; checks RequirementIdText.idText_readId
+#guard splitRequirementId? "CORE_001" == some ("CORE", "001")
+-- kukw: tests REQ_004.id_form; checks RequirementIdText.idText_readId
+#guard splitRequirementId? "A2_1234" == some ("A2", "1234")
+-- Another text is not an ID.
+-- kukw: tests REQ_004.id_form; checks RequirementIdText.idText_readId
+#guard splitRequirementId? "CORE_01" == none && splitRequirementId? "CORE_000" == none &&
+  splitRequirementId? "Core_001" == none && splitRequirementId? "CORE_00a" == none &&
+  splitRequirementId? "CORE_X_001" == none && splitRequirementId? "_001" == none &&
+  splitRequirementId? "2CORE_001" == none && splitRequirementId? "CORE001" == none
+-- A number has one text: padding to more than three digits is not an ID.
+-- kukw: tests REQ_004.one_text; checks RequirementIdText.readId_eq
+#guard splitRequirementId? "CORE_0001" == none && splitRequirementId? "CORE_01000" == none
+
+-- kukw: tests REQ_004.declared_once; checks RequirementIds.area_once
 /-- error: requirement area 'TEST' is already declared -/
 #guard_msgs in
 /-- Declared twice. -/
 requirement_area TEST
 
+-- kukw: tests REQ_004.prefix_form
 /-- error: invalid area prefix 'Test': use an upper-case letter followed by upper-case letters and digits, such as CORE -/
 #guard_msgs in
 /-- Not upper case. -/
 requirement_area Test
 
+-- kukw: tests REQ_004.prefix_form
+/-- error: invalid area prefix 'Foo.TEST': use an upper-case letter followed by upper-case letters and digits, such as CORE -/
+#guard_msgs in
+/-- Not atomic. -/
+requirement_area Foo.TEST
+
+-- kukw: tests REQ_004.declared
 /-- error: a requirement area needs its description in the doc comment -/
 #guard_msgs in
 requirement_area NODOC
 
+-- kukw: tests REQ_004.declared
+/-- error: a requirement area needs its description in the doc comment -/
+#guard_msgs in
+/--   -/
+requirement_area EMPTY
+
+-- A rejected area is not declared.
+-- kukw: tests REQ_004.declared, REQ_004.prefix_form
+run_cmd do
+  let areas := requirementAreas (← Lean.getEnv)
+  for area in [`NODOC, `EMPTY, `Test, `Foo.TEST] do
+    if areas.contains area then
+      Lean.throwError m!"the rejected area {area} is declared"
+
+-- kukw: tests REQ_004.id_form
 /-- error: invalid requirement ID 'TEST_01': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000 -/
 #guard_msgs in
 /-- Too few digits. -/
@@ -131,6 +175,7 @@ requirement TEST_01 where
   title := "x"
   formalLevel := .none
 
+-- kukw: tests REQ_004.id_form, REQ_004.one_text
 /-- error: invalid requirement ID 'TEST_0002': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000 -/
 #guard_msgs in
 /-- Padded to more than three digits. -/
@@ -151,6 +196,7 @@ requirement TEST_002 where
   title := "x"
   formalLevel := .none
 
+-- kukw: tests REQ_004.id_form
 /-- error: invalid requirement ID 'Foo.TEST_002': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000 -/
 #guard_msgs in
 /-- Not atomic. -/
@@ -158,6 +204,7 @@ requirement Foo.TEST_002 where
   title := "x"
   formalLevel := .none
 
+-- kukw: tests REQ_004.declared_area; checks RequirementIds.declared_in_area
 /-- error: requirement area 'NOPE' is not declared: declare it with `requirement_area NOPE` -/
 #guard_msgs in
 /-- Undeclared area. -/
