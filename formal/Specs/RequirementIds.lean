@@ -9,8 +9,8 @@ public import Requirements.Req
 
 A model of how the requirements of a project are declared, withdrawn and linked
 in the Lean modules of its formal base, and of the ID that `kukw next-id`
-shows for an area. It formalizes `REQ_001` and `REQ_002`, together with
-`Specs.RequirementIdText`, which gives the numbers and the text of IDs.
+shows for an area. It formalizes `REQ_001`, `REQ_002` and `REQ_004`, together
+with `Specs.RequirementIdText`, which gives the numbers and the text of IDs.
 
 Each transition is one change to the modules that leaves every module building
 without errors. A withdrawal may change two modules: it adds the withdrawal to
@@ -37,19 +37,23 @@ requires this.
 
 Assumptions, which Kukw cannot detect when they are broken:
 
+- The declaration of an area is never removed, so there is no action that
+  removes one. `declared_in_area` holds only as long as the area of a
+  requirement stays declared.
 - A withdrawal is never removed, so there is no action that removes one.
   `REQ_002` keeps an ID only as long as its withdrawal is not removed.
 - A requirement leaves its module only by being withdrawn, so there is no action
   that removes a declaration without a withdrawal.
 - The root module imports every module of requirements (`root_sees_all`).
   Without it, two modules that no module imports together can declare the same
-  ID, and `kukw next-id` misses the IDs of a module that the root module does
-  not import.
+  ID or the same area, and `kukw next-id` misses the IDs of a module that the
+  root module does not import. `area_once` rests on it.
 
 ## Acceptance criteria
 
 The links at the end of the model name, for each acceptance criterion of
-`REQ_001` and `REQ_002` marked `formalized`, the properties that formalize it;
+`REQ_001`, `REQ_002` and `REQ_004` that the model formalizes, the properties
+that formalize it;
 `Specs.RequirementIdText` links the theorems on numbers and text. The proof of
 each property is every theorem that `#gen_theorems` adds, since each of them
 assumes all properties and invariants. The invariants `used_recorded` and
@@ -204,6 +208,10 @@ safety [never_redeclared] redeclared = false
 safety [declared_or_withdrawn] ¬ (decl_in A N F ∧ wd_in A N G)
 -- A withdrawal is in a module that declares its area.
 safety [withdrawal_in_area_module] wd_in A N F → area_in A F
+-- An area is declared in at most one module.
+safety [area_once] area_in A F ∧ area_in A G → F = G
+-- A module that declares a requirement sees the declaration of its area.
+safety [declared_in_area] decl_in A N F → ∃ G, sees F G ∧ area_in A G
 -- A link names a requirement that is declared, so not withdrawn.
 safety [link_declared] linked A N → declared A N
 -- An ID is withdrawn only once, and only in a declared area.
@@ -232,5 +240,7 @@ formalizes REQ_002.never_redeclared with never_redeclared, declared_or_withdrawn
 formalizes REQ_002.declared_area with valid_withdrawal
 formalizes REQ_002.no_link_to_withdrawn with link_declared
 formalizes REQ_002.withdrawn_counted with next_id_unused, next_id_is_next
+formalizes REQ_004.declared_once with area_once
+formalizes REQ_004.declared_area with declared_in_area
 
 end RequirementIds

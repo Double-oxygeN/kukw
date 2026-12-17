@@ -5,11 +5,11 @@ public import Kukw.Requirement
 /-!
 # Requirements: management of requirements
 
-The requirements on how Kukw declares, identifies and withdraws requirements,
-and declares their acceptance criteria.
+The requirements on how Kukw declares requirement areas, declares, identifies
+and withdraws requirements, and declares their acceptance criteria.
 -/
 
-/-- The management of requirements: how they and their acceptance criteria are declared, and how requirements are identified and withdrawn. -/
+/-- The management of requirements: how they, their areas and their acceptance criteria are declared, and how requirements are identified and withdrawn. -/
 requirement_area REQ
 
 /--
@@ -88,3 +88,28 @@ requirement REQ_003 where
     criterion marked
     /-- The `kukw` command can read the criteria of each requirement, with their names and marks, from the built environment. -/
     criterion readable
+
+/--
+Kukw shall let a project declare its requirement areas, each once, with a prefix
+and a description. As the ID of a requirement, it shall accept only the prefix
+of a declared area, an underscore and a number, written in one form, so that an
+ID names one area and one number, and an area and a number have one ID.
+-/
+requirement REQ_004 where
+  title := "Declare requirement areas and the form of IDs"
+  formalLevel := .proved
+  acceptance
+    /-- An area is declared with `requirement_area <PREFIX>`, with a doc comment that describes it. An area without a description, with no doc comment or an empty one, is an error. -/
+    criterion declared tested "doc comments are read by Lean, outside the model"
+    /-- The prefix is an upper-case letter from `A` to `Z`, followed by such letters and the digits `0` to `9`, such as `CORE`. Another prefix is an error. -/
+    criterion prefix_form formalized
+    /-- Declaring an area that is already declared is an error, also when it is declared in another module. -/
+    criterion declared_once formalized
+    /-- The ID of a requirement is the prefix of an area, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`. Another ID is an error. -/
+    criterion id_form formalized
+    /-- An area and a number have only one ID, so that two different IDs, such as `CORE_001` and `CORE_0001`, never name the same area and number. -/
+    criterion one_text formalized
+    /-- A requirement names an ID of an area that is declared in its module or in a module that its module imports. Another ID is an error. A withdrawal does the same, as `REQ_002.declared_area` states. -/
+    criterion declared_area formalized
+    /-- Specs and the `kukw` command can read the declared areas, with their descriptions, from the built environment. -/
+    criterion readable tested "the environment is at the boundary of the model"

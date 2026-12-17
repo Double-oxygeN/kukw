@@ -6,14 +6,19 @@ public import Requirements.Req
 /-!
 # Spec: the text of requirement IDs
 
-The number of the next ID and how an ID is written, as Lean functions on natural
-numbers and strings. The model `RequirementIds` treats numbers as an abstract
-total order; this module fixes them as the natural numbers from `1`, and gives
-the text that `kukw next-id` prints. The tests of the implementation check the
-claim of each theorem with representative values.
+The number of the next ID, how an ID is written, and how it is read, as Lean
+functions on natural numbers and strings. The model `RequirementIds` treats
+areas and numbers as abstract types; this module fixes the prefixes of areas
+as text and the numbers as the natural numbers from `1`. It gives the text that
+`kukw next-id` prints, and the area and the number that the requirement
+commands read from an ID.
 
-The links at the end of the module state, for each theorem, the proposition
-that formalizes an acceptance criterion of `REQ_001`.
+The links at the end of the module state, for each theorem that formalizes an
+acceptance criterion of `REQ_001` or `REQ_004`, the proposition that it proves.
+The other theorems, `prefixChar_ne_underscore`, `ne_underscore_of_isAreaPrefix`
+and `takeWhile_dropWhile_underscore`, are lemmas of these proofs. The tests of
+the implementation check the claim of each linked theorem with representative
+values; the lemmas are checked only through the theorems whose proofs use them.
 -/
 
 public section
@@ -35,6 +40,36 @@ namespace RequirementIdText
 /-- The number of the next ID of an area whose IDs have the numbers `used`. -/
 @[expose] def nextNumber (used : List Nat) : Nat :=
   used.foldr max 0 + 1
+
+/-- Whether `c` is an upper-case letter from `A` to `Z`. -/
+@[expose] def isPrefixLetter (c : Char) : Bool :=
+  'A' ≤ c && c ≤ 'Z'
+
+/-- Whether `c` is a decimal digit from `0` to `9`. -/
+@[expose] def isPrefixDigit (c : Char) : Bool :=
+  '0' ≤ c && c ≤ '9'
+
+/-- Whether `area` is the prefix of an area: an upper-case letter, followed by upper-case letters and digits. -/
+@[expose] def isAreaPrefix (area : String) : Bool :=
+  match area.toList with
+  | c :: cs => isPrefixLetter c && cs.all fun d => isPrefixLetter d || isPrefixDigit d
+  | [] => false
+
+/--
+Reads the ID `s`: its area and its number. The text up to the first underscore
+is the prefix of the area, and the text after it is the number, which is read
+only if it is written as `numberText` writes it, from `1`.
+-/
+@[expose] def readId (s : String) : Option (String × Nat) :=
+  let area := s.toList.takeWhile (· != '_')
+  match s.toList.dropWhile (· != '_') with
+  | '_' :: digits =>
+    let n := Nat.ofDigitChars 10 digits 0
+    if isAreaPrefix (.ofList area) && numberText n == .ofList digits && 1 ≤ n then
+      some (.ofList area, n)
+    else
+      none
+  | _ => none
 
 /-! ## The next number -/
 
@@ -124,6 +159,92 @@ theorem idText_injective {area : String} {n m : Nat} (h : idText area n = idText
   simp [idText] at h
   exact numberText_injective (String.toList_inj.mp h)
 
+/-! ## Reading an ID -/
+
+/-- A letter or a digit of a prefix is not an underscore. -/
+theorem prefixChar_ne_underscore {c : Char}
+    (h : (isPrefixLetter c || isPrefixDigit c) = true) : c ≠ '_' := by
+  rintro rfl; revert h; decide
+
+/-- A prefix has no underscore, so an ID splits at its first underscore into its prefix and its number. -/
+theorem ne_underscore_of_isAreaPrefix {area : String} (h : isAreaPrefix area = true) :
+    ∀ c ∈ area.toList, c ≠ '_' := by
+  unfold isAreaPrefix at h
+  split at h
+  · rename_i c cs hcs
+    rw [hcs]
+    intro d hd
+    simp only [Bool.and_eq_true, List.all_eq_true] at h
+    rcases List.mem_cons.mp hd with rfl | hd
+    · exact prefixChar_ne_underscore (by simp [h.1])
+    · exact prefixChar_ne_underscore (h.2 d hd)
+  · simp at h
+
+/-- A text with no underscore before an underscore is split there. -/
+theorem takeWhile_dropWhile_underscore {l₁ l₂ : List Char} (h : ∀ a ∈ l₁, a ≠ '_') :
+    (l₁ ++ '_' :: l₂).takeWhile (· != '_') = l₁ ∧
+      (l₁ ++ '_' :: l₂).dropWhile (· != '_') = '_' :: l₂ := by
+  induction l₁ with
+  | nil => simp
+  | cons a l ih =>
+    have := ih (fun b hb => h b (by simp [hb]))
+    simp_all
+
+/-- A prefix is an upper-case letter from `A` to `Z`, followed by such letters and the digits `0` to `9`. -/
+theorem isAreaPrefix_iff (area : String) :
+    isAreaPrefix area = true ↔ ∃ c cs, area.toList = c :: cs ∧ ('A' ≤ c ∧ c ≤ 'Z') ∧
+      ∀ d ∈ cs, ('A' ≤ d ∧ d ≤ 'Z') ∨ ('0' ≤ d ∧ d ≤ '9') := by
+  unfold isAreaPrefix
+  split
+  · rename_i c cs hcs
+    simp only [hcs, List.cons.injEq, isPrefixLetter, isPrefixDigit]
+    constructor
+    · intro h
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Bool.or_eq_true] at h
+      exact ⟨c, cs, ⟨rfl, rfl⟩, h.1, h.2⟩
+    · rintro ⟨c', cs', ⟨rfl, rfl⟩, h1, h2⟩
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Bool.or_eq_true]
+      exact ⟨h1, h2⟩
+  · rename_i hcs
+    simp [hcs]
+
+/-- The ID of a number from `1` of an area with a prefix is read as its area and its number: `requirement` accepts the ID that `kukw next-id` shows. -/
+theorem readId_idText {area : String} {n : Nat} (ha : isAreaPrefix area = true) (hn : 1 ≤ n) :
+    readId (idText area n) = some (area, n) := by
+  have hl : (idText area n).toList = area.toList ++ '_' :: (numberText n).toList := by
+    simp [idText]
+  obtain ⟨ht, hd⟩ := takeWhile_dropWhile_underscore (l₂ := (numberText n).toList)
+    (ne_underscore_of_isAreaPrefix ha)
+  simp only [readId, hl, ht, hd, ofDigitChars_numberText, String.ofList_toList, ha, hn]
+  simp
+
+/-- A text that is read as an area and a number is the ID of that number of that area, the prefix is a prefix, and the number is from `1`. -/
+theorem idText_readId {s area : String} {n : Nat} (h : readId s = some (area, n)) :
+    s = idText area n ∧ isAreaPrefix area = true ∧ 1 ≤ n := by
+  unfold readId at h
+  split at h
+  · rename_i digits hd
+    simp only at h
+    split at h
+    · rename_i hc
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
+      obtain ⟨⟨hp, hnum⟩, hn⟩ := hc
+      refine ⟨?_, hp, hn⟩
+      rw [← String.toList_inj]
+      have := List.takeWhile_append_dropWhile (p := (· != '_')) (l := s.toList)
+      rw [hd] at this
+      simp [idText, hnum, this]
+    · simp at h
+  · simp at h
+
+/-- Two texts that are read as the same area and number are the same: an area and a number have one ID. -/
+theorem readId_eq {s t : String} {p : String × Nat} (hs : readId s = some p) (ht : readId t = some p) :
+    s = t := by
+  obtain ⟨area, n⟩ := p
+  rw [(idText_readId hs).1, (idText_readId ht).1]
+
 end RequirementIdText
 
 end
@@ -166,5 +287,20 @@ formalizes REQ_001.id_form
 formalizes REQ_001.id_form
   as ∀ (area : String) (n m : Nat), idText area n = idText area m → n = m
   with idText_injective
+
+
+formalizes REQ_004.prefix_form
+  as ∀ area : String, isAreaPrefix area = true ↔ ∃ c cs, area.toList = c :: cs ∧ ('A' ≤ c ∧ c ≤ 'Z') ∧
+    ∀ d ∈ cs, ('A' ≤ d ∧ d ≤ 'Z') ∨ ('0' ≤ d ∧ d ≤ '9')
+  with isAreaPrefix_iff
+formalizes REQ_004.id_form
+  as ∀ (area : String) (n : Nat), isAreaPrefix area = true → 1 ≤ n → readId (idText area n) = some (area, n)
+  with readId_idText
+formalizes REQ_004.id_form
+  as ∀ (s area : String) (n : Nat), readId s = some (area, n) → s = idText area n ∧ isAreaPrefix area = true ∧ 1 ≤ n
+  with idText_readId
+formalizes REQ_004.one_text
+  as ∀ (s t : String) (p : String × Nat), readId s = some p → readId t = some p → s = t
+  with readId_eq
 
 end

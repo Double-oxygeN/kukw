@@ -23,7 +23,7 @@ In which form is the ID of a requirement written?
 ## Decision Outcome
 
 Chosen option: "One form, which is the Lean identifier, such as `CORE_001`", because no conversion is then needed, and the ID is searched for in one form everywhere.
-The form of the ID is described in [docs/formal-base.md](../formal-base.md#ids-and-areas).
+The form of the ID is described in [docs/formal-base.md](../formal-base.md#ids-and-areas) and stated by `REQ_004`.
 
 ### Consequences
 

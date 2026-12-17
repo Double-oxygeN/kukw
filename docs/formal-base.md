@@ -91,9 +91,9 @@ requirement CORE_001 where
 ### IDs and areas
 
 - A requirement gets its ID when it is clarified, that is, when it is declared. An ID is never changed or reused.
-- An ID is a Lean identifier: the prefix of a declared area, an underscore, and a number padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`. Each number has only this one form, so that `CORE_001` and `CORE_0001` cannot both be declared. The ID is the name of the declaration, and it is written in the same form everywhere, in Lean and in other languages.
+- An ID is a Lean identifier: the prefix of a declared area, an underscore, and a number padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`. Each number has only this one form, so that `CORE_001` and `CORE_0001` cannot both be declared, as `REQ_004` states. The ID is the name of the declaration, and it is written in the same form everywhere, in Lean and in other languages.
 - Numbers are given in sequence within an area, as `REQ_001` states: `kukw next-id <AREA>` shows the next ID.
-- A project declares each of its areas once, with `requirement_area <PREFIX>` in the module of the area, whose doc comment describes the area. The prefix is an upper-case letter followed by upper-case letters and digits.
+- A project declares each of its areas once, with `requirement_area <PREFIX>` in the module of the area, whose doc comment describes the area and is not empty. The prefix is an upper-case letter from `A` to `Z` followed by such letters and digits, as `REQ_004` states.
 - The commands reject an ID of another form, an ID whose area is not declared, and an ID or an area that is already declared, also in another module.
 
 <a id="specs"></a>

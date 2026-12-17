@@ -68,6 +68,12 @@ open Kukw Kukw.NextId
 -- kukw: tests REQ_001.id_form; checks RequirementIdText.idText_injective
 #guard idText "REQ" 1 != idText "REQ" 10
 
+-- The requirement commands accept the ID that `kukw next-id` shows, and read it
+-- as its area and its number.
+-- kukw: tests REQ_004.id_form; checks RequirementIdText.readId_idText
+#guard [(1, "001"), (10, "010"), (999, "999"), (1000, "1000"), (12345, "12345")].all fun (n, text) =>
+  splitRequirementId? (idText "A2" n) == some ("A2", text)
+
 /-! ## The next ID of an area in an environment -/
 
 /-- A fictional area with requirements, a gap and a withdrawal. -/

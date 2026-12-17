@@ -25,7 +25,7 @@ What is the ID of a requirement made of?
 ## Decision Outcome
 
 Chosen option: "The prefix of a declared area and a number in sequence within the area", because it shows the area of a requirement at a glance, and needs no tool of a particular project.
-IDs and areas are described in [docs/formal-base.md](../formal-base.md#ids-and-areas); the next ID of an area is stated by `REQ_001`, and withdrawn IDs by `REQ_002`.
+IDs and areas are described in [docs/formal-base.md](../formal-base.md#ids-and-areas); areas and the form of IDs are stated by `REQ_004`, the next ID of an area by `REQ_001`, and withdrawn IDs by `REQ_002`.
 
 ### Consequences
 
