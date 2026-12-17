@@ -125,7 +125,7 @@ meta def at_ (line : Nat) : Location := { file := "a.lean", line }
 -- Only a criterion marked `tested` is reported for lack of a test. A `tests`
 -- comment of the right form counts, also when a name after `checks` does not
 -- resolve; one of a wrong form, and an `implements` comment, do not.
--- kukw: tests TRACE_005.untested; checks TraceComments.untested_mem_problems, TraceComments.untested_not_mem_problems
+-- kukw: tests TRACE_005.untested, TRACE_005.nothing_else; checks TraceComments.untested_mem_problems, TraceComments.untested_not_mem_problems
 #guard check [] == #[.untested `REQ_001.b, .untested `REQ_001.c]
 -- kukw: tests TRACE_005.untested; checks TraceComments.untested_mem_problems, TraceComments.mem_testedBy
 #guard check ["-- kukw: tests REQ_001.b; checks Spec.missing", "-- kukw: tests REQ_001.c,",

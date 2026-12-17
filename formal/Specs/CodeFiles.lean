@@ -592,7 +592,7 @@ end
 section
 open CodeFiles FormalBaseDir
 
-formalizes PROJ_002.accepts_code
+formalizes PROJ_002.rejects_other_code
   as ∀ (files : List String) (lineComment : String) (e : Entry), readEntry files lineComment = some e →
     (∃ p ∈ e.patterns, p.exclude = false) ∧ lineCommentAllowed lineComment = true ∧ e.lineComment = lineComment
   with readEntry_some
@@ -627,7 +627,7 @@ formalizes PROJ_002.rejects_other_pattern
 formalizes PROJ_002.rejects_other_pattern
   as ∀ s : String, allowed s = false → readPattern ("!" ++ s) = none
   with readPattern_exclude_of_not_allowed
-formalizes PROJ_002.accepts_pattern
+formalizes PROJ_002.rejects_other_pattern
   as ∀ (s : String) (p : Pattern), readPattern s = some p →
     p.components ≠ [] ∧ ∀ c ∈ p.components, componentAllowed c = true
   with components_of_readPattern

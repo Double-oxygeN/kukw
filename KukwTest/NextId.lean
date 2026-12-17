@@ -68,9 +68,15 @@ open Kukw Kukw.NextId
 -- kukw: tests REQ_001.fresh; checks RequirementIdText.idText_injective
 #guard idText "REQ" 1 != idText "REQ" 10
 
+-- The ID shown for a number differs from every ID that is read as another area or
+-- another number.
+-- kukw: tests REQ_001.fresh; checks RequirementIdText.idText_ne_of_readId
+#guard ["REQ_001", "REQ_1000", "REQ2_002", "A_002"].all fun s =>
+  (splitRequirementId? s).isSome && idText "REQ" 2 != s
+
 -- The requirement commands accept the ID that `kukw next-id` shows, and read it
 -- as its area and its number.
--- kukw: tests REQ_004.accepts_id; checks RequirementIdText.readId_idText
+-- kukw: tests REQ_004.accepts_id, REQ_001.shows_next; checks RequirementIdText.readId_idText
 #guard [(1, "001"), (10, "010"), (999, "999"), (1000, "1000"), (12345, "12345")].all fun (n, text) =>
   splitRequirementId? (idText "A2" n) == some ("A2", text)
 
@@ -96,7 +102,7 @@ withdrawn_requirement NEXT_005
 requirement_area EMPTY
 
 -- The next ID counts the withdrawn ID and does not fill the gap.
--- kukw: tests REQ_001.shows_next; checks RequirementIds.next_id_is_next, RequirementIds.next_id_unused
+-- kukw: tests REQ_001.shows_next, REQ_001.fresh; checks RequirementIds.next_id_is_next, RequirementIds.next_id_unused
 run_cmd do
   let env ← Lean.getEnv
   match nextId env "NEXT" with

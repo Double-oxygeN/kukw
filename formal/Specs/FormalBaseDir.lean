@@ -388,6 +388,11 @@ formalizes PROJ_001.default_dir
   as ∀ s : Settings, s.lookup key = none → formalDir s = some ["formal"]
   with formalDir_of_lookup_none
 formalizes PROJ_001.reads_formal_dir
+  as ∀ (s : Settings) (isLink : List String → Bool) (cs : List String),
+    readDir s isLink = some cs ↔
+      formalDir s = some cs ∧ ∀ k < cs.length, isLink (cs.take (k + 1)) = false
+  with readDir_eq_some_iff
+formalizes PROJ_001.reads_formal_dir
   as ∀ (s : Settings) (p : String), s.lookup key = some (.string p) → allowed p = true →
     formalDir s = some (components p)
   with formalDir_of_allowed

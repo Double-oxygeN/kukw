@@ -99,7 +99,7 @@ meta def commentOf (entries : Array Entry) (f : String) : String :=
 #guard readPattern "a/!b" == some { text := "a/!b", exclude := false, components := ["a", "!b"] }
 
 -- A pattern that is not a path of allowed components, after an optional `!`, is not allowed.
--- kukw: tests PROJ_002.rejects_other_pattern; checks CodeFiles.components_of_readPattern
+-- kukw: tests PROJ_002.rejects_other_pattern; checks CodeFiles.components_of_readPattern, CodeFiles.readPattern_of_not_allowed, CodeFiles.readPattern_exclude_of_not_allowed
 #guard ["", "!", "/abs", "!/abs", "a//b", "a/", "../x", "./x", "src/./x", "!../x", "!!x/.."].all
   fun s => readPattern s == none
 

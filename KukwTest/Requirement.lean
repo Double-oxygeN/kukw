@@ -434,7 +434,7 @@ withdrawn_requirement TEST_005
   TEST_005.reason == "Replaced by TEST_001."
 
 -- The withdrawn ID is registered, and it is not a requirement.
--- kukw: tests REQ_002.accepts_withdrawal; checks RequirementIds.declared_or_withdrawn
+-- kukw: tests REQ_002.accepts_withdrawal, REQ_002.not_declared; checks RequirementIds.declared_or_withdrawn
 run_cmd do
   let env ← Lean.getEnv
   unless (withdrawnRequirementIds env).contains `TEST_005 do

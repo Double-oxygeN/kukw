@@ -159,7 +159,7 @@ run_cmd do
   expectError "[[code]]\nfiles = [\"a\"]\nlineComment = 1\n" ["`lineComment` in `code` must be a string"]
 
 -- A pattern that is not allowed is an error that names the file and the pattern.
--- kukw: tests PROJ_002.rejects_other_pattern, PROJ_002.invalid_code; checks CodeFiles.readEntry_of_readPattern_none, CodeFiles.components_of_readPattern
+-- kukw: tests PROJ_002.rejects_other_code, PROJ_002.rejects_other_pattern, PROJ_002.invalid_code; checks CodeFiles.readEntry_of_readPattern_none, CodeFiles.components_of_readPattern, CodeFiles.readPattern_of_not_allowed, CodeFiles.readPattern_exclude_of_not_allowed
 run_cmd do
   for p in ["", "!", "/abs/*.lean", "../x", "src//a", "src/", "./src", "!../x"] do
     expectError s!"[[code]]\nfiles = [\"ok/*.lean\", {p.quote}]\nlineComment = \"--\"\n"

@@ -225,7 +225,7 @@ class NextIdTest(unittest.TestCase):
                     self.assertIn(name, result.stderr)
                 self.assertIn("must match", result.stderr)
 
-    # kukw: tests REQ_001.prints_id, REQ_001.shows_next; checks RequirementIds.next_id_is_next, RequirementIds.next_id_unused
+    # kukw: tests REQ_001.prints_id, REQ_001.shows_next, REQ_001.fresh; checks RequirementIds.next_id_is_next, RequirementIds.next_id_unused
     def test_counts_withdrawn_ids_and_does_not_fill_gaps(self) -> None:
         self.build()
         self.assert_prints("FIX", "FIX_006")

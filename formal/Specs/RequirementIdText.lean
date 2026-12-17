@@ -17,7 +17,7 @@ The links at the end of the module state, for each theorem that formalizes an
 acceptance criterion of `REQ_001` or `REQ_004`, the proposition that it proves.
 The other theorems, `prefixChar_ne_underscore`, `ne_underscore_of_isAreaPrefix`,
 `takeWhile_dropWhile_underscore` and `isAreaPrefix_iff`, are lemmas of these
-proofs. The tests of
+proofs, and `idText_eq` restates the definition of `idText`. The tests of
 the implementation check the claim of each linked theorem with representative
 values; the lemmas are checked only through the theorems whose proofs use them.
 -/
@@ -285,6 +285,9 @@ formalizes REQ_001.shows_next as nextNumber [] = 1 with nextNumber_nil
 formalizes REQ_001.shows_next
   as ∀ area : String, idText area (nextNumber []) = area ++ "_001"
   with idText_nextNumber_nil
+formalizes REQ_001.shows_next
+  as ∀ (area : String) (n : Nat), isAreaPrefix area = true → 1 ≤ n → readId (idText area n) = some (area, n)
+  with readId_idText
 
 formalizes REQ_001.fresh
   as ∀ (area : String) (n m : Nat), idText area n = idText area m → n = m
@@ -306,9 +309,6 @@ formalizes REQ_004.rejects_other_prefix
 formalizes REQ_004.accepts_id
   as ∀ (area : String) (n : Nat), isAreaPrefix area = true → 1 ≤ n → readId (idText area n) = some (area, n)
   with readId_idText
-formalizes REQ_004.accepts_id
-  as ∀ (area : String) (n : Nat), idText area n = area ++ "_" ++ numberText n
-  with idText_eq
 formalizes REQ_004.accepts_id as numberText 1 = "001" with numberText_one
 formalizes REQ_004.accepts_id
   as ∀ (n : Nat) (c : Char), c ∈ (numberText n).toList → c.isDigit
