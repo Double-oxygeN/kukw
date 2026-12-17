@@ -57,7 +57,7 @@ requirement TRACE_002 where
   title := "Find the proofs of a requirement to be proved"
   formalLevel := .proved
   acceptance
-    /-- For a requirement to be proved, the proof of a linked property of a Veil model is every verification condition of its model that Veil proves: for the initializer and every action, one for each property and invariant, and one for `doesNotThrow`. -/
+    /-- For a requirement to be proved, the proof of a property of a Veil model that is linked inside its model is every verification condition that Veil generates for the model, except the alternatives that Veil does not prove: for the initializer and every action, one for each property and invariant, and one for `doesNotThrow`. -/
     criterion veil_proof formalized
       while "the decided formal level of a requirement is \"proved\""
       when "`kukw check-axioms` checks a property of a Veil model that a spec links, inside its model, to a criterion of the requirement"
@@ -166,7 +166,7 @@ requirement TRACE_005 where
   title := "Check the trace link comments of the implementation and the tests"
   formalLevel := .proved
   acceptance
-    /-- `kukw check-links` reads the trace link comments of the files that `code` names: the rest of each line that starts with the line comment of its file, without lexing the file otherwise. -/
+    /-- `kukw check-links` reads the trace link comments of the files that `code` names: the rest of each line that starts with the line comment of its file after leading whitespace, without lexing the file otherwise. -/
     criterion reads_comments tested "which files it reads is at the boundary of the spec"
       when "`kukw check-links` is run at the root of a project"
       shall "read the files that the setting `code` of `kukw.config.toml` names, read in each every line whose text, after leading whitespace, starts with the line comment of the file, read the rest of such a line as a trace link comment, and not lex the file otherwise, so that text in a string or in a block comment is read only if it is on such a line"

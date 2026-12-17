@@ -45,7 +45,7 @@ requirement CHECK_001 where
     criterion report tested "the report is output, at the boundary of the spec"
       when "`kukw check-axioms` is run at the root of a project, without arguments"
       shall "say in its report how many declarations it checked, name each reported declaration with its axioms, and end with `No problems found.` when it finds no problem"
-    /-- `kukw check-axioms` exits with status 1 when it reports a declaration or a requirement to be proved, and with status 0 otherwise. -/
+    /-- Run without arguments, `kukw check-axioms` exits with status 1 when it reports a declaration or a requirement to be proved, and with status 0 otherwise. -/
     criterion exit_status tested "the exit status is at the boundary of the spec"
       when "`kukw check-axioms` is run at the root of a project, without arguments"
       shall "exit with status 1 when it reports a declaration, or a requirement to be proved as `TRACE_002` states, and with status 0 otherwise"

@@ -51,7 +51,7 @@ requirement PROJ_001 where
     criterion symlink_rejected tested "the output and the exit status are at the boundary of the spec"
       if "a `kukw` command that reads the formal base is run, and the directory of the formal base, or a directory between it and the root of the project, is a symbolic link"
       shall "print on standard error that it does not read the formal base through a symbolic link, naming the first such directory on the way down from the root, print nothing on standard output, and exit with status 1"
-    /-- If the directory that `formalDir` sets has no formal base, a `kukw` command says so and exits with status 1. -/
+    /-- If the directory that `formalDir` sets has no formal base, and no symbolic link lies on the way to it, a `kukw` command says so and exits with status 1. -/
     criterion no_formal_base tested "the output and the exit status are at the boundary of the spec"
       if "a `kukw` command that reads the formal base is run, `formalDir` is set, neither its directory nor a directory between it and the root of the project is a symbolic link, and its directory has no formal base"
       shall "print on standard error that the directory set by `formalDir` in `kukw.config.toml` has no formal base, print nothing on standard output, and exit with status 1"

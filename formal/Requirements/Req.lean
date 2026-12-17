@@ -21,15 +21,15 @@ requirement REQ_001 where
   title := "Show the next ID of an area"
   formalLevel := .proved
   acceptance
-    /-- For an area declared in the requirements that it reads, `kukw next-id` shows the ID after the highest number used in the area, counting withdrawn IDs and leaving gaps unfilled, or `001` for an area that has none. -/
+    /-- For an area declared in the requirements that it reads, `kukw next-id` shows the ID after the highest number used in the area, counting withdrawn IDs and leaving gaps unfilled, or the ID numbered `001`, such as `CORE_001`, for an area that has none. -/
     criterion shows_next formalized
       when "`kukw next-id <AREA>` is run at the root of a project, for an area `<AREA>` declared in the root module `Requirements` of the formal base or in a module that it imports"
       shall "show the ID that `requirement` accepts as the ID of a requirement of the area `<AREA>` with the number one more than the highest number among the IDs of the area that are declared or withdrawn in the root module `Requirements` or in a module that it imports, or with the number 1 if there is none, without filling gaps between numbers"
-    /-- The ID that `kukw next-id` shows is never one that is already declared or withdrawn. -/
+    /-- The ID that `kukw next-id` shows is never one that is already declared or withdrawn in the requirements that it reads. -/
     criterion fresh formalized
       when "`kukw next-id <AREA>` is run at the root of a project, for an area `<AREA>` declared in the root module `Requirements` of the formal base or in a module that it imports"
       shall "show an ID that is not declared or withdrawn in the root module `Requirements` or in a module that it imports"
-    /-- `kukw next-id` prints only the ID, as one line on standard output, and exits with status 0. -/
+    /-- For an area declared in the requirements that it reads, `kukw next-id` prints only the ID, as one line on standard output, and exits with status 0. -/
     criterion prints_id tested "the output and the exit status are at the boundary of the model"
       when "`kukw next-id <AREA>` is run at the root of a project, for an area `<AREA>` declared in the root module `Requirements` of the formal base or in a module that it imports"
       shall "print the ID, and nothing else, as one line on standard output, and exit with status 0"
@@ -45,10 +45,10 @@ requirement REQ_001 where
     criterion undeclared_error tested "the output and the exit status are at the boundary of the model"
       if "`kukw next-id <AREA>` is run and `<AREA>` is not declared in the root module `Requirements` of the formal base or in a module that it imports"
       shall "print an error on standard error, print nothing on standard output, and exit with status 1"
-    /-- Run where `formalDir` is not set and there is no formal base in `formal/`, such as in `formal/` itself, `kukw next-id` says that it is run at the root of the project, and exits with status 1. -/
+    /-- Run where `formalDir` is not set and there is no formal base in `formal/`, such as in `formal/` itself, `kukw next-id` says that it is to be run at the root of the project, and exits with status 1. -/
     criterion run_at_root tested "the working directory is at the boundary of the model"
       if "`kukw next-id <AREA>` is run where `formalDir` is not set and the working directory has no formal base in `formal/`, such as in `formal/` itself"
-      shall "print on standard error that it is run at the root of the project, print nothing on standard output, and exit with status 1"
+      shall "print on standard error that it is to be run at the root of the project, print nothing on standard output, and exit with status 1"
     /-- Before the formal base is built, `kukw next-id` says only that it is not built and that `lake build` in its directory builds it, and exits with status 1. -/
     criterion not_built tested "the output and the exit status are at the boundary of the model"
       if "`kukw next-id <AREA>` is run and the root module `Requirements` of the formal base or a module that it imports has no build in the directory of the formal base, such as before the first `lake build`"
