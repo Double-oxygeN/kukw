@@ -46,7 +46,8 @@ structure Arguments where
 /--
 Reads the arguments `args` of `kukw show-requirements`: one or more IDs of
 requirements, or `--all`, together with at most one of `--color` and
-`--no-color`, in any order. Returns `none` for arguments of any other form,
+`--no-color`, in any order. An option given more than once counts once.
+Returns `none` for arguments of any other form,
 such as no ID and no `--all`, `--all` with an ID, both `--color` and
 `--no-color`, an area prefix or a criterion.
 -/
@@ -55,11 +56,11 @@ def Arguments.parse (args : List String) : Option Arguments := do
   for arg in args do
     match arg with
     | "--all" =>
-      if parsed.all then none
       parsed := { parsed with all := true }
     | "--color" | "--no-color" =>
-      if parsed.color.isSome then none
-      parsed := { parsed with color := some (arg == "--color") }
+      let color := arg == "--color"
+      if parsed.color.any (· != color) then none
+      parsed := { parsed with color := some color }
     | _ =>
       if (splitRequirementId? arg).isNone then none
       parsed := { parsed with ids := parsed.ids.push (.mkSimple arg) }

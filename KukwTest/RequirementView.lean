@@ -73,9 +73,14 @@ meta def comments : Array TraceCommentCheck.Comment :=
 #guard Arguments.parse ["--color", "SHOW_002", "SHOW_001"] == some { ids := #[`SHOW_002, `SHOW_001], color := some true }
 -- kukw: tests VIEW_001.accepts_arguments
 #guard Arguments.parse ["--all", "--no-color"] == some { all := true, color := some false }
+-- An option given more than once counts once.
+-- kukw: tests VIEW_001.accepts_arguments
+#guard Arguments.parse ["--all", "--color", "--all", "--color"] == some { all := true, color := some true }
+-- kukw: tests VIEW_001.accepts_arguments
+#guard Arguments.parse ["--no-color", "SHOW_001", "--no-color"] == some { ids := #[`SHOW_001], color := some false }
 -- kukw: tests VIEW_001.rejects_other_arguments
-#guard [[], ["--color"], ["--all", "SHOW_001"], ["--all", "--all"], ["SHOW_001", "--color", "--no-color"],
-  ["SHOW_001", "--color", "--color"], ["SHOW"], ["SHOW_001.first"], ["SHOW_0001"], ["show_001"], ["--verbose", "SHOW_001"]].all
+#guard [[], ["--color"], ["--all", "SHOW_001"], ["--all", "--all", "SHOW_001"], ["SHOW_001", "--color", "--no-color"],
+  ["SHOW_001", "--no-color", "--color", "--no-color"], ["SHOW"], ["SHOW_001.first"], ["SHOW_0001"], ["show_001"], ["--verbose", "SHOW_001"]].all
   (Arguments.parse · == none)
 
 /-! ## Which requirements are shown -/

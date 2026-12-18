@@ -381,6 +381,13 @@ FIX_001: Two things
         self.assertEqual(status, 0, output)
         self.assertIn("\x1b[", output)
 
+    # kukw: tests VIEW_001.accepts_arguments, VIEW_001.all_requirements
+    def test_an_option_given_twice(self) -> None:
+        once = show(self.project, "--all", "--no-color")
+        twice = show(self.project, "--no-color", "--all", "--all", "--no-color")
+        self.assertEqual((twice.returncode, twice.stdout, twice.stderr), (once.returncode, once.stdout, once.stderr))
+        self.assertEqual(once.returncode, 0, once.stderr)
+
     # kukw: tests VIEW_001.color_option
     def test_color_option(self) -> None:
         result = show(self.project, "--color", "FIX_001", NO_COLOR="1")

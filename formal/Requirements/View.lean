@@ -31,9 +31,9 @@ requirement VIEW_001 where
   title := "Show requirements for review"
   formalLevel := .proved
   acceptance
-    /-- `kukw show-requirements` takes IDs of requirements or `--all`, and at most one of `--color` and `--no-color`. -/
+    /-- `kukw show-requirements` takes IDs of requirements or `--all`, and at most one of `--color` and `--no-color`; an option given more than once counts once. -/
     criterion accepts_arguments tested "the command line is at the boundary of the spec"
-      shall "accept as the arguments of `kukw show-requirements` one or more IDs of requirements, or `--all`, together with at most one of `--color` and `--no-color`"
+      shall "accept as the arguments of `kukw show-requirements` one or more IDs of requirements, or `--all`, together with at most one of `--color` and `--no-color`, and take an option that is given more than once as given once"
     /-- With other arguments, `kukw show-requirements` prints its usage and exits with status 1. -/
     criterion rejects_other_arguments tested "the command line is at the boundary of the spec"
       if "`kukw show-requirements` is run with arguments of another form, such as neither an ID nor `--all`, `--all` with an ID, both `--color` and `--no-color`, an area prefix or a criterion"
