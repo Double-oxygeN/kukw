@@ -36,7 +36,7 @@ The rules that follow are stated by `VIEW_001`.
 * Good, because a theorem is shown with the proposition that its link states, which Lean checks against its type.
 * Good, because the text of a property is read while Veil is loaded, when the spec is built.
 * Bad, because a property of a Veil model linked outside its model, and any declaration that is neither a theorem nor a property, is shown without its claim.
-* Bad, because a formal base built with an earlier Kukw records no text, and is built again.
+* Bad, because the trace links that a build records change, so a formal base built with an earlier Kukw must be built again.
 
 ## Pros and Cons of the Options
 
@@ -48,7 +48,7 @@ The rules that follow are stated by `VIEW_001`.
 
 ### The type of the declaration, pretty-printed by the `kukw` command from the build
 
-Tried on Kukw's own formal base: without Veil loaded, a property of a Veil model is shown as its parameters of types and instances, such as `{ρ σ area : Type} → [area_dec_eq : DecidableEq area] → …`, and a theorem without its notation, such as `Eq (RequirementIdText.nextNumber List.nil) 1`.
+Without Veil loaded, a property of a Veil model is shown as its parameters of types and instances, such as `{ρ σ node : Type} → [node_dec_eq : DecidableEq node] → …`, and a theorem without its notation, such as `Eq (next List.nil) 1` for `next [] = 1`.
 
 * Good, because it needs no change to the trace links.
 * Bad, because a property of a Veil model is not readable.

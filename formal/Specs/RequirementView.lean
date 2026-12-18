@@ -103,6 +103,7 @@ link to, and those marked `tested` that no well-formed `tests` comment among
 
 /-! ## Which requirements are shown -/
 
+/-- An element appears among the first occurrences exactly when it appears in the list. -/
 theorem mem_firstOccurrences {l : List String} {x : String} : x ∈ firstOccurrences l ↔ x ∈ l := by
   induction l with
   | nil => simp [firstOccurrences]
@@ -110,6 +111,7 @@ theorem mem_firstOccurrences {l : List String} {x : String} : x ∈ firstOccurre
     simp only [firstOccurrences, List.mem_cons, List.mem_filter, ih, decide_eq_true_eq]
     by_cases h : x = y <;> simp [h]
 
+/-- No element appears twice among the first occurrences. -/
 theorem nodup_firstOccurrences (l : List String) : (firstOccurrences l).Nodup := by
   induction l with
   | nil => simp [firstOccurrences]
@@ -117,6 +119,7 @@ theorem nodup_firstOccurrences (l : List String) : (firstOccurrences l).Nodup :=
     simp only [firstOccurrences, List.nodup_cons, List.mem_filter, decide_eq_true_eq]
     exact ⟨by simp, ih.filter _⟩
 
+/-- The first occurrences keep the order in which the elements first appear in the list. -/
 theorem pairwise_firstOccurrences (l : List String) :
     (firstOccurrences l).Pairwise fun a b => l.idxOf a < l.idxOf b := by
   induction l with
@@ -167,6 +170,7 @@ theorem selectGiven_eq_error {known args unknown : List String} :
     · rintro ⟨-, rfl⟩
       rfl
 
+/-- The order of IDs is transitive. -/
 theorem Id.le_trans (a b c : Id) : Id.le a b → Id.le b c → Id.le a c := by
   simp only [Id.le, Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true]
   rintro (hab | ⟨hab, hab'⟩) (hbc | ⟨hbc, hbc'⟩)
@@ -175,6 +179,7 @@ theorem Id.le_trans (a b c : Id) : Id.le a b → Id.le b c → Id.le a c := by
   · exact .inl (hab ▸ hbc)
   · exact .inr ⟨hab.trans hbc, Nat.le_trans hab' hbc'⟩
 
+/-- Any two IDs are ordered, one way or the other. -/
 theorem Id.le_total (a b : Id) : Id.le a b || Id.le b a := by
   simp only [Id.le, Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true]
   by_cases hab : a.area < b.area

@@ -115,7 +115,9 @@ run_cmd do
 -- The criteria marked `formalized` that no spec links to, and those marked
 -- `tested` that no well-formed `tests` comment names, are missing a link, as
 -- `kukw check-links` finds them.
+-- A comment of a wrong form changes none of them.
 -- kukw: tests VIEW_001.missing_links; checks RequirementView.mem_missing, RequirementView.mem_missing_of_tested
+-- kukw: tests VIEW_001.malformed_comment; checks RequirementView.missing_malformed
 run_cmd do
   let env ← Lean.getEnv
   let criteria := (Kukw.criteria env).filter (·.requirementId.toString.startsWith "SHOW_")
@@ -125,7 +127,6 @@ run_cmd do
     Lean.throwError m!"unexpected missing links: {names (missing criteria links comments)}"
   unless names (missing criteria links #[]) == #["SHOW_001.second", "SHOW_001.third"] do
     Lean.throwError m!"unexpected missing links: {names (missing criteria links #[])}"
-  -- kukw: tests VIEW_001.malformed_comment; checks RequirementView.missing_malformed
   unless names (missing criteria links (comments.eraseIdx! 3)) == names (missing criteria links comments) do
     Lean.throwError m!"a comment of a wrong form changes the missing links"
 
