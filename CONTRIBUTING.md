@@ -236,6 +236,7 @@ Clarified requirements are written as [docs/formal-base.md](docs/formal-base.md#
 
 - Each requirement area has one module, `formal/Requirements/<Area>.lean`, named after the prefix of the area with only its first letter in upper case, such as `Req.lean` for `REQ`. It declares the area with `requirement_area` and then its requirements with `requirement`. A new area module is imported from `formal/Requirements.lean`. Requirement areas are independent of the `area:` labels on GitHub.
 - `lake exe kukw next-id <AREA>`, run at the root of the repository after `lake build` in `formal/`, prints the ID of the next requirement of an area. A requirement that is not clarified yet has no ID and is referred to by the number of its Issue, such as `#123`.
+- `lake exe kukw show-requirements <ID>...`, run at the root of the repository after `lake build` in `formal/`, shows requirements with their criteria, their links and the links that are missing, for review.
 - Names of criteria are short, in `snake_case`, and say what the criterion is about, such as `prints_id`.
 - Write only what the requirement demands, and keep it short.
 - When a requirement is withdrawn, the links to it are removed in the same pull request, and its Issue is closed as described under [Status](#moving-information-from-a-to-b). Review checks that no withdrawal is removed, and that a requirement leaves its module only by being withdrawn.

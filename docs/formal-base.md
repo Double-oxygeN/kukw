@@ -25,7 +25,7 @@ It is ignored by version control, and nothing tracked is stored in it.
 | `Specs.lean`, `Specs/` | The library `Specs`: the specs of the project (see [Specs](#specs)). A project without specs has no `Specs.lean`. |
 
 - `Requirements` and `Specs` are the default targets of the package, and each builds every module in its directory, also one that its root module does not import. So building the formal base runs every model check and every proof.
-- The root modules `Requirements.lean` and `Specs.lean` import every module of their library. The `kukw` commands read only the modules that the root modules import, as `REQ_001`, `TRACE_003` and `CHECK_001` state.
+- The root modules `Requirements.lean` and `Specs.lean` import every module of their library. The `kukw` commands read only the modules that the root modules import, as `REQ_001`, `TRACE_003`, `CHECK_001` and `VIEW_001` state.
 - The module names `Requirements` and `Specs` must be unique among the packages of a build.
 
 <a id="imports"></a>
