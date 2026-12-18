@@ -13,3 +13,4 @@ public import Kukw.FormalBaseDir
 public import Kukw.Config
 public import Kukw.CodeFiles
 public import Kukw.TraceCommentCheck
+public import Kukw.RequirementView

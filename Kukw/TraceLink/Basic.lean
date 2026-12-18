@@ -22,7 +22,7 @@ namespace Kukw
 
 open Lean
 
--- kukw: implements TRACE_001, TRACE_002
+-- kukw: implements TRACE_001, TRACE_002, VIEW_001
 /--
 A trace link from a declaration of a spec to the acceptance criterion that it
 formalizes.
@@ -51,6 +51,12 @@ structure TraceLink where
   conditions.
   -/
   outsideModel : Option Name := none
+  /--
+  The text of what the declaration formalizes, as the spec writes it: the
+  proposition after `as` of a theorem, or the expression of a property of a
+  Veil model linked inside its model. It is `none` for any other declaration.
+  -/
+  text : Option String := none
   deriving Repr, BEq, Inhabited
 
 /-- The trace links declared with `formalizes`, collected across imported modules. -/

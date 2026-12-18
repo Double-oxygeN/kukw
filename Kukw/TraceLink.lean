@@ -83,6 +83,29 @@ meta def veilModelProof? (decl : Name) : CommandElabM (Option (Array Name)) := d
     if metadata.kind matches .alternative then none else some (mod.name ++ vc.name)
   return some theorems
 
+-- kukw: implements VIEW_001
+/--
+The text of the syntax `stx` as the source being elaborated writes it, from its
+first token to its last, without the whitespace and the comments around it.
+-/
+meta def writtenText (stx : Syntax) : CommandElabM (Option String) := do
+  let (some start, some stop) := (stx.getPos?, stx.getTailPos?)
+    | return none
+  return some (String.Pos.Raw.extract (← getFileMap).source start stop)
+
+-- kukw: implements VIEW_001
+/--
+When `decl` is a property or an invariant of the Veil model that is being
+elaborated, its expression, as the model writes it.
+-/
+meta def veilPropertyText? (decl : Name) : CommandElabM (Option String) := do
+  let some mod := (Veil.localEnv.getState (← getEnv)).currentModule
+    | return none
+  let some assertion := mod.assertions.find? fun assertion =>
+      (assertion.kind matches .invariant | .safety) && mod.name ++ assertion.name == decl
+    | return none
+  writtenText assertion.term
+
 -- kukw: implements TRACE_002
 /--
 When `decl` is a property or a trusted invariant of a Veil model other than the
@@ -109,7 +132,7 @@ meta def isTheoremLike (decl : Name) : CommandElabM Bool := do
   | some (.axiomInfo _) => return (env.getModuleIdxFor? decl).isSome
   | _ => return false
 
--- kukw: implements REQ_002, TRACE_001, TRACE_002; follows RequirementIds.link
+-- kukw: implements REQ_002, TRACE_001, TRACE_002, VIEW_001; follows RequirementIds.link
 @[command_elab formalizesCmd, inherit_doc formalizesCmd]
 meta def elabFormalizes : CommandElab := fun stx => do
   let criterionStx : Ident := ⟨stx[1]⟩
@@ -146,7 +169,8 @@ meta def elabFormalizes : CommandElab := fun stx => do
         -- the proposition states what the theorem states, not what it computes to.
         unless ← Meta.withReducible (Meta.isDefEq type expected) do
           throwErrorAt proposition "theorem '{privateToUserName decl}' does not prove the proposition: it proves{indentExpr type}"
-      modifyEnv (traceLinkExt.addEntry · { link with decl, hasProposition := true })
+      let text ← writtenText proposition
+      modifyEnv (traceLinkExt.addEntry · { link with decl, hasProposition := true, text })
     else
       throwErrorAt stx[4] "a link with `as` names one theorem, which proves the proposition: write one link for each proposition"
   | none =>
@@ -156,7 +180,8 @@ meta def elabFormalizes : CommandElab := fun stx => do
         throwErrorAt declStx "state the proposition that theorem '{privateToUserName decl}' proves: `formalizes {criterion} as <proposition> with {privateToUserName decl}`"
       let modelProof ← veilModelProof? decl
       let outsideModel ← if modelProof.isNone then veilModelOutside? decl else pure none
-      modifyEnv (traceLinkExt.addEntry · { link with decl, modelProof, outsideModel })
+      let text ← if modelProof.isSome then veilPropertyText? decl else pure none
+      modifyEnv (traceLinkExt.addEntry · { link with decl, modelProof, outsideModel, text })
 
 end Kukw
 

@@ -3,8 +3,8 @@
 
 The cases write a fictional project to a temporary directory, with its formal
 base in `spec/formal/` and a `kukw.config.toml` at its root, and run the built
-commands that read the formal base, `kukw next-id`, `kukw check-links` and
-`kukw check-axioms`, at the root of the project, as `scripts/test-next-id.py`,
+commands that read the formal base, `kukw next-id`, `kukw check-links`,
+`kukw check-axioms` and `kukw show-requirements`, at the root of the project, as `scripts/test-next-id.py`,
 `scripts/test-check-links.py` and `scripts/test-check-axioms.py` do for a formal
 base in `formal/`. Nothing is written into the repository.
 
@@ -16,8 +16,8 @@ case writes its own `kukw.config.toml`.
 
 The fixture declares the area `FIX`, with `FIX_001`, whose criterion `holds`
 is marked `formalized` and linked from a spec with a theorem, so
-`kukw next-id FIX` prints `FIX_002`, and `kukw check-links` and
-`kukw check-axioms` find no problem.
+`kukw next-id FIX` prints `FIX_002`, `kukw check-links` and `kukw check-axioms`
+find no problem, and `kukw show-requirements FIX_001` shows `FIX_001`.
 """
 
 from __future__ import annotations
@@ -93,7 +93,7 @@ FORMAL_DIR = "spec/formal"
 
 CONFIG = f'formalDir = "{FORMAL_DIR}"\n'
 
-COMMANDS = [["next-id", "FIX"], ["check-links"], ["check-axioms"]]
+COMMANDS = [["next-id", "FIX"], ["check-links"], ["check-axioms"], ["show-requirements", "FIX_001"]]
 
 
 def clean_env() -> dict[str, str]:
@@ -166,7 +166,7 @@ class FormalDirTest(unittest.TestCase):
     def assert_works(self, args: list[str], stderr: str = "") -> None:
         """`kukw args` reads the fixture: it exits with status 0, prints its result, and `stderr` alone on standard error."""
         result = self.kukw(*args)
-        expected = "FIX_002\n" if args[0] == "next-id" else "No problems found."
+        expected = {"next-id": "FIX_002\n", "show-requirements": "FIX_001: Hold\n"}.get(args[0], "No problems found.")
         self.assertEqual((result.returncode, result.stderr), (0, stderr), result.stdout)
         self.assertIn(expected, result.stdout)
 

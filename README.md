@@ -40,6 +40,12 @@ Kukw is a Lean 4 package built with Lake.
    lake exe kukw next-id REQ
    ```
 
+   `kukw show-requirements` shows requirements for review, with their acceptance criteria, the links to them from the specs, the implementation and the tests, and the links that are missing. Give it IDs, or `--all` for every requirement:
+
+   ```bash
+   lake exe kukw show-requirements REQ_001
+   ```
+
 5. Run the tests and the checks that CI runs:
 
    ```bash

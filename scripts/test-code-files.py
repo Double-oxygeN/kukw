@@ -72,7 +72,7 @@ CODE = [
     "README.md",
 ]
 
-COMMANDS = [["next-id", "FIX"], ["check-links"], ["check-axioms"]]
+COMMANDS = [["next-id", "FIX"], ["check-links"], ["check-axioms"], ["show-requirements", "FIX_001"]]
 
 
 def clean_env() -> dict[str, str]:

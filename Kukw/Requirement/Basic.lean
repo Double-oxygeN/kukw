@@ -176,13 +176,18 @@ initialize requirementAreaExt : SimplePersistentEnvExtension RequirementArea Nam
       modules.foldl (fun set entries => entries.foldl (fun set area => set.insert area.name) set) {}
   }
 
-/-- The IDs of the declared requirements, with the formal level decided for each. -/
-initialize requirementExt : SimplePersistentEnvExtension (Name × FormalLevel) (NameMap FormalLevel) ←
+-- kukw: implements VIEW_001
+/--
+The declared requirements, with their statements, titles and the formal levels
+decided for them, and without their acceptance criteria, which `criterionExt`
+records.
+-/
+initialize requirementExt : SimplePersistentEnvExtension Requirement (NameMap FormalLevel) ←
   registerSimplePersistentEnvExtension {
     name := `Kukw.requirementExt
-    addEntryFn := fun map (id, level) => map.insert id level
+    addEntryFn := fun map r => map.insert r.id r.formalLevel
     addImportedFn := fun modules =>
-      modules.foldl (fun map entries => entries.foldl (fun map (id, level) => map.insert id level) map) {}
+      modules.foldl (fun map entries => entries.foldl (fun map r => map.insert r.id r.formalLevel) map) {}
   }
 
 -- kukw: implements REQ_003
@@ -194,13 +199,13 @@ initialize criterionExt : SimplePersistentEnvExtension Criterion (Array Criterio
     addImportedFn := fun modules => modules.foldl (· ++ ·) #[]
   }
 
--- kukw: implements REQ_002
-/-- The IDs of the withdrawn requirements. -/
-initialize withdrawnRequirementExt : SimplePersistentEnvExtension Name NameSet ←
+-- kukw: implements REQ_002, VIEW_001
+/-- The withdrawn requirements, with the reasons of their withdrawals. -/
+initialize withdrawnRequirementExt : SimplePersistentEnvExtension WithdrawnRequirement NameSet ←
   registerSimplePersistentEnvExtension {
     name := `Kukw.withdrawnRequirementExt
-    addEntryFn := NameSet.insert
-    addImportedFn := fun modules => modules.foldl (fun set entries => entries.foldl NameSet.insert set) {}
+    addEntryFn := fun set w => set.insert w.id
+    addImportedFn := fun modules => modules.foldl (fun set entries => entries.foldl (fun set w => set.insert w.id) set) {}
   }
 
 /-- The entries of `ext` in all modules of `env`: the imported ones, then the current one. -/
@@ -219,9 +224,18 @@ def declaredRequirementAreas (env : Environment) : Array RequirementArea :=
 def requirementAreas (env : Environment) : NameSet :=
   (declaredRequirementAreas env).foldl (fun set area => set.insert area.name) {}
 
+-- kukw: implements VIEW_001
+/--
+The requirements declared in `env`, in the order they are declared, with their
+statements, titles and decided formal levels, and without their acceptance
+criteria, which `criteria` gives.
+-/
+def declaredRequirements (env : Environment) : Array Requirement :=
+  allEntries requirementExt env
+
 /-- The requirements declared in `env`, with the formal level decided for each. -/
 def requirementFormalLevels (env : Environment) : NameMap FormalLevel :=
-  (allEntries requirementExt env).foldl (fun map (id, level) => map.insert id level) {}
+  (declaredRequirements env).foldl (fun map r => map.insert r.id r.formalLevel) {}
 
 /-- The IDs of the requirements declared in `env`. -/
 def requirementIds (env : Environment) : NameSet :=
@@ -232,10 +246,15 @@ def requirementIds (env : Environment) : NameSet :=
 def criteria (env : Environment) : Array Criterion :=
   allEntries criterionExt env
 
+-- kukw: implements VIEW_001
+/-- The requirements withdrawn in `env`, in the order they are withdrawn, with the reasons of their withdrawals. -/
+def withdrawnRequirements (env : Environment) : Array WithdrawnRequirement :=
+  allEntries withdrawnRequirementExt env
+
 -- kukw: implements REQ_002
 /-- The IDs of the requirements withdrawn in `env`. -/
 def withdrawnRequirementIds (env : Environment) : NameSet :=
-  (allEntries withdrawnRequirementExt env).foldl NameSet.insert {}
+  (withdrawnRequirements env).foldl (fun set w => set.insert w.id) {}
 
 end Kukw
 
