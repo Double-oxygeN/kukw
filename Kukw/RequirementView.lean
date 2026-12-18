@@ -1,0 +1,372 @@
+module
+
+public import Lean
+public import Kukw.Requirement.Basic
+public import Kukw.TraceLink.Basic
+public import Kukw.TraceCommentCheck
+public import Kukw.LinkCheck
+
+/-!
+# Showing requirements for review
+
+What `kukw show-requirements` shows: the requirements of the formal base of a
+project whose IDs are given, or all of them, each with its acceptance criteria,
+the links to them from the specs, the implementation and the tests, the links
+that are missing, and the declarations that formalize the criteria, as the
+specs write them.
+
+`Kukw.RequirementView.Arguments.parse` reads the arguments of the command,
+`selectGiven` and `selectAll` choose the requirements, `entries` collects what
+is shown of them, and `render` writes it out as text.
+
+Which links are missing is decided as `kukw check-links` decides it, with
+`Kukw.LinkCheck.unlinkedCriteria` and `Kukw.TraceCommentCheck.untested`.
+-/
+
+public section
+
+namespace Kukw.RequirementView
+
+open Lean
+open Kukw.TraceCommentCheck (Comment Location)
+
+/-! ## The arguments -/
+
+/-- The arguments of `kukw show-requirements`. -/
+structure Arguments where
+  /-- The IDs of the requirements to show, in the order given; empty with `--all`. -/
+  ids : Array Name := #[]
+  /-- Whether `--all` is given: every requirement is shown. -/
+  all : Bool := false
+  /-- `some true` with `--color`, `some false` with `--no-color`, and `none` without either. -/
+  color : Option Bool := none
+  deriving Repr, BEq, Inhabited
+
+-- kukw: implements VIEW_001
+/--
+Reads the arguments `args` of `kukw show-requirements`: one or more IDs of
+requirements, or `--all`, together with at most one of `--color` and
+`--no-color`, in any order. Returns `none` for arguments of any other form,
+such as no ID and no `--all`, `--all` with an ID, both `--color` and
+`--no-color`, an area prefix or a criterion.
+-/
+def Arguments.parse (args : List String) : Option Arguments := do
+  let mut parsed : Arguments := {}
+  for arg in args do
+    match arg with
+    | "--all" =>
+      if parsed.all then none
+      parsed := { parsed with all := true }
+    | "--color" | "--no-color" =>
+      if parsed.color.isSome then none
+      parsed := { parsed with color := some (arg == "--color") }
+    | _ =>
+      if (splitRequirementId? arg).isNone then none
+      parsed := { parsed with ids := parsed.ids.push (.mkSimple arg) }
+  if parsed.all == parsed.ids.isEmpty then some parsed else none
+
+/-! ## Which requirements are shown -/
+
+-- kukw: implements VIEW_001; follows RequirementView.firstOccurrences
+/-- Each element of `ids` once, at the place where it first appears. -/
+def firstOccurrences (ids : Array Name) : Array Name := Id.run do
+  let mut seen : NameSet := {}
+  let mut out := #[]
+  for id in ids do
+    unless seen.contains id do
+      seen := seen.insert id
+      out := out.push id
+  return out
+
+-- kukw: implements VIEW_001; follows RequirementView.selectGiven
+/--
+The requirements that are shown for the IDs `args`, among the IDs `known` of
+the declared and withdrawn requirements: each given ID once, in the order in
+which it is first given, or, when an ID is not known, the IDs that are not
+known, each once, which are reported instead.
+-/
+def selectGiven (known : NameSet) (args : Array Name) : Except (Array Name) (Array Name) :=
+  let unknown := args.filter (!known.contains ·)
+  if unknown.isEmpty then .ok (firstOccurrences args) else .error (firstOccurrences unknown)
+
+/-- The prefix of the area and the number of the requirement ID `id`, such as `("REQ", 1)` for `REQ_001`. An ID of another form is taken as a prefix with the number 0. -/
+def idKey (id : Name) : String × Nat :=
+  match splitRequirementId? id.toString with
+  | some (area, number) => (area, number.toNat!)
+  | none => (id.toString, 0)
+
+-- kukw: implements VIEW_001; follows RequirementView.Id.le
+/-- Whether the requirement ID `a` comes before `b`, or is `b`: by the prefix of the area, then by the number. -/
+def idLe (a b : Name) : Bool :=
+  let (areaA, numberA) := idKey a
+  let (areaB, numberB) := idKey b
+  decide (areaA < areaB) || (areaA == areaB && numberA ≤ numberB)
+
+-- kukw: implements VIEW_001; follows RequirementView.selectAll
+/-- The requirements that `--all` shows, among the IDs `ids` of the declared and withdrawn requirements: all of them, in the order of `idLe`. -/
+def selectAll (ids : Array Name) : Array Name :=
+  (ids.toList.mergeSort idLe).toArray
+
+/-! ## Which links are shown -/
+
+-- kukw: implements VIEW_001; follows RequirementView.specLinks
+/-- The links among `links` that link a declaration to the criterion `criterion`, in their order. -/
+def specLinks (links : Array TraceLink) (criterion : Name) : Array TraceLink :=
+  links.filter (·.criterion == criterion)
+
+-- kukw: implements VIEW_001; follows RequirementView.testComments
+/-- The well-formed `tests` comments among `comments` that name the criterion `criterion`, with their locations and the names after `checks`, in their order. -/
+def testComments (comments : Array Comment) (criterion : Name) : Array (Location × Array Name) :=
+  comments.filterMap fun c =>
+    match c.read with
+    | .ok { kind := .tests, references, declarations } =>
+      if references.contains criterion then some (c.loc, declarations) else none
+    | _ => none
+
+-- kukw: implements VIEW_001; follows RequirementView.implementationComments
+/-- The well-formed `implements` comments among `comments` that name the requirement `id`, with their locations and the names after `follows`, in their order. -/
+def implementationComments (comments : Array Comment) (id : Name) : Array (Location × Array Name) :=
+  comments.filterMap fun c =>
+    match c.read with
+    | .ok { kind := .implements, references, declarations } =>
+      if references.contains id then some (c.loc, declarations) else none
+    | _ => none
+
+-- kukw: implements VIEW_001; follows RequirementView.missing
+/--
+The full names of the criteria among `criteria` that are missing a link: those
+marked `formalized` that none of `links` links to, and those marked `tested`
+that no well-formed `tests` comment among `comments` names, as
+`kukw check-links` finds them.
+-/
+def missing (criteria : Array Criterion) (links : Array TraceLink) (comments : Array Comment) : NameSet :=
+  let linked := links.foldl (fun set link => set.insert link.criterion) ({} : NameSet)
+  let unlinked := LinkCheck.unlinkedCriteria criteria linked
+  let untested := TraceCommentCheck.untested { criteria } comments
+  (unlinked ++ untested).foldl (fun set c => set.insert c.fullName) {}
+
+/-! ## What is shown -/
+
+/-- A declaration that links to a criterion with `formalizes`, as it is shown. -/
+structure Declaration where
+  /-- Its name, without the module of a private declaration. -/
+  name : Name
+  /-- Its doc comment, if it has one. -/
+  doc : Option String := none
+  /-- The module that declares it, if it is known. -/
+  module : Option Name := none
+  /-- The proposition after `as` of a theorem, or the expression of a property of a Veil model linked inside its model, as the spec writes it. -/
+  text : Option String := none
+  deriving Repr, BEq, Inhabited
+
+/-- An acceptance criterion, as it is shown. -/
+structure CriterionEntry where
+  /-- The criterion. -/
+  criterion : Criterion
+  /-- The declarations that link to it with `formalizes`. -/
+  specs : Array Declaration := #[]
+  /-- The well-formed `tests` comments that name it, with the names after `checks`. -/
+  tests : Array (Location × Array Name) := #[]
+  /-- Whether it is missing a link: marked `formalized` with no spec, or marked `tested` with no test. -/
+  missing : Bool := false
+  deriving Repr, BEq, Inhabited
+
+/-- A requirement, as it is shown. -/
+inductive Entry where
+  /-- A declared requirement, with its criteria and the well-formed `implements` comments that name it, with the names after `follows`. -/
+  | declared (requirement : Requirement) (criteria : Array CriterionEntry)
+      (implementations : Array (Location × Array Name))
+  /-- A withdrawn requirement, with the reason of its withdrawal. -/
+  | withdrawn (withdrawal : WithdrawnRequirement)
+  deriving Repr, Inhabited
+
+-- kukw: implements VIEW_001
+/-- The declaration `link.decl` of `env`, as it is shown, with its doc comment and its module. -/
+def declaration (env : Environment) (link : TraceLink) : IO Declaration := do
+  let module := (env.getModuleIdxFor? link.decl).bind fun idx => env.header.moduleNames[idx.toNat]?
+  return { name := privateToUserName link.decl, doc := ← findDocString? env link.decl, module, text := link.text }
+
+-- kukw: implements VIEW_001
+/--
+What is shown of the requirements with the IDs `ids`, in this order, among the
+requirements of `env`, with the trace link comments `comments` of the
+implementation and the tests. An ID that is neither declared nor withdrawn is
+left out.
+-/
+def entries (env : Environment) (ids : Array Name) (comments : Array Comment) : IO (Array Entry) := do
+  let requirements := declaredRequirements env
+  let withdrawals := withdrawnRequirements env
+  let criteria := Kukw.criteria env
+  let links := traceLinks env
+  let missingNames := missing criteria links comments
+  let mut shown := #[]
+  for id in ids do
+    if let some r := requirements.find? (·.id == id) then
+      let mut entries := #[]
+      for c in criteria.filter (·.requirementId == id) do
+        let specs ← (specLinks links c.fullName).mapM (declaration env)
+        entries := entries.push
+          { criterion := c, specs, tests := testComments comments c.fullName,
+            missing := missingNames.contains c.fullName }
+      shown := shown.push (.declared r entries (implementationComments comments id))
+    else if let some w := withdrawals.find? (·.id == id) then
+      shown := shown.push (.withdrawn w)
+  return shown
+
+/-! ## The text -/
+
+/-- How the text is written: with colors or without. -/
+structure Style where
+  /-- Whether the text has colors, written as ANSI escape sequences. -/
+  color : Bool
+  deriving Inhabited
+
+/-- `text` with the ANSI graphic rendition `code` when `style` has colors. -/
+def Style.paint (style : Style) (code text : String) : String :=
+  if style.color then s!"\x1b[{code}m{text}\x1b[0m" else text
+
+/-- `text` in bold. -/
+def Style.bold (style : Style) (text : String) : String := style.paint "1" text
+
+/-- `text` in red, for what is missing. -/
+def Style.red (style : Style) (text : String) : String := style.paint "31" text
+
+/-- `text` in yellow, for a withdrawal. -/
+def Style.yellow (style : Style) (text : String) : String := style.paint "33" text
+
+/-- `text` dimmed, for the doc comments of linked declarations and the places of comments. -/
+def Style.dim (style : Style) (text : String) : String := style.paint "2" text
+
+/-- Each line of `text`, after `indent` spaces. -/
+def indented (indent : Nat) (text : String) : Array String :=
+  ((text.splitOn "\n").map fun line => if line.isEmpty then "" else "".pushn ' ' indent ++ line).toArray
+
+/--
+The lines of `text`, written in a source from some column on, such as a
+proposition after `as`: its first line after `indent` spaces, and its other
+lines, without the indentation that they share, after `indent + 2` spaces, so
+that they keep their layout relative to each other.
+-/
+def indentedSource (indent : Nat) (text : String) : Array String :=
+  match text.splitOn "\n" with
+  | [] => #[]
+  | first :: rest =>
+    let leading (line : String) : Nat := (line.toList.takeWhile (· == ' ')).length
+    let shared := ((rest.filter (!·.trimAscii.isEmpty)).map leading).min?.getD 0
+    let rest := rest.map fun line => if line.trimAscii.isEmpty then "" else (line.drop shared).toString
+    indented indent first ++ rest.toArray.flatMap (indented (indent + 2))
+
+/-- How a decided formal level is written. -/
+def FormalLevel.text : FormalLevel → String
+  | .none => "none"
+  | .specified => "specified"
+  | .modelChecked => "model-checked"
+  | .proved => "proved"
+
+-- kukw: implements VIEW_001
+/--
+The pattern `p` of a criterion, written out as one English sentence: the
+clauses of its slots in the order `WHERE`, `WHILE`, `WHEN` or `IF`, then
+`THE SYSTEM SHALL`, separated by commas, with `THEN` before
+`THE SYSTEM SHALL` after a clause of `IF`, and the text of each slot as
+written.
+-/
+def patternSentence (p : CriterionPattern) : String :=
+  let trigger := match p.trigger with
+    | some (.event text) => [s!"WHEN {text}"]
+    | some (.unwanted text) => [s!"IF {text}"]
+    | none => []
+  let clauses := (p.feature.map (s!"WHERE {·}")).toList ++ (p.state.map (s!"WHILE {·}")).toList ++ trigger
+  let then_ := if p.trigger matches some (.unwanted _) then "THEN " else ""
+  ", ".intercalate (clauses ++ [s!"{then_}THE SYSTEM SHALL {p.response}"])
+
+/-- How the mark of a criterion is written, with the reason of a criterion marked `tested`. -/
+def markText : Option CriterionMark → String
+  | some .formalized => "formalized"
+  | some (.tested reason) => s!"tested ({reason})"
+  | none => "not marked"
+
+/-- The place of a comment and the names after `follows` or `checks`, after the word `word`. -/
+def commentText (word : String) (loc : Location) (declarations : Array Name) : String :=
+  let names := ", ".intercalate (declarations.map toString).toList
+  if declarations.isEmpty then s!"{loc.file}:{loc.line}" else s!"{loc.file}:{loc.line}; {word} {names}"
+
+-- kukw: implements VIEW_001
+/-- The lines that show the criterion `e`. -/
+def CriterionEntry.lines (style : Style) (e : CriterionEntry) : Array String := Id.run do
+  let c := e.criterion
+  let mut lines := #[s!"  {style.bold c.fullName.toString}: {markText c.mark}"]
+  lines := lines ++ indented 4 c.statement
+  lines := lines.push s!"    {patternSentence c.pattern}"
+  unless e.specs.isEmpty do
+    lines := lines.push "    Formalized by:"
+    for d in e.specs do
+      let module := match d.module with
+        | some m => s!", in {m}"
+        | none => ""
+      lines := lines.push s!"      {d.name}{module}"
+      if let some doc := d.doc then
+        lines := lines ++ (indented 8 doc.trimAscii.toString).map style.dim
+      if let some text := d.text then
+        lines := lines ++ indentedSource 8 text
+  unless e.tests.isEmpty do
+    lines := lines.push "    Tested at:"
+    for (loc, ds) in e.tests do
+      lines := lines.push s!"      {commentText "checks" loc ds}"
+  if e.missing then
+    let what := match c.mark with
+      | some .formalized => "no spec links to it with `formalizes`"
+      | _ => "no test names it with `tests`"
+    lines := lines.push s!"    {style.red s!"Missing: {what}"}"
+  return lines
+
+-- kukw: implements VIEW_001
+/-- The lines that show the requirement `e`. -/
+def Entry.lines (style : Style) : Entry → Array String
+  | .withdrawn w =>
+    #[s!"{style.bold w.id.toString}: {style.yellow "withdrawn"}"] ++ indented 2 w.reason
+  | .declared r criteria implementations => Id.run do
+    let marks := [
+      ((criteria.filter (·.criterion.mark == some .formalized)).size, "formalized"),
+      ((criteria.filter (·.criterion.mark matches some (.tested _))).size, "tested"),
+      ((criteria.filter (·.criterion.mark.isNone)).size, "not marked")]
+    let marks := (marks.filter (·.1 > 0)).map fun (n, word) => s!"{n} {word}"
+    let missingCount := (criteria.filter (·.missing)).size
+    let missingText := s!"Missing links: {missingCount}"
+    let mut lines := #[s!"{style.bold s!"{r.id}: {r.title}"}",
+      s!"  Formal level: {FormalLevel.text r.formalLevel}",
+      s!"  Criteria: {if criteria.isEmpty then "none" else ", ".intercalate marks}",
+      s!"  {if missingCount > 0 then style.red missingText else missingText}",
+      ""]
+    lines := lines ++ indented 2 r.statement
+    lines := lines.push ""
+    if implementations.isEmpty then
+      lines := lines.push "  Implemented at: nothing"
+    else
+      lines := lines.push "  Implemented at:"
+      for (loc, ds) in implementations do
+        lines := lines.push s!"    {commentText "follows" loc ds}"
+    for e in criteria do
+      lines := lines.push ""
+      lines := lines ++ e.lines style
+    return lines
+
+-- kukw: implements VIEW_001
+/--
+The text that `kukw show-requirements` prints for the requirements `shown`, with
+colors when `color` holds. `commentsRead` is false when `code` in
+`kukw.config.toml` is missing or empty, so that no comments were read; the
+text then says so first. Lines are not wrapped.
+-/
+def render (color : Bool) (commentsRead : Bool) (shown : Array Entry) : String :=
+  let style : Style := { color }
+  let header := if commentsRead then #[] else
+    #["Read no trace link comments, because kukw.config.toml sets no `code`.", ""]
+  let blocks := shown.map (·.lines style)
+  let body := blocks.foldl (init := #[]) fun lines block =>
+    (if lines.isEmpty then lines else lines.push "") ++ block
+  "\n".intercalate (header ++ body).toList ++ "\n"
+
+end Kukw.RequirementView
+
+end

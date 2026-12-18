@@ -123,6 +123,21 @@ run_cmd do
   unless imported.hasProposition do
     Lean.throwError m!"the link to an imported theorem is not recorded with its proposition: {repr imported}"
 
+-- A link records what it formalizes as the spec writes it: the proposition after
+-- `as` of a theorem, or the expression of a property of a Veil model linked
+-- inside its model, and nothing for another declaration.
+-- kukw: tests VIEW_001.formal_definitions
+run_cmd do
+  let links := traceLinks (← Lean.getEnv)
+  let text (criterion decl : Lean.Name) : List (Option String) :=
+    (links.filter fun l => l.criterion == criterion && l.decl == decl).toList.map (·.text)
+  unless text `LINK_001.one_leader `LinkTest.single_leader == [some "leader N ∧ leader M → N = M"] do
+    Lean.throwError m!"the expression of a property is not recorded: {text `LINK_001.one_leader `LinkTest.single_leader}"
+  unless text `LINK_001.elect_without_leader `LinkTest.elect == [none] do
+    Lean.throwError m!"a text is recorded for an action: {text `LINK_001.elect_without_leader `LinkTest.elect}"
+  unless text `LINK_002.greater `lt_succ' == [some "∀ n : Nat, n < Nat.succ n", some "∀ k : Nat, k + 1 > k"] do
+    Lean.throwError m!"the propositions are not recorded as written: {text `LINK_002.greater `lt_succ'}"
+
 -- kukw: tests TRACE_001.unresolved
 /-- error: Unknown constant `LINK_001.no_such_criterion` -/
 #guard_msgs in

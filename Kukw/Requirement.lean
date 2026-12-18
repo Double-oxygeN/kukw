@@ -246,7 +246,7 @@ meta def readCriterion (id : Name) (level : FormalLevel) (stx : Syntax) : Comman
   let pattern ← readPattern name stx[4]
   return (nameStx, { requirementId := id, name, statement, pattern, mark })
 
--- kukw: implements REQ_002, REQ_003, REQ_004, REQ_005; follows RequirementIds.declare
+-- kukw: implements REQ_002, REQ_003, REQ_004, REQ_005, VIEW_001; follows RequirementIds.declare
 @[command_elab requirementCmd, inherit_doc requirementCmd]
 meta def elabRequirement : CommandElab := fun stx => do
   let id : Ident := ⟨stx[2]⟩
@@ -303,7 +303,7 @@ meta def elabRequirement : CommandElab := fun stx => do
     @[expose] public def $declId : Kukw.Requirement :=
       { id := $(quote name), statement := $(quote statement), title := $title,
         formalLevel := $level, acceptance := [$criterionIds,*] }))
-  modifyEnv (requirementExt.addEntry · (name, formalLevel))
+  modifyEnv (requirementExt.addEntry · { id := name, statement, title := title.getString, formalLevel })
   for (_, criterion) in criteria do
     modifyEnv (criterionExt.addEntry · criterion)
 
@@ -321,7 +321,7 @@ withdrawn_requirement CORE_002
 -/
 syntax (name := withdrawnRequirementCmd) (docComment)? "withdrawn_requirement " ident : command
 
--- kukw: implements REQ_002; follows RequirementIds.withdraw
+-- kukw: implements REQ_002, VIEW_001; follows RequirementIds.withdraw
 @[command_elab withdrawnRequirementCmd, inherit_doc withdrawnRequirementCmd]
 meta def elabWithdrawnRequirement : CommandElab := fun stx => do
   let `($[$doc?:docComment]? withdrawn_requirement $id:ident) := stx
@@ -348,7 +348,7 @@ meta def elabWithdrawnRequirement : CommandElab := fun stx => do
     $doc:docComment
     @[expose] public def $declId : Kukw.WithdrawnRequirement :=
       { id := $(quote name), reason := $(quote reason) }))
-  modifyEnv (withdrawnRequirementExt.addEntry · name)
+  modifyEnv (withdrawnRequirementExt.addEntry · { id := name, reason })
 
 end Kukw
 

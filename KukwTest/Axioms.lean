@@ -11,6 +11,7 @@ import all Kukw.NextId
 import all Kukw.OLeanHeader
 import all Kukw.Requirement
 import all Kukw.Requirement.Basic
+import all Kukw.RequirementView
 import all Kukw.TraceComment
 import all Kukw.TraceCommentCheck
 import all Kukw.TraceLink
@@ -26,6 +27,7 @@ import all KukwTest.NextId
 import all KukwTest.OLeanHeader
 import all KukwTest.Requirement
 import all KukwTest.Requirement.Basic
+import all KukwTest.RequirementView
 import all KukwTest.TraceComment
 import all KukwTest.TraceCommentCheck
 import all KukwTest.TraceLink
