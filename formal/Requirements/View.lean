@@ -48,7 +48,7 @@ requirement VIEW_001 where
       shall "show every declared and every withdrawn requirement, in the order of their IDs: by the prefix of their area, then by their number"
     /-- An ID that is neither declared nor withdrawn is reported, and nothing is shown. -/
     criterion undeclared_id tested "the output and the exit status are at the boundary of the spec"
-      if "`kukw show-requirements` is run at the root of a project and an ID that is given is neither declared nor withdrawn"
+      if "`kukw show-requirements` is run at the root of a project with arguments that it accepts and an ID that is given is neither declared nor withdrawn"
       shall "print every such ID on standard error, print nothing on standard output, and exit with status 1"
     /-- Each declared requirement is shown with its ID, title, statement and decided formal level, and the numbers of its criteria of each mark and of its missing links. -/
     criterion summary tested "the output is at the boundary of the spec"

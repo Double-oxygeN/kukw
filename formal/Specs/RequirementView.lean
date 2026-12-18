@@ -38,8 +38,8 @@ open TraceComments
 
 /--
 The requirements that are shown for the IDs `args`, among the IDs `known` of
-the declared and withdrawn requirements: each args ID once, in the order in
-which it is first args, or, when an ID is not known, the IDs that are not
+the declared and withdrawn requirements: each given ID once, in the order in
+which it is first given, or, when an ID is not known, the IDs that are not
 known, which are reported instead.
 -/
 @[expose] def selectGiven (known args : List String) : Except (List String) (List String) :=

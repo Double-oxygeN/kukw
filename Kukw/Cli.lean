@@ -191,7 +191,7 @@ def nextId (area : String) : IO UInt32 := do
 -- kukw: implements TRACE_003, CHECK_001, VIEW_001
 /--
 The root modules of the formal base in the directory `dir` that
-`kukw check-links` and `kukw check-axioms` read: `Requirements`, and `Specs`
+`kukw check-links`, `kukw check-axioms` and `kukw show-requirements` read: `Requirements`, and `Specs`
 when the directory has the file `Specs.lean`. A formal base without it has no
 specs yet.
 -/
@@ -299,7 +299,7 @@ def checkAxioms : IO UInt32 := do
   IO.print result.report
   return if result.isOk then 0 else 1
 
--- kukw: implements VIEW_001
+-- kukw: implements VIEW_001, PROJ_001, PROJ_002
 /--
 Shows, with `Kukw.RequirementView`, the requirements of the formal base whose
 IDs the arguments `args` give, or every requirement with `--all`, among the

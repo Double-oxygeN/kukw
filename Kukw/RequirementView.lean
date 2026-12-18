@@ -234,7 +234,7 @@ def Style.red (style : Style) (text : String) : String := style.paint "31" text
 /-- `text` in yellow, for a withdrawal. -/
 def Style.yellow (style : Style) (text : String) : String := style.paint "33" text
 
-/-- `text` dimmed, for the doc comments of linked declarations and the places of comments. -/
+/-- `text` dimmed, for the doc comments of linked declarations. -/
 def Style.dim (style : Style) (text : String) : String := style.paint "2" text
 
 /-- Each line of `text`, after `indent` spaces. -/
