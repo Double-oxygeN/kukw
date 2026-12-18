@@ -367,6 +367,8 @@ FIX_001: Two things
         status, output = show_on_terminal(self.project, "FIX_001")
         self.assertEqual(status, 0, output)
         self.assertIn("\x1b[1mFIX_001: Two things\x1b[0m", output)
+        self.assertIn("\x1b[1mCriteria:\x1b[0m 1 formalized, 1 tested", output)
+        self.assertIn("\x1b[36mWHEN\x1b[0m the first thing is asked for, \x1b[36mTHE SYSTEM SHALL\x1b[0m do the first thing", output)
 
     # kukw: tests VIEW_001.no_color_variable
     def test_no_colors_with_no_color(self) -> None:

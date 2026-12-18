@@ -237,6 +237,12 @@ def Style.yellow (style : Style) (text : String) : String := style.paint "33" te
 /-- `text` dimmed, for the doc comments of linked declarations. -/
 def Style.dim (style : Style) (text : String) : String := style.paint "2" text
 
+/-- `text` in cyan, for the keywords of a pattern of EARS and its subject. -/
+def Style.cyan (style : Style) (text : String) : String := style.paint "36" text
+
+/-- `text` in bold and red, for the label of a missing link. -/
+def Style.boldRed (style : Style) (text : String) : String := style.paint "1;31" text
+
 /-- Each line of `text`, after `indent` spaces. -/
 def indented (indent : Nat) (text : String) : Array String :=
   ((text.splitOn "\n").map fun line => if line.isEmpty then "" else "".pushn ' ' indent ++ line).toArray
@@ -269,16 +275,18 @@ The pattern `p` of a criterion, written out as one English sentence: the
 clauses of its slots in the order `WHERE`, `WHILE`, `WHEN` or `IF`, then
 `THE SYSTEM SHALL`, separated by commas, with `THEN` before
 `THE SYSTEM SHALL` after a clause of `IF`, and the text of each slot as
-written.
+written. The keywords and the subject `THE SYSTEM` are written with `keyword`,
+such as in cyan.
 -/
-def patternSentence (p : CriterionPattern) : String :=
+def patternSentence (p : CriterionPattern) (keyword : String → String := id) : String :=
+  let clause (word text : String) := s!"{keyword word} {text}"
   let trigger := match p.trigger with
-    | some (.event text) => [s!"WHEN {text}"]
-    | some (.unwanted text) => [s!"IF {text}"]
+    | some (.event text) => [clause "WHEN" text]
+    | some (.unwanted text) => [clause "IF" text]
     | none => []
-  let clauses := (p.feature.map (s!"WHERE {·}")).toList ++ (p.state.map (s!"WHILE {·}")).toList ++ trigger
-  let then_ := if p.trigger matches some (.unwanted _) then "THEN " else ""
-  ", ".intercalate (clauses ++ [s!"{then_}THE SYSTEM SHALL {p.response}"])
+  let clauses := (p.feature.map (clause "WHERE")).toList ++ (p.state.map (clause "WHILE")).toList ++ trigger
+  let shall := if p.trigger matches some (.unwanted _) then "THEN THE SYSTEM SHALL" else "THE SYSTEM SHALL"
+  ", ".intercalate (clauses ++ [clause shall p.response])
 
 /-- How the mark of a criterion is written, with the reason of a criterion marked `tested`. -/
 def markText : Option CriterionMark → String
@@ -297,9 +305,9 @@ def CriterionEntry.lines (style : Style) (e : CriterionEntry) : Array String := 
   let c := e.criterion
   let mut lines := #[s!"  {style.bold c.fullName.toString}: {markText c.mark}"]
   lines := lines ++ indented 4 c.statement
-  lines := lines.push s!"    {patternSentence c.pattern}"
+  lines := lines.push s!"    {patternSentence c.pattern style.cyan}"
   unless e.specs.isEmpty do
-    lines := lines.push "    Formalized by:"
+    lines := lines.push s!"    {style.bold "Formalized by:"}"
     for d in e.specs do
       let module := match d.module with
         | some m => s!", in {m}"
@@ -310,14 +318,14 @@ def CriterionEntry.lines (style : Style) (e : CriterionEntry) : Array String := 
       if let some text := d.text then
         lines := lines ++ indentedSource 8 text
   unless e.tests.isEmpty do
-    lines := lines.push "    Tested at:"
+    lines := lines.push s!"    {style.bold "Tested at:"}"
     for (loc, ds) in e.tests do
       lines := lines.push s!"      {commentText "checks" loc ds}"
   if e.missing then
     let what := match c.mark with
       | some .formalized => "no spec links to it with `formalizes`"
       | _ => "no test names it with `tests`"
-    lines := lines.push s!"    {style.red s!"Missing: {what}"}"
+    lines := lines.push s!"    {style.boldRed "Missing:"} {style.red what}"
   return lines
 
 -- kukw: implements VIEW_001
@@ -332,18 +340,20 @@ def Entry.lines (style : Style) : Entry → Array String
       ((criteria.filter (·.criterion.mark.isNone)).size, "not marked")]
     let marks := (marks.filter (·.1 > 0)).map fun (n, word) => s!"{n} {word}"
     let missingCount := (criteria.filter (·.missing)).size
-    let missingText := s!"Missing links: {missingCount}"
+    let missingText := if missingCount > 0 then
+        s!"{style.boldRed "Missing links:"} {style.red (toString missingCount)}"
+      else s!"{style.bold "Missing links:"} {missingCount}"
     let mut lines := #[s!"{style.bold s!"{r.id}: {r.title}"}",
-      s!"  Formal level: {FormalLevel.text r.formalLevel}",
-      s!"  Criteria: {if criteria.isEmpty then "none" else ", ".intercalate marks}",
-      s!"  {if missingCount > 0 then style.red missingText else missingText}",
+      s!"  {style.bold "Formal level:"} {FormalLevel.text r.formalLevel}",
+      s!"  {style.bold "Criteria:"} {if criteria.isEmpty then "none" else ", ".intercalate marks}",
+      s!"  {missingText}",
       ""]
     lines := lines ++ indented 2 r.statement
     lines := lines.push ""
     if implementations.isEmpty then
-      lines := lines.push "  Implemented at: nothing"
+      lines := lines.push s!"  {style.bold "Implemented at:"} nothing"
     else
-      lines := lines.push "  Implemented at:"
+      lines := lines.push s!"  {style.bold "Implemented at:"}"
       for (loc, ds) in implementations do
         lines := lines.push s!"    {commentText "follows" loc ds}"
     for e in criteria do

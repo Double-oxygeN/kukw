@@ -141,6 +141,12 @@ run_cmd do
 #guard patternSentence SHOW_001.third.pattern == "THE SYSTEM SHALL do the third thing"
 -- kukw: tests VIEW_001.pattern_sentence
 #guard patternSentence SHOW_002.done.pattern == "WHILE システムが動いている, THE SYSTEM SHALL 何かをする"
+-- The keywords and the subject are written apart from the slots, such as in cyan.
+-- kukw: tests VIEW_001.pattern_sentence
+#guard patternSentence SHOW_001.second.pattern (s!"<{·}>") == "<IF> the second thing goes wrong, <THEN THE SYSTEM SHALL> report it"
+-- kukw: tests VIEW_001.pattern_sentence
+#guard patternSentence SHOW_001.first.pattern (s!"<{·}>") ==
+  "<WHERE> the first feature is included, <WHILE> the system is on, <WHEN> the first thing is asked for, <THE SYSTEM SHALL> do the first thing"
 
 /-- What is shown of the fictional requirements, in the order given. -/
 meta def shownText (color : Bool) (commentsRead : Bool) : Lean.Elab.Command.CommandElabM String := do
@@ -221,11 +227,28 @@ run_cmd do
     Lean.throwError m!"unexpected text:\n{text}"
 
 -- With colors, the text is the same, with ANSI escape sequences around some of it.
--- kukw: tests VIEW_001.color_option, VIEW_001.no_color_option
+-- kukw: tests VIEW_001.color_option, VIEW_001.no_color_option, VIEW_001.pattern_sentence
 run_cmd do
   let text ← shownText true true
   unless text.contains '\x1b' && text.startsWith "\x1b[1mSHOW_001: Three things\x1b[0m\n" do
     Lean.throwError m!"the text has no colors:\n{text}"
+  -- The keywords of the patterns are in cyan, the labels in bold, and what is
+  -- missing in red, with its label in bold.
+  let parts := [
+    "\x1b[36mWHERE\x1b[0m the first feature is included, \x1b[36mWHILE\x1b[0m the system is on",
+    "\x1b[36mIF\x1b[0m the second thing goes wrong, \x1b[36mTHEN THE SYSTEM SHALL\x1b[0m report it",
+    "  \x1b[1mFormal level:\x1b[0m proved\n",
+    "  \x1b[1mCriteria:\x1b[0m 2 formalized, 1 tested\n",
+    "  \x1b[1;31mMissing links:\x1b[0m \x1b[31m1\x1b[0m\n",
+    "  \x1b[1mMissing links:\x1b[0m 0\n",
+    "  \x1b[1mImplemented at:\x1b[0m\n",
+    "  \x1b[1mImplemented at:\x1b[0m nothing\n",
+    "    \x1b[1mFormalized by:\x1b[0m\n",
+    "    \x1b[1mTested at:\x1b[0m\n",
+    "    \x1b[1;31mMissing:\x1b[0m \x1b[31mno spec links to it with `formalizes`\x1b[0m\n"]
+  for part in parts do
+    unless (text.splitOn part).length > 1 do
+      Lean.throwError m!"the text with colors has no {repr part}:\n{text}"
   let plain := String.join ((text.splitOn "\x1b[").mapIdx fun i part =>
     if i == 0 then part else (part.dropWhile (· != 'm')).drop 1 |>.toString)
   unless plain == expected do
