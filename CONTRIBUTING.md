@@ -106,6 +106,8 @@ Small fixes (typos, broken links) and the pull requests that set the version for
 
 An open question is an Issue of any type labeled `needs: decision`.
 
+<a id="labels"></a>
+
 ### Labels
 
 | Group | Meaning |

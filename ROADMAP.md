@@ -53,6 +53,7 @@ Each one ends when its condition is met, and its entry is then removed.
 | Arrangement | Ends when |
 | --- | --- |
 | **Breaking changes.** A minor version may contain breaking changes. Kukw itself is the only project that uses Kukw, so a breaking change moves Kukw's own formal base, code and tests in the same pull request, and considers no other project: Kukw's requirements state no error of their own for a form that Kukw no longer accepts, and Kukw provides nothing to move a project to the new form. | v1.0 is released. |
+| **Reached verification levels.** Nothing records the verification level that each acceptance criterion of a requirement has reached. `stage: implemented` stands for every criterion having reached its decided level, which is checked when the label is set ([CONTRIBUTING.md](CONTRIBUTING.md#labels)); a requirement that goes back leaves that stage, and with it the levels that it claimed. | Kukw reports the verification level that each criterion has reached ([#94](https://github.com/Double-oxygeN/kukw/issues/94)). |
 
 <a id="revisit"></a>
 
