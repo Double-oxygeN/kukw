@@ -52,7 +52,7 @@ Each one ends when its condition is met, and its entry is then removed.
 
 | Arrangement | Ends when |
 | --- | --- |
-| **Breaking changes.** A minor version may contain breaking changes. Kukw itself is the only project that uses Kukw, so a breaking change moves Kukw's own formal base, code and tests in the same pull request, and considers no other project: Kukw states no error for a form that it no longer accepts, and provides nothing to move a project to the new form. | v1.0 is released. |
+| **Breaking changes.** A minor version may contain breaking changes. Kukw itself is the only project that uses Kukw, so a breaking change moves Kukw's own formal base, code and tests in the same pull request, and considers no other project: Kukw's requirements state no error of their own for a form that Kukw no longer accepts, and Kukw provides nothing to move a project to the new form. | v1.0 is released. |
 
 <a id="revisit"></a>
 
