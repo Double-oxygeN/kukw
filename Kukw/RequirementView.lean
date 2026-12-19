@@ -20,7 +20,8 @@ specs write them.
 is shown of them, and `render` writes it out as text.
 
 Which links are missing is decided as `kukw check-links` decides it, with
-`Kukw.LinkCheck.unlinkedCriteria` and `Kukw.TraceCommentCheck.untested`.
+`Kukw.LinkCheck.unlinkedCriteria`, `Kukw.LinkCheck.criteriaWithoutProperty` and
+`Kukw.TraceCommentCheck.missingTests`.
 -/
 
 public section
@@ -136,15 +137,16 @@ def implementationComments (comments : Array Comment) (id : Name) : Array (Locat
 -- kukw: implements VIEW_001; follows RequirementView.missing
 /--
 The full names of the criteria among `criteria` that are missing a link: those
-marked `formalized` that none of `links` links to, and those marked `tested`
-that no well-formed `tests` comment among `comments` names, as
+at `proved` that none of `links` links to, those at `modelChecked` to which
+none of `links` links a property of a Veil model inside its model, and those at
+`tested` that no well-formed `tests` comment among `comments` names, as
 `kukw check-links` finds them.
 -/
 def missing (criteria : Array Criterion) (links : Array TraceLink) (comments : Array Comment) : NameSet :=
-  let linked := links.foldl (fun set link => set.insert link.criterion) ({} : NameSet)
-  let unlinked := LinkCheck.unlinkedCriteria criteria linked
-  let untested := TraceCommentCheck.untested { criteria } comments
-  (unlinked ++ untested).foldl (fun set c => set.insert c.fullName) {}
+  let unlinked := LinkCheck.unlinkedCriteria criteria links
+  let withoutProperty := LinkCheck.criteriaWithoutProperty criteria links
+  let withoutTest := TraceCommentCheck.missingTests { criteria } comments
+  (unlinked ++ withoutProperty ++ withoutTest).foldl (fun set c => set.insert c.fullName) {}
 
 /-! ## What is shown -/
 
@@ -156,8 +158,19 @@ structure Declaration where
   doc : Option String := none
   /-- The module that declares it, if it is known. -/
   module : Option Name := none
-  /-- The proposition after `as` of a theorem, or the expression of a property of a Veil model linked inside its model, as the spec writes it. -/
+  /--
+  The proposition after `as` of a theorem, the expression of a property of a
+  Veil model linked inside its model, or the declaration of an action or
+  another declaration of a Veil model whose text Veil keeps, linked inside its
+  model, as the spec writes it.
+  -/
   text : Option String := none
+  /--
+  Whether `text` is a declaration of a Veil model, whose lines keep their
+  layout, rather than a proposition or an expression written from some column
+  on.
+  -/
+  isDeclaration : Bool := false
   deriving Repr, BEq, Inhabited
 
 /-- An acceptance criterion, as it is shown. -/
@@ -168,7 +181,7 @@ structure CriterionEntry where
   specs : Array Declaration := #[]
   /-- The well-formed `tests` comments that name it, with the names after `checks`. -/
   tests : Array (Location × Array Name) := #[]
-  /-- Whether it is missing a link: marked `formalized` with no spec, or marked `tested` with no test. -/
+  /-- Whether it is missing a link: at `proved` with no spec, at `modelChecked` with no property, or at `tested` with no test. -/
   missing : Bool := false
   deriving Repr, BEq, Inhabited
 
@@ -185,7 +198,8 @@ inductive Entry where
 /-- The declaration `link.decl` of `env`, as it is shown, with its doc comment and its module. -/
 def declaration (env : Environment) (link : TraceLink) : IO Declaration := do
   let module := (env.getModuleIdxFor? link.decl).bind fun idx => env.header.moduleNames[idx.toNat]?
-  return { name := privateToUserName link.decl, doc := ← findDocString? env link.decl, module, text := link.text }
+  return { name := privateToUserName link.decl, doc := ← findDocString? env link.decl, module, text := link.text,
+           isDeclaration := !link.hasProposition && link.modelProof.isNone }
 
 -- kukw: implements VIEW_001
 /--
@@ -263,11 +277,12 @@ def indentedSource (indent : Nat) (text : String) : Array String :=
     let rest := rest.map fun line => if line.trimAscii.isEmpty then "" else (line.drop shared).toString
     indented indent first ++ rest.toArray.flatMap (indented (indent + 2))
 
-/-- How a decided formal level is written. -/
-def FormalLevel.text : FormalLevel → String
-  | .none => "none"
-  | .specified => "specified"
-  | .modelChecked => "model-checked"
+-- kukw: implements VIEW_001
+/-- How a verification level is written, as a criterion gives it. -/
+def levelText : VerificationLevel → String
+  | .untested => "untested"
+  | .tested => "tested"
+  | .modelChecked => "modelChecked"
   | .proved => "proved"
 
 -- kukw: implements VIEW_001
@@ -289,12 +304,6 @@ def patternSentence (p : CriterionPattern) (keyword : String → String := id) :
   let shall := if p.trigger matches some (.unwanted _) then "THEN THE SYSTEM SHALL" else "THE SYSTEM SHALL"
   ", ".intercalate (clauses ++ [clause shall p.response])
 
-/-- How the mark of a criterion is written, with the reason of a criterion marked `tested`. -/
-def markText : Option CriterionMark → String
-  | some .formalized => "formalized"
-  | some (.tested reason) => s!"tested ({reason})"
-  | none => "not marked"
-
 /-- The place of a comment and the names after `follows` or `checks`, after the word `word`. -/
 def commentText (word : String) (loc : Location) (declarations : Array Name) : String :=
   let names := ", ".intercalate (declarations.map toString).toList
@@ -304,7 +313,7 @@ def commentText (word : String) (loc : Location) (declarations : Array Name) : S
 /-- The lines that show the criterion `e`. -/
 def CriterionEntry.lines (style : Style) (e : CriterionEntry) : Array String := Id.run do
   let c := e.criterion
-  let mut lines := #[s!"  {style.bold c.fullName.toString}: {markText c.mark}"]
+  let mut lines := #[s!"  {style.bold c.fullName.toString}: {levelText c.level}"]
   lines := lines ++ indented 4 c.statement
   lines := lines.push s!"    {patternSentence c.pattern style.cyan}"
   unless e.specs.isEmpty do
@@ -317,14 +326,15 @@ def CriterionEntry.lines (style : Style) (e : CriterionEntry) : Array String := 
       if let some doc := d.doc then
         lines := lines ++ (indented 8 doc.trimAscii.toString).map style.dim
       if let some text := d.text then
-        lines := lines ++ indentedSource 8 text
+        lines := lines ++ if d.isDeclaration then indented 8 text else indentedSource 8 text
   unless e.tests.isEmpty do
     lines := lines.push s!"    {style.bold "Tested at:"}"
     for (loc, ds) in e.tests do
       lines := lines.push s!"      {commentText "checks" loc ds}"
   if e.missing then
-    let what := match c.mark with
-      | some .formalized => "no spec links to it with `formalizes`"
+    let what := match c.level with
+      | .proved => "no spec links to it with `formalizes`"
+      | .modelChecked => "no property of a Veil model is linked to it inside its model"
       | _ => "no test names it with `tests`"
     lines := lines.push s!"    {style.boldRed "Missing:"} {style.red what}"
   return lines
@@ -335,18 +345,15 @@ def Entry.lines (style : Style) : Entry → Array String
   | .withdrawn w =>
     #[s!"{style.bold w.id.toString}: {style.yellow "withdrawn"}"] ++ indented 2 w.reason
   | .declared r criteria implementations => Id.run do
-    let marks := [
-      ((criteria.filter (·.criterion.mark == some .formalized)).size, "formalized"),
-      ((criteria.filter (·.criterion.mark matches some (.tested _))).size, "tested"),
-      ((criteria.filter (·.criterion.mark.isNone)).size, "not marked")]
-    let marks := (marks.filter (·.1 > 0)).map fun (n, word) => s!"{n} {word}"
+    let levels := [VerificationLevel.proved, .modelChecked, .tested, .untested].map fun level =>
+      ((criteria.filter (·.criterion.level == level)).size, levelText level)
+    let levels := (levels.filter (·.1 > 0)).map fun (n, word) => s!"{n} {word}"
     let missingCount := (criteria.filter (·.missing)).size
     let missingText := if missingCount > 0 then
         s!"{style.boldRed "Missing links:"} {style.red (toString missingCount)}"
       else s!"{style.bold "Missing links:"} {missingCount}"
     let mut lines := #[s!"{style.bold s!"{r.id}: {r.title}"}",
-      s!"  {style.bold "Formal level:"} {FormalLevel.text r.formalLevel}",
-      s!"  {style.bold "Criteria:"} {if criteria.isEmpty then "none" else ", ".intercalate marks}",
+      s!"  {style.bold "Criteria:"} {if criteria.isEmpty then "none" else ", ".intercalate levels}",
       s!"  {missingText}",
       ""]
     lines := lines ++ indented 2 r.statement

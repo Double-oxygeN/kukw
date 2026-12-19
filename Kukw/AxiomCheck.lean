@@ -13,11 +13,11 @@ base of a project depend on, and finds what the rules for proofs do not allow:
 * A declaration depends on an axiom other than Lean's standard ones
   (`propext`, `Classical.choice` and `Quot.sound`) and `sorryAx`, such as an
   axiom that `native_decide` adds, or an `axiom` of the project.
-* A requirement whose decided formal level is "proved", and that a spec links
-  to with `formalizes`, has no complete proof.
+* An acceptance criterion whose decided verification level is `proved`, and
+  that a spec links to with `formalizes`, has no complete proof.
 
-The proof of a requirement to be proved is found from the declarations linked
-to its acceptance criteria:
+The proof of a criterion to be proved is found from the declarations linked to
+it:
 
 * A property of a Veil model, linked inside the model, is proved by every
   theorem of the verification conditions of the model that `formalizes`
@@ -26,13 +26,13 @@ to its acceptance criteria:
   `#gen_theorems` runs before the link.
 * A theorem, linked with the proposition that it proves, is its own proof.
 * Any other declaration, such as an action of a Veil model, a definition, or a
-  property linked outside its model, is not a proof, whatever theorems mention
-  it.
+  property linked outside its model, is not part of the proof.
+  `kukw check-links` reports such a link (see `Kukw.LinkCheck`).
 
 The axioms of a theorem include those of every declaration it depends on, so a
-`sorry` in any part of a proof is found. A requirement that no spec links to
-yet is not checked. Below the formal level "proved", `sorryAx` is allowed, so
-that a spec can be merged before its proofs are complete.
+`sorry` in any part of a proof is found. A criterion that no spec links to yet
+is not checked. Below the level `proved`, `sorryAx` is allowed, so that a spec
+can be merged before its proofs are complete.
 -/
 
 public section
@@ -60,7 +60,7 @@ structure AxiomUse where
   deriving Repr, BEq, Inhabited
 
 -- kukw: implements TRACE_002; follows RequirementProofs.Linked
-/-- What a declaration linked to a requirement to be proved is, as the check sees it. -/
+/-- What a declaration linked to a criterion to be proved is, as the check sees it. -/
 inductive LinkedDecl where
   /-- A theorem, and whether it depends on `sorryAx`. -/
   | theorem (usesSorry : Bool)
@@ -70,9 +70,15 @@ inductive LinkedDecl where
   does not exist as a theorem.
   -/
   | property (proof : Array (Name × Option Bool))
-  /-- Any other declaration, which is not a proof. -/
+  /-- Any other declaration, which is not part of the proof. -/
   | other
   deriving Repr, BEq, Inhabited
+
+-- kukw: implements TRACE_002; follows RequirementProofs.isProof
+/-- Whether a linked declaration is part of the proof of its criterion: a theorem or a property. -/
+def LinkedDecl.isProof : LinkedDecl → Bool
+  | .other => false
+  | _ => true
 
 -- kukw: implements TRACE_002; follows RequirementProofs.complete
 /-- Whether a linked declaration is a complete proof: it is a theorem, or a property with at least one theorem in its proof, and every theorem exists and none depends on `sorryAx`. -/
@@ -82,18 +88,14 @@ def LinkedDecl.isCompleteProof : LinkedDecl → Bool
   | .other => false
 
 -- kukw: implements TRACE_002; follows RequirementProofs.passes
-/-- Whether a requirement with the decided formal level `level`, linked to the declarations `links`, passes the check of its proofs. -/
-def proofsPass (level : FormalLevel) (links : List LinkedDecl) : Bool :=
-  level != .proved || links.all (·.isCompleteProof)
+/-- Whether a criterion at the level `level`, linked to the declarations `links`, passes the check of its proofs. -/
+def proofsPass (level : VerificationLevel) (links : List LinkedDecl) : Bool :=
+  level != .proved || links.all fun d => !d.isProof || d.isCompleteProof
 
-/-- A requirement to be proved, and the declarations that show it has no complete proof. -/
-structure UnprovedRequirement where
-  /-- The ID of the requirement. -/
-  requirementId : Name
-  /-- The linked declarations that are neither theorems nor properties of a Veil model, such as actions. -/
-  notProofs : Array Name := #[]
-  /-- The linked properties and trusted invariants of a Veil model that are linked outside their model, with the model. -/
-  outsideModel : Array (Name × Name) := #[]
+/-- A criterion to be proved, and the declarations that show it has no complete proof. -/
+structure UnprovedCriterion where
+  /-- The full name of the criterion, such as `CORE_001.prints_version`. -/
+  criterion : Name
   /-- The linked properties of a Veil model that have no verification conditions, linked inside the model before `#gen_spec`. -/
   withoutConditions : Array Name := #[]
   /-- The theorems of the proofs of the linked properties that do not exist, because `#gen_theorems` did not run before the link. -/
@@ -102,7 +104,7 @@ structure UnprovedRequirement where
   withSorry : Array Name := #[]
   deriving Repr, BEq, Inhabited
 
-/-- What a proof of a requirement consists of: a linked property with the number of theorems of its proof, or a linked theorem. -/
+/-- What a proof of a criterion consists of: a linked property with the number of theorems of its proof, or a linked theorem. -/
 inductive ProofPart where
   /-- A property of a Veil model, proved by this number of theorems. -/
   | property (name : Name) (theorems : Nat)
@@ -121,10 +123,10 @@ structure Result where
   of each, are in the order of `userNameLt`.
   -/
   disallowedAxioms : Array AxiomUse := #[]
-  /-- The requirements to be proved whose proofs are complete, with the parts of their proofs. -/
+  /-- The criteria to be proved whose proofs are complete, by their full names, with the parts of their proofs. -/
   proved : Array (Name × Array ProofPart) := #[]
-  /-- The requirements to be proved whose proofs are not complete. -/
-  unproved : Array UnprovedRequirement := #[]
+  /-- The criteria to be proved whose proofs are not complete. -/
+  unproved : Array UnprovedCriterion := #[]
   deriving Repr, Inhabited
 
 /-- Whether the check passed. -/
@@ -201,7 +203,8 @@ def nativeTacticText (tactic : Name) : String :=
 -- kukw: implements CHECK_001, TRACE_002; follows DeclarationAxioms.ownAxioms, DeclarationAxioms.reported
 /--
 Checks the declarations of `env` for which `isChecked` holds, and the
-requirements declared in `env`, as described in the module documentation.
+acceptance criteria declared in `env`, as described in the module
+documentation.
 -/
 def check (env : Environment) (isChecked : Name → Bool) : Result := Id.run do
   let env := env.setExporting false
@@ -235,44 +238,41 @@ def check (env : Environment) (isChecked : Name → Bool) : Result := Id.run do
       | none => .other
   let mut proved := #[]
   let mut unproved := #[]
-  for (requirementId, level) in (requirementFormalLevels env).toArray.qsort (Name.lt ·.1 ·.1) do
-    unless level == .proved do continue
-    let linked := links.filter (·.requirementId == requirementId)
+  for c in Kukw.criteria env do
+    unless c.level == .proved do continue
+    let criterion := c.fullName
+    let linked := links.filter (·.criterion == criterion)
     if linked.isEmpty then continue
     -- Every link is checked, also when a declaration is linked more than once,
     -- such as a property linked before `#gen_spec` and again after `#gen_theorems`.
     let decls := linked.map classify
-    let mut req : UnprovedRequirement := { requirementId }
+    let mut entry : UnprovedCriterion := { criterion }
     -- The parts of the proof, each declaration once, in the order of its name.
     let mut parts : NameMap ProofPart := {}
     for (link, decl) in linked.zip decls do
       match decl with
       | .theorem usesSorry =>
-        if usesSorry then req := { req with withSorry := req.withSorry.push link.decl }
+        if usesSorry then entry := { entry with withSorry := entry.withSorry.push link.decl }
         parts := parts.insert link.decl (.theorem link.decl)
       | .property proof =>
-        if proof.isEmpty then req := { req with withoutConditions := req.withoutConditions.push link.decl }
+        if proof.isEmpty then entry := { entry with withoutConditions := entry.withoutConditions.push link.decl }
         for (thm, status) in proof do
           match status with
-          | none => req := { req with missingTheorems := req.missingTheorems.push thm }
-          | some true => req := { req with withSorry := req.withSorry.push thm }
+          | none => entry := { entry with missingTheorems := entry.missingTheorems.push thm }
+          | some true => entry := { entry with withSorry := entry.withSorry.push thm }
           | some false => pure ()
         parts := parts.insert link.decl (.property link.decl proof.size)
-      | .other =>
-        match link.outsideModel with
-        | some model => req := { req with outsideModel := req.outsideModel.push (link.decl, model) }
-        | none => req := { req with notProofs := req.notProofs.push link.decl }
-    if proofsPass level decls.toList then
-      proved := proved.push (requirementId, (parts.toArray.qsort (userNameLt ·.1 ·.1)).map (·.2))
+      | .other => pure ()
+    if proofsPass c.level decls.toList then
+      unless parts.isEmpty do
+        proved := proved.push (criterion, (parts.toArray.qsort (userNameLt ·.1 ·.1)).map (·.2))
     else
       let sorted (names : Array Name) := sortByUserName (NameSet.ofList names.toList).toArray
       unproved := unproved.push {
-        requirementId
-        notProofs := sorted req.notProofs
-        outsideModel := (req.outsideModel.toList.eraseDups.toArray).qsort (userNameLt ·.1 ·.1)
-        withoutConditions := sorted req.withoutConditions
-        missingTheorems := sorted req.missingTheorems
-        withSorry := sorted req.withSorry }
+        criterion
+        withoutConditions := sorted entry.withoutConditions
+        missingTheorems := sorted entry.missingTheorems
+        withSorry := sorted entry.withSorry }
   return { declCount := decls.size, disallowedAxioms, proved, unproved }
 
 /-- The report of `result`, in lines of text. -/
@@ -316,22 +316,18 @@ def Result.report (result : Result) : String := Id.run do
       (origin, s!"{origin} uses {nativeTacticText tactic}, which adds {theAxioms axs toString}{bringsIn}")
   for (_, line) in axiomLines.qsort fun a b => userNameLt a.1 b.1 || (a.1 == b.1 && a.2 < b.2) do
     lines := lines.push s!"error: {line}; only Lean's standard axioms and sorryAx are allowed"
-  for req in result.unproved do
-    for decl in req.notProofs do
-      lines := lines.push s!"error: {req.requirementId} is to be proved, but it links {privateToUserName decl}, which is neither a theorem nor a property of a Veil model"
-    for (decl, model) in req.outsideModel do
-      lines := lines.push s!"error: {req.requirementId} is to be proved, but it links {privateToUserName decl}, declared in Veil model {privateToUserName model}, outside the model: a property (an invariant or a safety property) is a proof only when it is linked inside its model, after `#gen_theorems`"
-    for decl in req.withoutConditions do
-      lines := lines.push s!"error: {req.requirementId} is to be proved, but property {privateToUserName decl} has no verification conditions: link it inside its model, after `#gen_spec` and `#gen_theorems`"
-    unless req.missingTheorems.isEmpty do
-      lines := lines.push s!"error: {req.requirementId} is to be proved, but the theorems {names req.missingTheorems} of the proofs of its properties do not exist: run `#gen_theorems` before the links"
-    for thm in req.withSorry do
-      lines := lines.push s!"error: {req.requirementId} is to be proved, but its proof {privateToUserName thm} depends on sorryAx"
-  for (requirementId, parts) in result.proved do
+  for entry in result.unproved do
+    for decl in entry.withoutConditions do
+      lines := lines.push s!"error: {entry.criterion} is to be proved, but property {privateToUserName decl} has no verification conditions: link it inside its model, after `#gen_spec` and `#gen_theorems`"
+    unless entry.missingTheorems.isEmpty do
+      lines := lines.push s!"error: {entry.criterion} is to be proved, but the theorems {names entry.missingTheorems} of the proofs of its properties do not exist: run `#gen_theorems` before the links"
+    for thm in entry.withSorry do
+      lines := lines.push s!"error: {entry.criterion} is to be proved, but its proof {privateToUserName thm} depends on sorryAx"
+  for (criterion, parts) in result.proved do
     let partText : ProofPart → String
       | .property name n => s!"property {privateToUserName name} ({n} theorems)"
       | .theorem name => s!"theorem {privateToUserName name}"
-    lines := lines.push s!"{requirementId} is proved by {", ".intercalate (parts.map partText).toList}, without sorryAx."
+    lines := lines.push s!"{criterion} is proved by {", ".intercalate (parts.map partText).toList}, without sorryAx."
   if result.isOk then
     lines := lines.push "No problems found."
   return "\n".intercalate lines.toList ++ "\n"

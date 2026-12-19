@@ -17,23 +17,22 @@ requirement_area CORE
 /-- Kukw shall print its version with `kukw --version`. -/
 requirement CORE_001 where
   title := "Show the version"
-  formalLevel := .specified
   acceptance
     /-- `kukw --version` prints the version of Kukw. -/
-    criterion prints_version tested "the output is at the boundary of the model"
+    criterion prints_version tested
       when "`kukw --version` is run"
       shall "print `kukw` followed by its version on standard output"
     /-- The version follows Semantic Versioning. -/
-    criterion semantic_version formalized
+    criterion semantic_version proved
       shall "show its version in the form of Semantic Versioning"
 ```
 
 Each criterion is declared as `<ID>.<name>`, such as `CORE_001.prints_version`,
-so that specs and tests link to it. When the decided formal level of the
-requirement is "specified" or higher, each criterion is marked `formalized` or
-`tested` with the reason; when it is "none", no criterion is marked.
+so that specs and tests link to it. Right after its name, each criterion gives
+the verification level decided for it during clarification: `untested`,
+`tested`, `modelChecked` or `proved`. A requirement has no level of its own.
 
-Each criterion gives its pattern of EARS after its name and its mark: the
+Each criterion gives its pattern of EARS after its name and its level: the
 keywords `where` (a feature), `while` (a state), `when` (an event) or `if` (an
 unwanted behavior), and `shall` (the response), in this order, each followed by
 the text of its slot. Every keyword but `shall` may be left out, and `when` and
@@ -59,21 +58,6 @@ namespace Kukw
 
 open Lean Elab Command
 
-/--
-The formal level written as `level` in the requirement `id`. It must reduce to
-one of the values of `FormalLevel`.
--/
-meta def elabFormalLevel (id : Name) (level : Term) : TermElabM FormalLevel := do
-  let e ← Term.elabTermEnsuringType level (mkConst ``FormalLevel)
-  Term.synthesizeSyntheticMVarsNoPostponing
-  let e ← Meta.whnfD (← instantiateMVars e)
-  match e.constName? with
-  | some ``FormalLevel.none => return .none
-  | some ``FormalLevel.specified => return .specified
-  | some ``FormalLevel.modelChecked => return .modelChecked
-  | some ``FormalLevel.proved => return .proved
-  | _ => throwErrorAt level "the formal level of requirement '{id}' is not a constant: write it as `.none`, `.specified`, `.modelChecked` or `.proved`"
-
 -- kukw: implements REQ_004
 /--
 Declares a requirement area. Its prefix is used in the IDs of its requirements.
@@ -86,12 +70,12 @@ requirement_area CORE
 -/
 syntax (name := requirementAreaCmd) (docComment)? "requirement_area " ident : command
 
--- kukw: implements REQ_003
+-- kukw: implements REQ_006
 /--
-How an acceptance criterion is verified: `formalized`, when a spec formalizes it,
-or `tested` with the reason why it is not formalized.
+The verification level of an acceptance criterion, decided for it during
+clarification: `untested`, `tested`, `modelChecked` or `proved`.
 -/
-syntax criterionMark := &" formalized" <|> (&" tested " str)
+syntax verificationLevel := &" untested" <|> &" tested" <|> &" modelChecked" <|> &" proved"
 
 -- kukw: implements REQ_005
 /--
@@ -104,39 +88,37 @@ syntax criterionPattern :=
   ppIndent((ppLine &"where " str)? (ppLine &"while " str)? (ppLine ((&"when " str) <|> ("if " str)))?
     ppLine &"shall " str)
 
--- kukw: implements REQ_003, REQ_005
+-- kukw: implements REQ_003, REQ_005, REQ_006
 /--
 An acceptance criterion of a requirement: its statement in the doc comment, its
-name, how it is verified, and its pattern of EARS.
+name, its verification level, and its pattern of EARS.
 -/
-syntax criterionDecl := (docComment)? &"criterion " ident (criterionMark)? criterionPattern
+syntax criterionDecl := (docComment)? &"criterion " ident verificationLevel criterionPattern
 
 -- kukw: implements REQ_003
 /--
 Declares a clarified requirement. The doc comment is its statement, and the
 name is its ID, made of the prefix of a declared area and a number padded with
-leading zeros to three digits. It has a short title, the formal level decided
-during clarification, and its acceptance criteria, if there are any.
+leading zeros to three digits. It has a short title and its acceptance
+criteria, if there are any.
 
 ```lean
 /-- Kukw shall print its version with `kukw --version`. -/
 requirement CORE_001 where
   title := "Show the version"
-  formalLevel := .specified
   acceptance
     /-- `kukw --version` prints the version of Kukw. -/
-    criterion prints_version tested "the output is at the boundary of the model"
+    criterion prints_version tested
       when "`kukw --version` is run"
       shall "print `kukw` followed by its version on standard output"
 ```
 
-Each criterion is declared as `<ID>.<name>`. When the formal level is "specified"
-or higher, each criterion is marked `formalized` or `tested "<reason>"`; when it
-is "none", no criterion is marked. The mark is followed by the pattern of EARS
-of the criterion (`criterionPattern`).
+Each criterion is declared as `<ID>.<name>`, and gives its verification level
+right after its name (`verificationLevel`), followed by its pattern of EARS
+(`criterionPattern`).
 -/
 syntax (name := requirementCmd) (docComment)? "requirement " ident " where"
-  ppIndent(ppLine &"title" " := " str ppLine &"formalLevel" " := " term:max
+  ppIndent(ppLine &"title" " := " str
     (ppLine &"acceptance" ppIndent((ppLine atomic(criterionDecl))+))?) : command
 
 -- kukw: implements REQ_002, REQ_003
@@ -175,7 +157,7 @@ meta def elabRequirementArea : CommandElab := fun stx => do
 
 /-- The names of the fields of `Requirement`, which a criterion does not take as its name. -/
 meta def requirementFieldNames : List Name :=
-  [`id, `statement, `title, `formalLevel, `acceptance]
+  [`id, `statement, `title, `acceptance]
 
 -- kukw: implements REQ_005
 /--
@@ -208,12 +190,22 @@ meta def readPattern (name : Name) (stx : Syntax) : CommandElabM CriterionPatter
   let response ← readSlot name "shall" stx[4]
   return { feature, state, trigger, response }
 
--- kukw: implements REQ_003, REQ_005
+-- kukw: implements REQ_006
+/-- The verification level `stx`, as the parser accepted it. -/
+meta def readLevel (stx : Syntax) : CommandElabM VerificationLevel := do
+  match (stx.find? (·.isAtom)).map (·.getAtomVal.trimAscii.toString) with
+  | some "untested" => return .untested
+  | some "tested" => return .tested
+  | some "modelChecked" => return .modelChecked
+  | some "proved" => return .proved
+  | _ => throwErrorAt stx "unknown verification level: write `untested`, `tested`, `modelChecked` or `proved`"
+
+-- kukw: implements REQ_003, REQ_005, REQ_006
 /--
-Reads the criterion `stx` of the requirement `id`, whose formal level is
-`level`, and checks its name, its statement, its mark and its pattern.
+Reads the criterion `stx` of the requirement `id`, and checks its name, its
+statement, its level and its pattern.
 -/
-meta def readCriterion (id : Name) (level : FormalLevel) (stx : Syntax) : CommandElabM (Ident × Criterion) := do
+meta def readCriterion (id : Name) (stx : Syntax) : CommandElabM (Ident × Criterion) := do
   let nameStx : Ident := ⟨stx[2]⟩
   let name := nameStx.getId
   unless name.isAtomic do
@@ -227,32 +219,16 @@ meta def readCriterion (id : Name) (level : FormalLevel) (stx : Syntax) : Comman
   let statement := "\n".intercalate (lines.filter (!·.isEmpty))
   if statement.isEmpty then
     throwErrorAt doc message
-  let markStx := stx[3]
-  let mark ← if markStx.getNumArgs == 0 then pure none else
-    match markStx[0].find? (·.isOfKind strLitKind) with
-    | some reasonStx =>
-      let reason := (reasonStx.isStrLit?.getD "").trimAscii.toString
-      if reason.isEmpty then
-        throwErrorAt reasonStx "a tested criterion needs the reason why it is not formalized"
-      pure (some (CriterionMark.tested reason))
-    | none => pure (some CriterionMark.formalized)
-  match level, mark with
-  | .none, some _ =>
-    throwErrorAt markStx "criterion '{name}' is marked, but the formal level of requirement '{id}' is `none`: remove the mark"
-  | .none, none => pure ()
-  | _, none =>
-    throwErrorAt nameStx "criterion '{name}' needs a mark: the formal level of requirement '{id}' is not `none`, so mark the criterion `formalized` or `tested \"<reason>\"`"
-  | _, some _ => pure ()
+  let level ← readLevel stx[3]
   let pattern ← readPattern name stx[4]
-  return (nameStx, { requirementId := id, name, statement, pattern, mark })
+  return (nameStx, { requirementId := id, name, statement, pattern, level })
 
--- kukw: implements REQ_002, REQ_003, REQ_004, REQ_005, VIEW_001; follows RequirementIds.declare
+-- kukw: implements REQ_002, REQ_003, REQ_004, REQ_005, REQ_006, VIEW_001; follows RequirementIds.declare
 @[command_elab requirementCmd, inherit_doc requirementCmd]
 meta def elabRequirement : CommandElab := fun stx => do
   let id : Ident := ⟨stx[2]⟩
   let title : StrLit := ⟨stx[6]⟩
-  let level : Term := ⟨stx[9]⟩
-  let criterionStxs := if stx[10].getNumArgs == 0 then #[] else stx[10][1].getArgs
+  let criterionStxs := if stx[7].getNumArgs == 0 then #[] else stx[7][1].getArgs
   let name := id.getId
   let some (area, _) := (if name.isAtomic then splitRequirementId? name.toString else none)
     | throwErrorAt id "invalid requirement ID '{name}': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000"
@@ -268,10 +244,9 @@ meta def elabRequirement : CommandElab := fun stx => do
   let statement := text.trimAscii.toString
   if statement.isEmpty then
     throwErrorAt doc message
-  let formalLevel ← liftTermElabM <| elabFormalLevel name level
   let mut criteria : Array (Ident × Criterion) := #[]
   for criterionStx in criterionStxs do
-    let (nameStx, criterion) ← readCriterion name formalLevel criterionStx
+    let (nameStx, criterion) ← readCriterion name criterionStx
     if criteria.any (·.2.name == criterion.name) then
       throwErrorAt nameStx "criterion '{criterion.name}' is already declared in requirement '{name}'"
     criteria := criteria.push (nameStx, criterion)
@@ -280,10 +255,11 @@ meta def elabRequirement : CommandElab := fun stx => do
     -- `readCriterion` checked that the criterion has a doc comment.
     let criterionDoc : TSyntax ``Parser.Command.docComment := ⟨criterionStx[0][0]⟩
     let criterionId := mkIdentFrom nameStx (`_root_ ++ criterion.fullName)
-    let mark : Term ← match criterion.mark with
-      | none => `(none)
-      | some .formalized => `(some Kukw.CriterionMark.formalized)
-      | some (.tested reason) => `(some (Kukw.CriterionMark.tested $(quote reason)))
+    let level : Term ← match criterion.level with
+      | .untested => `(Kukw.VerificationLevel.untested)
+      | .tested => `(Kukw.VerificationLevel.tested)
+      | .modelChecked => `(Kukw.VerificationLevel.modelChecked)
+      | .proved => `(Kukw.VerificationLevel.proved)
     let trigger : Term ← match criterion.pattern.trigger with
       | none => `(none)
       | some (.event text) => `(some (Kukw.CriterionTrigger.event $(quote text)))
@@ -295,15 +271,15 @@ meta def elabRequirement : CommandElab := fun stx => do
       $criterionDoc:docComment
       @[expose] public def $criterionId : Kukw.Criterion :=
         { requirementId := $(quote name), name := $(quote criterion.name),
-          statement := $(quote criterion.statement), pattern := $pattern, mark := $mark }))
+          statement := $(quote criterion.statement), pattern := $pattern, level := $level }))
     criterionIds := criterionIds.push criterionId
   let declId := mkIdentFrom id (`_root_ ++ name)
   elabCommand (← `(
     $doc:docComment
     @[expose] public def $declId : Kukw.Requirement :=
       { id := $(quote name), statement := $(quote statement), title := $title,
-        formalLevel := $level, acceptance := [$criterionIds,*] }))
-  modifyEnv (requirementExt.addEntry · { id := name, statement, title := title.getString, formalLevel })
+        acceptance := [$criterionIds,*] }))
+  modifyEnv (requirementExt.addEntry · { id := name, statement, title := title.getString })
   for (_, criterion) in criteria do
     modifyEnv (criterionExt.addEntry · criterion)
 

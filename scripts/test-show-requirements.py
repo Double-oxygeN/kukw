@@ -6,17 +6,18 @@ Each project is a fictional one in a temporary directory, with a formal base in
 `scripts/test-check-links.py`, and the built `kukw show-requirements` is run at
 its root. Nothing is written into the repository.
 
-The fixture declares the area `FIX`, with `FIX_001`, to be proved, whose
-criterion `first` is marked `formalized` and `second` is marked `tested`, and
-the withdrawn `FIX_002`, and then the area `ALT`, with `ALT_001`, which is not
-formalized, so that the order of the IDs differs from the order of the
-declarations. A spec links a theorem to `first`. The project has a test that
+The fixture declares the area `FIX`, with `FIX_001`, whose criterion `first`
+is at `proved` and `second` at `tested`, and the withdrawn `FIX_002`, and then
+the area `ALT`, with `ALT_001`, whose criterion `done` is at `untested` and
+`checked` at `modelChecked`, so that the order of the IDs differs from the
+order of the declarations. A spec links a theorem to `first`. The project has a test that
 links to `second` and an implementation that links to `FIX_001`, which
 `kukw.config.toml` names, and a comment of a wrong form.
 
 The cases that only read the project share one project, built once, whose specs
-also have a Veil model with a property linked to `first`. The cases that change
-the project each write one of their own, without the model.
+also have a Veil model with a property linked to `first`, and the property and
+an action linked to `checked`. The cases that change the project each write one
+of their own, without the model.
 """
 
 from __future__ import annotations
@@ -71,14 +72,13 @@ requirement_area FIX
 /-- The system shall do two things. -/
 requirement FIX_001 where
   title := "Two things"
-  formalLevel := .proved
   acceptance
     /-- The first thing holds. -/
-    criterion first formalized
+    criterion first proved
       when "the first thing is asked for"
       shall "do the first thing"
     /-- The second thing is done. -/
-    criterion second tested "what is done is at the boundary of the model"
+    criterion second tested
       if "the second thing goes wrong"
       shall "report it"
 
@@ -96,11 +96,13 @@ requirement_area ALT
 /-- The system shall do something else. -/
 requirement ALT_001 where
   title := "Something else"
-  formalLevel := .none
   acceptance
     /-- Something else is done. -/
-    criterion done
+    criterion done untested
       shall "do something else"
+    /-- A model checks it. -/
+    criterion checked modelChecked
+      shall "do what it states"
 """,
     "Specs.lean": """\
 module
@@ -134,6 +136,7 @@ module
 public import Veil
 public import Kukw.TraceLink
 public import Requirements.Fix
+public import Requirements.Alt
 
 veil module Leader
 
@@ -156,6 +159,7 @@ safety [single_leader] leader N ∧ leader M → N = M -- a comment that is not 
 #gen_spec
 
 formalizes FIX_001.first with single_leader
+formalizes ALT_001.checked with single_leader, elect
 
 end Leader
 """,
@@ -165,7 +169,7 @@ CONFIG = '[[code]]\nfiles = ["src/*.py", "tests/*.py"]\nlineComment = "#"\n'
 
 IMPLEMENTATION = "# kukw: implements FIX_001; follows first_holds\ndef first(): pass\n"
 
-# The test of the project, which links to the criterion marked `tested`, and a
+# The test of the project, which links to the criterion at `tested`, and a
 # comment of a wrong form, which names the other criterion.
 TEST = "# kukw: tests FIX_001.second; checks first_holds\ndef test_second(): pass\n# kukw: tests FIX_001.first FIX_001.second\n"
 
@@ -292,8 +296,7 @@ class SharedProjectTest(unittest.TestCase):
             result.stdout,
             """\
 FIX_001: Two things
-  Formal level: proved
-  Criteria: 1 formalized, 1 tested
+  Criteria: 1 proved, 1 tested
   Missing links: 0
 
   The system shall do two things.
@@ -301,7 +304,7 @@ FIX_001: Two things
   Implemented at:
     src/impl.py:1; follows first_holds
 
-  FIX_001.first: formalized
+  FIX_001.first: proved
     The first thing holds.
     WHEN the first thing is asked for, THE SYSTEM SHALL do the first thing
     Formalized by:
@@ -311,11 +314,47 @@ FIX_001: Two things
       Leader.single_leader, in Specs.Leader
         leader N ∧ leader M → N = M
 
-  FIX_001.second: tested (what is done is at the boundary of the model)
+  FIX_001.second: tested
     The second thing is done.
     IF the second thing goes wrong, THEN THE SYSTEM SHALL report it
     Tested at:
       tests/test_fix.py:1; checks first_holds
+""",
+        )
+
+    # A criterion at `modelChecked` is shown with the properties and the other
+    # declarations of the Veil model that are linked to it inside the model,
+    # such as an action, with its declaration as the model writes it.
+    # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.formal_definitions, VIEW_001.spec_links, VIEW_001.missing_links; checks RequirementView.mem_specLinks, RequirementView.mem_missing
+    def test_shows_the_declarations_of_a_model(self) -> None:
+        result = show(self.project, "ALT_001")
+        self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
+        self.assertEqual(
+            result.stdout,
+            """\
+ALT_001: Something else
+  Criteria: 1 modelChecked, 1 untested
+  Missing links: 0
+
+  The system shall do something else.
+
+  Implemented at: nothing
+
+  ALT_001.done: untested
+    Something else is done.
+    THE SYSTEM SHALL do something else
+
+  ALT_001.checked: modelChecked
+    A model checks it.
+    THE SYSTEM SHALL do what it states
+    Formalized by:
+      Leader.single_leader, in Specs.Leader
+        leader N ∧ leader M → N = M
+      Leader.elect, in Specs.Leader
+        action elect (n : node) {
+          require ∀ m, ¬ leader m
+          leader n := true
+        }
 """,
         )
 
@@ -326,8 +365,8 @@ FIX_001: Two things
         headers = [line for line in result.stdout.splitlines() if line and not line.startswith(" ")]
         self.assertEqual(headers, ["ALT_001: Something else", "FIX_001: Two things", "FIX_002: withdrawn"])
         self.assertIn("FIX_002: withdrawn\n  Replaced by FIX_001, which covers it.\n", result.stdout)
-        self.assertIn("  ALT_001.done: not marked\n", result.stdout)
-        self.assertIn("  Criteria: 1 not marked\n", result.stdout)
+        self.assertIn("  ALT_001.done: untested\n", result.stdout)
+        self.assertIn("  Criteria: 1 modelChecked, 1 untested\n", result.stdout)
 
     # kukw: tests VIEW_001.withdrawn
     def test_a_withdrawn_requirement(self) -> None:
@@ -367,7 +406,7 @@ FIX_001: Two things
         status, output = show_on_terminal(self.project, "FIX_001")
         self.assertEqual(status, 0, output)
         self.assertIn("\x1b[1mFIX_001: Two things\x1b[0m", output)
-        self.assertIn("\x1b[1mCriteria:\x1b[0m 1 formalized, 1 tested", output)
+        self.assertIn("\x1b[1mCriteria:\x1b[0m 1 proved, 1 tested", output)
         self.assertIn("\x1b[36mWHEN\x1b[0m the first thing is asked for, \x1b[36mTHE SYSTEM SHALL\x1b[0m do the first thing", output)
 
     # kukw: tests VIEW_001.no_color_variable
@@ -486,9 +525,10 @@ class OwnProjectTest(unittest.TestCase):
         (self.package / "Specs.lean").unlink()
         shutil.rmtree(self.package / "Specs")
         lake(self.package, "build", "Requirements")
-        result = show(self.project, "FIX_001")
+        result = show(self.project, "FIX_001", "ALT_001")
         self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
         self.assertIn("    Missing: no spec links to it with `formalizes`\n", result.stdout)
+        self.assertIn("    Missing: no property of a Veil model is linked to it inside its model\n", result.stdout)
         self.assertNotIn("Formalized by:", result.stdout)
 
     # kukw: tests VIEW_001.lean_version

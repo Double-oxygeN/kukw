@@ -254,9 +254,9 @@ def readCodeFiles (command : String) (files : Array (List String × String)) :
 
 -- kukw: implements TRACE_003, TRACE_005, PROJ_001, PROJ_002
 /--
-Reports every acceptance criterion marked `formalized` that no spec links to,
-among the requirements and the specs that the root modules `rootModules` of the
-formal base import, as they were last built, and checks against them the trace
+Checks the links of the specs to the acceptance criteria, as the verification
+level of each criterion requires, among the requirements and the specs that the
+root modules `rootModules` of the formal base import, as they were last built, and checks against them the trace
 link comments of the files of the implementation and the tests that `code` in
 `kukw.config.toml` names. Run at the root of the project. It reads the files
 after the formal base, so that a formal base that cannot be read is reported
@@ -285,8 +285,8 @@ def checkLinks : IO UInt32 := do
 Checks, with `Kukw.AxiomCheck.check`, the axioms of the declarations of the
 formal base, among the requirements and the specs that the root modules
 `rootModules` of the formal base import, as they were last built, and every
-requirement to be proved that is declared there and that a spec links to. Run
-at the root of the project. Returns the exit code.
+acceptance criterion to be proved that is declared there and that a spec links
+to. Run at the root of the project. Returns the exit code.
 -/
 def checkAxioms : IO UInt32 := do
   let dir ← match ← findFormalBase "check-axioms" with

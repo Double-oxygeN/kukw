@@ -49,14 +49,15 @@ jobs:
         working-directory: formal
         run: lake build
       # No declaration of the formal base depends on an axiom other than Lean's
-      # standard ones and `sorryAx`, and every requirement of Kukw to be proved
-      # that a spec links to has a complete proof.
+      # standard ones and `sorryAx`, and every acceptance criterion of Kukw to be
+      # proved that a spec links to has a complete proof.
       - name: Check the axioms of the formal base
         run: lake exe kukw check-axioms
-      # Every acceptance criterion of Kukw's own requirements that is marked
-      # formalized is linked from a spec with `formalizes`, every `kukw:`
-      # comment of the files that `kukw.config.toml` names resolves in the
-      # formal base, and every criterion marked tested has a test that links
-      # to it.
+      # Every acceptance criterion of Kukw's own requirements is linked as its
+      # verification level requires: one at proved from a spec with
+      # `formalizes`, one at modelChecked from a property of a Veil model, and
+      # only by declarations that its level allows; every `kukw:` comment of
+      # the files that `kukw.config.toml` names resolves in the formal base,
+      # and every criterion at tested has a test that links to it.
       - name: Check the trace links to the formal base
         run: lake exe kukw check-links

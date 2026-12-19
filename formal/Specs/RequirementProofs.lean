@@ -4,13 +4,14 @@ public import Kukw.TraceLink
 public import Requirements.Trace
 
 /-!
-# Spec: the proofs of a requirement to be proved
+# Spec: the proofs of a criterion to be proved
 
-How `kukw check-axioms` decides whether a requirement has complete proofs, as
-Lean functions on what the check sees of each linked declaration: a theorem and
-whether it depends on `sorryAx`, a property of a Veil model linked inside the
-model and the verification conditions of the model, or any other declaration.
-It formalizes `TRACE_002`. The tests of the implementation check the claim of
+How `kukw check-axioms` decides whether an acceptance criterion has complete
+proofs, as Lean functions on the verification level of the criterion and on
+what the check sees of each declaration linked to it: a theorem and whether it
+depends on `sorryAx`, a property of a Veil model linked inside the model and
+the verification conditions of the model, or any other declaration, which is
+not part of the proof. It formalizes `TRACE_002`. The tests of the implementation check the claim of
 each theorem with representative values.
 
 What the check sees is at the boundary of the spec: which declaration is a
@@ -30,7 +31,7 @@ structure Condition where
   usesSorry : Option Bool
   deriving DecidableEq
 
-/-- A declaration linked to an acceptance criterion of a requirement. -/
+/-- A declaration linked to an acceptance criterion. -/
 inductive Linked where
   /-- A theorem, and whether it depends on `sorryAx`. -/
   | theorem (usesSorry : Bool)
@@ -49,9 +50,18 @@ inductive Linked where
   | .property conditions => !(proof conditions).isEmpty && (proof conditions).all (·.usesSorry == some false)
   | .other => false
 
-/-- Whether a requirement with the decided formal level `level`, linked to the declarations `links`, passes the check. -/
-@[expose] def passes (level : Kukw.FormalLevel) (links : List Linked) : Bool :=
-  level != .proved || links.all complete
+/-- Whether a linked declaration is part of the proof of its criterion: a theorem or a property. -/
+@[expose] def isProof : Linked → Bool
+  | .other => false
+  | _ => true
+
+/--
+Whether a criterion with the decided verification level `level`, linked to the
+declarations `links`, passes the check: below `proved`, always, and at
+`proved`, when every linked declaration that is part of its proof is complete.
+-/
+@[expose] def passes (level : Kukw.VerificationLevel) (links : List Linked) : Bool :=
+  level != .proved || links.all fun d => !isProof d || complete d
 
 /-! ## The proof of a property -/
 
@@ -68,10 +78,13 @@ theorem complete_property {conditions : List Condition} :
 
 /-! ## What fails the check -/
 
-/-- A requirement to be proved fails the check when one of its linked declarations is not a complete proof. -/
+/-- A criterion to be proved fails the check exactly when a linked theorem or property is not a complete proof. -/
 theorem passes_proved {links : List Linked} :
-    passes .proved links = true ↔ ∀ d ∈ links, complete d = true := by
-  simp [passes]
+    passes .proved links = true ↔ ∀ d ∈ links, isProof d = true → complete d = true := by
+  simp only [passes, bne_self_eq_false, Bool.false_or, List.all_eq_true, Bool.or_eq_true,
+    Bool.not_eq_true']
+  refine forall_congr' fun d => forall_congr' fun _ => ?_
+  cases isProof d <;> simp
 
 /-- A property whose proof has a condition without a theorem is not a complete proof. -/
 theorem not_complete_of_missing {conditions : List Condition} {c : Condition}
@@ -86,9 +99,6 @@ theorem not_complete_of_proof_nil {conditions : List Condition} (h : proof condi
     complete (.property conditions) = false := by
   simp [complete, h]
 
-/-- A declaration that is neither a theorem nor a property linked inside its model is not a proof. -/
-theorem not_complete_other : complete .other = false := rfl
-
 /-- A linked theorem that depends on `sorryAx` is not a complete proof. -/
 theorem not_complete_theorem_sorry : complete (.theorem true) = false := rfl
 
@@ -100,8 +110,8 @@ theorem not_complete_of_sorry {conditions : List Condition} {c : Condition}
   · rw [complete_property.mp hp |>.2 c h] at hc
     cases hc
 
-/-- Below the formal level "proved", every requirement passes the check, whatever its proofs depend on. -/
-theorem passes_of_ne_proved {level : Kukw.FormalLevel} (h : level ≠ .proved) (links : List Linked) :
+/-- Below the level `proved`, every criterion passes the check, whatever its proofs depend on. -/
+theorem passes_of_ne_proved {level : Kukw.VerificationLevel} (h : level ≠ .proved) (links : List Linked) :
     passes level links = true := by
   simp [passes, h]
 
@@ -129,12 +139,7 @@ formalizes TRACE_002.missing_proof
   as ∀ conditions : List Condition, proof conditions = [] → complete (.property conditions) = false
   with not_complete_of_proof_nil
 formalizes TRACE_002.missing_proof
-  as ∀ links : List Linked, passes .proved links = true ↔ ∀ d ∈ links, complete d = true
-  with passes_proved
-
-formalizes TRACE_002.not_proof as complete .other = false with not_complete_other
-formalizes TRACE_002.not_proof
-  as ∀ links : List Linked, passes .proved links = true ↔ ∀ d ∈ links, complete d = true
+  as ∀ links : List Linked, passes .proved links = true ↔ ∀ d ∈ links, isProof d = true → complete d = true
   with passes_proved
 
 formalizes TRACE_002.sorry_found as complete (.theorem true) = false with not_complete_theorem_sorry
@@ -143,11 +148,11 @@ formalizes TRACE_002.sorry_found
     c ∈ proof conditions → c.usesSorry = some true → complete (.property conditions) = false
   with not_complete_of_sorry
 formalizes TRACE_002.sorry_found
-  as ∀ links : List Linked, passes .proved links = true ↔ ∀ d ∈ links, complete d = true
+  as ∀ links : List Linked, passes .proved links = true ↔ ∀ d ∈ links, isProof d = true → complete d = true
   with passes_proved
 
 formalizes TRACE_002.below_proved
-  as ∀ level : Kukw.FormalLevel, level ≠ .proved → ∀ links, passes level links = true
+  as ∀ level : Kukw.VerificationLevel, level ≠ .proved → ∀ links, passes level links = true
   with passes_of_ne_proved
 
 end

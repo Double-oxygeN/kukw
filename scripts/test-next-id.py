@@ -65,12 +65,10 @@ requirement_area FIX
 /-- The system shall do one thing. -/
 requirement FIX_001 where
   title := "One"
-  formalLevel := .none
 
 /-- The system shall do another thing. -/
 requirement FIX_002 where
   title := "Two"
-  formalLevel := .none
 
 /-- Withdrawn in the fixture: its number is the highest of the area. -/
 withdrawn_requirement FIX_005

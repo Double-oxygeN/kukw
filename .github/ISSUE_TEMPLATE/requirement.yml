@@ -32,17 +32,12 @@ body:
     attributes:
       label: Open questions
       description: Known ambiguities or decisions that are still needed.
-  - type: dropdown
-    id: formalization
+  - type: textarea
+    id: levels
     attributes:
-      label: Intended formalization depth
-      description: How far should this requirement go? This can be changed during clarification.
-      options:
-        - Undecided
-        - None (clarified, not formalized)
-        - Specified (formal spec only)
-        - Model-checked (Veil)
-        - Proved (Lean 4)
+      label: Intended verification levels
+      description: The verification level intended for each acceptance criterion, `untested`, `tested`, `modelChecked` (Veil) or `proved` (Lean 4), or "Undecided". Clarification decides the level of each criterion.
+      value: Undecided
     validations:
       required: true
   - type: textarea

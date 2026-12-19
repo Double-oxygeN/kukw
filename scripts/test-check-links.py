@@ -11,9 +11,9 @@ the repository (`.lake/packages`), as `formal/` does. The tests build the
 command `.lake/build/bin/kukw` before the cases, so that they test the current
 sources.
 
-The fixture declares `FIX_001`, to be proved, with the criteria `first` and
-`third` marked `formalized` and `second` marked `tested`, and a spec that links
-a theorem to `first` only. The project has a test that links to `second`, which
+The fixture declares `FIX_001`, with the criteria `first` and `third` at
+`proved` and `second` at `tested`, and a spec that links a theorem to `first`
+only. The project has a test that links to `second`, which
 `kukw.config.toml` names, so that the check of the trace link comments, which
 `scripts/test-trace-comments.py` tests, reports nothing unless a case removes it.
 """
@@ -68,16 +68,15 @@ requirement_area FIX
 /-- The system shall do three things. -/
 requirement FIX_001 where
   title := "Three things"
-  formalLevel := .proved
   acceptance
     /-- The first thing holds. -/
-    criterion first formalized
+    criterion first proved
       shall "do what it states"
     /-- The second thing is done. -/
-    criterion second tested "what is done is at the boundary of the model"
+    criterion second tested
       shall "do what it states"
     /-- The third thing holds. -/
-    criterion third formalized
+    criterion third proved
       shall "do what it states"
 """,
     "Specs.lean": """\
@@ -98,9 +97,36 @@ formalizes FIX_001.first as True with first_holds
 
 LINK_THIRD = "\npublic theorem third_holds : True := trivial\nformalizes FIX_001.third as True with third_holds\n"
 
+# A requirement with a criterion at `modelChecked`, a criterion at `proved` and
+# one at `untested`, which a case adds to the module of the requirements.
+LEVELS = """
+/-- The system shall do things at other levels. -/
+requirement FIX_002 where
+  title := "Other levels"
+  acceptance
+    /-- A model checks it. -/
+    criterion checked modelChecked
+      shall "do what it states"
+    /-- It is proved. -/
+    criterion proved_too proved
+      shall "do what it states"
+    /-- It is not tested. -/
+    criterion untested_one untested
+      shall "do what it states"
+"""
+
+# Links that the levels of their criteria do not allow: a theorem to a
+# criterion at `modelChecked`, and a definition to one at `proved`. Any
+# declaration may be linked to a criterion at `untested`.
+LEVEL_LINKS = """
+public def fixDefinition : Nat := 0
+formalizes FIX_002.checked as True with first_holds
+formalizes FIX_002.proved_too with fixDefinition
+formalizes FIX_002.untested_one with fixDefinition
+"""
 CONFIG = '[[code]]\nfiles = ["tests/*.py"]\nlineComment = "#"\n'
 
-# The test of the project, which links to the criterion marked `tested`.
+# The test of the project, which links to the criterion at `tested`.
 TEST = "# kukw: tests FIX_001.second\ndef test_second(): pass\n"
 
 
@@ -198,12 +224,12 @@ class CheckLinksTest(unittest.TestCase):
         result = self.check_links()
         self.assertEqual((result.returncode, result.stdout, result.stderr), (1, "", stderr))
 
-    # kukw: tests TRACE_003.reported, TRACE_003.exit_status; checks CriterionLinks.mem_unlinked, CriterionLinks.not_mem_unlinked_of_tested
+    # kukw: tests TRACE_003.reported, TRACE_003.exit_status; checks CriterionLinks.mem_unlinked, CriterionLinks.not_mem_unlinked_of_ne_proved
     def test_reports_a_criterion_to_be_formalized_that_no_spec_links_to(self) -> None:
         self.build()
         result = self.check_links()
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn("error: FIX_001.third is marked formalized, but no spec links to it", result.stdout)
+        self.assertIn("error: FIX_001.third is at proved, but no spec links to it", result.stdout)
         self.assertNotIn("FIX_001.first", result.stdout)
         self.assertNotIn("FIX_001.second", result.stdout)
 
@@ -218,10 +244,10 @@ class CheckLinksTest(unittest.TestCase):
         self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
         self.assertIn("No problems found.", result.stdout)
 
-    # A criterion marked `tested` that no test links to is reported by the
-    # check of the comments, not as linked by no spec, and fails the check.
-    # kukw: tests TRACE_003.reported, TRACE_003.exit_status; checks CriterionLinks.not_mem_unlinked_of_tested
-    def test_a_criterion_marked_tested_without_a_test(self) -> None:
+    # A criterion at `tested` that no test links to is reported by the check of
+    # the comments, not as linked by no spec, and fails the check.
+    # kukw: tests TRACE_003.reported, TRACE_003.exit_status; checks CriterionLinks.not_mem_unlinked_of_ne_proved
+    def test_a_criterion_at_tested_without_a_test(self) -> None:
         with (self.package / "Specs" / "Fix.lean").open("a", encoding="utf-8") as file:
             file.write(LINK_THIRD)
         (self.project / "tests" / "test_fix.py").write_text("def test_second(): pass\n", encoding="utf-8")
@@ -229,8 +255,32 @@ class CheckLinksTest(unittest.TestCase):
         result = self.check_links()
         self.assertEqual((result.returncode, result.stderr), (1, ""), result.stdout)
         lines = result.stdout.splitlines()
-        self.assertIn("error: FIX_001.second is marked tested, but no test links to it with `tests`", lines)
+        self.assertIn("error: FIX_001.second is at tested, but no test links to it with `tests`", lines)
         self.assertEqual([line for line in lines if "no spec links" in line], [])
+
+    # A criterion at `modelChecked` to which no property of a Veil model is
+    # linked is reported, and so is each link that the level of its criterion
+    # does not allow, with the criterion and the declaration. They fail the
+    # check. A criterion at `untested` is not reported, whatever links to it.
+    # kukw: tests TRACE_003.no_property, TRACE_003.outside_model, TRACE_003.not_proof, TRACE_003.exit_status; checks CriterionLinks.mem_withoutProperty, CriterionLinks.mem_disallowed, CriterionLinks.allows_modelChecked, CriterionLinks.allows_proved
+    def test_reports_links_that_the_level_does_not_allow(self) -> None:
+        with (self.package / "Requirements" / "Fix.lean").open("a", encoding="utf-8") as file:
+            file.write(LEVELS)
+        with (self.package / "Specs" / "Fix.lean").open("a", encoding="utf-8") as file:
+            file.write(LINK_THIRD + LEVEL_LINKS)
+        self.build()
+        result = self.check_links()
+        self.assertEqual((result.returncode, result.stderr), (1, ""), result.stdout)
+        errors = [line for line in result.stdout.splitlines() if line.startswith("error: ")]
+        self.assertEqual(
+            errors,
+            [
+                "error: FIX_002.checked is at modelChecked, but no property of a Veil model is linked to it inside its model",
+                "error: FIX_002.checked is at modelChecked, but it links first_holds, which is not a declaration of a Veil model linked inside that model",
+                "error: FIX_002.proved_too is at proved, but it links fixDefinition, which is neither a theorem nor a property of a Veil model linked inside its model",
+            ],
+        )
+        self.assertIn("Checked the links to 3 criteria at proved and 1 criterion at modelChecked.", result.stdout)
 
     # kukw: tests TRACE_003.run_at_root, TRACE_003.not_built
     def test_does_not_build(self) -> None:
@@ -254,16 +304,24 @@ class CheckLinksTest(unittest.TestCase):
         self.assertFalse((self.lib / "Specs.olean").exists())
         self.assert_fails_with(NOT_BUILT)
 
-    # kukw: tests TRACE_003.without_specs, TRACE_003.reported; checks CriterionLinks.mem_unlinked, CriterionLinks.not_mem_unlinked_of_tested
+    # kukw: tests TRACE_003.without_specs, TRACE_003.reported, TRACE_003.no_property; checks CriterionLinks.mem_unlinked, CriterionLinks.not_mem_unlinked_of_ne_proved, CriterionLinks.mem_withoutProperty
     def test_without_specs(self) -> None:
         self.remove_specs()
+        with (self.package / "Requirements" / "Fix.lean").open("a", encoding="utf-8") as file:
+            file.write(LEVELS)
         self.lake("build", "Requirements")
         result = self.check_links()
         self.assertEqual((result.returncode, result.stderr), (1, ""), result.stdout)
-        self.assertIn("Checked the links to 2 criteria marked formalized.", result.stdout)
-        self.assertIn("error: FIX_001.first is marked formalized, but no spec links to it", result.stdout)
-        self.assertIn("error: FIX_001.third is marked formalized, but no spec links to it", result.stdout)
+        self.assertIn("Checked the links to 3 criteria at proved and 1 criterion at modelChecked.", result.stdout)
+        self.assertIn("error: FIX_001.first is at proved, but no spec links to it", result.stdout)
+        self.assertIn("error: FIX_001.third is at proved, but no spec links to it", result.stdout)
+        self.assertIn("error: FIX_002.proved_too is at proved, but no spec links to it", result.stdout)
+        self.assertIn(
+            "error: FIX_002.checked is at modelChecked, but no property of a Veil model is linked to it inside its model",
+            result.stdout,
+        )
         self.assertNotIn("FIX_001.second", result.stdout)
+        self.assertNotIn("FIX_002.untested_one", result.stdout)
 
     # kukw: tests TRACE_003.without_specs, TRACE_003.not_built
     def test_without_specs_not_built(self) -> None:

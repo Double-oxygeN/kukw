@@ -19,22 +19,20 @@ requirement_area LINK
 /-- The system shall have at most one leader. -/
 requirement LINK_001 where
   title := "One leader"
-  formalLevel := .modelChecked
   acceptance
     /-- There is at most one leader. -/
-    criterion one_leader formalized
+    criterion one_leader modelChecked
       shall "do what it states"
     /-- A leader is elected only when there is none. -/
-    criterion elect_without_leader formalized
+    criterion elect_without_leader modelChecked
       shall "do what it states"
 
 /-- The successor of a number shall be greater than it. -/
 requirement LINK_002 where
   title := "Greater successors"
-  formalLevel := .proved
   acceptance
     /-- The successor of a number is greater than it. -/
-    criterion greater formalized
+    criterion greater proved
       shall "do what it states"
 
 veil module LinkTest
@@ -43,6 +41,8 @@ type node
 relation leader : node → Bool
 
 #gen_state
+
+ghost relation has_leader := ∃ n, leader n
 
 after_init {
   leader N := false
@@ -64,11 +64,49 @@ formalizes LINK_001.elect_without_leader with single_leader
 formalizes LINK_001.one_leader with single_leader
 -- kukw: tests TRACE_001.accepts_link, TRACE_001.links
 formalizes LINK_001.elect_without_leader with elect
+-- A ghost relation of the model is linked in the same way.
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.links
+formalizes LINK_001.elect_without_leader with has_leader
 -- A criterion of a requirement declared in an imported module is linked in the same way.
 -- kukw: tests TRACE_001.accepts_link, TRACE_001.links
 formalizes TEST_001.it_is_done with single_leader
 
 end LinkTest
+
+-- A property linked outside its model is not linked inside the model.
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.links
+formalizes LINK_001.one_leader with LinkTest.single_leader
+
+-- A model with the other declarations whose text Veil keeps.
+veil module TextTest
+
+individual flag : Bool
+
+#gen_state
+
+assumption [always] True
+
+after_init {
+  flag := false
+}
+
+procedure helper {
+  pure ()
+}
+
+transition toggle {
+  flag' = flag
+}
+
+trusted invariant [kept] flag = true ∨ flag = false
+
+#guard_msgs (drop warning) in
+#gen_spec
+
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.links
+formalizes LINK_001.elect_without_leader with always, initializer, helper, toggle, kept
+
+end TextTest
 
 /-- A theorem proved by hand. -/
 public theorem lt_succ' (n : Nat) : n < n + 1 := Nat.lt_succ_self n
@@ -123,18 +161,51 @@ run_cmd do
   unless imported.hasProposition do
     Lean.throwError m!"the link to an imported theorem is not recorded with its proposition: {repr imported}"
 
+-- A link records whether its declaration is a declaration of the Veil model in
+-- which it is linked: a property, an action or a ghost relation linked inside
+-- the model, and not a theorem or a property linked outside its model.
+-- kukw: tests TRACE_003.outside_model, TRACE_003.no_property
+run_cmd do
+  let links := traceLinks (← Lean.getEnv)
+  let inModel (criterion decl : Lean.Name) : List Bool :=
+    (links.filter fun l => l.criterion == criterion && l.decl == decl).toList.map (·.inModel)
+  unless inModel `LINK_001.one_leader `LinkTest.single_leader == [true, false] do
+    Lean.throwError m!"a property is not recorded as linked inside its model, and then outside it: {inModel `LINK_001.one_leader `LinkTest.single_leader}"
+  unless inModel `LINK_001.elect_without_leader `LinkTest.elect == [true] &&
+      inModel `LINK_001.elect_without_leader `LinkTest.has_leader == [true] do
+    Lean.throwError "an action or a ghost relation is not recorded as a declaration of its model"
+  unless inModel `LINK_002.greater `lt_succ' == [false, false] do
+    Lean.throwError "a theorem is recorded as a declaration of a model"
+  let outside := links.filter fun l => l.criterion == `LINK_001.one_leader && !l.inModel
+  unless outside.map (·.outsideModel) == #[some `LinkTest] do
+    Lean.throwError m!"the model of a property linked outside it is not recorded: {repr outside}"
+
 -- A link records what it formalizes as the spec writes it: the proposition after
--- `as` of a theorem, or the expression of a property of a Veil model linked
--- inside its model, and nothing for another declaration.
+-- `as` of a theorem, the expression of a property of a Veil model linked inside
+-- its model, or the declaration of an action of the model, and nothing for a
+-- ghost relation, whose text Veil does not keep, or for a property linked
+-- outside its model.
 -- kukw: tests VIEW_001.formal_definitions
 run_cmd do
   let links := traceLinks (← Lean.getEnv)
   let text (criterion decl : Lean.Name) : List (Option String) :=
     (links.filter fun l => l.criterion == criterion && l.decl == decl).toList.map (·.text)
-  unless text `LINK_001.one_leader `LinkTest.single_leader == [some "leader N ∧ leader M → N = M"] do
+  unless text `LINK_001.one_leader `LinkTest.single_leader == [some "leader N ∧ leader M → N = M", none] do
     Lean.throwError m!"the expression of a property is not recorded: {text `LINK_001.one_leader `LinkTest.single_leader}"
-  unless text `LINK_001.elect_without_leader `LinkTest.elect == [none] do
-    Lean.throwError m!"a text is recorded for an action: {text `LINK_001.elect_without_leader `LinkTest.elect}"
+  unless text `LINK_001.elect_without_leader `LinkTest.elect ==
+      [some "action elect (n : node) {\n  require ∀ m, ¬ leader m\n  leader n := true\n}"] do
+    Lean.throwError m!"the declaration of an action is not recorded: {text `LINK_001.elect_without_leader `LinkTest.elect}"
+  unless text `LINK_001.elect_without_leader `LinkTest.has_leader == [none] do
+    Lean.throwError m!"a text is recorded for a ghost relation: {text `LINK_001.elect_without_leader `LinkTest.has_leader}"
+  -- The initializer, a procedure, a transition, an assumption and a trusted
+  -- invariant are recorded with their declarations too.
+  for (decl, expected) in [(`TextTest.always, "assumption [always] True"),
+      (`TextTest.initializer, "after_init {\n  flag := false\n}"),
+      (`TextTest.helper, "procedure helper {\n  pure ()\n}"),
+      (`TextTest.toggle, "transition toggle {\n  flag' = flag\n}"),
+      (`TextTest.kept, "trusted invariant [kept] flag = true ∨ flag = false")] do
+    unless text `LINK_001.elect_without_leader decl == [some expected] do
+      Lean.throwError m!"the declaration of {decl} is not recorded as written: {text `LINK_001.elect_without_leader decl}"
   unless text `LINK_002.greater `lt_succ' == [some "∀ n : Nat, n < Nat.succ n", some "∀ k : Nat, k + 1 > k"] do
     Lean.throwError m!"the propositions are not recorded as written: {text `LINK_002.greater `lt_succ'}"
 

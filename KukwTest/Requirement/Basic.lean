@@ -28,7 +28,6 @@ run_cmd do
 /-- Kukw shall do something with an ID withdrawn in another module. -/
 requirement TEST_005 where
   title := "x"
-  formalLevel := .none
 
 -- An area that an imported module declares is not declared again.
 -- kukw: tests REQ_004.declared_once; checks RequirementIds.area_once

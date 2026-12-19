@@ -29,20 +29,20 @@ meta def text (lines : List String) : String :=
   "\n".intercalate lines
 
 /-- A criterion of a fictional requirement. -/
-meta def crit (id name : Name) (mark : Option CriterionMark) : Criterion :=
-  { requirementId := id, name, statement := "", pattern := { response := "do it" }, mark }
+meta def crit (id name : Name) (level : VerificationLevel) : Criterion :=
+  { requirementId := id, name, statement := "", pattern := { response := "do it" }, level }
 
 /--
-A fictional formal base: `REQ_001` with the criteria `a`, marked `formalized`,
-and `b` and `c`, marked `tested`; `REQ_003` with the criterion `d`, without a
-mark; the withdrawn `REQ_002`; and a theorem, a property of a Veil model and a
-definition of its specs.
+A fictional formal base: `REQ_001` with the criteria `a`, at `proved`, and `b`
+and `c`, at `tested`; `REQ_003` with the criteria `d`, at `untested`, and `e`,
+at `modelChecked`; the withdrawn `REQ_002`; and a theorem, a property of a Veil
+model and a definition of its specs.
 -/
 meta def fb : FormalBase where
   requirements := .ofList [`REQ_001, `REQ_003]
   withdrawn := .ofList [`REQ_002]
-  criteria := #[crit `REQ_001 `a (some .formalized), crit `REQ_001 `b (some (.tested "")),
-    crit `REQ_001 `c (some (.tested "")), crit `REQ_003 `d none]
+  criteria := #[crit `REQ_001 `a .proved, crit `REQ_001 `b .tested,
+    crit `REQ_001 `c .tested, crit `REQ_003 `d .untested, crit `REQ_003 `e .modelChecked]
   declarations := (∅ : NameMap DeclarationKind)
     |>.insert `Spec.thm .theorem |>.insert `Spec.prop .property |>.insert `Spec.fn .other
 
@@ -97,7 +97,7 @@ meta def at_ (line : Nat) : Location := { file := "a.lean", line }
 -- kukw: tests TRACE_005.malformed, TRACE_005.nothing_else; checks TraceComments.malformed_mem_problems, TraceComments.mem_problems, TraceComments.mem_commentProblems
 #guard check ["-- kukw: implement REQ_001", "-- kukw: tests REQ_001.b"] ==
   #[.malformed (at_ 1) "malformed trace link comment: unknown kind `implement`: expected `implements` or `tests`",
-    .untested `REQ_001.c]
+    .missingTest `REQ_001.c]
 
 -- kukw: tests TRACE_005.requirement_resolved, TRACE_005.nothing_else; checks TraceComments.undeclaredRequirement_mem_problems, TraceComments.withdrawnRequirement_mem_problems, TraceComments.mem_requirementProblems
 #guard check ["-- kukw: tests REQ_001.b, REQ_001.c", "-- kukw: implements REQ_001, REQ_009, REQ_002, REQ_003"] ==
@@ -122,23 +122,24 @@ meta def at_ (line : Nat) : Location := { file := "a.lean", line }
     "-- kukw: implements REQ_001; follows Spec.thm, Spec.prop, Spec.fn"] ==
   #[.notProposition (at_ 1) `Spec.fn]
 
--- Only a criterion marked `tested` is reported for lack of a test. A `tests`
--- comment of the right form counts, also when a name after `checks` does not
--- resolve; one of a wrong form, and an `implements` comment, do not.
--- kukw: tests TRACE_005.untested, TRACE_005.nothing_else; checks TraceComments.untested_mem_problems, TraceComments.untested_not_mem_problems
-#guard check [] == #[.untested `REQ_001.b, .untested `REQ_001.c]
--- kukw: tests TRACE_005.untested; checks TraceComments.untested_mem_problems, TraceComments.mem_testedBy
+-- Only a criterion at `tested` is reported for lack of a test, not one at
+-- `untested`, `modelChecked` or `proved`. A `tests` comment of the right form
+-- counts, also when a name after `checks` does not resolve; one of a wrong form,
+-- and an `implements` comment, do not.
+-- kukw: tests TRACE_005.missing_test, TRACE_005.nothing_else; checks TraceComments.missingTest_mem_problems, TraceComments.missingTest_not_mem_problems
+#guard check [] == #[.missingTest `REQ_001.b, .missingTest `REQ_001.c]
+-- kukw: tests TRACE_005.missing_test; checks TraceComments.missingTest_mem_problems, TraceComments.mem_testedBy
 #guard check ["-- kukw: tests REQ_001.b; checks Spec.missing", "-- kukw: tests REQ_001.c,",
     "-- kukw: implements REQ_001"] ==
   #[.unknownDeclaration (at_ 1) "checks" `Spec.missing,
     .malformed (at_ 2) "malformed trace link comment: an empty reference after `tests` in `REQ_001.c,`",
-    .untested `REQ_001.c]
+    .missingTest `REQ_001.c]
 
 -- A comment whose references and declarations all resolve is not reported,
 -- and neither is a line that is not a trace link.
 -- kukw: tests TRACE_005.nothing_else; checks TraceComments.commentProblems_implements_eq_nil, TraceComments.commentProblems_tests_eq_nil, TraceComments.problems_cons_of_read_none
 #guard check ["-- kukw: implements REQ_001, REQ_003; follows Spec.fn, Spec.thm",
-    "-- kukw: tests REQ_001.a, REQ_001.b, REQ_003.d; checks Spec.prop",
+    "-- kukw: tests REQ_001.a, REQ_001.b, REQ_003.d, REQ_003.e; checks Spec.prop",
     "-- kukw: tests REQ_001.c", "-- see kukw: implements REQ_009", "-- An ordinary comment."] == #[]
 
 /-! ## The formal base of an environment -/
@@ -165,7 +166,7 @@ run_cmd do
 /-! ## The report -/
 
 -- The report names the file and the line of each comment that it reports, and
--- the numbers of the comments, the files and the criteria marked `tested`.
+-- the numbers of the comments, the files and the criteria at `tested`.
 /-- What the check reports for comments of every kind of problem. -/
 meta def everyProblem : Array Problem :=
   check ["-- kukw: implement REQ_001", "-- kukw: implements REQ_009, REQ_002",
@@ -174,7 +175,7 @@ meta def everyProblem : Array Problem :=
 
 -- kukw: tests TRACE_005.report
 #guard ({ fileCount := some 2, commentCount := 4, testedCount := 2, problems := everyProblem } : Result).lines == #[
-  "Checked 4 trace link comments in 2 files, and the tests of 2 criteria marked tested.",
+  "Checked 4 trace link comments in 2 files, and the tests of 2 criteria at tested.",
   "error: a.lean:1: malformed trace link comment: unknown kind `implement`: expected `implements` or `tests`",
   "error: a.lean:2: `implements` names REQ_009, which is not a declared requirement",
   "error: a.lean:2: `implements` names REQ_002, which is withdrawn",
@@ -183,14 +184,14 @@ meta def everyProblem : Array Problem :=
   "error: a.lean:3: `checks` names Spec.fn, which is neither a theorem nor a property of a Veil model",
   "error: a.lean:3: `checks` names Spec.missing, which is not a declaration of the formal base",
   "error: a.lean:4: `follows` names Spec.gone, which is not a declaration of the formal base",
-  "error: REQ_001.b is marked tested, but no test links to it with `tests`",
-  "error: REQ_001.c is marked tested, but no test links to it with `tests`"]
+  "error: REQ_001.b is at tested, but no test links to it with `tests`",
+  "error: REQ_001.c is at tested, but no test links to it with `tests`"]
 
 -- kukw: tests TRACE_005.report
 #guard ({ fileCount := some 1, commentCount := 1, testedCount := 1 } : Result).lines ==
-  #["Checked 1 trace link comment in 1 file, and the tests of 1 criterion marked tested."]
+  #["Checked 1 trace link comment in 1 file, and the tests of 1 criterion at tested."]
 
 -- kukw: tests TRACE_005.not_configured
 #guard ({ testedCount := 0 } : Result).lines ==
   #["Read no trace link comments, because kukw.config.toml sets no `code`.",
-    "Checked the tests of 0 criteria marked tested."]
+    "Checked the tests of 0 criteria at tested."]
