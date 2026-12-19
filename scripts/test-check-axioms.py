@@ -12,8 +12,8 @@ the repository (`.lake/packages`), as `formal/` does. The tests build the
 command `.lake/build/bin/kukw` before the cases, so that they test the current
 sources.
 
-The fixture declares `FIX_001`, to be proved, with the criterion `holds` marked
-`formalized`, and a spec that links a theorem to it, so the check finds no
+The fixture declares `FIX_001`, with the criterion `holds` at `proved`, and a
+spec that links a theorem to it, so the check finds no
 problem until a case adds one. It also has a library `Extra`, outside the
 formal base, whose module `Extra` the module `Specs.Fix` imports, and whose
 theorem uses `native_decide`.
@@ -73,10 +73,9 @@ requirement_area FIX
 /-- The system shall hold. -/
 requirement FIX_001 where
   title := "Hold"
-  formalLevel := .proved
   acceptance
     /-- It holds. -/
-    criterion holds formalized
+    criterion holds proved
       shall "do what it states"
 """,
     "Specs.lean": """\
@@ -103,7 +102,7 @@ public theorem extraFact : 2 + 2 = 4 := by native_decide
 
 # A theorem proved with `native_decide`, which adds an axiom of its own, such as
 # `nativeFact._native.native_decide.ax_1_1`, a theorem that uses it, and a
-# theorem with `sorry`, which is allowed outside the proofs of a requirement to
+# theorem with `sorry`, which is allowed outside the proofs of a criterion to
 # be proved.
 NATIVE = """
 theorem nativeFact : 2 + 2 = 4 := by native_decide
@@ -243,7 +242,7 @@ class CheckAxiomsTest(unittest.TestCase):
         # The theorem of `Extra`, which is not in the formal base, is not checked.
         self.build()
         stdout = self.assert_passes()
-        self.assertIn("FIX_001 is proved by theorem holds, without sorryAx.", stdout)
+        self.assertIn("FIX_001.holds is proved by theorem holds, without sorryAx.", stdout)
         self.assertNotIn("extraFact", stdout)
 
     # kukw: tests CHECK_001.allowed_axioms, CHECK_001.own_axioms, CHECK_001.report, CHECK_001.exit_status; checks DeclarationAxioms.mem_reported, DeclarationAxioms.mem_ownAxioms, DeclarationAxioms.allowed_iff
@@ -287,14 +286,14 @@ class CheckAxiomsTest(unittest.TestCase):
         self.assertEqual(len(re.findall(r"^error: ", stdout, re.MULTILINE)), 1, stdout)
 
     # kukw: tests CHECK_001.exit_status
-    def test_reports_a_requirement_to_be_proved_without_a_complete_proof(self) -> None:
+    def test_reports_a_criterion_to_be_proved_without_a_complete_proof(self) -> None:
         source = self.package / "Specs" / "Fix.lean"
         source.write_text(
             source.read_text(encoding="utf-8").replace("True := trivial", "True := sorry"), encoding="utf-8"
         )
         self.build()
         stdout = self.assert_reports()
-        self.assertIn("error: FIX_001 is to be proved, but its proof holds depends on sorryAx", stdout)
+        self.assertIn("error: FIX_001.holds is to be proved, but its proof holds depends on sorryAx", stdout)
 
     # kukw: tests CHECK_001.run_at_root
     def test_reads_the_last_build(self) -> None:

@@ -15,7 +15,7 @@ sources. The fixture is built once for the cases that need its build, and each
 case writes its own `kukw.config.toml`.
 
 The fixture declares the area `FIX`, with `FIX_001`, whose criterion `holds`
-is marked `formalized` and linked from a spec with a theorem, so
+is at `proved` and linked from a spec with a theorem, so
 `kukw next-id FIX` prints `FIX_002`, `kukw check-links` and `kukw check-axioms`
 find no problem, and `kukw show-requirements FIX_001` shows `FIX_001`.
 """
@@ -66,10 +66,9 @@ requirement_area FIX
 /-- The system shall hold. -/
 requirement FIX_001 where
   title := "Hold"
-  formalLevel := .proved
   acceptance
     /-- It holds. -/
-    criterion holds formalized
+    criterion holds proved
       shall "do what it states"
 """,
     "Specs.lean": """\

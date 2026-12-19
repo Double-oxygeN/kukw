@@ -58,7 +58,6 @@ requirement_area FIX
 /-- The system shall hold. -/
 requirement FIX_001 where
   title := "Hold"
-  formalLevel := .none
 """,
 }
 

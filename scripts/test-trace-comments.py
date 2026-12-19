@@ -13,9 +13,9 @@ command `.lake/build/bin/kukw` before the cases, so that they test the current
 sources. The formal base is built once, and each case writes its own files and
 `kukw.config.toml`.
 
-The formal base declares `FIX_001`, to be proved, with the criterion `holds`
-marked `formalized`, which a spec links to, and `shown` and `printed` marked
-`tested`, and the withdrawn `FIX_002`. Its spec declares the theorem
+The formal base declares `FIX_001`, with the criterion `holds` at `proved`,
+which a spec links to, `shown` and `printed` at `tested`, and `noted` at
+`untested`, and the withdrawn `FIX_002`. Its spec declares the theorem
 `Fix.holds_thm` and the definition `Fix.helper`.
 
 The texts of the files of the project are written as lists of lines, so that
@@ -69,16 +69,18 @@ requirement_area FIX
 /-- The system shall show and print what holds. -/
 requirement FIX_001 where
   title := "Show and print"
-  formalLevel := .proved
   acceptance
     /-- It holds. -/
-    criterion holds formalized
+    criterion holds proved
       shall "do what it states"
     /-- It is shown. -/
-    criterion shown tested "what is shown is at the boundary of the model"
+    criterion shown tested
       shall "do what it states"
     /-- It is printed. -/
-    criterion printed tested "what is printed is at the boundary of the model"
+    criterion printed tested
+      shall "do what it states"
+    /-- It is noted. -/
+    criterion noted untested
       shall "do what it states"
 
 /-- Replaced by FIX_001. -/
@@ -200,7 +202,7 @@ class TraceCommentsTest(unittest.TestCase):
 
     # kukw: tests TRACE_005.reads_comments, TRACE_005.report, TRACE_005.exit_status, TRACE_003.exit_status
     # kukw: tests TRACE_005.malformed, TRACE_005.requirement_resolved, TRACE_005.criterion_resolved; checks TraceComments.malformed_mem_problems, TraceComments.undeclaredRequirement_mem_problems, TraceComments.withdrawnRequirement_mem_problems, TraceComments.undeclaredCriterion_mem_problems, TraceComments.withdrawnCriterion_mem_problems
-    # kukw: tests TRACE_005.declaration_resolved, TRACE_005.checks_proposition, TRACE_005.untested; checks TraceComments.unknownDeclaration_mem_problems, TraceComments.notProposition_mem_problems, TraceComments.untested_mem_problems
+    # kukw: tests TRACE_005.declaration_resolved, TRACE_005.checks_proposition, TRACE_005.missing_test, TRACE_005.nothing_else; checks TraceComments.unknownDeclaration_mem_problems, TraceComments.notProposition_mem_problems, TraceComments.missingTest_mem_problems, TraceComments.missingTest_not_mem_problems
     def test_reports_every_problem(self) -> None:
         self.write(
             "src/Main.lean",
@@ -217,8 +219,8 @@ class TraceCommentsTest(unittest.TestCase):
         )
         self.assert_reports(
             [
-                "Checked the links to 1 criterion marked formalized.",
-                "Checked 6 trace link comments in 2 files, and the tests of 2 criteria marked tested.",
+                "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
+                "Checked 6 trace link comments in 2 files, and the tests of 2 criteria at tested.",
                 "error: src/Main.lean:3: malformed trace link comment: unknown kind `implement`: expected `implements` or `tests`",
                 "error: src/Main.lean:4: `implements` names FIX_009, which is not a declared requirement",
                 "error: src/Main.lean:4: `implements` names FIX_002, which is withdrawn",
@@ -227,7 +229,7 @@ class TraceCommentsTest(unittest.TestCase):
                 "error: tests/test_main.py:2: `tests` names FIX_001.gone, which is not an acceptance criterion of a declared requirement",
                 "error: tests/test_main.py:2: `tests` names FIX_002.shown, whose requirement FIX_002 is withdrawn",
                 "error: tests/test_main.py:2: `checks` names Fix.helper, which is neither a theorem nor a property of a Veil model",
-                "error: FIX_001.printed is marked tested, but no test links to it with `tests`",
+                "error: FIX_001.printed is at tested, but no test links to it with `tests`",
             ]
         )
 
@@ -237,8 +239,8 @@ class TraceCommentsTest(unittest.TestCase):
         self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
         self.assertEqual(
             result.stdout,
-            "Checked the links to 1 criterion marked formalized.\n"
-            "Checked 3 trace link comments in 2 files, and the tests of 2 criteria marked tested.\n"
+            "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.\n"
+            "Checked 3 trace link comments in 2 files, and the tests of 2 criteria at tested.\n"
             "No problems found.\n",
         )
 
@@ -262,13 +264,13 @@ class TraceCommentsTest(unittest.TestCase):
         self.write("other/Bad.lean", ["-- kukw: implements FIX_009"])
         self.assert_reports(
             [
-                "Checked the links to 1 criterion marked formalized.",
-                "Checked 4 trace link comments in 2 files, and the tests of 2 criteria marked tested.",
+                "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
+                "Checked 4 trace link comments in 2 files, and the tests of 2 criteria at tested.",
                 "error: tests/test_main.py:8: `implements` names FIX_008, which is not a declared requirement",
             ]
         )
 
-    # kukw: tests TRACE_005.not_configured, TRACE_005.untested; checks TraceComments.untested_mem_problems
+    # kukw: tests TRACE_005.not_configured, TRACE_005.missing_test; checks TraceComments.missingTest_mem_problems
     def test_without_code(self) -> None:
         for config in [None, ['formalDir = "formal"']]:
             with self.subTest(config=config):
@@ -278,11 +280,11 @@ class TraceCommentsTest(unittest.TestCase):
                 self.write("src/Main.lean", ["-- kukw: implements FIX_009"])
                 self.assert_reports(
                     [
-                        "Checked the links to 1 criterion marked formalized.",
+                        "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
                         "Read no trace link comments, because kukw.config.toml sets no `code`.",
-                        "Checked the tests of 2 criteria marked tested.",
-                        "error: FIX_001.shown is marked tested, but no test links to it with `tests`",
-                        "error: FIX_001.printed is marked tested, but no test links to it with `tests`",
+                        "Checked the tests of 2 criteria at tested.",
+                        "error: FIX_001.shown is at tested, but no test links to it with `tests`",
+                        "error: FIX_001.printed is at tested, but no test links to it with `tests`",
                     ]
                 )
 
