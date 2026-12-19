@@ -13,8 +13,9 @@ the implementation check the claim of each theorem with representative values.
 
 A comment is the line comment at a location, such as a file and a line, as
 `TRACE_004` reads it: not a trace link, a trace link of a wrong form with its
-error, or a trace link with its references and spec declarations. Which files
-and lines are read, and how a comment is read, are at the boundary of the spec,
+error, or a trace link with its references and spec declarations.
+`TraceCommentText` states how the text of a comment is read. Which files and
+lines are read, and how a comment is read, are at the boundary of this spec,
 and so are the report and the exit status. So is what a declaration of the
 formal base is: a theorem, a property of a Veil model as `formalizes`
 recognizes it, or another declaration.

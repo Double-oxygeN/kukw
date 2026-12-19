@@ -148,7 +148,7 @@ private def parseBody (body : String) : Except String TraceComment := do
     | none => .error s!"`{s}` is not the full name of a declaration, such as `RequirementIdText.lt_nextNumber`"
   return { kind, references, declarations }
 
--- kukw: implements TRACE_004
+-- kukw: implements TRACE_004; follows TraceCommentText.read, TraceCommentText.readBody
 /--
 Reads `text`, the text of a line comment without the characters that start the
 comment, as a trace link comment.
