@@ -361,7 +361,7 @@ Writing a record:
 
 ## Versioning and releases
 
-- Kukw uses [Semantic Versioning](https://semver.org/). While the major version is 0, minor versions may contain breaking changes.
+- Kukw uses [Semantic Versioning](https://semver.org/).
 - Releases are tagged `vX.Y.Z` on `main` and published as GitHub Releases with release notes.
 - A milestone is closed and released when its exit criteria are met (see [Planning](#planning)).
 - `Kukw.version` in `Kukw/Version.lean` is what `kukw --version` prints. Between releases, it is the version of the next release followed by `-dev`, such as `0.2.0-dev`.
