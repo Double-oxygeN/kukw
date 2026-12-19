@@ -351,9 +351,8 @@ run_cmd Lean.Elab.Command.liftCoreM do
     unless ← parsesCriterion (level ++ " shall \"x\"") do
       throwError m!"the level is not accepted: {level}"
 
--- A criterion without a level, with another word in its place, or with a string
--- after its level, such as the marks and the reasons that criteria once had, is
--- not accepted.
+-- A criterion without a level, with another word in its place, such as
+-- `formalized`, or with a string after its level, is not accepted.
 -- kukw: tests REQ_006.rejects_other_level
 run_cmd Lean.Elab.Command.liftCoreM do
   for rest in ["shall \"x\"", "formalized shall \"x\"", "tested \"a reason\" shall \"x\"",

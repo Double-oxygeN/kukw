@@ -43,6 +43,6 @@ Kukw does not check where a comment stands: review does.
 ## What a comment names
 
 - The implementation names the requirements that it implements, after `implements`, and the spec declarations that it follows, such as a function of a spec or an action of a Veil model, after `follows`.
-- A test names the acceptance criteria that it checks, after `tests`, and the theorems and properties of a spec whose claims it checks with representative values, after `checks`; this holds also for a test that runs the program as a user does. A test may name a criterion marked `formalized` when it checks the claim of the spec in this way.
+- A test names the acceptance criteria that it checks, after `tests`, and the theorems and properties of a spec whose claims it checks with representative values, after `checks`; this holds also for a test that runs the program as a user does. A test may name a criterion at any verification level, such as one at `proved` whose spec it checks in this way.
 - A named spec declaration does not have to be linked with `formalizes`.
 - When a requirement is withdrawn, the comments that link to it are removed with it.

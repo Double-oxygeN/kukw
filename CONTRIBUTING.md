@@ -48,8 +48,8 @@ flowchart LR
     q -- "decided" --> dr
 ```
 
-- **Requirements.** When a requirement reaches `stage: clarified`, its content moves into the repository, whether or not it will be formalized (see [Writing a requirement](#writing-a-requirement)). The pull request that adds the requirement links the Issue it was clarified from, and the requirement records the formal level decided during clarification. From then on, the repository is the source of truth for the content. See the [interim arrangements](ROADMAP.md#interim-arrangements) for any gaps in this process.
-- **Status.** The status of a requirement is tracked with the `stage:` and `formal:` labels of its Issue, also after its content has moved into the repository. A maintainer closes the Issue by hand when the requirement has `stage: validated` and has reached its decided formal level, and reopens it when a finding sends the requirement back (see [Validating a requirement](#validating-a-requirement)). When a requirement is withdrawn (see [Writing a requirement](#writing-a-requirement)), a maintainer closes its Issue with the `wontfix` label and a comment that links to the pull request that withdraws it.
+- **Requirements.** When a requirement reaches `stage: clarified`, its content moves into the repository, whether or not it will be formalized (see [Writing a requirement](#writing-a-requirement)). The pull request that adds the requirement links the Issue it was clarified from, and the requirement records the verification level decided for each of its acceptance criteria during clarification. From then on, the repository is the source of truth for the content. See the [interim arrangements](ROADMAP.md#interim-arrangements) for any gaps in this process.
+- **Status.** The status of a requirement is tracked with the `stage:` label of its Issue, also after its content has moved into the repository. A maintainer closes the Issue by hand when the requirement has `stage: validated` and each of its criteria has reached its decided verification level, and reopens it when a finding sends the requirement back (see [Validating a requirement](#validating-a-requirement)). When a requirement is withdrawn (see [Writing a requirement](#writing-a-requirement)), a maintainer closes its Issue with the `wontfix` label and a comment that links to the pull request that withdraws it.
 - **Open questions.** When an open question is decided, the decision is recorded in a decision record if it falls under [Decisions](#decisions), and in the Issue otherwise. The Issue is then closed with a link to where the decision is recorded.
 - **Decisions in pull requests.** A decision made while working on or reviewing a pull request, and not coming from an open-question Issue, is recorded in a decision record if it falls under [Decisions](#decisions), and in the pull request description (or in the linked Issue) otherwise. Review threads alone are not a record.
 
@@ -78,7 +78,7 @@ flowchart LR
 - **Planning the next milestone.** When the current milestone is about to be completed, the next one is planned: its scope is taken from one or more themes based on feedback from the current one, and it gets the next version number. A GitHub Milestone is created for it, with its scope, the order of its work and its own exit criteria in its description, and the plan is proposed in a pull request that adds a "Next milestone" section with its goal to [ROADMAP.md](ROADMAP.md), next to the current milestone. When the current milestone is closed and released, the "Next milestone" section replaces the "Current milestone" section.
 - **The whole cycle from the start.** Every milestone leaves the whole Kukw cycle runnable, even if some steps are done by hand. Milestones automate or deepen steps; they do not add steps one after another.
 - **Dogfooding gate.** A milestone is done only when its features exist for every target project and have been used on Kukw's own requirements.
-- **Exit criteria.** Every milestone has these exit criteria, in addition to those in the description of its GitHub Milestone: every Issue of its GitHub Milestone is closed; every requirement of the milestone is validated and has reached its decided formal level; the features of the milestone are used on Kukw's own requirements and, where they check something, in the CI of this repository; CI is green.
+- **Exit criteria.** Every milestone has these exit criteria, in addition to those in the description of its GitHub Milestone: every Issue of its GitHub Milestone is closed; every requirement of the milestone is validated and each of its criteria has reached its decided verification level; the features of the milestone are used on Kukw's own requirements and, where they check something, in the CI of this repository; CI is green.
 
 ## Workflow overview
 
@@ -111,17 +111,16 @@ An open question is an Issue of any type labeled `needs: decision`.
 | Group | Meaning |
 | --- | --- |
 | `type:` | Kind of Issue. Exactly one per Issue. |
-| `stage:` | How far a requirement has progressed toward delivery: `draft`, `clarified`, `implemented`, `validated`. Only on requirement Issues. Exactly one. `implemented` is set only when implementation and tests exist and the requirement has reached its decided formal level. A requirement goes back to an earlier stage as described in [Validating a requirement](#validating-a-requirement). |
-| `formal:` | The formal level a requirement has reached: `specified`, `model-checked`, `proved`. Only on requirement Issues. At most one; no label means the formal level is "none". |
+| `stage:` | How far a requirement has progressed toward delivery: `draft`, `clarified`, `implemented`, `validated`. Only on requirement Issues. Exactly one. `implemented` is set only when implementation and tests exist and each acceptance criterion of the requirement has reached its decided verification level. A requirement goes back to an earlier stage as described in [Validating a requirement](#validating-a-requirement). |
 | `scope:` | Whether an Issue is about Kukw as a product (`scope: product`) or about how this repository is developed (`scope: repository`). Exactly one per Issue. See [Scope](#scope). |
 | `area:` | Part of the project affected. The list of areas is maintained on GitHub. |
 | `needs:`, `blocked` | What is needed to move on. |
 | `duplicate`, `invalid`, `wontfix` | Why an Issue was closed without being done. |
 | `good first issue`, `help wanted` | Issues suited for new contributors, or where help is welcome. |
 
-Delivery progress and formal level are tracked separately, because a requirement does not have to be formalized to be implemented.
-How far a requirement should be formalized is decided during clarification.
-For example, a requirement whose decided formal level is "model-checked" and that is labeled `stage: implemented` and `formal: model-checked` has a spec that passed model checking, and it is implemented without a proof.
+How strongly each acceptance criterion is to be guaranteed is decided during clarification, as its verification level, which the requirement records ([docs/formal-base.md](docs/formal-base.md#verification-levels)).
+That each criterion has reached its decided level is checked when `stage: implemented` is set: `kukw check-links` and `kukw check-axioms` check the links and the proofs that the levels require, and review checks the rest.
+For example, a requirement with criteria at `modelChecked` and at `tested` is labeled `stage: implemented` when its spec has passed model checking, its tests pass, and it is implemented, without a proof.
 
 <a id="scope"></a>
 
@@ -195,7 +194,7 @@ The diff shows the details, and the pull request explains the reasons.
 - The description explains what changed and why. It is the place for anything that does not fit into the title.
 - Link the Issue. Use `Closes #123` for bugs and tasks. Use `Refs #123` for requirements, whose Issues are closed by hand (see [Moving information from A to B](#moving-information-from-a-to-b)).
 - Fill in the pull request template, including the traceability section.
-- Update the `stage:` and `formal:` labels of the requirement Issue when the pull request moves it forward, or brings a requirement that went back up to date (see [Validating a requirement](#validating-a-requirement)).
+- Update the `stage:` label of the requirement Issue when the pull request moves it forward, or brings a requirement that went back up to date (see [Validating a requirement](#validating-a-requirement)).
 
 <a id="required-checks"></a>
 
@@ -238,6 +237,7 @@ Clarified requirements are written as [docs/formal-base.md](docs/formal-base.md#
 - `lake exe kukw next-id <AREA>`, run at the root of the repository after `lake build` in `formal/`, prints the ID of the next requirement of an area. A requirement that is not clarified yet has no ID and is referred to by the number of its Issue, such as `#123`.
 - `lake exe kukw show-requirements <ID>...`, run at the root of the repository after `lake build` in `formal/`, shows requirements with their criteria, their links and the links that are missing, for review.
 - Names of criteria are short, in `snake_case`, and say what the criterion is about, such as `prints_id`.
+- During clarification, each criterion of Kukw's own requirements is decided at the strongest verification level that it can reach: `proved` when a spec can formalize it in Lean or in a Veil model and its proofs can be completed, `modelChecked` when a Veil model can formalize it and its properties can be model checked but not proved, `tested` when it cannot be formalized well, such as behavior at the boundary of the model, and `untested` only when it cannot be tested either. A weaker level is never decided because it is easier to reach.
 - Write only what the requirement demands, and keep it short.
 - When a requirement is withdrawn, the links to it are removed in the same pull request, and its Issue is closed as described under [Status](#moving-information-from-a-to-b). Review checks that no withdrawal is removed, and that a requirement leaves its module only by being withdrawn.
 - The status of a requirement is kept in the labels of its Issue (see [above](#moving-information-from-a-to-b)), and artifacts link to the requirement (see [Writing trace links](#writing-trace-links)).
@@ -265,7 +265,7 @@ A requirement does not link to its artifacts.
     formalizes CORE_001.semantic_version as ∀ v, isSemVer (render v) with render_isSemVer
     ```
 
-  - Other declarations, such as the actions of a Veil model, may be linked to a requirement whose decided formal level is below "proved".
+  - Which other declarations may be linked depends on the verification level of the criterion ([docs/formal-base.md](docs/formal-base.md#verification-levels)): to a criterion at `modelChecked`, the other declarations of the Veil model that it is linked inside, such as its actions; to a criterion at `proved`, only theorems and properties; to a criterion at `untested` or `tested`, any declaration. `kukw check-links` checks this (`TRACE_003`).
 
 - **Implementation** (`Kukw/`, `Main.lean`) and **tests** (`KukwTest/`, and the tests in `scripts/`) link with `kukw:` comments, as [docs/trace-links.md](docs/trace-links.md) describes: `--` in Lean and `#` in the Python tests in `scripts/`, as `kukw.config.toml` sets. This repository always writes the marker `kukw:` in lower case. A test that runs the `kukw` command as a user does names the theorems and properties whose claims it checks after `checks`, like any other test. `kukw check-links` checks the comments (`TRACE_005`). Review checks that a comment stands directly above the declaration or the command that it links, and that the implementation and the tests that relate to a spec name its declarations.
 
@@ -275,9 +275,9 @@ A requirement does not link to its artifacts.
 
 - **Never weaken a spec to make a check pass.** If a counterexample, a failed proof or a failing test suggests that the requirement or the spec is wrong, go back to clarification. If the implementation is wrong, fix the implementation.
 - **No `axiom`, and no `sorry` or `admit` in the implementation or the tests.** Assumptions, such as assumptions about the environment, are stated explicitly in the spec, so that they stay linked to the requirement. No declaration of `Kukw/` or `KukwTest/` depends on an axiom other than Lean's standard ones, except the declarations listed in `KukwTest/Axioms.lean`, which depend on `sorryAx` to test its check; `lake test` checks this. `Main.lean` only runs `Kukw.Cli.main`, and is not checked. `kukw check-axioms` checks `formal/` (`CHECK_001`).
-- **A proof is checked by Lean.** A requirement reaches the formal level "proved" (`formal: proved`) only when its proofs are complete without trusting an SMT solver and without any axiom other than Lean's standard ones (`propext`, `Classical.choice`, `Quot.sound`). The library `Specs` in `formal/` sets `veil.smt.trust` to `false` and `veil.violationIsError` to `true`; a spec does not change either option. A goal that Veil cannot reconstruct is proved by hand, or, in the proofs of a requirement below "proved", left as `sorry`.
-- **Proofs of a requirement to be proved are complete when they are linked.** Its spec links only properties of Veil models, inside their models after `#gen_theorems`, and theorems with their propositions, and is merged with its complete proofs (`TRACE_002`). `kukw check-axioms` checks this.
-- **Every criterion to be formalized is formalized, and every criterion to be tested is tested.** `kukw check-links` checks that a spec links to every criterion marked `formalized`, and a test to every criterion marked `tested`.
+- **A proof is checked by Lean.** A criterion reaches the verification level `proved` only when its proofs are complete without trusting an SMT solver and without any axiom other than Lean's standard ones (`propext`, `Classical.choice`, `Quot.sound`). The library `Specs` in `formal/` sets `veil.smt.trust` to `false` and `veil.violationIsError` to `true`; a spec does not change either option. A goal that Veil cannot reconstruct is proved by hand, or, in the proofs of a criterion below `proved`, left as `sorry`.
+- **Proofs of a criterion to be proved are complete when they are linked.** A spec links to it only properties of Veil models, inside their models after `#gen_theorems`, and theorems with their propositions (`TRACE_003`), and is merged with its complete proofs (`TRACE_002`). `kukw check-links` and `kukw check-axioms` check this.
+- **Every criterion is verified at its decided level.** `kukw check-links` checks that a spec links to every criterion at `proved`, that a property of a Veil model is linked inside its model to every criterion at `modelChecked`, and that a test links to every criterion at `tested`.
 - Specs, proofs, implementations and tests link to the requirement they serve (see [Writing trace links](#writing-trace-links)).
 
 <a id="validating-a-requirement"></a>
@@ -291,7 +291,7 @@ This repository applies it as follows.
 - **Who.** An agent or a contributor may run the checks and draft the record. The maintainer decides whether the requirement is accepted.
 - **How.** Each acceptance criterion is checked by running Kukw as a user would: at the root of this repository, and in a throwaway project where a criterion needs a case that this repository does not have. Running the tests does not count as validation. The statement and the criteria are then checked against the intent of the requirement and against the decisions that its Issue lists under "Related decisions". If the Issue has no "Related decisions", they are added, and if they name records that were deleted or numbers from before the records were renumbered, they are changed to the current records; the criteria are checked against them before the requirement is validated.
 - **Record.** A comment headed `## Validation` on the requirement Issue gives the commit of `main` that was validated, a table with what was observed for each criterion, and the verdict. It lists the observations that no criterion covers, each with the Issue that follows it up. Each round of validation is a new comment.
-- **Accepted.** The maintainer sets `stage: validated`, and closes the Issue when the requirement has also reached its decided formal level (see [Status](#moving-information-from-a-to-b)).
+- **Accepted.** The maintainer sets `stage: validated`, and closes the Issue when each criterion of the requirement has also reached its decided verification level (see [Status](#moving-information-from-a-to-b)).
 
 A finding sends the requirement back as far as its cause, also after it was validated.
 
@@ -299,17 +299,17 @@ A finding sends the requirement back as far as its cause, also after it was vali
 - A requirement that the maintainer does not accept during validation is clarified again in its own Issue; the `## Validation` comment records the finding.
 - Any other finding outside validation is reported as a bug Issue. Its "Suspected cause" is the reporter's guess, and its options name the rows of the table below; an observation that no criterion covers is reported as "Unknown" or "The requirement is wrong or incomplete".
 
-The maintainer decides the cause, reopens the requirement Issue if it was closed, changes its "Related decisions" to the current records if they name deleted records or numbers from before the renumbering in #91 (see [Decisions](#decisions)), changes its `stage:` label (and its `formal:` label only for a spec that does not match the requirement), and comments there with the cause and the Issue or comment of the finding.
+The maintainer decides the cause, reopens the requirement Issue if it was closed, changes its "Related decisions" to the current records if they name deleted records or numbers from before the renumbering in #91 (see [Decisions](#decisions)), changes its `stage:` label, and comments there with the cause and the Issue or comment of the finding.
 
 | Cause | Requirement Issue | Then |
 | --- | --- | --- |
 | "The requirement is wrong or incomplete". This includes a criterion that contradicts an accepted decision, behavior that the maintainer wants and no criterion states, and a requirement whose criteria all hold and that the maintainer does not accept. | Reopened if it was closed; `stage: clarified`. | It is clarified again in its Issue and changed under the same ID, unless clarification splits off a separate behavior as a new requirement Issue or withdraws the requirement (see [Writing a requirement](#writing-a-requirement)). |
-| "The spec does not match the requirement". | Reopened if it was closed; `stage: clarified`; `formal:` lowered to the level that the specs still reach, or removed. | The spec is changed, and model checking and proofs are repeated. |
+| "The spec does not match the requirement". | Reopened if it was closed; `stage: clarified`. | The spec is changed, and model checking and proofs are repeated. |
 | "The implementation does not match the requirement or the spec", or "The tests do not match the requirement or the spec", so that a criterion does not hold. | Reopened if it was closed; `stage: implemented`. | A pull request fixes them and closes the bug Issue. |
 | "Unknown". | If a criterion does not hold: reopened if it was closed, and `stage: implemented`. Otherwise unchanged. | The cause is found in the bug Issue, and the requirement follows the row of that cause. |
 | An observation that no criterion covers, and that the maintainer does not want stated in the requirement. | Unchanged. | It is fixed as a bug, or becomes a new requirement Issue. |
 
-- When the change to a requirement is agreed in its Issue, or its spec is found not to match it, one pull request makes the change and brings the requirement in `formal/Requirements/` and what the change makes stale in the specs, proofs, implementation and tests up to date. It refers to the requirement Issue with `Refs #123`, closes the bug Issue, if there is one, and sets the labels as for a new requirement: `formal:` to the level that its specs reach, which stays when the change does not touch a criterion marked `formalized` or the specs linked to the requirement.
+- When the change to a requirement is agreed in its Issue, or its spec is found not to match it, one pull request makes the change and brings the requirement in `formal/Requirements/` and what the change makes stale in the specs, proofs, implementation and tests up to date. It refers to the requirement Issue with `Refs #123`, closes the bug Issue, if there is one, and sets the `stage:` label as for a new requirement.
 - A requirement that went back to `stage: clarified` because it is wrong or incomplete is not ready for a spec or an implementation until its change is agreed in its Issue, as for a new requirement. When only its spec does not match it, the pull request that changes the spec can start at once.
 - After any of these, the requirement is validated again.
 

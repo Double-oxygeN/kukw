@@ -32,9 +32,8 @@ flowchart LR
 
     req --> clar --> spec --> mc --> proof --> impl --> run
     spec -. "Lean spec" .-> proof
-    clar -. "formal level: none" .-> impl
-    spec -. "formal level: specified" .-> impl
-    mc -. "formal level: model-checked" .-> impl
+    clar -. "verification level: untested, tested" .-> impl
+    mc -. "verification level: modelChecked" .-> impl
     run -- feedback --> req
     run -. "not accepted<br/>(requirement or spec wrong)" .-> clar
     run -. "criterion does not hold<br/>(implementation wrong)" .-> impl
@@ -46,7 +45,7 @@ flowchart LR
 | Step | Input | Output | Main actor |
 | --- | --- | --- | --- |
 | Requirements | Stakeholder intent, existing docs or code | Requirements in natural language | Human |
-| Clarification | Requirements in natural language | Clarified requirements with stable IDs, their acceptance criteria, for each criterion whether it is formalized or tested, and the accepted decisions they touch | Agent asks, human answers |
+| Clarification | Requirements in natural language | Clarified requirements with stable IDs, their acceptance criteria, the verification level of each criterion, and the accepted decisions they touch | Agent asks, human answers |
 | Formal spec | Clarified requirements | Veil models of the system and its properties, or Lean definitions and theorems | Agent drafts, human reviews |
 | Model checking | Veil models | Checked models or counterexamples | Tool (Veil) |
 | Proof | Model-checked Veil models, and Lean specs | Lean 4 proofs of the properties | Agent drafts, Lean checks |
@@ -63,13 +62,13 @@ In no case is the spec weakened until it passes.
 
 ### Validation and the way back
 
-Validation starts once a requirement is implemented and has reached its decided formal level.
+Validation starts once a requirement is implemented and each of its acceptance criteria has reached the verification level decided for it.
 Validation checks each acceptance criterion in the running system, by using it as a user would, not by running the tests.
 It also checks the requirement against its intent and against the accepted decisions it touches, which clarification lists and checks the criteria against.
 This finds what no model check, proof or test finds: a requirement whose criteria all hold and that is still not what was intended.
 An agent may run the checks and draft the record; the human who owns the requirement decides whether it is accepted.
 The result is recorded where the project tracks the status of its requirements, with the version that was validated, what was observed for each criterion, and the verdict. Observations that no criterion covers are recorded with it, each with where it is followed up.
-When the owner accepts it, the requirement reaches the stage "validated", and it is done when it has also reached its decided formal level.
+When the owner accepts it, the requirement reaches the stage "validated", and it is done when each of its criteria has also reached its decided verification level.
 
 A finding, from validation or later, sends the requirement back as far as its cause, also when it was validated:
 
@@ -80,7 +79,7 @@ A finding, from validation or later, sends the requirement back as far as its ca
 
 A requirement that goes back no longer counts as done.
 
-The change to the requirement or the spec sets the formal level that the requirement has reached to the level that its specs reach; it stays when the change does not touch what they formalize. When the spec does not match the requirement, the level is lowered at once, because the level it claimed does not hold.
+The change to the requirement or the spec sets the verification level that each criterion it touches has reached to the level that its specs and tests reach; the level that another criterion has reached stays. When the spec does not match the requirement, the levels of the criteria that it formalizes are lowered at once, because the levels that they claimed do not hold.
 After it goes back, the requirement is validated again.
 
 ## Principles
@@ -91,12 +90,13 @@ Requirements do not need to be complete before work starts.
 A requirement moves through the steps of the cycle as soon as it is clear enough, and feedback from finished parts shapes the requirements that are still open.
 Each requirement progresses on its own, so different parts of a project can be at different stages at the same time.
 
+<a id="formalize-what-matters"></a>
+
 ### 2. Formalize what matters, when it matters
 
 Formalization is a cost, so Kukw does not require all of a project to be formalized.
-Teams choose which requirements to formalize and how far to take them.
-The formal level decided for a requirement may be "none" (clarified, but not formalized), "specified", "model-checked", or "proved".
-For a requirement that is formalized, it is also decided for each of its acceptance criteria whether a spec formalizes it or tests check it, and why.
+Teams choose how far to take each acceptance criterion of a requirement: during clarification, each criterion gets its verification level, "untested" (clarified, and not tested), "tested", "modelChecked" or "proved".
+A requirement has no level of its own: the strength of each guarantee is stated where it is checked.
 The framework keeps this explicit, so that it is always visible which guarantees exist and which do not.
 
 <a id="adoptable-by-existing-projects"></a>
@@ -156,7 +156,7 @@ The current level is stated in the [current state](../ROADMAP.md#current-state),
 | B0: Manual | The cycle is followed by hand. Requirements, specs and trace links are written in the agreed formats. |
 | B1: Tracked | Kukw reads the requirements and specs of a target project and reports their status and trace links. |
 | B2: Assisted | Agents, driven by Kukw, take part in clarification, formalization, proof and implementation of a target project. |
-| B3: Self-hosting | Kukw makes every new feature of a target project go through the cycle, up to the formal level decided during clarification, and CI enforces this. |
+| B3: Self-hosting | Kukw makes every new feature of a target project go through the cycle, up to the verification level decided for each of its acceptance criteria during clarification, and CI enforces this. |
 
 <a id="terminology"></a>
 
@@ -173,5 +173,5 @@ The current level is stated in the [current state](../ROADMAP.md#current-state),
 | Adapter | The component that connects Kukw to a target language: code layout, test runner and test generation. |
 | Step | One activity of the Kukw cycle, such as clarification or model checking. |
 | Stage | How far a single requirement has progressed toward delivery: draft, clarified, implemented, validated. A requirement goes back to an earlier stage when a finding shows that it, its spec or its implementation is wrong (see [Validation and the way back](#validation)). |
-| Formal level | The strongest formal guarantee of a requirement: none, specified, model-checked, proved. It is tracked separately from the stage, because not every requirement is formalized. The level a requirement should reach is decided during clarification. |
+| Verification level | How strongly an acceptance criterion is guaranteed: untested, tested, modelChecked, proved. The level a criterion should reach is decided during clarification, and the level it has reached is tracked separately from the stage of its requirement. A requirement has no level of its own. |
 | `.kukw/` | Local working state and cache of Kukw. It is not tracked by git. Requirements and specs are stored in tracked locations instead. |
