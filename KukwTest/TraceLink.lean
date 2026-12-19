@@ -77,6 +77,37 @@ end LinkTest
 -- kukw: tests TRACE_001.accepts_link, TRACE_001.links
 formalizes LINK_001.one_leader with LinkTest.single_leader
 
+-- A model with the other declarations whose text Veil keeps.
+veil module TextTest
+
+individual flag : Bool
+
+#gen_state
+
+assumption [always] True
+
+after_init {
+  flag := false
+}
+
+procedure helper {
+  pure ()
+}
+
+transition toggle {
+  flag' = flag
+}
+
+trusted invariant [kept] flag = true ∨ flag = false
+
+#guard_msgs (drop warning) in
+#gen_spec
+
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.links
+formalizes LINK_001.elect_without_leader with always, initializer, helper, toggle, kept
+
+end TextTest
+
 /-- A theorem proved by hand. -/
 public theorem lt_succ' (n : Nat) : n < n + 1 := Nat.lt_succ_self n
 
@@ -166,6 +197,15 @@ run_cmd do
     Lean.throwError m!"the declaration of an action is not recorded: {text `LINK_001.elect_without_leader `LinkTest.elect}"
   unless text `LINK_001.elect_without_leader `LinkTest.has_leader == [none] do
     Lean.throwError m!"a text is recorded for a ghost relation: {text `LINK_001.elect_without_leader `LinkTest.has_leader}"
+  -- The initializer, a procedure, a transition, an assumption and a trusted
+  -- invariant are recorded with their declarations too.
+  for (decl, expected) in [(`TextTest.always, "assumption [always] True"),
+      (`TextTest.initializer, "after_init {\n  flag := false\n}"),
+      (`TextTest.helper, "procedure helper {\n  pure ()\n}"),
+      (`TextTest.toggle, "transition toggle {\n  flag' = flag\n}"),
+      (`TextTest.kept, "trusted invariant [kept] flag = true ∨ flag = false")] do
+    unless text `LINK_001.elect_without_leader decl == [some expected] do
+      Lean.throwError m!"the declaration of {decl} is not recorded as written: {text `LINK_001.elect_without_leader decl}"
   unless text `LINK_002.greater `lt_succ' == [some "∀ n : Nat, n < Nat.succ n", some "∀ k : Nat, k + 1 > k"] do
     Lean.throwError m!"the propositions are not recorded as written: {text `LINK_002.greater `lt_succ'}"
 

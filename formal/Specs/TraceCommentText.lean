@@ -28,9 +28,13 @@ for the case of the marker and for whitespace, the form of the link: any other
 form is read into an error (`read_eq_error`).
 
 The links at the end of the module state, for each theorem that formalizes an
-acceptance criterion of `TRACE_004`, the proposition that it proves. The other
-theorems are lemmas of these proofs. The tests of the implementation check the
-claim of each linked theorem with representative values.
+acceptance criterion of `TRACE_004`, `read_eq_none_iff`, `read_text`,
+`strip_body_of_read`, `valid_of_read` and `read_eq_error`, the proposition that
+it proves. The other theorems are lemmas of these proofs: about whitespace, the
+characters of the items, lists of items, words, and the parts of a trace link,
+in the sections from "Whitespace" on. The tests of the implementation check the
+claim of each linked theorem with representative values; the lemmas are checked
+only through the theorems whose proofs use them.
 -/
 
 public section
@@ -57,7 +61,9 @@ open TraceComments (Link)
 
 /-- The characters that an identifier starts with and continues with, such as `Lean.isIdFirst` and `Lean.isIdRest`. -/
 structure IdentChars where
+  /-- Whether an identifier may start with the character, such as `Lean.isIdFirst`. -/
   first : Char → Bool
+  /-- Whether an identifier may continue with the character, such as `Lean.isIdRest`. -/
   rest : Char → Bool
 
 variable (ic : IdentChars)
@@ -177,19 +183,12 @@ is read: `none` when it is not a trace link, or the trace link, or an error.
 @[expose] def noSpace (cs : List Char) : Prop :=
   ∀ c ∈ cs, isSpace c = false
 
+/-- Dropping the characters of `p` from text whose first character is not one of them leaves the text. -/
 theorem dropWhile_of_head {p : Char → Bool} {cs : List Char} (h : ∀ c ∈ cs.head?, p c = false) :
     cs.dropWhile p = cs := by
   cases cs with
   | nil => rfl
   | cons c cs => simp [h c rfl]
-
-theorem dropWhile_spaces_append {a cs : List Char} (ha : ∀ c ∈ a, isSpace c = true)
-    (h : ∀ c ∈ cs.head?, isSpace c = false) : (a ++ cs).dropWhile isSpace = cs := by
-  induction a with
-  | nil => exact dropWhile_of_head h
-  | cons c a ih =>
-    simp only [List.mem_cons, forall_eq_or_imp] at ha
-    simp [ha.1, ih ha.2]
 
 /-- Text without whitespace is its own trimmed text. -/
 theorem trim_of_noSpace {cs : List Char} (h : noSpace cs) : trim cs = cs := by
@@ -206,13 +205,16 @@ theorem trim_of_ends {cs : List Char} (hh : ∀ c ∈ cs.head?, isSpace c = fals
     dropWhile_of_head fun c hc => hl c (by simpa [List.head?_reverse] using hc)
   simp [trim, hd, hr]
 
+/-- Removing the whitespace of two texts one after the other removes it from each. -/
 theorem strip_append (a b : List Char) : strip (a ++ b) = strip a ++ strip b := by
   simp [strip]
 
+/-- Text without whitespace is its own text without whitespace. -/
 theorem strip_of_noSpace {cs : List Char} (h : noSpace cs) : strip cs = cs := by
   simp only [noSpace] at h
   simpa [strip, List.filter_eq_self] using h
 
+/-- Text of whitespace alone is nothing without whitespace. -/
 theorem strip_of_spaces {cs : List Char} (h : ∀ c ∈ cs, isSpace c = true) : strip cs = [] := by
   simp [strip, List.filter_eq_nil_iff]
   exact h
@@ -290,6 +292,7 @@ theorem isPlain_of_isIdent (hic : ic.plain) {cs : List Char} (h : isIdent ic cs 
     · exact hic c (.inl h.1)
     · exact hic c (.inr (h.2 c hc))
 
+/-- A character of items joined by a separator is the separator or a character of an item. -/
 theorem mem_intercalate {x c : Char} :
     ∀ {ls : List (List Char)}, c ∈ [x].intercalate ls → c = x ∨ ∃ l ∈ ls, c ∈ l
   | [], h => by simp at h
@@ -323,6 +326,7 @@ theorem mapM_eq_some {α : Type} {f : List Char → Option α} {g : α → List 
       mapM_eq_some fun z hz => h z (List.mem_cons_of_mem _ hz)]
     rfl
 
+/-- When each item that is read is related by `k` and `g` to its value, so are the lists. -/
 theorem map_eq_of_mapM {α β : Type} {f : List Char → Option α} {k : List Char → β} {g : α → β}
     (hf : ∀ x y, f x = some y → k x = g y) :
     ∀ {xs : List (List Char)} {ys : List α}, xs.mapM f = some ys → xs.map k = ys.map g
@@ -335,6 +339,7 @@ theorem map_eq_of_mapM {α β : Type} {f : List Char → Option α} {k : List Ch
     obtain ⟨y, hy, ys', hys', rfl⟩ := h
     simp [hf x y hy, map_eq_of_mapM hf hys']
 
+/-- Each value that a list of items is read into is read from some text. -/
 theorem exists_of_mapM {α : Type} {f : List Char → Option α} :
     ∀ {xs : List (List Char)} {ys : List α}, xs.mapM f = some ys → ∀ y ∈ ys, ∃ x, f x = some y
   | [], ys, h => by
@@ -349,6 +354,7 @@ theorem exists_of_mapM {α : Type} {f : List Char → Option α} :
     · exact ⟨x, hy⟩
     · exact exists_of_mapM hys' z hz
 
+/-- Removing the whitespace of items joined by a separator that is not whitespace removes it from each item. -/
 theorem strip_intercalate {x : Char} (hx : isSpace x = false) :
     ∀ ls : List (List Char), strip ([x].intercalate ls) = [x].intercalate (ls.map strip)
   | [] => rfl
@@ -415,9 +421,11 @@ theorem readList_spec {α : Type} {read : List Char → Option α} {cs : List Ch
 
 theorem isSpace_space : isSpace ' ' = true := rfl
 
+/-- A space at the start of a text does not change the text without its surrounding whitespace. -/
 theorem trim_space_cons (cs : List Char) : trim (' ' :: cs) = trim cs := by
   simp [trim, List.dropWhile_cons, isSpace_space]
 
+/-- A word without whitespace, followed by a space, is split at the space. -/
 theorem takeWhile_dropWhile_space {w r : List Char} (hw : noSpace w) :
     (w ++ ' ' :: r).takeWhile (!isSpace ·) = w ∧ (w ++ ' ' :: r).dropWhile (!isSpace ·) = ' ' :: r := by
   induction w with
@@ -427,6 +435,7 @@ theorem takeWhile_dropWhile_space {w r : List Char} (hw : noSpace w) :
     have := ih fun d hd => hw d (List.mem_cons_of_mem _ hd)
     simp_all
 
+/-- Text that ends with nonempty text without whitespace does not end with whitespace. -/
 theorem getLast_append_noSpace {a r : List Char} (hr : noSpace r) (hne : r ≠ []) :
     ∀ c ∈ (a ++ r).getLast?, isSpace c = false := by
   intro c hc
@@ -467,26 +476,26 @@ theorem noSpace_commas {ls : List (List Char)} (h : ∀ l ∈ ls, noSpace l) : n
   · rfl
   · exact h l hl c hc
 
+/-- At least one item, each nonempty, joined by commas, is not empty. -/
 theorem commas_ne_nil {ls : List (List Char)} (hne : ls ≠ []) (h : ∀ l ∈ ls, l ≠ []) : commas ls ≠ [] := by
   obtain ⟨l, ls, rfl⟩ := List.exists_cons_of_ne_nil hne
   have := h l (List.mem_cons_self ..)
   cases ls <;> simp_all [commas, List.intercalate_cons_cons]
 
+/-- Text of plain characters has no whitespace. -/
 theorem noSpace_of_isPlain {cs : List Char} (h : ∀ c ∈ cs, isPlain c = true) : noSpace cs := by
   intro c hc
   have := h c hc
   simp only [isPlain, Bool.and_eq_true, Bool.not_eq_true'] at this
   exact this.1.1.1
 
+/-- A requirement ID is not empty. -/
 theorem toList_ne_nil_of_readId {s : String} (h : (RequirementIdText.readId s).isSome) : s.toList ≠ [] := by
   obtain ⟨⟨area, n⟩, hp⟩ := Option.isSome_iff_exists.mp h
   obtain ⟨rfl, -, -⟩ := RequirementIdText.idText_readId hp
   simp [RequirementIdText.idText]
 
-theorem ne_nil_of_isIdent {cs : List Char} (h : isIdent ic cs = true) : cs ≠ [] := by
-  rintro rfl
-  simp [isIdent] at h
-
+/-- The full name of a declaration is not empty. -/
 theorem ne_nil_of_isName {cs : List Char} (h : isName ic cs = true) : cs ≠ [] := by
   rintro rfl
   simp [isName, isIdent] at h
@@ -540,6 +549,7 @@ theorem text_eq (l : Link) : text l = marker ++ bodyText l := by
 @[expose] def declarationsTail (word : List Char) (ds : List String) : Option (List Char) :=
   if ds = [] then none else some (' ' :: (word ++ ' ' :: commas (ds.map String.toList)))
 
+/-- Text followed by the declarations as `declarationsText` writes them is split at the semicolon into the text and the declarations, if there are any. -/
 theorem splitOn_declarationsText {H word : List Char} {ds : List String} (hH : ';' ∉ H) (hw : ';' ∉ word)
     (hds : ∀ d ∈ ds, ';' ∉ d.toList) :
     (H ++ declarationsText word ds).splitOn ';' = H :: (declarationsTail word ds).toList := by
@@ -560,6 +570,7 @@ theorem splitOn_declarationsText {H word : List Char} {ds : List String} (hH : '
           exact hds d hd h
     simp [List.splitOn_eq_singleton ht]
 
+/-- The declarations as `declarationsText` writes them, after the semicolon, are read into the declarations. -/
 theorem readDeclarations_tail (hic : ic.plain) {word : List Char} (hw : noSpace word) (hw' : word ≠ [])
     {ds : List String} (hds : ∀ d ∈ ds, isDeclaration ic d) :
     readDeclarations ic word (declarationsTail word ds) = some ds := by
@@ -582,12 +593,16 @@ theorem readDeclarations_tail (hic : ic.plain) {word : List Char} (hw : noSpace 
     have : isName ic d.toList = true := hds d hd
     simp [readName, this]
 
+/-- The word `implements` has no whitespace. -/
 theorem noSpace_word_implements : noSpace "implements".toList := by
   unfold noSpace; simp (config := { decide := true }) [isSpace]
+/-- The word `tests` has no whitespace. -/
 theorem noSpace_word_tests : noSpace "tests".toList := by
   unfold noSpace; simp (config := { decide := true }) [isSpace]
+/-- The word `follows` has no whitespace. -/
 theorem noSpace_word_follows : noSpace "follows".toList := by
   unfold noSpace; simp (config := { decide := true }) [isSpace]
+/-- The word `checks` has no whitespace. -/
 theorem noSpace_word_checks : noSpace "checks".toList := by
   unfold noSpace; simp (config := { decide := true }) [isSpace]
 
@@ -672,11 +687,13 @@ theorem eq_of_splitOn_singleton {sep : Char} {i x : List Char} (h : i.splitOn se
   rw [h] at this
   simpa using this.symm
 
+/-- Text that is split into two parts is the parts with the separator between them. -/
 theorem eq_of_splitOn_pair {sep : Char} {i x y : List Char} (h : i.splitOn sep = [x, y]) : i = x ++ sep :: y := by
   have := List.intercalate_splitOn (xs := i) sep
   rw [h] at this
   simpa [List.intercalate_cons_cons] using this.symm
 
+/-- A text that is read as a requirement ID is the ID, has no whitespace, and is read by `RequirementIdText.readId`. -/
 theorem readRequirement_spec {i : List Char} {r : String} (h : readRequirement i = some r) :
     i = r.toList ∧ noSpace i ∧ (RequirementIdText.readId r).isSome := by
   unfold readRequirement at h
@@ -691,6 +708,7 @@ theorem readRequirement_spec {i : List Char} {r : String} (h : readRequirement i
     · cases h
   · cases h
 
+/-- A text that is read as a criterion is the criterion as text, has no whitespace, and has a requirement ID and an identifier. -/
 theorem readCriterion_spec (hic : ic.plain) {i : List Char} {c : String × String} (h : readCriterion ic i = some c) :
     i = criterionText c ∧ noSpace i ∧ (RequirementIdText.readId c.1).isSome ∧ isIdent ic c.2.toList := by
   unfold readCriterion at h
@@ -711,6 +729,7 @@ theorem readCriterion_spec (hic : ic.plain) {i : List Char} {c : String × Strin
     · cases h
   · cases h
 
+/-- A text that is read as the full name of a declaration is the name and has no whitespace. -/
 theorem readName_spec (hic : ic.plain) {i : List Char} {d : String} (h : readName ic i = some d) :
     i = d.toList ∧ noSpace i ∧ isDeclaration ic d := by
   unfold readName at h
@@ -756,6 +775,7 @@ theorem readDeclarations_spec (hic : ic.plain) {word : List Char} (hw : noSpace 
           hcons ';' (by decide), ht, hds, hsp]
     · cases h
 
+/-- How the text after the marker is read, once it is split at its semicolon into `head` and `tail`. -/
 theorem readBody_eq {body head : List Char} {tail : Option (List Char)}
     (hs : body.splitOn ';' = head :: tail.toList) :
     readBody ic body =
@@ -770,6 +790,7 @@ theorem readBody_eq {body head : List Char} {tail : Option (List Char)}
   rw [hs]
   cases tail <;> rfl
 
+/-- Text without whitespace has no whitespace. -/
 theorem noSpace_strip (cs : List Char) : noSpace (strip cs) := by
   intro c hc
   simpa [strip] using (List.mem_filter.mp hc).2
@@ -836,6 +857,7 @@ theorem commas_requirements {rs : List String} (hne : rs ≠ []) (hrs : ∀ r �
       obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hl
       exact toList_ne_nil_of_readId (hrs r hr)⟩
 
+/-- Criteria as text joined by commas have no whitespace and are not empty. -/
 theorem commas_criteria (hic : ic.plain) {cs : List (String × String)} (hne : cs ≠ [])
     (hcs : ∀ c ∈ cs, (RequirementIdText.readId c.1).isSome ∧ isIdent ic c.2.toList) :
     noSpace (commas (cs.map criterionText)) ∧ commas (cs.map criterionText) ≠ [] :=
@@ -847,6 +869,7 @@ theorem commas_criteria (hic : ic.plain) {cs : List (String × String)} (hne : c
       obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
       simp [criterionText]⟩
 
+/-- Full names of declarations joined by commas have no whitespace and are not empty. -/
 theorem commas_declarations (hic : ic.plain) {ds : List String} (hne : ds ≠ []) (hds : ∀ d ∈ ds, isDeclaration ic d) :
     noSpace (commas (ds.map String.toList)) ∧ commas (ds.map String.toList) ≠ [] :=
   ⟨noSpace_commas fun l hl => by
@@ -873,6 +896,7 @@ theorem text_ends (hic : ic.plain) {l : Link} (hv : valid ic l) :
     · exact ⟨"kukw: tests ".toList ++ commas (cs.map criterionText) ++ ';' :: ' ' :: ("checks".toList ++ [' ']),
         _, by simp [text, declarationsText, h0], commas_declarations hic h0 hds⟩
 
+/-- A trace link of the right form, as `text` writes it, has no whitespace around it. -/
 theorem trim_text (hic : ic.plain) {l : Link} (hv : valid ic l) : trim (text l) = text l := by
   obtain ⟨a, e, he, hn, hne⟩ := text_ends hic hv
   apply trim_of_ends
@@ -881,6 +905,7 @@ theorem trim_text (hic : ic.plain) {l : Link} (hv : valid ic l) : trim (text l) 
   · rw [he]
     exact getLast_append_noSpace hn hne
 
+/-- The text after the marker of a trace link of the right form, as `text` writes it, is `bodyText`. -/
 theorem body_text (hic : ic.plain) {l : Link} (hv : valid ic l) : body (text l) = bodyText l := by
   rw [body, trim_text hic hv, text_eq, List.drop_left]
 
@@ -898,6 +923,7 @@ theorem read_text {l : Link} (hic : ic.plain) (hv : valid ic l) : read ic (text 
     decide
   simp [read, hm, body_text hic hv, readBody_bodyText hic hv]
 
+/-- A text that is read into a trace link has its text after the marker read into it. -/
 theorem readBody_of_read {t : List Char} {l : Link} (h : read ic t = some (.ok l)) :
     readBody ic (body t) = some l := by
   unfold read at h
