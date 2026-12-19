@@ -27,18 +27,11 @@ public section
 
 namespace TraceComments
 
-/-- How a criterion is verified, or `none` for a criterion of a requirement that is not formalized. -/
-inductive Mark where
-  | formalized
-  | tested
-  | none
-  deriving DecidableEq
-
-/-- An acceptance criterion: the ID of its requirement, such as `CORE_001`, its name, such as `prints_version`, and its mark. -/
+/-- An acceptance criterion: the ID of its requirement, such as `CORE_001`, its name, such as `prints_version`, and its verification level. -/
 structure Criterion where
   requirementId : String
   name : String
-  mark : Mark
+  level : Kukw.VerificationLevel
   deriving DecidableEq
 
 /-- What a declaration of the formal base is, as the check sees it. -/
@@ -105,8 +98,8 @@ inductive Problem (Loc : Type) where
   | unknownDeclaration (loc : Loc) (name : String)
   /-- A name after `checks` that is a declaration of the formal base, but neither a theorem nor a property. -/
   | notProposition (loc : Loc) (name : String)
-  /-- A criterion marked `tested` that no test links to. -/
-  | untested (criterion : Criterion)
+  /-- A criterion at `tested` that no test links to. -/
+  | missingTest (criterion : Criterion)
 
 variable {Loc : Type}
 
@@ -146,13 +139,13 @@ variable {Loc : Type}
   | some (.ok (.tests crs _)) => crs
   | _ => []
 
-/-- The criteria marked `tested` that no comment among `comments` names after `tests`. -/
-@[expose] def untested (fb : FormalBase) (comments : List (Comment Loc)) : List Criterion :=
-  fb.criteria.filter fun c => c.mark = .tested ∧ ∀ x ∈ comments, (c.requirementId, c.name) ∉ testedBy x
+/-- The criteria at `tested` that no comment among `comments` names after `tests`. -/
+@[expose] def missingTests (fb : FormalBase) (comments : List (Comment Loc)) : List Criterion :=
+  fb.criteria.filter fun c => c.level = .tested ∧ ∀ x ∈ comments, (c.requirementId, c.name) ∉ testedBy x
 
-/-- What the check reports: for each comment, in order, what it reports for it, then the criteria marked `tested` that no test links to. -/
+/-- What the check reports: for each comment, in order, what it reports for it, then the criteria at `tested` that no test links to. -/
 @[expose] def problems (fb : FormalBase) (comments : List (Comment Loc)) : List (Problem Loc) :=
-  comments.flatMap (commentProblems fb) ++ (untested fb comments).map .untested
+  comments.flatMap (commentProblems fb) ++ (missingTests fb comments).map .missingTest
 
 /-! ## What one reference or declaration reports -/
 
@@ -187,10 +180,10 @@ theorem mem_declarationProblems {fb : FormalBase} {loc : Loc} {checks : Bool} {n
 
 /-! ## What the check reports -/
 
-/-- What the check reports is what it reports for some comment, or a criterion marked `tested` that no test links to. -/
+/-- What the check reports is what it reports for some comment, or a criterion at `tested` that no test links to. -/
 theorem mem_problems {fb : FormalBase} {comments : List (Comment Loc)} {p : Problem Loc} :
     p ∈ problems fb comments ↔
-      (∃ c ∈ comments, p ∈ commentProblems fb c) ∨ ∃ x ∈ untested fb comments, p = .untested x := by
+      (∃ c ∈ comments, p ∈ commentProblems fb c) ∨ ∃ x ∈ missingTests fb comments, p = .missingTest x := by
   simp [problems, List.mem_flatMap, eq_comm]
 
 /-- What the check reports for one comment, by what the comment is. -/
@@ -230,7 +223,7 @@ local macro "simp_problems" : tactic =>
     mem_declarationProblems, List.mem_map, reduceCtorEq, false_and, and_false, exists_false, or_false,
     false_or, Problem.malformed.injEq, Problem.undeclaredRequirement.injEq, Problem.withdrawnRequirement.injEq,
     Problem.undeclaredCriterion.injEq, Problem.withdrawnCriterion.injEq, Problem.unknownDeclaration.injEq,
-    Problem.notProposition.injEq, Problem.untested.injEq, true_and])
+    Problem.notProposition.injEq, Problem.missingTest.injEq, true_and])
 
 /-- A trace link of a wrong form is reported, with its error, exactly where it is. -/
 theorem malformed_mem_problems {fb : FormalBase} {comments : List (Comment Loc)} {loc : Loc} {error : String} :
@@ -324,18 +317,18 @@ theorem notProposition_mem_problems {fb : FormalBase} {comments : List (Comment 
   · rintro ⟨c, hc, rfl, ⟨crs, ds, hr, hd⟩, hn⟩
     exact ⟨c, hc, crs, ds, hr, _, hd, ⟨rfl, rfl⟩, hn⟩
 
-/-- A criterion is reported as not tested exactly when it is a criterion marked `tested` that no comment of the right form names after `tests`. -/
-theorem untested_mem_problems {fb : FormalBase} {comments : List (Comment Loc)} {x : Criterion} :
-    .untested x ∈ problems fb comments ↔
-      x ∈ fb.criteria ∧ x.mark = .tested ∧
+/-- A criterion is reported as missing a test exactly when it is a criterion at `tested` that no comment of the right form names after `tests`. -/
+theorem missingTest_mem_problems {fb : FormalBase} {comments : List (Comment Loc)} {x : Criterion} :
+    .missingTest x ∈ problems fb comments ↔
+      x ∈ fb.criteria ∧ x.level = .tested ∧
         ∀ c ∈ comments, ∀ crs ds, c.read = some (.ok (.tests crs ds)) → (x.requirementId, x.name) ∉ crs := by
   simp_problems
-  simp only [exists_eq_right', untested, List.mem_filter, decide_eq_true_eq, mem_testedBy, not_exists, not_and]
+  simp only [exists_eq_right', missingTests, List.mem_filter, decide_eq_true_eq, mem_testedBy, not_exists, not_and]
 
-/-- A criterion that is not marked `tested` is never reported as not tested. -/
-theorem untested_not_mem_problems {fb : FormalBase} {comments : List (Comment Loc)} {x : Criterion}
-    (h : x.mark ≠ .tested) : .untested x ∉ problems fb comments := by
-  rw [untested_mem_problems]
+/-- A criterion that is not at `tested` is never reported as missing a test. -/
+theorem missingTest_not_mem_problems {fb : FormalBase} {comments : List (Comment Loc)} {x : Criterion}
+    (h : x.level ≠ .tested) : .missingTest x ∉ problems fb comments := by
+  rw [missingTest_mem_problems]
   exact fun ⟨_, hx, _⟩ => h hx
 
 /-! ## What is not reported -/
@@ -345,7 +338,7 @@ theorem problems_cons_of_read_none {fb : FormalBase} {comments : List (Comment L
     (h : c.read = none) : problems fb (c :: comments) = problems fb comments := by
   have hc : commentProblems fb c = [] := by simp [commentProblems, h]
   have ht : testedBy c = [] := by simp [testedBy, h]
-  simp only [problems, untested, List.flatMap_cons, hc, List.nil_append, List.forall_mem_cons, ht,
+  simp only [problems, missingTests, List.flatMap_cons, hc, List.nil_append, List.forall_mem_cons, ht,
     List.not_mem_nil, not_false_eq_true, true_and]
 
 /-- A comment of `implements` whose requirements are declared and not withdrawn, and whose names after `follows` are declarations of the formal base, is not reported. -/
@@ -435,21 +428,21 @@ formalizes TRACE_005.checks_proposition
         fb.declaration name = some .other
   with notProposition_mem_problems
 
-formalizes TRACE_005.untested
+formalizes TRACE_005.missing_test
   as ∀ (Loc : Type) (fb : FormalBase) (comments : List (Comment Loc)) (x : Criterion),
-    .untested x ∈ problems fb comments ↔
-      x ∈ fb.criteria ∧ x.mark = .tested ∧
+    .missingTest x ∈ problems fb comments ↔
+      x ∈ fb.criteria ∧ x.level = .tested ∧
         ∀ c ∈ comments, ∀ crs ds, c.read = some (.ok (.tests crs ds)) → (x.requirementId, x.name) ∉ crs
-  with untested_mem_problems
+  with missingTest_mem_problems
 formalizes TRACE_005.nothing_else
   as ∀ (Loc : Type) (fb : FormalBase) (comments : List (Comment Loc)) (x : Criterion),
-    x.mark ≠ .tested → .untested x ∉ problems fb comments
-  with untested_not_mem_problems
+    x.level ≠ .tested → .missingTest x ∉ problems fb comments
+  with missingTest_not_mem_problems
 
 formalizes TRACE_005.nothing_else
   as ∀ (Loc : Type) (fb : FormalBase) (comments : List (Comment Loc)) (p : Problem Loc),
     p ∈ problems fb comments ↔
-      (∃ c ∈ comments, p ∈ commentProblems fb c) ∨ ∃ x ∈ untested fb comments, p = .untested x
+      (∃ c ∈ comments, p ∈ commentProblems fb c) ∨ ∃ x ∈ missingTests fb comments, p = .missingTest x
   with mem_problems
 formalizes TRACE_005.nothing_else
   as ∀ (Loc : Type) (fb : FormalBase) (c : Comment Loc) (p : Problem Loc),

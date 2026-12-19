@@ -88,12 +88,10 @@ requirement_area NEXT
 /-- Kukw shall do one thing. -/
 requirement NEXT_001 where
   title := "One"
-  formalLevel := .none
 
 /-- Kukw shall do another thing. -/
 requirement NEXT_002 where
   title := "Two"
-  formalLevel := .none
 
 /-- Withdrawn for the tests: its number is the highest of the area. -/
 withdrawn_requirement NEXT_005

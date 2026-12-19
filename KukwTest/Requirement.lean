@@ -15,57 +15,56 @@ requirement_area TEST
 
 /-- Kukw shall do something
 that takes two lines to state. -/
--- kukw: tests REQ_003.accepts_criterion, REQ_003.declared_as, REQ_003.accepts_mark, REQ_005.accepts_pattern
+-- kukw: tests REQ_003.accepts_criterion, REQ_003.declared_as, REQ_006.accepts_level, REQ_005.accepts_pattern
 requirement TEST_001 where
   title := "An example"
-  formalLevel := .modelChecked
   acceptance
     /-- Something is done. -/
-    criterion it_is_done formalized
+    criterion it_is_done proved
       shall "do something"
     /-- Nothing else is done,
     on two lines. -/
-    criterion nothing_else tested "what is not done is at the boundary of the model"
+    criterion nothing_else tested
       where "a feature is included" while "a state holds"
       if "something unwanted happens"
       shall "do nothing else"
 
 /-- Kukw shall do something without formalizing it. -/
--- kukw: tests REQ_003.accepts_criterion, REQ_003.accepts_no_mark, REQ_005.accepts_pattern
+-- kukw: tests REQ_003.accepts_criterion, REQ_006.accepts_level, REQ_005.accepts_pattern
 requirement TEST_007 where
   title := "A requirement that is not formalized"
-  formalLevel := .none
   acceptance
     /-- When something happens, it is done. -/
-    criterion it_is_done
+    criterion it_is_done untested
       when "something happens"
       shall "do it"
     /-- Das System tut etwas. -/
-    criterion in_german
+    criterion in_german modelChecked
       while "ein Zustand gilt"
       shall "etwas tun"
+    /-- A criterion may be named after a field that a requirement no longer has. -/
+    criterion formalLevel tested
+      shall "do it"
 
 /-- Kukw shall do something else. -/
 requirement TEST_1000 where
   title := "A requirement with a four-digit number"
-  formalLevel := .none
 
 -- The fields are filled in from the declaration.
 #guard TEST_001.id == `TEST_001
 #guard TEST_001.statement == "Kukw shall do something\nthat takes two lines to state."
 #guard TEST_001.title == "An example"
-#guard TEST_001.formalLevel == .modelChecked
 #guard TEST_1000.acceptance == []
 
 -- Each criterion is declared as `<ID>.<name>`, with its statement, its pattern and
--- its mark, and the requirement lists its criteria in order.
--- kukw: tests REQ_003.accepts_criterion, REQ_003.declared_as, REQ_003.accepts_mark, REQ_005.accepts_pattern
+-- its level, and the requirement lists its criteria in order.
+-- kukw: tests REQ_003.accepts_criterion, REQ_003.declared_as, REQ_006.accepts_level, REQ_005.accepts_pattern
 #guard TEST_001.it_is_done ==
   ({ requirementId := `TEST_001, name := `it_is_done, statement := "Something is done.",
-     pattern := { response := "do something" }, mark := some .formalized } : Criterion)
--- kukw: tests REQ_003.accepts_criterion, REQ_003.accepts_mark
+     pattern := { response := "do something" }, level := .proved } : Criterion)
+-- kukw: tests REQ_003.accepts_criterion, REQ_006.accepts_level
 #guard TEST_001.nothing_else.statement == "Nothing else is done,\non two lines." &&
-  TEST_001.nothing_else.mark == some (.tested "what is not done is at the boundary of the model")
+  TEST_001.nothing_else.level == .tested
 -- The slots of a pattern are recorded apart, each as written after its keyword.
 -- kukw: tests REQ_005.accepts_pattern, REQ_005.readable
 #guard TEST_001.nothing_else.pattern ==
@@ -73,11 +72,16 @@ requirement TEST_1000 where
     trigger := some (.unwanted "something unwanted happens"), response := "do nothing else" }
 -- kukw: tests REQ_005.accepts_pattern, REQ_005.readable
 #guard TEST_007.it_is_done.pattern == { trigger := some (.event "something happens"), response := "do it" }
--- The slots may be in any language, and a pattern is required whatever the formal level.
+-- The slots may be in any language, and a pattern is required whatever the level.
 -- kukw: tests REQ_005.accepts_pattern
 #guard TEST_007.in_german.pattern == { state := some "ein Zustand gilt", response := "etwas tun" }
--- kukw: tests REQ_003.accepts_no_mark
-#guard TEST_007.it_is_done.mark == none
+-- Every level is accepted.
+-- kukw: tests REQ_006.accepts_level
+#guard TEST_007.it_is_done.level == .untested && TEST_007.in_german.level == .modelChecked &&
+  TEST_007.formalLevel.level == .tested
+-- A criterion may be named `formalLevel`, which is not a field of a requirement.
+-- kukw: tests REQ_003.accepts_criterion
+#guard TEST_007.formalLevel.name == `formalLevel
 -- kukw: tests REQ_003.declared_as
 #guard TEST_001.acceptance == [TEST_001.it_is_done, TEST_001.nothing_else]
 #guard TEST_001.it_is_done.fullName == `TEST_001.it_is_done
@@ -88,6 +92,13 @@ run_cmd do
   let recorded := (criteria (← Lean.getEnv)).filter (·.requirementId == `TEST_001)
   unless recorded == #[TEST_001.it_is_done, TEST_001.nothing_else] do
     Lean.throwError m!"the criteria of TEST_001 are not recorded: {repr recorded}"
+
+-- The level of each criterion is recorded beside its name, so that the `kukw` command can read it.
+-- kukw: tests REQ_006.readable
+run_cmd do
+  let recorded := ((criteria (← Lean.getEnv)).filter (·.requirementId == `TEST_007)).map fun c => (c.name, c.level)
+  unless recorded == #[(`it_is_done, .untested), (`in_german, .modelChecked), (`formalLevel, .tested)] do
+    Lean.throwError m!"the levels of the criteria of TEST_007 are not recorded: {repr recorded}"
 
 -- The area is declared with its description.
 -- kukw: tests REQ_004.accepts_area
@@ -111,12 +122,6 @@ run_cmd do
   for id in [`TEST_001, `TEST_1000] do
     unless (requirementIds env).contains id do
       Lean.throwError m!"requirement {id} is not registered"
-
--- The formal level decided for each requirement is recorded.
-run_cmd do
-  let levels := requirementFormalLevels (← Lean.getEnv)
-  unless levels.find? `TEST_001 == some .modelChecked && levels.find? `TEST_1000 == some .none do
-    Lean.throwError m!"the formal levels are not recorded: {repr levels.toList}"
 
 -- The area and the requirements are public, with their values exposed, so that
 -- other modules, such as specs, can refer to them and read them.
@@ -194,7 +199,6 @@ run_cmd do
 /-- Too few digits. -/
 requirement TEST_01 where
   title := "x"
-  formalLevel := .none
 
 -- kukw: tests REQ_004.rejects_other_id
 /-- error: invalid requirement ID 'TEST_0002': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000 -/
@@ -202,7 +206,6 @@ requirement TEST_01 where
 /-- Padded to more than three digits. -/
 requirement TEST_0002 where
   title := "x"
-  formalLevel := .none
 
 -- kukw: tests REQ_003.rejects_no_statement
 /-- error: a requirement needs its statement in the doc comment -/
@@ -210,14 +213,12 @@ requirement TEST_0002 where
 /--   -/
 requirement TEST_002 where
   title := "x"
-  formalLevel := .none
 
 -- kukw: tests REQ_003.rejects_no_statement
 /-- error: a requirement needs its statement in the doc comment -/
 #guard_msgs in
 requirement TEST_002 where
   title := "x"
-  formalLevel := .none
 
 -- kukw: tests REQ_004.rejects_other_id
 /-- error: invalid requirement ID 'Foo.TEST_002': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000 -/
@@ -225,7 +226,6 @@ requirement TEST_002 where
 /-- Not atomic. -/
 requirement Foo.TEST_002 where
   title := "x"
-  formalLevel := .none
 
 -- kukw: tests REQ_004.declared_area; checks RequirementIds.declared_in_area
 /-- error: requirement area 'NOPE' is not declared: declare it with `requirement_area NOPE` -/
@@ -233,7 +233,6 @@ requirement Foo.TEST_002 where
 /-- Undeclared area. -/
 requirement NOPE_001 where
   title := "x"
-  formalLevel := .none
 
 -- kukw: tests REQ_002.never_redeclared
 /-- error: requirement 'TEST_001' is already declared -/
@@ -241,7 +240,6 @@ requirement NOPE_001 where
 /-- Declared twice. -/
 requirement TEST_001 where
   title := "x"
-  formalLevel := .none
 
 /-! ## Acceptance criteria -/
 
@@ -251,13 +249,12 @@ requirement TEST_001 where
 /-- Two criteria with one name. -/
 requirement TEST_008 where
   title := "x"
-  formalLevel := .none
   acceptance
     /-- One. -/
-    criterion it_is_done
+    criterion it_is_done untested
       shall "do one thing"
     /-- Two. -/
-    criterion it_is_done
+    criterion it_is_done untested
       shall "do another thing"
 
 -- A criterion is not named after a field of a requirement, whose projection
@@ -268,10 +265,9 @@ requirement TEST_008 where
 /-- A criterion named after a field. -/
 requirement TEST_008 where
   title := "x"
-  formalLevel := .none
   acceptance
     /-- One. -/
-    criterion title
+    criterion title untested
       shall "do one thing"
 
 -- kukw: tests REQ_003.rejects_other_criterion
@@ -280,10 +276,9 @@ requirement TEST_008 where
 /-- A criterion with a dotted name. -/
 requirement TEST_008 where
   title := "x"
-  formalLevel := .none
   acceptance
     /-- One. -/
-    criterion a.b
+    criterion a.b untested
       shall "do one thing"
 
 -- kukw: tests REQ_003.rejects_other_criterion
@@ -292,10 +287,9 @@ requirement TEST_008 where
 /-- A criterion without a statement. -/
 requirement TEST_008 where
   title := "x"
-  formalLevel := .none
   acceptance
     /--  -/
-    criterion it_is_done
+    criterion it_is_done untested
       shall "do one thing"
 
 -- kukw: tests REQ_003.rejects_other_criterion
@@ -304,51 +298,12 @@ requirement TEST_008 where
 /-- A criterion without a doc comment. -/
 requirement TEST_008 where
   title := "x"
-  formalLevel := .none
   acceptance
     /-- One. -/
-    criterion it_is_done
+    criterion it_is_done untested
       shall "do one thing"
-    criterion nothing_else
+    criterion nothing_else untested
       shall "do nothing else"
-
--- kukw: tests REQ_003.rejects_missing_mark
-/--
-error: criterion 'it_is_done' needs a mark: the formal level of requirement 'TEST_008' is not `none`, so mark the criterion `formalized` or `tested "<reason>"`
--/
-#guard_msgs in
-/-- A criterion without a mark. -/
-requirement TEST_008 where
-  title := "x"
-  formalLevel := .specified
-  acceptance
-    /-- One. -/
-    criterion it_is_done
-      shall "do one thing"
-
--- kukw: tests REQ_003.rejects_missing_mark
-/-- error: a tested criterion needs the reason why it is not formalized -/
-#guard_msgs in
-/-- A tested criterion without a reason. -/
-requirement TEST_008 where
-  title := "x"
-  formalLevel := .proved
-  acceptance
-    /-- One. -/
-    criterion it_is_done tested " "
-      shall "do one thing"
-
--- kukw: tests REQ_003.rejects_mark
-/-- error: criterion 'it_is_done' is marked, but the formal level of requirement 'TEST_008' is `none`: remove the mark -/
-#guard_msgs in
-/-- A marked criterion of a requirement that is not formalized. -/
-requirement TEST_008 where
-  title := "x"
-  formalLevel := .none
-  acceptance
-    /-- One. -/
-    criterion it_is_done formalized
-      shall "do one thing"
 
 -- kukw: tests REQ_005.rejects_other_pattern
 /-- error: the slot after `when` of criterion 'it_is_done' is empty: write its text -/
@@ -356,10 +311,9 @@ requirement TEST_008 where
 /-- A criterion with a blank slot. -/
 requirement TEST_008 where
   title := "x"
-  formalLevel := .none
   acceptance
     /-- One. -/
-    criterion it_is_done
+    criterion it_is_done untested
       when "  "
       shall "do one thing"
 
@@ -369,23 +323,43 @@ requirement TEST_008 where
 /-- A criterion with an empty response. -/
 requirement TEST_008 where
   title := "x"
-  formalLevel := .none
   acceptance
     /-- One. -/
-    criterion it_is_done
+    criterion it_is_done untested
       shall ""
 
-/-- The criterion `pattern` of a requirement, as a command for the parser. -/
-meta def withPattern (pattern : String) : String :=
-  "/-- A criterion. -/\nrequirement TEST_008 where\n  title := \"x\"\n  formalLevel := .none\n" ++
-    "  acceptance\n    /-- One. -/\n    criterion it_is_done\n      " ++ pattern ++ "\n"
+/-- A requirement with one criterion, `criterion it_is_done` followed by `rest`, as a command for the parser. -/
+meta def withCriterion (rest : String) : String :=
+  "/-- A criterion. -/\nrequirement TEST_008 where\n  title := \"x\"\n" ++
+    "  acceptance\n    /-- One. -/\n    criterion it_is_done " ++ rest ++ "\n"
 
-/-- Whether the parser accepts the criterion `pattern` as a whole command. -/
-meta def parsesPattern (pattern : String) : Lean.CoreM Bool := do
-  let src := withPattern pattern
+/-- Whether the parser accepts the requirement of `withCriterion rest` as a whole command. -/
+meta def parsesCriterion (rest : String) : Lean.CoreM Bool := do
+  let src := withCriterion rest
   match Lean.Parser.runParserCategory (← Lean.getEnv) `command src with
   | .ok stx => return stx.getPos?.isSome && (stx.getTailPos?.map (·.byteIdx)) == some src.trimAsciiEnd.toString.utf8ByteSize
   | .error _ => return false
+
+/-- Whether the parser accepts the criterion `pattern`, at the level `untested`, as a whole command. -/
+meta def parsesPattern (pattern : String) : Lean.CoreM Bool :=
+  parsesCriterion ("untested\n      " ++ pattern)
+
+-- Each level is accepted right after the name of a criterion.
+-- kukw: tests REQ_006.accepts_level
+run_cmd Lean.Elab.Command.liftCoreM do
+  for level in ["untested", "tested", "modelChecked", "proved"] do
+    unless ← parsesCriterion (level ++ " shall \"x\"") do
+      throwError m!"the level is not accepted: {level}"
+
+-- A criterion without a level, with another word in its place, or with a string
+-- after its level, such as the marks and the reasons that criteria once had, is
+-- not accepted.
+-- kukw: tests REQ_006.rejects_other_level
+run_cmd Lean.Elab.Command.liftCoreM do
+  for rest in ["shall \"x\"", "formalized shall \"x\"", "tested \"a reason\" shall \"x\"",
+      "Proved shall \"x\"", "specified shall \"x\"", "proved tested shall \"x\""] do
+    if ← parsesCriterion rest then
+      throwError m!"the criterion is accepted: {rest}"
 
 -- Each pattern of EARS, and their combinations in the order of EARS, are accepted.
 -- kukw: tests REQ_005.accepts_pattern
@@ -411,16 +385,6 @@ run_cmd Lean.Elab.Command.liftCoreM do
 run_cmd do
   if (← Lean.getEnv).contains `TEST_008.it_is_done then
     Lean.throwError "a criterion of a rejected requirement is declared"
-
-/-- A formal level that Lean cannot reduce to one of its values. -/
-public opaque unknownLevel : FormalLevel
-
-/-- error: the formal level of requirement 'TEST_004' is not a constant: write it as `.none`, `.specified`, `.modelChecked` or `.proved` -/
-#guard_msgs in
-/-- Kukw shall do something at a formal level that cannot be read. -/
-requirement TEST_004 where
-  title := "An unknown formal level"
-  formalLevel := unknownLevel
 
 /-! ## Withdrawn requirements -/
 
@@ -448,7 +412,6 @@ run_cmd do
 /-- Kukw shall do something with a withdrawn ID. -/
 requirement TEST_005 where
   title := "x"
-  formalLevel := .none
 
 -- kukw: tests REQ_002.withdrawn_once; checks RequirementIds.withdrawn_once
 /-- error: requirement 'TEST_005' is already withdrawn -/

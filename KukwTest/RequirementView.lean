@@ -1,5 +1,6 @@
 module
 
+public import Veil
 public import Kukw.TraceLink
 public import Kukw.RequirementView
 public import KukwTest.TraceLink.Imported
@@ -18,34 +19,66 @@ requirement_area SHOW
 /-- The system shall do three things. -/
 requirement SHOW_001 where
   title := "Three things"
-  formalLevel := .proved
   acceptance
     /-- The first thing holds. -/
-    criterion first formalized
+    criterion first proved
       where "the first feature is included"
       while "the system is on"
       when "the first thing is asked for"
       shall "do the first thing"
     /-- The second thing is done. -/
-    criterion second tested "what is done is at the boundary of the model"
+    criterion second tested
       if "the second thing goes wrong"
       shall "report it"
     /-- The third thing holds. -/
-    criterion third formalized
+    criterion third proved
       shall "do the third thing"
 
-/-- The system shall do something that is not formalized. -/
+/-- The system shall do something that is not tested. -/
 requirement SHOW_002 where
-  title := "Not formalized"
-  formalLevel := .none
+  title := "Not tested"
   acceptance
     /-- Something is done. -/
-    criterion done
+    criterion done untested
       while "システムが動いている"
       shall "何かをする"
 
 /-- Replaced by SHOW_002. -/
 withdrawn_requirement SHOW_003
+
+/-- The system shall keep a flag. -/
+requirement SHOW_004 where
+  title := "A flag"
+  acceptance
+    /-- The flag is a Boolean. -/
+    criterion boolean modelChecked
+      shall "keep the flag a Boolean"
+    /-- The flag is set. -/
+    criterion set modelChecked
+      shall "set the flag"
+
+veil module ShowTest
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  flag := true
+}
+
+safety [flag_bool] flag = true ∨ flag = false
+
+#gen_spec
+
+formalizes SHOW_004.boolean with flag_bool, set_flag
+formalizes SHOW_004.set with set_flag
+
+end ShowTest
 
 /-- A theorem proved by hand. -/
 public theorem show_first (n : Nat) : n + 0 = n := rfl
@@ -117,7 +150,8 @@ run_cmd do
   testComments comments `SHOW_001.second == testComments (comments.eraseIdx! 3) `SHOW_001.second &&
   implementationComments comments `SHOW_001 == implementationComments (comments.eraseIdx! 3) `SHOW_001
 
--- The criteria marked `formalized` that no spec links to, and those marked
+-- The criteria at `proved` that no spec links to, those at `modelChecked` to
+-- which no property of a Veil model is linked inside its model, and those at
 -- `tested` that no well-formed `tests` comment names, are missing a link, as
 -- `kukw check-links` finds them.
 -- A comment of a wrong form changes none of them.
@@ -128,9 +162,9 @@ run_cmd do
   let criteria := (Kukw.criteria env).filter (·.requirementId.toString.startsWith "SHOW_")
   let links := traceLinks env
   let names (set : Lean.NameSet) := (set.toList.map toString).toArray.qsort (· < ·)
-  unless names (missing criteria links comments) == #["SHOW_001.third"] do
+  unless names (missing criteria links comments) == #["SHOW_001.third", "SHOW_004.set"] do
     Lean.throwError m!"unexpected missing links: {names (missing criteria links comments)}"
-  unless names (missing criteria links #[]) == #["SHOW_001.second", "SHOW_001.third"] do
+  unless names (missing criteria links #[]) == #["SHOW_001.second", "SHOW_001.third", "SHOW_004.set"] do
     Lean.throwError m!"unexpected missing links: {names (missing criteria links #[])}"
   unless names (missing criteria links (comments.eraseIdx! 3)) == names (missing criteria links comments) do
     Lean.throwError m!"a comment of a wrong form changes the missing links"
@@ -155,14 +189,13 @@ run_cmd do
 
 /-- What is shown of the fictional requirements, in the order given. -/
 meta def shownText (color : Bool) (commentsRead : Bool) : Lean.Elab.Command.CommandElabM String := do
-  let shown ← Lean.Elab.Command.liftCoreM <| entries (← Lean.getEnv) #[`SHOW_001, `SHOW_003, `SHOW_002] comments
+  let shown ← Lean.Elab.Command.liftCoreM <| entries (← Lean.getEnv) #[`SHOW_001, `SHOW_003, `SHOW_002, `SHOW_004] comments
   return render color commentsRead shown
 
 /-- The text that is expected for the fictional requirements, without colors. -/
 meta def expected : String := "\
 SHOW_001: Three things
-  Formal level: proved
-  Criteria: 2 formalized, 1 tested
+  Criteria: 2 proved, 1 tested
   Missing links: 1
 
   The system shall do three things.
@@ -171,7 +204,7 @@ SHOW_001: Three things
     Test.lean:1; follows Spec.one, Spec.two
     Test.lean:3
 
-  SHOW_001.first: formalized
+  SHOW_001.first: proved
     The first thing holds.
     WHERE the first feature is included, WHILE the system is on, WHEN the first thing is asked for, THE SYSTEM SHALL do the first thing
     Formalized by:
@@ -181,13 +214,13 @@ SHOW_001: Three things
       importedLtSucc, in KukwTest.TraceLink.Imported
         ∀ n : Nat, n < n + 1
 
-  SHOW_001.second: tested (what is done is at the boundary of the model)
+  SHOW_001.second: tested
     The second thing is done.
     IF the second thing goes wrong, THEN THE SYSTEM SHALL report it
     Tested at:
       Test.lean:2; checks Spec.three, Spec.missing
 
-  SHOW_001.third: formalized
+  SHOW_001.third: proved
     The third thing holds.
     THE SYSTEM SHALL do the third thing
     Missing: no spec links to it with `formalizes`
@@ -195,25 +228,54 @@ SHOW_001: Three things
 SHOW_003: withdrawn
   Replaced by SHOW_002.
 
-SHOW_002: Not formalized
-  Formal level: none
-  Criteria: 1 not marked
+SHOW_002: Not tested
+  Criteria: 1 untested
   Missing links: 0
 
-  The system shall do something that is not formalized.
+  The system shall do something that is not tested.
 
   Implemented at: nothing
 
-  SHOW_002.done: not marked
+  SHOW_002.done: untested
     Something is done.
     WHILE システムが動いている, THE SYSTEM SHALL 何かをする
     Tested at:
       Test.lean:2; checks Spec.three, Spec.missing
+
+SHOW_004: A flag
+  Criteria: 2 modelChecked
+  Missing links: 1
+
+  The system shall keep a flag.
+
+  Implemented at: nothing
+
+  SHOW_004.boolean: modelChecked
+    The flag is a Boolean.
+    THE SYSTEM SHALL keep the flag a Boolean
+    Formalized by:
+      ShowTest.flag_bool
+        flag = true ∨ flag = false
+      ShowTest.set_flag
+        action set_flag {
+          flag := true
+        }
+
+  SHOW_004.set: modelChecked
+    The flag is set.
+    THE SYSTEM SHALL set the flag
+    Formalized by:
+      ShowTest.set_flag
+        action set_flag {
+          flag := true
+        }
+    Missing: no property of a Veil model is linked to it inside its model
 "
 
 -- Each requirement is shown with its summary, and each criterion with its
--- pattern, its mark and its links; each linked declaration with its doc
--- comment, its module and what the spec writes; a withdrawn requirement with
+-- pattern, its level and its links; each linked declaration with its doc
+-- comment, its module and what the spec writes, also the declaration of an
+-- action of a Veil model; a withdrawn requirement with
 -- its reason. Long lines are not wrapped. While a module is elaborated, the doc
 -- comments of imported declarations are not loaded, so the theorem of another
 -- module is shown without its doc comment here; `scripts/test-show-requirements.py`
@@ -242,8 +304,7 @@ run_cmd do
   let parts := [
     "\x1b[36mWHERE\x1b[0m the first feature is included, \x1b[36mWHILE\x1b[0m the system is on",
     "\x1b[36mIF\x1b[0m the second thing goes wrong, \x1b[36mTHEN THE SYSTEM SHALL\x1b[0m report it",
-    "  \x1b[1mFormal level:\x1b[0m proved\n",
-    "  \x1b[1mCriteria:\x1b[0m 2 formalized, 1 tested\n",
+    "  \x1b[1mCriteria:\x1b[0m 2 proved, 1 tested\n",
     "  \x1b[1;31mMissing links:\x1b[0m \x1b[31m1\x1b[0m\n",
     "  \x1b[1mMissing links:\x1b[0m 0\n",
     "  \x1b[1mImplemented at:\x1b[0m\n",

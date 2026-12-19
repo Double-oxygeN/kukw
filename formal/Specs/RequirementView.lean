@@ -90,16 +90,18 @@ variable {Loc : Type}
     | _ => none
 
 /--
-The criteria among `criteria` that are shown as missing a link: those marked
-`formalized` that no spec links to, among the criteria `linked` that the specs
-link to, and those marked `tested` that no well-formed `tests` comment among
-`comments` names.
+The criteria among `criteria` that are shown as missing a link: those at
+`proved` that no spec links to, among the criteria `linked` that the specs link
+to, those at `modelChecked` to which no property of a Veil model is linked
+inside its model, among the criteria `properties` to which one is, and those at
+`tested` that no well-formed `tests` comment among `comments` names.
 -/
-@[expose] def missing (criteria : List Criterion) (linked : List (String × String)) (comments : List (Comment Loc)) :
-    List Criterion :=
+@[expose] def missing (criteria : List Criterion) (linked properties : List (String × String))
+    (comments : List (Comment Loc)) : List Criterion :=
   criteria.filter fun c =>
-    (c.mark = .formalized ∧ (c.requirementId, c.name) ∉ linked) ∨
-      (c.mark = .tested ∧ ∀ x ∈ comments, (c.requirementId, c.name) ∉ testedBy x)
+    (c.level = .proved ∧ (c.requirementId, c.name) ∉ linked) ∨
+      (c.level = .modelChecked ∧ (c.requirementId, c.name) ∉ properties) ∨
+      (c.level = .tested ∧ ∀ x ∈ comments, (c.requirementId, c.name) ∉ testedBy x)
 
 /-! ## Which requirements are shown -/
 
@@ -241,19 +243,25 @@ theorem mem_implementationComments {comments : List (Comment Loc)} {id : String}
   · rintro ⟨x, hx, rs, ds, hr, hi, rfl⟩
     exact ⟨x, hx, by simp [hr, hi]⟩
 
-/-- A criterion is shown as missing a link exactly when it is marked `formalized` and no spec links to it, or marked `tested` and no well-formed `tests` comment names it. -/
-theorem mem_missing {criteria : List Criterion} {linked : List (String × String)}
+/--
+A criterion is shown as missing a link exactly when it is at `proved` and no
+spec links to it, at `modelChecked` and no property of a Veil model is linked
+to it inside its model, or at `tested` and no well-formed `tests` comment names
+it.
+-/
+theorem mem_missing {criteria : List Criterion} {linked properties : List (String × String)}
     {comments : List (Comment Loc)} {c : Criterion} :
-    c ∈ missing criteria linked comments ↔ c ∈ criteria ∧
-      ((c.mark = .formalized ∧ (c.requirementId, c.name) ∉ linked) ∨
-        (c.mark = .tested ∧ ∀ x ∈ comments, (c.requirementId, c.name) ∉ testedBy x)) := by
+    c ∈ missing criteria linked properties comments ↔ c ∈ criteria ∧
+      ((c.level = .proved ∧ (c.requirementId, c.name) ∉ linked) ∨
+        (c.level = .modelChecked ∧ (c.requirementId, c.name) ∉ properties) ∨
+        (c.level = .tested ∧ ∀ x ∈ comments, (c.requirementId, c.name) ∉ testedBy x)) := by
   simp [missing]
 
-/-- A criterion marked `tested` is shown as missing a test exactly when `kukw check-links` reports it as untested. -/
-theorem mem_missing_of_tested {fb : FormalBase} {linked : List (String × String)}
-    {comments : List (Comment Loc)} {c : Criterion} (h : c.mark = .tested) :
-    c ∈ missing fb.criteria linked comments ↔ c ∈ untested fb comments := by
-  simp [missing, untested, h]
+/-- A criterion at `tested` is shown as missing a test exactly when `kukw check-links` reports it as missing a test. -/
+theorem mem_missing_of_tested {fb : FormalBase} {linked properties : List (String × String)}
+    {comments : List (Comment Loc)} {c : Criterion} (h : c.level = .tested) :
+    c ∈ missing fb.criteria linked properties comments ↔ c ∈ missingTests fb comments := by
+  simp [missing, missingTests, h]
 
 /-- A comment of a wrong form changes none of the comments that are shown for a criterion. -/
 theorem testComments_malformed {comments : List (Comment Loc)} {x : Comment Loc} {e : String}
@@ -268,9 +276,9 @@ theorem implementationComments_malformed {comments : List (Comment Loc)} {x : Co
   simp [implementationComments, h]
 
 /-- A comment of a wrong form changes none of the criteria that are shown as missing a link. -/
-theorem missing_malformed {criteria : List Criterion} {linked : List (String × String)}
+theorem missing_malformed {criteria : List Criterion} {linked properties : List (String × String)}
     {comments : List (Comment Loc)} {x : Comment Loc} {e : String} (h : x.read = some (.error e)) :
-    missing criteria linked (x :: comments) = missing criteria linked comments := by
+    missing criteria linked properties (x :: comments) = missing criteria linked properties comments := by
   unfold missing
   congr 1
   funext c
@@ -319,16 +327,17 @@ formalizes VIEW_001.implementation_links
       ∃ x ∈ comments, ∃ rs ds, x.read = some (.ok (.implements rs ds)) ∧ id ∈ rs ∧ p = (x.loc, ds)
   with mem_implementationComments
 formalizes VIEW_001.missing_links
-  as ∀ (Loc : Type) (criteria : List Criterion) (linked : List (String × String))
+  as ∀ (Loc : Type) (criteria : List Criterion) (linked properties : List (String × String))
       (comments : List (Comment Loc)) (c : Criterion),
-    c ∈ missing criteria linked comments ↔ c ∈ criteria ∧
-      ((c.mark = .formalized ∧ (c.requirementId, c.name) ∉ linked) ∨
-        (c.mark = .tested ∧ ∀ x ∈ comments, (c.requirementId, c.name) ∉ testedBy x))
+    c ∈ missing criteria linked properties comments ↔ c ∈ criteria ∧
+      ((c.level = .proved ∧ (c.requirementId, c.name) ∉ linked) ∨
+        (c.level = .modelChecked ∧ (c.requirementId, c.name) ∉ properties) ∨
+        (c.level = .tested ∧ ∀ x ∈ comments, (c.requirementId, c.name) ∉ testedBy x))
   with mem_missing
 formalizes VIEW_001.missing_links
-  as ∀ (Loc : Type) (fb : FormalBase) (linked : List (String × String))
+  as ∀ (Loc : Type) (fb : FormalBase) (linked properties : List (String × String))
       (comments : List (Comment Loc)) (c : Criterion),
-    c.mark = .tested → (c ∈ missing fb.criteria linked comments ↔ c ∈ untested fb comments)
+    c.level = .tested → (c ∈ missing fb.criteria linked properties comments ↔ c ∈ missingTests fb comments)
   with mem_missing_of_tested
 formalizes VIEW_001.malformed_comment
   as ∀ (Loc : Type) (comments : List (Comment Loc)) (x : Comment Loc) (e : String),
@@ -341,9 +350,10 @@ formalizes VIEW_001.malformed_comment
       implementationComments (x :: comments) id = implementationComments comments id
   with implementationComments_malformed
 formalizes VIEW_001.malformed_comment
-  as ∀ (Loc : Type) (criteria : List Criterion) (linked : List (String × String))
+  as ∀ (Loc : Type) (criteria : List Criterion) (linked properties : List (String × String))
       (comments : List (Comment Loc)) (x : Comment Loc) (e : String),
-    x.read = some (.error e) → missing criteria linked (x :: comments) = missing criteria linked comments
+    x.read = some (.error e) →
+      missing criteria linked properties (x :: comments) = missing criteria linked properties comments
   with missing_malformed
 
 end

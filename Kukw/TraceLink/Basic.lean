@@ -22,7 +22,7 @@ namespace Kukw
 
 open Lean
 
--- kukw: implements TRACE_001, TRACE_002, VIEW_001
+-- kukw: implements TRACE_001, TRACE_002, TRACE_003, VIEW_001
 /--
 A trace link from a declaration of a spec to the acceptance criterion that it
 formalizes.
@@ -52,9 +52,18 @@ structure TraceLink where
   -/
   outsideModel : Option Name := none
   /--
+  Whether the declaration is a declaration of the Veil model that is being
+  elaborated where it is linked, such as a property, an action or a ghost
+  relation of the model: a declaration of a Veil model linked inside its model.
+  -/
+  inModel : Bool := false
+  /--
   The text of what the declaration formalizes, as the spec writes it: the
-  proposition after `as` of a theorem, or the expression of a property of a
-  Veil model linked inside its model. It is `none` for any other declaration.
+  proposition after `as` of a theorem, the expression of a property of a Veil
+  model linked inside its model, or the declaration of an action, a transition,
+  a procedure, the initializer, an assumption or a trusted invariant of a Veil
+  model linked inside its model. It is `none` for any other declaration, such
+  as a ghost relation, whose text Veil does not keep.
   -/
   text : Option String := none
   deriving Repr, BEq, Inhabited
@@ -79,7 +88,7 @@ reads an environment does not import Veil; the tests check that they agree.
 -/
 def veilInvariantsName : Name := `Invariants
 
--- kukw: implements TRACE_002, TRACE_005
+-- kukw: implements TRACE_003, TRACE_005
 /--
 When the declaration `decl` of `env` is a property or a trusted invariant of a
 Veil model, the model, found from the conjunction of the properties and

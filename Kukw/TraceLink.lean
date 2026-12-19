@@ -51,8 +51,8 @@ open Lean Elab Command
 Links declarations of a spec to the acceptance criterion `<ID>.<name>` of a
 requirement that they formalize: the properties of a Veil model, or, with `as`
 and the proposition that it proves, a theorem. Other declarations, such as the
-actions of a Veil model, may also be linked to a requirement that is not to be
-proved.
+actions of a Veil model, may also be linked, as far as the verification level
+of the criterion allows; `kukw check-links` checks it.
 
 ```lean
 formalizes CORE_001.one_leader with single_leader, unique_ids
@@ -95,6 +95,23 @@ meta def writtenText (stx : Syntax) : CommandElabM (Option String) := do
 
 -- kukw: implements VIEW_001
 /--
+The text of the declaration `stx` as the source being elaborated writes it, as
+`writtenText` gives it, with the lines after the first without the indentation
+of the column at which the declaration starts, so that its lines keep their
+layout relative to each other.
+-/
+meta def writtenDeclaration (stx : Syntax) : CommandElabM (Option String) := do
+  let some text ← writtenText stx | return none
+  let some start := stx.getPos? | return some text
+  let column := ((← getFileMap).toPosition start).column
+  let dedent (line : String) : String :=
+    (line.drop (min column (line.toList.takeWhile (· == ' ')).length)).toString
+  return some <| match text.splitOn "\n" with
+    | first :: rest => "\n".intercalate (first :: rest.map dedent)
+    | [] => text
+
+-- kukw: implements VIEW_001
+/--
 When `decl` is a property or an invariant of the Veil model that is being
 elaborated, its expression, as the model writes it.
 -/
@@ -106,7 +123,39 @@ meta def veilPropertyText? (decl : Name) : CommandElabM (Option String) := do
     | return none
   writtenText assertion.term
 
--- kukw: implements TRACE_002
+-- kukw: implements TRACE_003
+/--
+Whether `decl` is a declaration of the Veil model that is being elaborated, as
+Veil records the declarations of the model, such as a property, an action, a
+ghost relation or a definition that Veil derives from them. The theorems that
+`#gen_theorems` adds are not declarations of the model.
+-/
+meta def isVeilModelDeclaration (decl : Name) : CommandElabM Bool := do
+  let some mod := (Veil.localEnv.getState (← getEnv)).currentModule
+    | return false
+  -- Veil records the declarations by their names below the model, which may
+  -- have several components, such as `set_flag.ext`.
+  return mod.name.isPrefixOf decl && decl != mod.name &&
+    mod._declarations.contains (decl.replacePrefix mod.name .anonymous)
+
+-- kukw: implements VIEW_001
+/--
+When `decl` is an action, a transition, a procedure, the initializer, an
+assumption or a trusted invariant of the Veil model that is being elaborated,
+its declaration, as the model writes it. Veil keeps the syntax of these, but
+not of a ghost relation or of the definitions that it derives.
+-/
+meta def veilDeclarationText? (decl : Name) : CommandElabM (Option String) := do
+  let some mod := (Veil.localEnv.getState (← getEnv)).currentModule
+    | return none
+  if let some p := mod.procedures.find? (mod.name ++ ·.name == decl) then
+    return ← writtenDeclaration p.userSyntax
+  if let some a := mod.assertions.find? fun a =>
+      (a.kind matches .assumption | .trustedInvariant) && mod.name ++ a.name == decl then
+    return ← writtenDeclaration a.userSyntax
+  return none
+
+-- kukw: implements TRACE_003
 /--
 When `decl` is a property or a trusted invariant of a Veil model other than the
 one that is being elaborated, such as after `end` of its model, the model, as
@@ -132,7 +181,7 @@ meta def isTheoremLike (decl : Name) : CommandElabM Bool := do
   | some (.axiomInfo _) => return (env.getModuleIdxFor? decl).isSome
   | _ => return false
 
--- kukw: implements REQ_002, TRACE_001, TRACE_002, VIEW_001; follows RequirementIds.link
+-- kukw: implements REQ_002, TRACE_001, TRACE_002, TRACE_003, VIEW_001; follows RequirementIds.link
 @[command_elab formalizesCmd, inherit_doc formalizesCmd]
 meta def elabFormalizes : CommandElab := fun stx => do
   let criterionStx : Ident := ⟨stx[1]⟩
@@ -180,8 +229,9 @@ meta def elabFormalizes : CommandElab := fun stx => do
         throwErrorAt declStx "state the proposition that theorem '{privateToUserName decl}' proves: `formalizes {criterion} as <proposition> with {privateToUserName decl}`"
       let modelProof ← veilModelProof? decl
       let outsideModel ← if modelProof.isNone then veilModelOutside? decl else pure none
-      let text ← if modelProof.isSome then veilPropertyText? decl else pure none
-      modifyEnv (traceLinkExt.addEntry · { link with decl, modelProof, outsideModel, text })
+      let inModel ← isVeilModelDeclaration decl
+      let text ← if modelProof.isSome then veilPropertyText? decl else veilDeclarationText? decl
+      modifyEnv (traceLinkExt.addEntry · { link with decl, modelProof, outsideModel, inModel, text })
 
 end Kukw
 

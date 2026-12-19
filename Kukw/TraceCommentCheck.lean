@@ -19,10 +19,10 @@ them against the formal base of a project, as an environment shows it:
 * a name after `follows` or `checks` that is not a declaration of the formal
   base is reported, and so is a name after `checks` that is neither a theorem
   nor a property of a Veil model;
-* a criterion marked `tested` that no comment of `tests` names is reported.
+* a criterion at `tested` that no comment of `tests` names is reported.
 
 `kukw check-links` runs it on the files that `code` in `kukw.config.toml`
-names, after the check of the criteria to be formalized of `Kukw.LinkCheck`.
+names, after the check of the links of the specs of `Kukw.LinkCheck`.
 -/
 
 public section
@@ -144,8 +144,8 @@ inductive Problem where
   | unknownDeclaration (loc : Location) (word : String) (name : Name)
   /-- A name after `checks` that is a declaration of the formal base, but neither a theorem nor a property. -/
   | notProposition (loc : Location) (name : Name)
-  /-- A criterion marked `tested` that no comment of `tests` names. -/
-  | untested (criterion : Name)
+  /-- A criterion at `tested` that no comment of `tests` names. -/
+  | missingTest (criterion : Name)
   deriving BEq, Repr, Inhabited
 
 -- kukw: implements TRACE_005; follows TraceComments.requirementProblems
@@ -182,19 +182,19 @@ def commentProblems (fb : FormalBase) (c : Comment) : Array Problem :=
       | .tests => link.references.flatMap (criterionProblems fb c.loc)
     refs ++ link.declarations.flatMap (declarationProblems fb c.loc link.kind)
 
--- kukw: implements TRACE_005; follows TraceComments.untested
-/-- The criteria marked `tested` that no comment of `tests` among `comments` names, in the order they are declared. -/
-def untested (fb : FormalBase) (comments : Array Comment) : Array Criterion :=
+-- kukw: implements TRACE_005; follows TraceComments.missingTests
+/-- The criteria at `tested` that no comment of `tests` among `comments` names, in the order they are declared. -/
+def missingTests (fb : FormalBase) (comments : Array Comment) : Array Criterion :=
   let tested := comments.foldl (init := ({} : NameSet)) fun set c =>
     match c.read with
     | .ok { kind := .tests, references, .. } => references.foldl NameSet.insert set
     | _ => set
-  fb.criteria.filter fun c => c.mark matches some (.tested _) && !tested.contains c.fullName
+  fb.criteria.filter fun c => c.level == .tested && !tested.contains c.fullName
 
 -- kukw: implements TRACE_005; follows TraceComments.problems
-/-- What the check reports: for each comment, in order, what it reports for it, then the criteria marked `tested` that no test links to. -/
+/-- What the check reports: for each comment, in order, what it reports for it, then the criteria at `tested` that no test links to. -/
 def problems (fb : FormalBase) (comments : Array Comment) : Array Problem :=
-  comments.flatMap (commentProblems fb) ++ (untested fb comments).map (.untested ·.fullName)
+  comments.flatMap (commentProblems fb) ++ (missingTests fb comments).map (.missingTest ·.fullName)
 
 /-- A file of the implementation or the tests that the check reads. -/
 structure CodeFile where
@@ -216,7 +216,7 @@ structure Result where
   fileCount : Option Nat := none
   /-- The number of trace link comments that it read. -/
   commentCount : Nat := 0
-  /-- The number of criteria marked `tested`. -/
+  /-- The number of criteria at `tested`. -/
   testedCount : Nat := 0
   /-- What it reports. -/
   problems : Array Problem := #[]
@@ -230,15 +230,15 @@ def Result.isOk (result : Result) : Bool :=
 /--
 Checks the trace link comments of the files `files` against the formal base of
 `env`. `files` is `none` when `code` in `kukw.config.toml` is missing or
-empty, so that the check reads no comments and every criterion marked `tested`
-is reported.
+empty, so that the check reads no comments and every criterion at `tested` is
+reported.
 -/
 def check (env : Environment) (files : Option (Array CodeFile)) : Result :=
   let fb := FormalBase.ofEnv env
   let comments := (files.getD #[]).flatMap fun f => read f.path f.lineComment f.text
   { fileCount := files.map (·.size)
     commentCount := comments.size
-    testedCount := (fb.criteria.filter (·.mark matches some (.tested _))).size
+    testedCount := (fb.criteria.filter (·.level == .tested)).size
     problems := problems fb comments }
 
 /-- `n` followed by `singular` when `n` is 1 and by `plural` otherwise. -/
@@ -261,7 +261,7 @@ def Problem.message : Problem → String
     s!"error: {loc.file}:{loc.line}: `{word}` names {name}, which is not a declaration of the formal base"
   | .notProposition loc name =>
     s!"error: {loc.file}:{loc.line}: `checks` names {name}, which is neither a theorem nor a property of a Veil model"
-  | .untested c => s!"error: {c} is marked tested, but no test links to it with `tests`"
+  | .missingTest c => s!"error: {c} is at tested, but no test links to it with `tests`"
 
 -- kukw: implements TRACE_005
 /-- The lines of the report of `result`. -/
@@ -269,10 +269,10 @@ def Result.lines (result : Result) : Array String :=
   let tested := count result.testedCount "criterion" "criteria"
   let header := match result.fileCount with
     | some files =>
-      #[s!"Checked {count result.commentCount "trace link comment" "trace link comments"} in {count files "file" "files"}, and the tests of {tested} marked tested."]
+      #[s!"Checked {count result.commentCount "trace link comment" "trace link comments"} in {count files "file" "files"}, and the tests of {tested} at tested."]
     | none =>
       #["Read no trace link comments, because kukw.config.toml sets no `code`.",
-        s!"Checked the tests of {tested} marked tested."]
+        s!"Checked the tests of {tested} at tested."]
   header ++ result.problems.map (·.message)
 
 end Kukw.TraceCommentCheck

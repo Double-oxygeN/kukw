@@ -3,8 +3,10 @@ module
 public import Veil
 public import Kukw.TraceLink
 public import Kukw.AxiomCheck
+public import Kukw.LinkCheck
 meta import Kukw.TraceLink
 meta import Kukw.AxiomCheck
+meta import Kukw.LinkCheck
 
 /-!
 Tests for `Kukw.AxiomCheck`.
@@ -25,37 +27,36 @@ requirement_area AXIOM
 /-- The system shall have at most one leader. -/
 requirement AXIOM_001 where
   title := "One leader"
-  formalLevel := .proved
   acceptance
     /-- There is at most one leader. -/
-    criterion one_leader formalized
+    criterion one_leader proved
+      shall "do what it states"
+    /-- The leader is the one that was elected. -/
+    criterion elected_leader modelChecked
       shall "do what it states"
 
 /-- The system shall elect a leader only when there is none. -/
 requirement AXIOM_002 where
   title := "Elect only without a leader"
-  formalLevel := .modelChecked
   acceptance
     /-- A leader is elected only when there is none. -/
-    criterion elect_without_leader formalized
+    criterion elect_without_leader modelChecked
       shall "do what it states"
 
 /-- The system shall do something that no spec formalizes yet. -/
 requirement AXIOM_003 where
   title := "Not linked yet"
-  formalLevel := .proved
   acceptance
     /-- Something is done. -/
-    criterion it_is_done formalized
+    criterion it_is_done proved
       shall "do what it states"
 
 /-- The system shall do something that a theorem proved by hand formalizes. -/
 requirement AXIOM_004 where
   title := "Proved by hand"
-  formalLevel := .proved
   acceptance
     /-- Something holds. -/
-    criterion holds formalized
+    criterion holds proved
       shall "do what it states"
 
 /-- The result of `check` for the declarations of this module. -/
@@ -74,27 +75,28 @@ meta def elabText (cmd : String) : CommandElabM Unit := do
   | .ok stx => elabCommand stx
   | .error msg => throwError msg
 
-/-- Declares the requirement `id` to be proved, with the criterion `<id>.c`. -/
-meta def declareProved (id : String) (level := ".proved") : CommandElabM Unit :=
-  elabText s!"/-- The system shall do something. -/\nrequirement {id} where\n  title := \"x\"\n  formalLevel := {level}\n  acceptance\n    /-- Something. -/\n    criterion c formalized\n      shall \"do it\""
+/-- Declares the requirement `id`, with the criterion `<id>.c` at the level `level`, to be proved by default. -/
+meta def declareProved (id : String) (level := "proved") : CommandElabM Unit :=
+  elabText s!"/-- The system shall do something. -/\nrequirement {id} where\n  title := \"x\"\n  acceptance\n    /-- Something. -/\n    criterion c {level}\n      shall \"do it\""
 
 /-- The names of `decls` as written, sorted. -/
 meta def userNames (decls : Array Name) : Array Name :=
   (decls.map privateToUserName).qsort Name.lt
 
 /--
-The unproved requirements of `result`, with the names of their declarations as
-written: the declarations that are not proofs, the properties linked outside
-their models with the models, the properties without verification conditions,
-the missing theorems and the theorems that depend on `sorryAx`.
+The unproved criteria of `result`, with the names of their declarations as
+written: the properties without verification conditions, the missing theorems
+and the theorems that depend on `sorryAx`.
 -/
-meta def unprovedNames (result : Result) :
-    Array (Name × Array Name × Array (Name × Name) × Array Name × Array Name × Array Name) :=
-  result.unproved.map fun req =>
-    (req.requirementId, userNames req.notProofs,
-      req.outsideModel.map (fun (decl, model) => (privateToUserName decl, privateToUserName model)),
-      userNames req.withoutConditions,
-      userNames req.missingTheorems, userNames req.withSorry)
+meta def unprovedNames (result : Result) : Array (Name × Array Name × Array Name × Array Name) :=
+  result.unproved.map fun entry =>
+    (entry.criterion, userNames entry.withoutConditions, userNames entry.missingTheorems,
+      userNames entry.withSorry)
+
+/-- What `kukw check-links` sees of the links to the criterion `criterion`: each declaration, as written, and what it links. -/
+meta def linkedKinds (criterion : Name) : CommandElabM (Array (Name × LinkCheck.Linked)) := do
+  return ((traceLinks (← getEnv)).filter (·.criterion == criterion)).map fun l =>
+    (privateToUserName l.decl, LinkCheck.linkedOf l)
 
 veil module AxiomTest
 
@@ -114,6 +116,7 @@ action elect (n : node) {
 
 safety [single_leader] leader N ∧ leader M → N = M
 formalizes AXIOM_002.elect_without_leader with elect, single_leader
+formalizes AXIOM_001.elected_leader with single_leader
 
 -- A property linked before `#gen_spec` has no verification conditions, so it is
 -- not a proof.
@@ -122,7 +125,7 @@ run_cmd withoutModifyingEnv do
   declareProved "AXIOM_009"
   elabText "formalizes AXIOM_009.c with single_leader"
   let result ← checkThisModule
-  unless unprovedNames result == #[(`AXIOM_009, #[], #[], #[`AxiomTest.single_leader], #[], #[])] do
+  unless unprovedNames result == #[(`AXIOM_009.c, #[`AxiomTest.single_leader], #[], #[])] do
     throwError "unexpected result: {repr result}"
 
 #gen_spec
@@ -168,7 +171,7 @@ run_cmd withoutModifyingEnv do
   let result ← checkThisModule
   let missing := userNames #[`UnprovenTest.initializer_doesNotThrow, `UnprovenTest.initializer_r_excluded,
     `UnprovenTest.keep_doesNotThrow, `UnprovenTest.keep_r_excluded]
-  unless unprovedNames result == #[(`AXIOM_008, #[], #[], #[], missing, #[])] do
+  unless unprovedNames result == #[(`AXIOM_008.c, #[], missing, #[])] do
     throwError "unexpected result: {repr result}"
 
 end UnprovenTest
@@ -205,16 +208,19 @@ run_cmd withoutModifyingEnv do
   elabText "formalizes AXIOM_010.c with r_excluded"
   let result ← checkThisModule
   let withSorry := userNames #[`TrustedTest.initializer_r_excluded, `TrustedTest.keep_r_excluded]
-  unless unprovedNames result == #[(`AXIOM_010, #[], #[], #[], #[], withSorry)] do
+  unless unprovedNames result == #[(`AXIOM_010.c, #[], #[], withSorry)] do
     throwError "unexpected result: {repr result}"
 
--- A property linked inside another model is linked outside its own model.
--- kukw: tests TRACE_002.not_proof; checks RequirementProofs.not_complete_other
+-- A property linked inside another model is linked outside its own model: it
+-- is not part of the proof, and `kukw check-links` reports the link.
+-- kukw: tests TRACE_003.not_proof; checks CriterionLinks.allows_proved, RequirementProofs.passes_proved
 run_cmd withoutModifyingEnv do
   declareProved "AXIOM_012"
   elabText "formalizes AXIOM_012.c with AxiomTest.single_leader"
+  unless (← linkedKinds `AXIOM_012.c) == #[(`AxiomTest.single_leader, .other)] do
+    throwError "unexpected links: {repr (← linkedKinds `AXIOM_012.c)}"
   let result ← checkThisModule
-  unless unprovedNames result == #[(`AXIOM_012, #[], #[(`AxiomTest.single_leader, `AxiomTest)], #[], #[], #[])] do
+  unless result.isOk && !result.proved.any (·.1 == `AXIOM_012.c) do
     throwError "unexpected result: {repr result}"
 
 end TrustedTest
@@ -242,50 +248,57 @@ trusted invariant [r_assumed] r N ∨ ¬ r N
 #guard_msgs (drop warning) in
 #gen_spec
 
--- Inside its model, a trusted invariant is not a property.
--- kukw: tests TRACE_002.not_proof; checks RequirementProofs.not_complete_other
+-- Inside its model, a trusted invariant is not a property, but another
+-- declaration of the model.
+-- kukw: tests TRACE_003.not_proof, TRACE_003.outside_model; checks CriterionLinks.allows_proved, CriterionLinks.allows_modelChecked
 run_cmd withoutModifyingEnv do
   declareProved "AXIOM_013"
   elabText "formalizes AXIOM_013.c with r_assumed"
+  unless (← linkedKinds `AXIOM_013.c) == #[(`AssumedTest.r_assumed, .modelDeclaration)] do
+    throwError "unexpected links: {repr (← linkedKinds `AXIOM_013.c)}"
   let result ← checkThisModule
-  unless unprovedNames result == #[(`AXIOM_013, #[`AssumedTest.r_assumed], #[], #[], #[], #[])] do
+  unless result.isOk do
     throwError "unexpected result: {repr result}"
 
 end AssumedTest
 
 -- Outside its model, a trusted invariant cannot be told apart from a property,
--- so the report says what a proof is, and does not call it a property.
--- kukw: tests TRACE_002.not_proof; checks RequirementProofs.not_complete_other
+-- so the report of `kukw check-links` says what a proof is, and does not call it
+-- a property.
+-- kukw: tests TRACE_003.not_proof; checks CriterionLinks.mem_disallowed, CriterionLinks.allows_proved
 run_cmd withoutModifyingEnv do
   declareProved "AXIOM_014"
   elabText "formalizes AXIOM_014.c with AssumedTest.r_assumed"
-  let result ← checkThisModule
-  unless unprovedNames result == #[(`AXIOM_014, #[], #[(`AssumedTest.r_assumed, `AssumedTest)], #[], #[], #[])] do
-    throwError "unexpected result: {repr result}"
-  unless (result.report.splitOn "\n").contains "error: AXIOM_014 is to be proved, but it links AssumedTest.r_assumed, declared in Veil model AssumedTest, outside the model: a property (an invariant or a safety property) is a proof only when it is linked inside its model, after `#gen_theorems`" do
-    throwError "unexpected report:\n{result.report}"
+  let env ← getEnv
+  let criteria := (Kukw.criteria env).filter (·.fullName == `AXIOM_014.c)
+  let lines := (LinkCheck.disallowedLinks criteria (traceLinks env)).map fun (c, l) => LinkCheck.disallowedMessage c l
+  unless lines == #["error: AXIOM_014.c is at proved, but it links AssumedTest.r_assumed, declared in Veil model AssumedTest, outside the model: a property (an invariant or a safety property) is a proof only when it is linked inside its model, after `#gen_theorems`"] do
+    throwError "unexpected report: {lines}"
+  unless (← checkThisModule).isOk do
+    throwError "the check of the axioms fails for a link that is not part of a proof"
 
 /-- A theorem proved by hand. -/
 public theorem HandProof.holds : True := trivial
 formalizes AXIOM_004.holds as True with HandProof.holds
 
--- A requirement to be proved is proved by its linked theorems and by the
--- theorems of the verification conditions of its linked properties, when they
--- exist and do not depend on `sorryAx`. A requirement that no spec links to is
--- not checked, and a requirement below "proved" may link actions.
+-- A criterion to be proved is proved by its linked theorems and by the theorems
+-- of the verification conditions of its linked properties, when they exist and
+-- do not depend on `sorryAx`. A criterion that no spec links to is not checked,
+-- and a criterion below `proved` is not checked either, also when it is linked
+-- to the same property as one to be proved.
 -- kukw: tests TRACE_002.veil_proof, TRACE_002.report; checks RequirementProofs.mem_proof, RequirementProofs.complete_property
 run_cmd do
   let result ← checkThisModule
   unless result.isOk do
     throwError "unexpected problems:\n{result.report}"
   let expected := #[
-    (`AXIOM_001, #[ProofPart.property `AxiomTest.single_leader 4]),
-    (`AXIOM_004, #[ProofPart.theorem `HandProof.holds])
+    (`AXIOM_001.one_leader, #[ProofPart.property `AxiomTest.single_leader 4]),
+    (`AXIOM_004.holds, #[ProofPart.theorem `HandProof.holds])
   ]
   unless result.proved == expected do
-    throwError "unexpected proved requirements: {repr result.proved}"
+    throwError "unexpected proved criteria: {repr result.proved}"
   unless (result.report.splitOn "\n").contains
-      "AXIOM_001 is proved by property AxiomTest.single_leader (4 theorems), without sorryAx." do
+      "AXIOM_001.one_leader is proved by property AxiomTest.single_leader (4 theorems), without sorryAx." do
     throwError "unexpected report:\n{result.report}"
 
 -- A linked theorem that depends on `sorryAx`, also through another theorem, makes
@@ -299,7 +312,7 @@ run_cmd withoutModifyingEnv do
   declareProved "AXIOM_005"
   elabText "formalizes AXIOM_005.c as True with AxiomTest.uses_unfinished"
   let result ← checkThisModule
-  unless unprovedNames result == #[(`AXIOM_005, #[], #[], #[], #[], #[`AxiomTest.uses_unfinished])] &&
+  unless unprovedNames result == #[(`AXIOM_005.c, #[], #[], #[`AxiomTest.uses_unfinished])] &&
       result.disallowedAxioms.isEmpty do
     throwError "unexpected result: {repr result}"
 
@@ -309,50 +322,55 @@ run_cmd withoutModifyingEnv do
 -- kukw: tests TRACE_002.missing_proof; checks RequirementProofs.not_complete_of_proof_nil, RequirementProofs.passes_proved
 run_cmd withoutModifyingEnv do
   declareProved "AXIOM_011"
-  let some complete := (traceLinks (← getEnv)).find? (·.requirementId == `AXIOM_001)
-    | throwError "the link of AXIOM_001 is not recorded"
+  let some complete := (traceLinks (← getEnv)).find? (·.criterion == `AXIOM_001.one_leader)
+    | throwError "the link of AXIOM_001.one_leader is not recorded"
   let link : TraceLink := { complete with requirementId := `AXIOM_011, criterion := `AXIOM_011.c }
   modifyEnv (traceLinkExt.addEntry · { link with modelProof := some #[] })
   modifyEnv (traceLinkExt.addEntry · link)
   let result ← checkThisModule
-  unless unprovedNames result == #[(`AXIOM_011, #[], #[], #[`AxiomTest.single_leader], #[], #[])] do
+  unless unprovedNames result == #[(`AXIOM_011.c, #[`AxiomTest.single_leader], #[], #[])] do
     throwError "unexpected result: {repr result}"
 
--- Below the formal level "proved", a proof may depend on `sorryAx`.
+-- Below the level `proved`, a proof may depend on `sorryAx`.
 -- kukw: tests TRACE_002.below_proved; checks RequirementProofs.passes_of_ne_proved
 /-- warning: declaration uses `sorry` -/
 #guard_msgs in
 run_cmd withoutModifyingEnv do
-  declareProved "AXIOM_006" ".modelChecked"
+  declareProved "AXIOM_006" "tested"
   addTheoremWithSorry `Draft.unfinished
   elabText "formalizes AXIOM_006.c as True with Draft.unfinished"
   let result ← checkThisModule
   unless result.isOk do
     throwError "unexpected problems:\n{result.report}"
 
--- A requirement to be proved is not proved by an action, a definition of a
--- model, or a property linked outside its model, even when Veil has added
--- theorems that mention them, such as their equation lemmas. The report says
--- that a property is linked outside its model, and names the model, but not for
--- the state or the theory of a model, which are not properties.
--- kukw: tests TRACE_002.not_proof; checks RequirementProofs.not_complete_other
+-- An action, a definition of a model, or a property linked outside its model
+-- is not part of the proof of a criterion to be proved, even when Veil has
+-- added theorems that mention them, such as their equation lemmas: the check of
+-- the axioms passes, and `kukw check-links` reports the links. It sees that a
+-- property is linked outside its model, and with which model, but not for the
+-- state or the theory of a model, which are not properties.
+-- kukw: tests TRACE_003.not_proof; checks CriterionLinks.allows_proved, RequirementProofs.passes_proved
 run_cmd withoutModifyingEnv do
   declareProved "AXIOM_007"
   elabText "formalizes AXIOM_007.c with AxiomTest.single_leader, AxiomTest.elect"
   elabText "formalizes AXIOM_007.c with UnprovenTest.r_excluded, UnprovenTest.keep, UnprovenTest.Init"
   elabText "formalizes AXIOM_007.c with UnprovenTest.State, UnprovenTest.Theory"
+  let env ← getEnv
+  let links := (traceLinks env).filter (·.criterion == `AXIOM_007.c)
+  let outside := (links.filterMap fun l => l.outsideModel.map (privateToUserName l.decl, privateToUserName ·))
+  unless (← linkedKinds `AXIOM_007.c).all (·.2 == .other) &&
+      outside == #[(`AxiomTest.single_leader, `AxiomTest), (`UnprovenTest.r_excluded, `UnprovenTest)] do
+    throwError "unexpected links: {repr (← linkedKinds `AXIOM_007.c)}, outside their models: {outside}"
+  let criteria := (Kukw.criteria env).filter (·.fullName == `AXIOM_007.c)
+  let lines := (LinkCheck.disallowedLinks criteria links).map fun (c, l) => LinkCheck.disallowedMessage c l
+  unless lines.contains "error: AXIOM_007.c is at proved, but it links AxiomTest.elect, which is neither a theorem nor a property of a Veil model linked inside its model" &&
+      lines.size == 7 do
+    throwError "unexpected report: {lines}"
   let result ← checkThisModule
-  let notProofs := userNames #[`AxiomTest.elect, `UnprovenTest.keep, `UnprovenTest.Init,
-    `UnprovenTest.State, `UnprovenTest.Theory]
-  let outsideModel := #[(`AxiomTest.single_leader, `AxiomTest), (`UnprovenTest.r_excluded, `UnprovenTest)]
-  unless unprovedNames result == #[(`AXIOM_007, notProofs, outsideModel, #[], #[], #[])] do
+  unless result.isOk && !result.proved.any (·.1 == `AXIOM_007.c) do
     throwError "unexpected result: {repr result}"
-  let lines := result.report.splitOn "\n"
-  unless lines.contains "error: AXIOM_007 is to be proved, but it links AxiomTest.single_leader, declared in Veil model AxiomTest, outside the model: a property (an invariant or a safety property) is a proof only when it is linked inside its model, after `#gen_theorems`" &&
-      lines.contains "error: AXIOM_007 is to be proved, but it links AxiomTest.elect, which is neither a theorem nor a property of a Veil model" do
-    throwError "unexpected report:\n{result.report}"
 
--- The decision for each requirement, checked with representative values.
+-- The decision for each criterion, checked with representative values.
 -- kukw: tests TRACE_002.veil_proof; checks RequirementProofs.complete_property
 #guard (LinkedDecl.property #[(`a, some false), (`b, some false)]).isCompleteProof
 -- kukw: tests TRACE_002.missing_proof; checks RequirementProofs.not_complete_of_proof_nil, RequirementProofs.not_complete_of_missing
@@ -362,12 +380,15 @@ run_cmd withoutModifyingEnv do
 #guard !(LinkedDecl.theorem true).isCompleteProof &&
   !(LinkedDecl.property #[(`a, some true)]).isCompleteProof &&
   !proofsPass .proved [.theorem false, .theorem true]
--- kukw: tests TRACE_002.not_proof; checks RequirementProofs.not_complete_other, RequirementProofs.passes_proved
-#guard !LinkedDecl.other.isCompleteProof && !proofsPass .proved [.theorem false, .other]
+-- A declaration that is not a theorem or a property is not part of the proof.
+-- kukw: tests TRACE_002.missing_proof, TRACE_002.sorry_found; checks RequirementProofs.passes_proved
+#guard !LinkedDecl.other.isProof && proofsPass .proved [.theorem false, .other] &&
+  !proofsPass .proved [.other, .theorem true]
 -- kukw: tests TRACE_002.below_proved; checks RequirementProofs.passes_of_ne_proved
-#guard proofsPass .modelChecked [.other, .theorem true, .property #[]] && proofsPass .none [.other]
--- A requirement to be proved whose linked declarations are all complete proofs passes.
--- kukw: tests TRACE_002.missing_proof, TRACE_002.not_proof, TRACE_002.sorry_found; checks RequirementProofs.passes_proved
+#guard proofsPass .modelChecked [.other, .theorem true, .property #[]] && proofsPass .tested [.theorem true] &&
+  proofsPass .untested [.property #[]]
+-- A criterion to be proved whose linked theorems and properties are all complete proofs passes.
+-- kukw: tests TRACE_002.missing_proof, TRACE_002.sorry_found; checks RequirementProofs.passes_proved
 #guard proofsPass .proved [] && proofsPass .proved [.theorem false, .property #[(`a, some false)]]
 
 -- The modules of the formal base, whose declarations are checked.
