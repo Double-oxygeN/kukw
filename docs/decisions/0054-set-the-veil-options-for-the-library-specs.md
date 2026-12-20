@@ -28,7 +28,7 @@ The options are described in [docs/formal-base.md](../formal-base.md#specs).
 ### Consequences
 
 * Good, because every spec uses the same options.
-* Bad, because a spec module could still set the options itself, which only a check of the axioms of its declarations finds.
+* Bad, because a spec module could still set the options itself. Setting `veil.violationIsError` to `false` adds no axiom, so only review finds it. With `veil.smt.trust` set to `true`, a goal that the SMT solver proves is closed with `sorry`, which a check of the axioms finds only in the proofs of a criterion at `proved`.
 
 ## Pros and Cons of the Options
 
