@@ -147,6 +147,12 @@ A criterion at `modelChecked`, or at `proved` and formalized in a Veil model, ma
 
 - Besides the properties, a criterion at `modelChecked` may be linked to the other declarations of its model that `formalizes` can name, such as actions, transitions, ghost relations and assumptions. A property written with ghost flags has the condition of its criterion in the actions that set the flags; linking them lets a review check that the property has the condition that the criterion names. The machine checks the same thing as with the properties alone.
 - Which slot a linked declaration formalizes is not checked by the machine. Review checks it.
+- That a model check is not vacuous is not checked by the machine either. Review checks that:
+  - the instance of `#model_check` enables every action of the model. Veil shows the actions that it never enables in the editor, in the action coverage of the model check, and not in a build;
+  - each criterion is stated by a linked property, and does not hold only because of a guard of an action;
+  - a ghost flag that a property states is never set is set by a reachable step of a model that breaks the criterion.
+
+  A mutation tried by hand, such as removing a guard and seeing the model check fail, shows the last two. Kukw does not record or repeat mutations.
 - A criterion that is formalized in Lean without Veil, with no transition system, is decided at `proved`.
 
 <a id="ids-and-areas"></a>
