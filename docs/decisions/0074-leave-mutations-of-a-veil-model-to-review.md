@@ -24,13 +24,13 @@ Are mutations of a Veil model recorded with the spec and repeated?
 
 ## Considered Options
 
-* Kukw does not record or repeat mutations; review checks the properties against the actions that are linked beside them
+* Kukw does not record or repeat mutations; review checks that each criterion is stated by a property, not only by a guard
 * A spec records mutated models, each with the criterion that it guards and the change it makes, and their model checks are expected to fail in every build
 * Kukw makes the mutations itself, such as removing each `require` of an action that is linked to a criterion, and expects a property linked to the criterion to fail
 
 ## Decision Outcome
 
-Chosen option: "Kukw does not record or repeat mutations; review checks the properties against the actions that are linked beside them", because a mutated model is a copy of the model that has to be kept in step with it, and making mutations in Kukw depends on how Veil builds a model, while the links of 0071 already show a review the actions of each criterion beside its properties.
+Chosen option: "Kukw does not record or repeat mutations; review checks that each criterion is stated by a property, not only by a guard", because a mutated model is a copy of the model that has to be kept in step with it, and making mutations in Kukw depends on how Veil builds a model, while a review reads the model, and the actions that a spec links beside the properties, as 0071 allows, show it the condition of a criterion.
 How a review checks it is described in [docs/formal-base.md](../formal-base.md#ears-and-veil).
 This choice is listed in the decisions to revisit in [ROADMAP.md](../../ROADMAP.md#revisit), to be reconsidered when Veil supports mutations of a model.
 
@@ -42,7 +42,7 @@ This choice is listed in the decisions to revisit in [ROADMAP.md](../../ROADMAP.
 
 ## Pros and Cons of the Options
 
-### Kukw does not record or repeat mutations; review checks the properties against the actions that are linked beside them
+### Kukw does not record or repeat mutations; review checks that each criterion is stated by a property, not only by a guard
 
 * Good, because nothing changes in Kukw, and a review reads one model.
 * Bad, because the machine checks nothing more than that a property is linked.

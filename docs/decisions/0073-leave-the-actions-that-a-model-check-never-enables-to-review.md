@@ -12,7 +12,7 @@ An action that the instance never enables adds no state, so a property that is a
 With the pinned revision of Veil, `#model_check` reports in a build only that it found no violation and how many states it explored.
 Veil counts the states that each action generates, and shows the actions that were never enabled only in the editor, in the infoview of the model check.
 A command after the model check can read these counts only through a registry inside Veil, which is not part of its interface.
-A `sat trace` query can show that an action can be taken: when no trace exists, it fails the build. It is decided by an SMT solver for every instantiation within a bound of steps, not in the instance that `#model_check` checks.
+A `sat trace` query can show that an action can be taken: when no trace exists, it fails the build. It passes when the SMT solver finds such a trace in some instantiation within a bound of steps, which need not be the instance that `#model_check` checks.
 This is a different question from the coverage of the acceptance criteria: `kukw check-links` already reports a criterion at `modelChecked` to which no property of a Veil model is linked, as `TRACE_003` states, but not whether the model check reaches the actions of the model.
 This was asked in [#53](https://github.com/Double-oxygeN/kukw/issues/53).
 Does Kukw report an action that a model check never enables?
@@ -64,5 +64,5 @@ This choice is listed in the decisions to revisit in [ROADMAP.md](../../ROADMAP.
 ### A spec has a `sat trace` query for each action that is linked to a criterion
 
 * Good, because it uses only the interface of Veil, and a build fails when no trace exists.
-* Bad, because it checks a bound of steps for every instantiation, not the instance of the model check, so an action can pass it and still never be enabled in the model check.
+* Bad, because it passes when a trace exists in some instantiation within a bound of steps, not necessarily the instance of the model check, so an action can pass it and still never be enabled in the model check.
 * Bad, because a spec writes a query for each action, and Kukw does not check that the queries are there until it can link trace queries, as [#110](https://github.com/Double-oxygeN/kukw/issues/110) asks.
