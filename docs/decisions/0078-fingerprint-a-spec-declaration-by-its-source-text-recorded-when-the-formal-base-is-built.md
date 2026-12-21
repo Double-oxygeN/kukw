@@ -13,7 +13,7 @@ The following was found with Lean v4.35.0 and the pinned revision of Veil, on a 
 
 - Building a module again from the same source gave the same `.olean`, byte for byte, also for a module with a model check.
 - A comment added above the model changed the terms of none of its declarations.
-- A guard of an action changed so that a linked property holds vacuously, by adding `∧ False` to the condition that sets its flag, still passed the model check, and changed the term of the action only: the terms of the linked properties stayed the same. The term of a property refers to the state and the theory of the model, not to its actions.
+- The condition in an action that sets the flag of a linked property, changed by adding `∧ False` so that the property holds vacuously, still passed the model check, and changed the term of the action only: the terms of the linked properties stayed the same. The term of a property refers to the state and the theory of the model, not to its actions.
 - Not checked: whether the terms stay the same after an update of Lean or Veil. They are built from constants that Veil generates, such as `State.Label` and `_auto_N`.
 
 This was asked in [#115](https://github.com/Double-oxygeN/kukw/issues/115).

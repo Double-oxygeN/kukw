@@ -30,8 +30,8 @@ What does one judgment cover, and when does it stop counting?
 Chosen option: "One judgment for each criterion, which keeps a fingerprint of the requirement and of each artifact linked to the criterion", because it has a place for the questions about the artifacts of a criterion together, and the fingerprint of each artifact still shows which of them changed.
 
 - A fingerprint is a hash of the content at the time of the judgment. The artifacts include the implementation linked with `implements` and `follows`: when its code changes, the criterion is judged again.
-- A judgment counts while every fingerprint matches the current content. It stops counting when the content of the requirement or of a linked artifact changes. It does not stop counting when a newer version of Kukw changes the questions.
-- What the fingerprint of linked code covers is decided in 0077, "Link the code from a trace link comment to the next one at the same or a lesser indentation", and what the fingerprint of a spec declaration covers in 0078, "Fingerprint a spec declaration by its source text, recorded when the formal base is built".
+- A judgment counts while every fingerprint matches the current content and the artifacts linked to the criterion are the ones that the record has fingerprints of. It stops counting when the content of the requirement or of a linked artifact changes, and when an artifact is linked to the criterion or unlinked from it. It does not stop counting when a newer version of Kukw changes the questions.
+- What the fingerprint of linked code covers is decided in 0077, "Fingerprint the code of a trace link from its comment to the next one at the same or a lesser indentation", and what the fingerprint of a spec declaration covers in 0078, "Fingerprint a spec declaration by its source text, recorded when the formal base is built".
 - The rules are stated by the requirement of the command of 0075, [#117](https://github.com/Double-oxygeN/kukw/issues/117).
 
 ### Consequences
@@ -39,6 +39,7 @@ Chosen option: "One judgment for each criterion, which keeps a fingerprint of th
 * Good, because the command can show, for a criterion to judge again, which artifacts changed.
 * Good, because an update of Kukw keeps the judgments.
 * Bad, because a change to one artifact asks for the whole criterion to be judged again, also the questions about the artifacts that did not change.
+* Bad, because `implements` names a requirement, not a criterion: the implementation linked to a requirement is an artifact of each of its criteria, so a change to its code asks for every criterion of the requirement to be judged again.
 * Bad, because a judgment made with the questions of an older version of Kukw keeps counting after the questions change.
 * Bad, because code that a linked artifact uses outside what its fingerprint covers, such as a helper of a test, can change without the judgment stopping to count. Only an adapter that follows the dependencies of the code could find it ([#17](https://github.com/Double-oxygeN/kukw/issues/17)).
 
