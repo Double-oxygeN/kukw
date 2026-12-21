@@ -18,7 +18,7 @@ Specs link to criteria with `formalizes` instead, as `TRACE_001` states.
 ## Where a comment stands
 
 A `kukw:` comment stands on a line of its own that holds only the comment, directly above the declaration or the command that it links, and above its doc comment if it has one.
-Several such lines may stand above the same declaration or command.
+At most one such line stands above a declaration or a command. A test that would need several, such as to pair groups of the criteria that it checks with the spec declarations whose claims it checks for them, is split into tests that each need one.
 A language other than Lean uses its own line comment, such as `#` in Python, directly above a function, a method or a class.
 
 ```lean

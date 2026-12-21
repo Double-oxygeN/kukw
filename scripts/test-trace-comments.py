@@ -200,9 +200,50 @@ class TraceCommentsTest(unittest.TestCase):
         result = self.check_links()
         self.assertEqual((result.returncode, result.stderr, result.stdout), (1, "", "\n".join(lines) + "\n"))
 
-    # kukw: tests TRACE_005.reads_comments, TRACE_005.report, TRACE_005.exit_status, TRACE_003.exit_status
     # kukw: tests TRACE_005.malformed, TRACE_005.requirement_resolved, TRACE_005.criterion_resolved; checks TraceComments.malformed_mem_problems, TraceComments.undeclaredRequirement_mem_problems, TraceComments.withdrawnRequirement_mem_problems, TraceComments.undeclaredCriterion_mem_problems, TraceComments.withdrawnCriterion_mem_problems
+    def test_reports_comments_that_name_no_declared_requirement_or_criterion(self) -> None:
+        self.write(
+            "src/Main.lean",
+            MAIN + ["-- kukw: implement FIX_001", "-- kukw: implements FIX_009, FIX_002"],
+        )
+        self.write("tests/test_main.py", TESTS + ["# kukw: tests FIX_001.gone, FIX_002.shown", "def test_gone(): pass"])
+        self.assert_reports(
+            [
+                "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
+                "Checked 6 trace link comments in 2 files, and the tests of 2 criteria at tested.",
+                "error: src/Main.lean:3: malformed trace link comment: unknown kind `implement`: expected `implements` or `tests`",
+                "error: src/Main.lean:4: `implements` names FIX_009, which is not a declared requirement",
+                "error: src/Main.lean:4: `implements` names FIX_002, which is withdrawn",
+                "error: tests/test_main.py:4: `tests` names FIX_001.gone, which is not an acceptance criterion of a declared requirement",
+                "error: tests/test_main.py:4: `tests` names FIX_002.shown, whose requirement FIX_002 is withdrawn",
+            ]
+        )
+
     # kukw: tests TRACE_005.declaration_resolved, TRACE_005.checks_proposition, TRACE_005.missing_test, TRACE_005.nothing_else; checks TraceComments.unknownDeclaration_mem_problems, TraceComments.notProposition_mem_problems, TraceComments.missingTest_mem_problems, TraceComments.missingTest_not_mem_problems
+    def test_reports_unresolved_declarations_and_missing_tests(self) -> None:
+        self.write("src/Main.lean", MAIN + ["-- kukw: implements FIX_001; follows Fix.gone, Kukw.traceLinks"])
+        self.write(
+            "tests/test_main.py",
+            [
+                "# kukw: tests FIX_001.shown; checks Fix.holds_thm",
+                "def test(): pass",
+                "# kukw: tests FIX_001.shown; checks Fix.helper",
+                "def test_helper(): pass",
+            ],
+        )
+        self.assert_reports(
+            [
+                "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
+                "Checked 4 trace link comments in 2 files, and the tests of 2 criteria at tested.",
+                "error: src/Main.lean:3: `follows` names Fix.gone, which is not a declaration of the formal base",
+                "error: src/Main.lean:3: `follows` names Kukw.traceLinks, which is not a declaration of the formal base",
+                "error: tests/test_main.py:3: `checks` names Fix.helper, which is neither a theorem nor a property of a Veil model",
+                "error: FIX_001.printed is at tested, but no test links to it with `tests`",
+            ]
+        )
+
+    # Every problem of every comment is reported in one run.
+    # kukw: tests TRACE_005.reads_comments, TRACE_005.report, TRACE_005.exit_status, TRACE_003.exit_status
     def test_reports_every_problem(self) -> None:
         self.write(
             "src/Main.lean",

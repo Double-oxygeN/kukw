@@ -62,8 +62,15 @@ In no case is the spec weakened until it passes.
 
 ### Validation and the way back
 
-Validation starts once a requirement is implemented and each of its acceptance criteria has reached the verification level decided for it.
-Validation checks each acceptance criterion in the running system, by using it as a user would, not by running the tests.
+The machines check only part of what a verification level claims: that the tests pass, that a model check passes, and that a proof is complete.
+That the tests, the spec and the implementation that follows the spec capture what an acceptance criterion means is judged by a person.
+The person judges the artifacts of each criterion with a command of Kukw, which presents questions for its verification level one at a time, to answer with yes or no, and writes a signed record of the criterion when every answer is yes.
+The judgment counts while the requirement and each artifact linked to the criterion have the content that was judged; a change to either makes it stop counting, and the criterion is judged again.
+The artifacts may be judged in any step, such as right after a spec or a test is written, or all of them before validation.
+
+Validation starts once a requirement is implemented, each of its acceptance criteria has reached the verification level decided for it, and the judgment of the artifacts of each criterion counts.
+Validation checks each acceptance criterion in the running system, by using it as a user would.
+Passing tests are a precondition of validation, not part of it: running them again does not check a criterion in the running system.
 It also checks the requirement against its intent and against the accepted decisions it touches, which clarification lists and checks the criteria against.
 This finds what no model check, proof or test finds: a requirement whose criteria all hold and that is still not what was intended.
 An agent may run the checks and draft the record; the human who owns the requirement decides whether it is accepted.
