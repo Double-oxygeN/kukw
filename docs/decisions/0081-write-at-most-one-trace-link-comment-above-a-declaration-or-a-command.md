@@ -9,7 +9,7 @@ date: 2026-12-21
 
 [docs/trace-links.md](../trace-links.md#placement) let several `kukw:` comments stand above the same declaration or command.
 0077, "Fingerprint the code of a trace link from its comment to the next one at the same or a lesser indentation", ends the range of a link before the next `kukw:` comment at the same or a lesser indentation. So every comment of a stack except the last covers only its own line, and a change to the code below it would not make the judgment of its criteria stop counting.
-Comments are stacked to pair groups of the criteria that a test checks with the spec declarations whose claims it checks for them, because a comment has one list after `tests` and one after `checks`. Kukw does not use the pairing: it checks each criterion and each declaration of a comment on its own.
+Comments are stacked to pair groups of the criteria that a test checks with the spec declarations whose claims it checks for them, because a comment has one list after `tests` and one after `checks`. `kukw check-links` checks each criterion and each declaration of a comment on its own, and `kukw show-requirements` shows under each criterion the names after `checks` of each `tests` comment that names it.
 This was found in the review of the pull request for [#115](https://github.com/Double-oxygeN/kukw/issues/115).
 How do several links to the same declaration or command get the code below them into their range?
 
@@ -48,7 +48,8 @@ Chosen option: "At most one `kukw:` comment stands above a declaration or a comm
 ### At most one `kukw:` comment stands above a declaration or a command; a stack is merged into one comment
 
 * Good, because the tests stay as they are.
-* Bad, because the pairing of criteria with spec declarations is lost, and the comment becomes long.
+* Bad, because the pairing of criteria with spec declarations is lost: `kukw show-requirements` shows under each criterion the declarations that the test checks for the other criteria too.
+* Bad, because the comment becomes long.
 
 ### Consecutive `kukw:` comments at the same indentation form one group, and each comment of the group has the range of the group, from its first line
 
