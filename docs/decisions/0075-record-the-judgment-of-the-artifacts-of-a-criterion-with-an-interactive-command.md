@@ -33,11 +33,11 @@ What must a review of the artifacts of a criterion leave, so that a wrong or mis
 
 Chosen option: "An interactive command of Kukw presents questions to answer with yes or no, one at a time, and writes a signed record of the criterion when every answer is yes", because specific questions can be refuted later, one question at a time lowers the load of each judgment, and a record that only the command writes, signed with the key of a person who is allowed to judge, cannot be made from outside the command with a key that is not allowed.
 
-- The questions depend on the verification level of the criterion. They take over the review checklist of a Veil model in [docs/formal-base.md](../formal-base.md#ears-and-veil), and extend it to `tested` and `proved`. Once the command has the questions, the checklist is not kept in the document: the document refers to the questions.
+- The questions depend on the verification level of the criterion.
 - A "no" writes nothing, and the command prints the question where it stopped.
 - By default, the command presents only the criteria that have no current judgment; with an option, it also presents the criteria that were already judged.
 - The command can be run in any step of the cycle, such as right after a spec or a test is written. Validation needs the judgment of each criterion of the requirement to be current. Whether a project judges each artifact in its step or all of them before validation is the project's choice.
-- The questions, the command and its options are stated by the requirement of [#117](https://github.com/Double-oxygeN/kukw/issues/117). What a judgment covers and when it stops counting are decided in 0076, "Judge the artifacts of each criterion together, with a fingerprint of each". How a record is signed is decided in 0079, "Sign a judgment with SSH and verify it with ssh-keygen against one list of the project", and its form and place in 0080, "Keep one TOML file of fingerprints for each judged criterion in reviews/".
+- The questions, the command and its options are stated by the requirement of [#117](https://github.com/Double-oxygeN/kukw/issues/117). What a judgment covers and when it stops counting are decided in 0076, "Judge the artifacts of each criterion together, with a fingerprint of each". How a record is signed is decided in 0079, "Sign a judgment with SSH and verify it with ssh-keygen against one list of the project", and its form and place in 0080, "Keep the judgments of the criteria of a requirement in one TOML file in reviews/".
 - How the judgment fits into validation is described in [docs/vision.md](../vision.md#validation).
 
 ### Consequences

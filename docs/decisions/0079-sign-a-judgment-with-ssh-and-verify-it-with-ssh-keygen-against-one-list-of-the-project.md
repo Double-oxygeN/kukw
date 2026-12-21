@@ -30,7 +30,7 @@ How is a record signed, how is the signature verified, and against which keys?
 
 Chosen option: "An SSH signature made with `ssh-keygen -Y sign` in a namespace of Kukw and embedded in the record, verified by Kukw with `ssh-keygen -Y verify` as an external command against one OpenSSH allowed signers file of the project", because the signature stays with the record, an allowed signers file is the form that OpenSSH already reads, and Kukw relies on OpenSSH for the cryptography.
 
-- The project has one allowed signers file for all its requirements. Where it is kept is decided in 0080, "Keep one TOML file of fingerprints for each judged criterion in reviews/".
+- The project has one allowed signers file for all its requirements. Where it is kept is decided in 0080, "Keep the judgments of the criteria of a requirement in one TOML file in reviews/".
 - The rules are stated by the requirement of the command of 0075, [#117](https://github.com/Double-oxygeN/kukw/issues/117).
 
 ### Consequences
