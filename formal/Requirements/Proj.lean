@@ -135,9 +135,9 @@ requirement PROJ_002 where
     criterion ambiguous_line_comment tested
       if "a `kukw` command reads the files of the implementation and the tests, and entries of `code` with different line comments select one file"
       shall "print on standard error what is wrong, naming `kukw.config.toml`, or the error that another criterion states, such as `PROJ_001.no_default_base`, when that applies too, print nothing on standard output, and exit with status 1"
-    /-- If a directory in which a pattern of `code` may match a file cannot be searched, a `kukw` command that reads the files says so, and why, and exits with status 1. -/
+    /-- If a directory in which a pattern of `code` may match a file, or that such a pattern matches itself, cannot be searched, a `kukw` command that reads the files says so, and why, and exits with status 1. -/
     criterion unsearchable_directory tested
-      if "a `kukw` command that reads the files of the implementation and the tests is run with arguments that it accepts, and a directory of the project outside the directory of the {formal_base}, in which or below which a pattern of `code` that does not start with `!` may match a file, cannot be searched, such as one without the permission to read it"
+      if "a `kukw` command that reads the files of the implementation and the tests is run with arguments that it accepts, and a directory of the project outside the directory of the {formal_base}, in which or below which a pattern of `code` that does not start with `!` may match a file, or whose own path such a pattern matches, cannot be searched, such as one without the permission to read it"
       shall "print on standard error that it cannot search the files that `code` in `kukw.config.toml` names and why, or the error that another criterion states, such as `PROJ_001.no_default_base`, when that applies too, print nothing on standard output, and exit with status 1"
     /-- A `kukw` command that reads the files warns about each pattern that matches no file, or that excludes no file of its entry, without changing its exit status. -/
     criterion no_match_warned tested

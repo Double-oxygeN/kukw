@@ -270,14 +270,16 @@ class CodeFilesTest(unittest.TestCase):
         self.assertNotIn("warning", result.stderr)
         self.assertEqual(result.stderr.count(f"kukw {args[0]}: "), 1, result.stderr)
 
-    # kukw: tests PROJ_002.unsearchable_directory
+    # kukw: tests PROJ_002.unsearchable_directory, PROJ_002.no_match_warned
     @unittest.skipIf(os.geteuid() == 0, "root can search a directory with mode 000")
     def test_a_directory_that_cannot_be_searched(self) -> None:
         directory = self.project / "src" / "vendor"
         self.addCleanup(directory.chmod, 0o755)
         directory.chmod(0)
-        # A pattern with `!` does not keep Kukw from searching a directory.
-        for files in [["src/**/*.lean"], ["src/**/*.lean", "!src/vendor/**"]]:
+        # A pattern with `!` does not keep Kukw from searching a directory,
+        # `src/*` matches the path of the directory, and `nope/**` matches no
+        # file, which is not reported.
+        for files in [["src/**/*.lean"], ["src/**/*.lean", "!src/vendor/**"], ["src/*"], ["src/**/*.lean", "nope/**"]]:
             self.write_config(entry(files, "--"))
             for args in CODE_COMMANDS:
                 with self.subTest(files=files, args=args):
@@ -289,11 +291,16 @@ class CodeFilesTest(unittest.TestCase):
                     with self.subTest(files=files, args=args):
                         result = self.kukw(*args)
                         self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
-        # No pattern may match a file in the directory, so it is not searched.
+        # An error of the directory of the formal base comes first.
+        self.write_config('formalDir = "nope"\n', entry(["src/**/*.lean"], "--"))
+        for args in CODE_COMMANDS:
+            with self.subTest(args=args):
+                self.assert_only_error(args, "the directory nope/ that `formalDir` in kukw.config.toml sets has no formal base")
+        # No pattern may match a file in the directory, or matches its path, so it is not searched.
         self.write_config(entry(["src/*.lean"], "--"))
         self.assert_unmatched()
 
-    # kukw: tests PROJ_002.ambiguous_line_comment, PROJ_002.no_match_warned, PROJ_002.unreadable_file, PROJ_002.unsearchable_directory, VIEW_001.undeclared_id
+    # kukw: tests PROJ_002.ambiguous_line_comment, PROJ_002.no_match_warned, PROJ_002.unreadable_file, VIEW_001.undeclared_id
     def test_one_error_when_several_apply(self) -> None:
         # `src/Bad.lean` is not valid UTF-8, `nope/**` matches no file, and
         # `NOPE_001` is not declared. `Specs.lean` has no build.
