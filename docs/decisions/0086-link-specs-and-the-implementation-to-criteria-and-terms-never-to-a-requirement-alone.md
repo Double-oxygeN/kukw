@@ -43,7 +43,7 @@ Chosen option: "Specs and the implementation name criteria or terms, and tests n
 - Code that carries the meaning of a term names the term, and code that decides a behavior names the criterion that states it. Code that only passes work on to other code needs no link.
 - When code would name many criteria, what fits is chosen case by case: naming the criteria, naming a term, splitting the code, or stating a behavior that several requirements repeat only once. No number of criteria is a limit.
 - Kukw reports each spec definition linked to a term that no `kukw:` comment names after `follows`, and each criterion that no implementation is linked to.
-- Kukw also reports code that follows a declaration linked to a criterion or a term and does not name that criterion or term: the code, the declaration and what both are linked to have to agree.
+- Kukw also reports code that follows a declaration linked to a criterion or a term and does not name that criterion or term, because either a link is wrong or missing, or the code carries only a part of what the declaration is linked to.
 - As 0016 said, the criteria cover the statement of the requirement, so a link to a requirement alone adds nothing.
 
 The links are stated by `TRACE_001` and `TRACE_004`, which the requirement of [#123](https://github.com/Double-oxygeN/kukw/issues/123) changes.
@@ -52,7 +52,7 @@ This record supersedes 0016.
 
 ### Consequences
 
-* Good, because a change to code asks only for the judgments of the criteria and the terms that it names. 0076, "Judge the artifacts of each criterion together, with a fingerprint of each", counted it as a drawback that a change to code reaches every criterion of its requirement.
+* Good, because a change to code asks only for the judgments of the criteria and the terms that it names, and of those that the declarations that it follows are linked to. 0076, "Judge the artifacts of each criterion together, with a fingerprint of each", counted it as a drawback that a change to code reaches every criterion of its requirement.
 * Good, because the definitions of several specs that carry one term, and the code that decides it, are shown side by side.
 * Good, because code that matches no criterion shows either a link that is not needed or a behavior that no criterion states.
 * Bad, because whether a link names the right criterion is still judged by a person.
