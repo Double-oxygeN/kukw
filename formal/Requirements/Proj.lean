@@ -49,12 +49,12 @@ requirement PROJ_001 where
       shall "not read the {formal_base}, and report as the symbolic link the first such directory on the way down from the root"
     /-- When the way to the formal base goes through a symbolic link, a `kukw` command says so, naming the first symbolic link on the way down from the root, and exits with status 1. -/
     criterion symlink_rejected tested
-      if "a `kukw` command that reads the {formal_base} is run, and the directory of the {formal_base}, or a directory between it and the root of the project, is a symbolic link"
-      shall "print on standard error that it does not read the {formal_base} through a symbolic link, naming the first such directory on the way down from the root, print nothing on standard output, and exit with status 1"
+      if "a `kukw` command that reads the {formal_base} is run with arguments that it accepts, and the directory of the {formal_base}, or a directory between it and the root of the project, is a symbolic link"
+      shall "print on standard error that it does not read the {formal_base} through a symbolic link, naming the first such directory on the way down from the root, or the error that another criterion states, such as `PROJ_002.invalid_code`, when that applies too, print nothing on standard output, and exit with status 1"
     /-- If the directory that `formalDir` sets has no formal base, and no symbolic link lies on the way to it, a `kukw` command says so and exits with status 1. -/
     criterion no_formal_base tested
-      if "a `kukw` command that reads the {formal_base} is run, `formalDir` is set, neither its directory nor a directory between it and the root of the project is a symbolic link, and its directory has no {formal_base}"
-      shall "print on standard error that the directory set by `formalDir` in `kukw.config.toml` has no {formal_base}, print nothing on standard output, and exit with status 1"
+      if "a `kukw` command that reads the {formal_base} is run with arguments that it accepts, `formalDir` is set, neither its directory nor a directory between it and the root of the project is a symbolic link, and its directory has no {formal_base}"
+      shall "print on standard error that the directory set by `formalDir` in `kukw.config.toml` has no {formal_base}, or the error that another criterion states, such as `PROJ_002.invalid_code`, when that applies too, print nothing on standard output, and exit with status 1"
     /-- Run where `formalDir` is not set and `formal/` has no formal base, such as in `formal/` itself, a `kukw` command says that it is to be run at the root of the project, and exits with status 1. -/
     criterion no_default_base tested
       if "a `kukw` command that reads the {formal_base} is run with arguments that it accepts where `formalDir` is not set, and `formal/` in the working directory is not a symbolic link and has no {formal_base}, such as in `formal/` itself"

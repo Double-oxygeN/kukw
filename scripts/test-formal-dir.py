@@ -329,6 +329,19 @@ class FormalDirTest(unittest.TestCase):
                     )
                     self.assertNotIn("Run it at the root", stderr)
 
+    # kukw: tests PROJ_001.symlink_rejected, PROJ_001.no_formal_base, PROJ_002.invalid_code
+    def test_an_error_of_code_comes_before_those_of_the_directory(self) -> None:
+        link = self.project / "link"
+        link.symlink_to(self.package, target_is_directory=True)
+        self.addCleanup(link.unlink)
+        for path in ["link", "nope"]:
+            self.write_config(f'formalDir = "{path}"\ncode = 1\n')
+            for args in COMMANDS:
+                with self.subTest(path=path, args=args):
+                    stderr = self.assert_fails(args, f"kukw {args[0]}: kukw.config.toml: `code` must be an array of tables")
+                    self.assertNotIn("symbolic link", stderr)
+                    self.assertNotIn("no formal base", stderr)
+
     # The byte after the marker `olean` is the format of the header.
     # kukw: tests PROJ_003.lean_version
     def test_built_with_a_lean_version_that_cannot_be_read(self) -> None:
