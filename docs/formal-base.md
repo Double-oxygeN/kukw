@@ -163,8 +163,9 @@ A criterion at `modelChecked`, or at `proved` and formalized in a Veil model, ma
 ### Glossary
 
 The glossary defines the terms that several requirements use, each once, so that a term, and what carries its meaning in the specs and the implementation, is reviewed in one place.
+See the [interim arrangements](../ROADMAP.md#interim-arrangements) for what Kukw does not provide yet.
 
-- The terms are Lean declarations in the module `Requirements/Glossary.lean`. The modules of the areas import it, and it imports none of them.
+- The terms are Lean declarations in the module `Requirements/Glossary.lean`. The modules of the areas import it, and it imports none of them. No area has a module of this name.
 - A term has a reference name, a definition, and optionally a display name. References and links use the reference name. `kukw show-requirements` shows a reference as the display name, or as the reference name when there is none, and with a color of its own when it shows colors.
 - The definition is worded as what a user of the system observes. It names no type of a spec and no function of the implementation: these link to the term.
 - A term has no verification level. Behavior that is to be tested or proved is stated in a criterion, which may refer to the term.

@@ -30,7 +30,7 @@ This was asked in [#99](https://github.com/Double-oxygeN/kukw/issues/99).
 Chosen option: "A judgment of the term, and the criteria that refer to it judged again in full when its definition changes", because a changed definition changes what the criterion states, as a change to its own text does, while a change to the artifacts of the term is judged once.
 
 - The judgment of a term keeps a fingerprint of its definition and of each artifact linked to it. It stops counting when one of them changes, and when an artifact is linked to the term or unlinked from it.
-- The definitions of the terms that a criterion refers to are part of the content that its judgment covers. It stops counting when one of them changes, but not when only an artifact linked to the term changes. Code that names only a term (0086) is an artifact of the term, not of the criteria that refer to it.
+- The definitions of the terms that a criterion refers to are part of the content that its judgment covers. It stops counting when one of them changes, but not when only an artifact linked to the term changes. Code that names only a term (0086) is an artifact of the term, not of the criteria that refer to it. As 0076 has it, code that follows a declaration linked to a criterion is an artifact of that criterion too, whatever it names, and so is any other artifact linked to both.
 
 The rules are stated by the requirement of the command that records the judgments, [#117](https://github.com/Double-oxygeN/kukw/issues/117), and by the requirement of [#123](https://github.com/Double-oxygeN/kukw/issues/123).
 

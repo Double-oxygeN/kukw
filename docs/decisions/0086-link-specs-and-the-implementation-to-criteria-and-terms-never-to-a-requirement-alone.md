@@ -43,6 +43,7 @@ Chosen option: "Specs and the implementation name criteria or terms, and tests n
 - Code that carries the meaning of a term names the term, and code that decides a behavior names the criterion that states it. Code that only passes work on to other code needs no link.
 - When code would name many criteria, what fits is chosen case by case: naming the criteria, naming a term, splitting the code, or stating a behavior that several requirements repeat only once. No number of criteria is a limit.
 - Kukw reports each spec definition linked to a term that no `kukw:` comment names after `follows`, and each criterion that no implementation is linked to.
+- Kukw also reports code that follows a declaration linked to a criterion or a term and does not name that criterion or term: the code, the declaration and what both are linked to have to agree.
 - As 0016 said, the criteria cover the statement of the requirement, so a link to a requirement alone adds nothing.
 
 The links are stated by `TRACE_001` and `TRACE_004`, which the requirement of [#123](https://github.com/Double-oxygeN/kukw/issues/123) changes.

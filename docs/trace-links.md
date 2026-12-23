@@ -1,6 +1,6 @@
 # Trace links from the code of a target project
 
-The implementation and the tests of a target project, Kukw included, link to the requirements and the acceptance criteria they serve, and to the spec declarations they follow and check, with `kukw:` line comments.
+The implementation and the tests of a target project, Kukw included, link to the acceptance criteria they serve, the implementation also to the terms of the glossary whose meaning it carries, and both to the spec declarations they follow and check, with `kukw:` line comments.
 This document describes how a project writes them, as far as the requirements of Kukw do not state it.
 The requirements of Kukw are in [formal/Requirements/](../formal/Requirements/), and are named below by their IDs.
 Specs link to criteria with `formalizes` instead, as `TRACE_001` states, and to the terms of the [glossary](formal-base.md#glossary).
@@ -42,9 +42,24 @@ Kukw does not check where a comment stands: review does.
 
 ## What a comment names
 
+A comment has two sides. Before the semicolon, it names what the code is responsible for or what the test checks: criteria, and terms after `implements`. After the semicolon, it names the declarations of the specs that the code follows or whose claims the test checks, if there are any.
+A criterion is written `<ID>.<name>`, and a term by its reference name, so that the two are told apart by their form. One comment may name both.
+See the [interim arrangements](../ROADMAP.md#interim-arrangements) for what Kukw does not read or report yet.
+
+What the implementation names depends on what the code does:
+
+| The code | Names | Example |
+| --- | --- | --- |
+| carries the meaning of a term that a spec defines | the term, and the definition | `implements used_id; follows Ids.used` |
+| carries the meaning of a term that no spec defines | the term | `implements not_built` |
+| decides a behavior that a spec formalizes | the criterion, and the declaration that it follows | `implements CORE_001.semantic_version; follows Version.render` |
+| decides a behavior that no spec formalizes, such as what a command prints | the criterion | `implements CORE_001.prints_version` |
+| does both | the terms and the criteria | `implements used_id, CORE_002.shows_next` |
+| only follows a helper of a spec | the criterion or the term that it helps with, and the helper | `implements CORE_001.semantic_version; follows Version.digits` |
+| only passes work on to other code | nothing: it needs no comment | |
+
 - The implementation names the acceptance criteria and the terms of the [glossary](formal-base.md#glossary) that it implements, after `implements`, never a requirement alone, and the spec declarations that it follows, such as a function of a spec or an action of a Veil model, after `follows`.
-- Code that carries the meaning of a term, such as a function that decides whether an ID is used, names the term, also when no spec defines it. Code that decides a behavior, such as what a command prints, names the criterion that states it. Code that only passes work on to other code needs no comment.
-- When code would name many criteria, choose what fits the case: name the criteria, name a term, split the code, or state a behavior that several requirements repeat only once. When no criterion fits, either the code needs no link, or a criterion is missing.
+- When code would name many criteria, choose what fits the case: name the criteria, name a term, split the code, or state a behavior that several requirements repeat only once. When neither a criterion nor a term fits, either the code needs no link, or a criterion or a term is missing.
 - A test names the acceptance criteria that it checks, after `tests`, and the theorems and properties of a spec whose claims it checks with representative values, after `checks`; this holds also for a test that runs the program as a user does. A test may name a criterion at any verification level, such as one at `proved` whose spec it checks in this way.
-- A named spec declaration does not have to be linked with `formalizes`.
+- A named spec declaration does not have to be linked to a criterion or a term. When it is, the code that follows it names that criterion or term too. Kukw reports code that does not: either the code leaves it out, or the declaration is linked to the wrong one.
 - When a requirement is withdrawn, the comments that link to it are removed with it.
