@@ -57,7 +57,7 @@ requirement PROJ_001 where
       shall "print on standard error that the directory set by `formalDir` in `kukw.config.toml` has no {formal_base}, print nothing on standard output, and exit with status 1"
     /-- Run where `formalDir` is not set and `formal/` has no formal base, such as in `formal/` itself, a `kukw` command says that it is to be run at the root of the project, and exits with status 1. -/
     criterion no_default_base tested
-      if "a `kukw` command that reads the {formal_base} is run where `formalDir` is not set, and `formal/` in the working directory is not a symbolic link and has no {formal_base}, such as in `formal/` itself"
+      if "a `kukw` command that reads the {formal_base} is run with arguments that it accepts where `formalDir` is not set, and `formal/` in the working directory is not a symbolic link and has no {formal_base}, such as in `formal/` itself"
       shall "print on standard error that it is to be run at the root of the project, print nothing on standard output, and exit with status 1"
     /-- Keys of `kukw.config.toml` other than `formalDir` do not change the directory of the formal base. -/
     criterion unknown_keys_ignored proved
@@ -154,11 +154,11 @@ requirement PROJ_003 where
     /-- Before the formal base is built, a `kukw` command says that it is not built and that `lake build` in its directory builds it, and exits with status 1. -/
     criterion not_built tested
       if "a `kukw` command that reads the {formal_base} is run at the root of a project with arguments that it accepts, and a module that it reads has no build, such as before the first `lake build`"
-      shall "print on standard error, as its only error, that the {formal_base} is not built and that it is built with `lake build` in its directory, or the error that `lean_version` states when that applies too, print nothing on standard output, and exit with status 1"
+      shall "print on standard error, as its only error, that the {formal_base} is not built and that it is built with `lake build` in its directory, or the error that another criterion states, such as `lean_version` or `other_reason`, when that applies too, print nothing on standard output, and exit with status 1"
     /-- If the formal base was last built with another Lean version than `kukw`, a `kukw` command names both versions, says that they must match, and exits with status 1. -/
     criterion lean_version tested
       if "a `kukw` command that reads the {formal_base} is run at the root of a project with arguments that it accepts, and a module that it reads was last built with another Lean version than `kukw`"
-      shall "print on standard error, as its only error, the Lean version of `kukw` and the one that the module was built with, and that they must match, or the error that `not_built` states when that applies too, print nothing on standard output, and exit with status 1"
+      shall "print on standard error, as its only error, the Lean version of `kukw` and the one that the module was built with, and that they must match, or the error that another criterion states, such as `not_built` or `other_reason`, when that applies too, print nothing on standard output, and exit with status 1"
     /-- If the formal base cannot be read for another reason, such as a wrong `lakefile.toml`, a `kukw` command says why, and exits with status 1. -/
     criterion other_reason tested
       if "a `kukw` command that reads the {formal_base} is run at the root of a project with arguments that it accepts, and the {formal_base} cannot be read for another reason than those that `not_built` and `lean_version` state, such as a `lakefile.toml` that is not valid"

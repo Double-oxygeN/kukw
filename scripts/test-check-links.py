@@ -233,7 +233,7 @@ class CheckLinksTest(unittest.TestCase):
         self.assertNotIn("FIX_001.first", result.stdout)
         self.assertNotIn("FIX_001.second", result.stdout)
 
-    # kukw: tests TRACE_003.run_at_root, TRACE_003.exit_status; checks CriterionLinks.unlinked_eq_nil
+    # kukw: tests PROJ_003.reads_last_build, TRACE_003.run_at_root, TRACE_003.exit_status; checks CriterionLinks.unlinked_eq_nil
     def test_reads_the_last_build(self) -> None:
         self.build()
         with (self.package / "Specs" / "Fix.lean").open("a", encoding="utf-8") as file:
@@ -322,6 +322,15 @@ class CheckLinksTest(unittest.TestCase):
         )
         self.assertNotIn("FIX_001.second", result.stdout)
         self.assertNotIn("FIX_002.untested_one", result.stdout)
+
+    # The modules of the specs are built, but without `Specs.lean` they are not read.
+    # kukw: tests TRACE_003.run_at_root, TRACE_003.reported
+    def test_does_not_read_specs_without_the_root_module(self) -> None:
+        self.build()
+        self.assertNotIn("FIX_001.first", self.check_links().stdout)
+        (self.package / "Specs.lean").unlink()
+        self.assertTrue((self.lib / "Specs" / "Fix.olean").exists())
+        self.assertIn("error: FIX_001.first is at proved, but no spec links to it", self.check_links().stdout)
 
     # kukw: tests TRACE_003.run_at_root, PROJ_003.not_built
     def test_without_specs_not_built(self) -> None:

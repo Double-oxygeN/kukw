@@ -24,7 +24,7 @@ requirement CHECK_001 where
     /-- `kukw check-axioms` reads the requirements, and the specs when the formal base has any. -/
     criterion run_at_root tested
       when "`kukw check-axioms` is run at the root of a project, without arguments"
-      shall "read the {requirement_modules} and the {spec_modules}"
+      shall "read the {requirement_modules} and the {spec_modules}, and no other module"
     /-- `kukw check-axioms` takes no arguments: given one, it prints its usage and exits with status 1. -/
     criterion no_arguments tested
       if "`kukw check-axioms` is run with an argument"

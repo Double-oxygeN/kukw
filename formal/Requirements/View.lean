@@ -103,7 +103,7 @@ requirement VIEW_001 where
     /-- `kukw show-requirements` reads the requirements, and the specs when the formal base has any. -/
     criterion run_at_root tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "read the {requirement_modules} and the {spec_modules}"
+      shall "read the {requirement_modules} and the {spec_modules}, and no other module"
     /-- It reads the trace link comments of the files that `code` names, as `kukw check-links` reads them. -/
     criterion reads_comments tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"

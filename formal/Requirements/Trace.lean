@@ -92,7 +92,7 @@ requirement TRACE_003 where
     /-- `kukw check-links` reads the requirements, and the specs when the formal base has any. -/
     criterion run_at_root tested
       when "`kukw check-links` is run at the root of a project"
-      shall "read the {requirement_modules} and the {spec_modules}"
+      shall "read the {requirement_modules} and the {spec_modules}, and no other module"
     /-- `kukw check-links` reports exactly the criteria at `proved` that no `formalizes` links to. -/
     criterion reported proved
       when "`kukw check-links` is run at the root of a project"
