@@ -512,7 +512,7 @@ in_glossary_module glossary_term test_other where
 -- kukw: tests REQ_007.accepts_name; checks Glossary.isTermName_of_form
 #guard isValidTermName "veil_property" && isValidTermName "x" && isValidTermName "α₁" &&
   isValidTermName "REQ" && isValidTermName "req_001" && isValidTermName "REQ_01"
--- kukw: tests REQ_007.rejects_other_name; checks Glossary.form_of_isTermName, Glossary.no_dot_of_isTermName
+-- kukw: tests REQ_007.rejects_other_name; checks Glossary.form_of_isTermName, Glossary.no_dot_of_isTermName, Glossary.no_quote_of_isTermName
 #guard !isValidTermName "" && !isValidTermName "a.b" && !isValidTermName "REQ_001" && !isValidTermName "a b" &&
   !isValidTermName "1a" && !isValidTermName "«a»" && !isValidTermName "a-b" && !isValidTermName "用語"
 
@@ -554,8 +554,8 @@ run_cmd do
   if (glossaryTerms env).any (·.name == `test_other) || env.contains `Kukw.Glossary.test_other then
     Lean.throwError "a rejected term is declared"
 
-/-- Kukw shall refer to terms. -/
 -- kukw: tests REQ_005.accepts_pattern, REQ_007.accepts_reference
+/-- Kukw shall refer to terms. -/
 requirement TEST_009 where
   title := "References to terms"
   acceptance
@@ -572,7 +572,7 @@ requirement TEST_009 where
   ["<test_flag>", "フラグが<test_set>である", "`{x}` is } written", "show the <test_set> and the <test_flag>"]
 
 -- kukw: tests REQ_007.unresolved; checks Glossary.resolves_iff
-/-- error: 'test_flg' is not a term of the glossary that is declared before it: declare it with `glossary_term test_flg` in the module Requirements.Glossary -/
+/-- error: 'test_flg' is not a term of the glossary that is declared before it: this module does not import Requirements.Glossary, which declares the terms -/
 #guard_msgs in
 /-- A misspelled reference. -/
 requirement TEST_010 where
@@ -587,8 +587,8 @@ namespace Other
 def test_flag := 0
 def test_flg := 0
 
-/-- A reference where another declaration has the name of the term. -/
 -- kukw: tests REQ_007.accepts_reference
+/-- A reference where another declaration has the name of the term. -/
 requirement TEST_011 where
   title := "x"
   acceptance
@@ -597,7 +597,7 @@ requirement TEST_011 where
       shall "show the {test_flag}"
 
 -- kukw: tests REQ_007.unresolved; checks Glossary.resolves_iff
-/-- error: 'test_flg' is not a term of the glossary that is declared before it: declare it with `glossary_term test_flg` in the module Requirements.Glossary -/
+/-- error: 'test_flg' is not a term of the glossary that is declared before it: this module does not import Requirements.Glossary, which declares the terms -/
 #guard_msgs in
 /-- A declaration that is not a term. -/
 requirement TEST_010 where
@@ -640,6 +640,26 @@ requirement TEST_010 where
     /-- One. -/
     criterion it_is_done untested
       shall "show {«test_flag»}"
+
+-- Whitespace, a line break or a comment inside the braces is an error.
+-- kukw: tests REQ_007.rejects_other_reference
+/-- error: the reference to 'test_flag' has whitespace or a comment inside its braces: write `{test_flag}` -/
+#guard_msgs in
+in_glossary_module glossary_term test_other where
+  definition := "a { test_flag}"
+
+-- kukw: tests REQ_007.rejects_other_reference
+/-- error: the reference to 'test_flag' has whitespace or a comment inside its braces: write `{test_flag}` -/
+#guard_msgs in
+in_glossary_module glossary_term test_other where
+  definition := "a {test_flag
+    }"
+
+-- kukw: tests REQ_007.rejects_other_reference
+/-- error: the reference to 'test_flag' has whitespace or a comment inside its braces: write `{test_flag}` -/
+#guard_msgs in
+in_glossary_module glossary_term test_other where
+  definition := "a {/- c -/test_flag}"
 
 -- The terms are recorded in the order they are declared, so that the `kukw`
 -- command can read them, and are public, with their values exposed and their

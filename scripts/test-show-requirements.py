@@ -10,8 +10,8 @@ The fixture declares the area `FIX`, with `FIX_001`, whose criterion `first`
 is at `proved` and `second` at `tested`, and the withdrawn `FIX_002`, and then
 the area `ALT`, with `ALT_001`, whose criterion `done` is at `untested` and
 `checked` at `modelChecked`, so that the order of the IDs differs from the
-order of the declarations. The glossary has three terms: `done` refers to one,
-whose definition refers to another. A spec links a theorem to `first`. The project has a test that
+order of the declarations. The glossary has four terms: `done` refers to one,
+whose definition refers to another, and `checked` to a third. A spec links a theorem to `first`. The project has a test that
 links to `second` and an implementation that links to `FIX_001`, which
 `kukw.config.toml` names, and a comment of a wrong form.
 
@@ -77,6 +77,10 @@ glossary_term unused where
 glossary_term other_thing where
   display := "something else"
   definition := "a {thing} other than the first two"
+
+glossary_term a_model where
+  display := "a model"
+  definition := "what a spec states"
 """,
     "Requirements/Fix.lean": """\
 module
@@ -120,7 +124,7 @@ requirement ALT_001 where
       shall "do {other_thing}"
     /-- A model checks it. -/
     criterion checked modelChecked
-      shall "do what it states"
+      shall "do what {a_model} states"
 """,
     "Specs.lean": """\
 module
@@ -361,6 +365,8 @@ ALT_001: Something else
       what the system does
     other_thing, shown as something else
       a thing other than the first two
+    a_model, shown as a model
+      what a spec states
 
   Implemented at: nothing
 
@@ -370,7 +376,7 @@ ALT_001: Something else
 
   ALT_001.checked: modelChecked
     A model checks it.
-    THE SYSTEM SHALL do what it states
+    THE SYSTEM SHALL do what a model states
     Formalized by:
       Leader.single_leader, in Specs.Leader
         leader N ∧ leader M → N = M

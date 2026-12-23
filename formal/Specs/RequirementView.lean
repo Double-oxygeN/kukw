@@ -17,9 +17,10 @@ implementation check the claim of each theorem with representative values.
 A comment is a comment of `TraceComments`, as `TRACE_004` reads it, and which
 criteria a comment names after `tests` is `TraceComments.testedBy`, as for
 `kukw check-links`. The glossary is a glossary of `Glossary`, whose terms were
-declared one after another, the latest first. Which files and lines are read, how the formal base is
-read, the text of the output, its colors and the exit status are at the
-boundary of the spec.
+declared one after another, the latest first. Which files and lines are read,
+how the formal base is read, that the references of a requirement are those of
+every slot of each of its criteria, the text of the output, its colors and the
+exit status are at the boundary of the spec.
 
 The links at the end of the module state, for each theorem, the proposition
 that formalizes an acceptance criterion of `VIEW_001`.

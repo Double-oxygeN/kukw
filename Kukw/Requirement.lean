@@ -39,6 +39,18 @@ the text of its slot. Every keyword but `shall` may be left out, and `when` and
 `if` are not both given. The doc comment summarizes the criterion in readable
 text.
 
+The terms that the criteria use are declared with `glossary_term`, in the module
+`Requirements.Glossary`, which the modules of the areas import:
+
+```lean
+glossary_term semantic_version where
+  display := "Semantic Versioning"
+  definition := "the form `MAJOR.MINOR.PATCH` of a version"
+```
+
+A slot, or the definition of a later term, refers to a term as
+`{semantic_version}`, and the character `{` is written `\{` there.
+
 A clarified requirement is withdrawn with `withdrawn_requirement`, which replaces
 its declaration and keeps its ID, so that the ID is never declared again:
 
@@ -188,19 +200,29 @@ meta def writtenIdent (stx : Syntax) : String :=
 -- kukw: implements REQ_007; follows Glossary.resolves
 /--
 Reads `stx`, a text that may refer to terms, without the whitespace around it.
-A reference that is not the reference name of a term that is declared before it
-is an error at its place.
+A reference that is not exactly the reference name of a term that is declared
+before it, between `{` and `}`, is an error at its place. The parser skips
+whitespace and comments between tokens, so they are found here by the places of
+the parts.
 -/
 meta def readTermText (stx : TSyntax ``termText) : CommandElabM TermText := do
   let env ← getEnv
   let declared := glossaryTerms env
+  let glossaryRead := env.mainModule == glossaryModule || env.header.moduleNames.contains glossaryModule
+  let args := stx.raw[0].getArgs
   let mut parts := #[]
-  for part in stx.raw[0].getArgs do
+  for h : i in [0:args.size] do
+    let part := args[i]
     if part.isIdent then
       let name := part.getId
       unless isValidTermName (writtenIdent part) do
         throwErrorAt part "'{writtenIdent part}' is not the reference name of a term: a reference is written `\{name}`, with one identifier, without `«»`, that is not the ID of a requirement; write `\\\{` for the character `\{`"
+      -- A reference stands between two parts of plain text, which end with `{` and start with `}`.
+      unless args[i - 1]!.getTailPos? == part.getPos? && part.getTailPos? == args[i + 1]!.getPos? do
+        throwErrorAt part "the reference to '{name}' has whitespace or a comment inside its braces: write `\{{name}}`"
       unless declared.any (·.name == name) do
+        unless glossaryRead do
+          throwErrorAt part "'{name}' is not a term of the glossary that is declared before it: this module does not import {glossaryModule}, which declares the terms"
         throwErrorAt part "'{name}' is not a term of the glossary that is declared before it: declare it with `glossary_term {name}` in the module {glossaryModule}"
       liftCoreM <| addConstInfo part (glossaryNamespace ++ name)
       parts := parts.push (.term name)

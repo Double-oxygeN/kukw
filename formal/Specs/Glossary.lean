@@ -19,7 +19,8 @@ in its module or in a module that its module imports, the latest first. How a
 string is read into text and references, the display names, the texts of the
 definitions and the errors are at the boundary of the spec, and so are the
 characters of an identifier of Lean, which the spec takes as
-`TraceCommentText.IdentChars`.
+`TraceCommentText.IdentChars`. The theorems on the dot and on `«»` assume that
+these are not among them.
 
 The links at the end of the module state, for each theorem that formalizes an
 acceptance criterion of `REQ_007`, the proposition that it proves.
@@ -93,6 +94,17 @@ theorem no_dot_of_isTermName (hic : ic.plain) {cs : List Char} (h : isTermName i
   simp only [isTermName, Bool.and_eq_true] at h
   have := TraceCommentText.isPlain_of_isIdent hic h.1 _ hdot
   simp [isPlain] at this
+
+/-- A reference name has no `«` and no `»`, when these are not among the characters of an identifier. -/
+theorem no_quote_of_isTermName (hic : ∀ q ∈ ['«', '»'], ic.first q = false ∧ ic.rest q = false)
+    {cs : List Char} (h : isTermName ic cs = true) : '«' ∉ cs ∧ '»' ∉ cs := by
+  obtain ⟨⟨d, ds, rfl, hd, hds⟩, -⟩ := form_of_isTermName h
+  have no (q : Char) (hq : q ∈ ['«', '»']) : q ∉ d :: ds := by
+    intro hmem
+    rcases List.mem_cons.mp hmem with rfl | hmem
+    · simp [(hic _ hq).1] at hd
+    · simpa [(hic _ hq).2] using hds _ hmem
+  exact ⟨no _ (by simp), no _ (by simp)⟩
 
 /-- A term whose reference name has another form is not declared. -/
 theorem declare_of_not_isTermName {mod : String} {glossary : List Term} {t : Term}
@@ -171,6 +183,10 @@ formalizes REQ_007.rejects_other_name
 formalizes REQ_007.rejects_other_name
   as ∀ (ic : IdentChars), ic.plain → ∀ cs : List Char, isTermName ic cs = true → '.' ∉ cs
   with no_dot_of_isTermName
+formalizes REQ_007.rejects_other_name
+  as ∀ (ic : IdentChars), (∀ q ∈ ['«', '»'], ic.first q = false ∧ ic.rest q = false) →
+    ∀ cs : List Char, isTermName ic cs = true → '«' ∉ cs ∧ '»' ∉ cs
+  with no_quote_of_isTermName
 formalizes REQ_007.rejects_other_name
   as ∀ (ic : IdentChars) (mod : String) (glossary : List Term) (t : Term),
     isTermName ic t.name.toList = false → declare ic mod glossary t = none

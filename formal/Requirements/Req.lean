@@ -11,7 +11,7 @@ and withdraws requirements, and declares their acceptance criteria and the terms
 that they use.
 -/
 
-/-- The management of requirements: how they, their areas and their acceptance criteria are declared, and how requirements are identified and withdrawn. -/
+/-- The management of requirements: how they, their areas, their acceptance criteria and the terms that these use are declared, and how requirements are identified and withdrawn. -/
 requirement_area REQ
 
 /--
