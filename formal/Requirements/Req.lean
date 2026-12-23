@@ -24,40 +24,28 @@ requirement REQ_001 where
   acceptance
     /-- For an area declared in the requirements that it reads, `kukw next-id` shows the ID after the highest number used in the area, counting withdrawn IDs and leaving gaps unfilled, or the ID numbered `001`, such as `CORE_001`, for an area that has none. -/
     criterion shows_next proved
-      when "`kukw next-id <AREA>` is run at the root of a project, for an area `<AREA>` declared in the root module `Requirements` of the formal base or in a module that it imports"
-      shall "show the ID that `requirement` accepts as the ID of a requirement of the area `<AREA>` with the number one more than the highest number among the IDs of the area that are declared or withdrawn in the root module `Requirements` or in a module that it imports, or with the number 1 if there is none, without filling gaps between numbers"
+      when "`kukw next-id <AREA>` is run at the root of a project, for an area `<AREA>` declared in the {requirement_modules}"
+      shall "show the ID that `requirement` accepts as the ID of a requirement of the area `<AREA>` with the number one more than the highest number among the IDs of the area that are declared or withdrawn in the {requirement_modules}, or with the number 1 if there is none, without filling gaps between numbers"
     /-- The ID that `kukw next-id` shows is never one that is already declared or withdrawn in the requirements that it reads. -/
     criterion fresh proved
-      when "`kukw next-id <AREA>` is run at the root of a project, for an area `<AREA>` declared in the root module `Requirements` of the formal base or in a module that it imports"
-      shall "show an ID that is not declared or withdrawn in the root module `Requirements` or in a module that it imports"
+      when "`kukw next-id <AREA>` is run at the root of a project, for an area `<AREA>` declared in the {requirement_modules}"
+      shall "show an ID that is not declared or withdrawn in the {requirement_modules}"
     /-- For an area declared in the requirements that it reads, `kukw next-id` prints only the ID, as one line on standard output, and exits with status 0. -/
     criterion prints_id tested
-      when "`kukw next-id <AREA>` is run at the root of a project, for an area `<AREA>` declared in the root module `Requirements` of the formal base or in a module that it imports"
+      when "`kukw next-id <AREA>` is run at the root of a project, for an area `<AREA>` declared in the {requirement_modules}"
       shall "print the ID, and nothing else, as one line on standard output, and exit with status 0"
-    /-- `kukw next-id` reads the formal base as it was last built, without building it. -/
-    criterion reads_last_build tested
-      when "`kukw next-id <AREA>` is run"
-      shall "read the formal base as it was last built, and not build it"
+    /-- `kukw next-id` reads only the requirements of the formal base, so that the specs need no build. -/
+    criterion reads_requirements tested
+      when "`kukw next-id <AREA>` is run at the root of a project"
+      shall "read the {requirement_modules}, and no other module"
     /-- `kukw next-id` shows no ID for an area that the requirements it reads do not declare. -/
     criterion undeclared_no_id proved
-      if "`kukw next-id <AREA>` is run and `<AREA>` is not declared in the root module `Requirements` of the formal base or in a module that it imports"
+      if "`kukw next-id <AREA>` is run and `<AREA>` is not declared in the {requirement_modules}"
       shall "show no ID"
     /-- For an area that the requirements it reads do not declare, `kukw next-id` prints an error, prints nothing on standard output, and exits with status 1. -/
     criterion undeclared_error tested
-      if "`kukw next-id <AREA>` is run and `<AREA>` is not declared in the root module `Requirements` of the formal base or in a module that it imports"
+      if "`kukw next-id <AREA>` is run and `<AREA>` is not declared in the {requirement_modules}"
       shall "print an error on standard error, print nothing on standard output, and exit with status 1"
-    /-- Run where `formalDir` is not set and there is no formal base in `formal/`, such as in `formal/` itself, `kukw next-id` says that it is to be run at the root of the project, and exits with status 1. -/
-    criterion run_at_root tested
-      if "`kukw next-id <AREA>` is run where `formalDir` is not set and the working directory has no formal base in `formal/`, such as in `formal/` itself"
-      shall "print on standard error that it is to be run at the root of the project, print nothing on standard output, and exit with status 1"
-    /-- Before the formal base is built, `kukw next-id` says only that it is not built and that `lake build` in its directory builds it, and exits with status 1. -/
-    criterion not_built tested
-      if "`kukw next-id <AREA>` is run and the root module `Requirements` of the formal base or a module that it imports has no build in the directory of the formal base, such as before the first `lake build`"
-      shall "print on standard error only that the formal base is not built and that it is built with `lake build` in its directory, print nothing on standard output, and exit with status 1"
-    /-- If the formal base was last built with another Lean version than `kukw`, `kukw next-id` names both versions, says that they must match, and exits with status 1. -/
-    criterion lean_version tested
-      if "`kukw next-id <AREA>` is run and the root module `Requirements` of the formal base or a module that it imports was last built with another Lean version than `kukw`"
-      shall "print on standard error the Lean version of `kukw` and the one that the module was built with, and that they must match, print nothing on standard output, and exit with status 1"
 
 /--
 Kukw shall let a clarified requirement be withdrawn: its content is removed, and

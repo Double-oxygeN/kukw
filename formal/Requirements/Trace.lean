@@ -1,6 +1,7 @@
 module
 
 public import Kukw.Requirement
+public import Requirements.Glossary
 
 /-!
 # Requirements: trace links
@@ -88,10 +89,10 @@ of its criterion does not allow.
 requirement TRACE_003 where
   title := "Report criteria to be formalized that no spec covers"
   acceptance
-    /-- `kukw check-links` reads the requirements and the specs that the root modules `Requirements` and `Specs` import, as they were last built, without building them. -/
+    /-- `kukw check-links` reads the requirements, and the specs when the formal base has any. -/
     criterion run_at_root tested
       when "`kukw check-links` is run at the root of a project"
-      shall "read the requirements and the specs of the modules that the root modules `Requirements` and `Specs` of the formal base import, in its directory, as they were last built, and not build them"
+      shall "read the {requirement_modules} and the {spec_modules}"
     /-- `kukw check-links` reports exactly the criteria at `proved` that no `formalizes` links to. -/
     criterion reported proved
       when "`kukw check-links` is run at the root of a project"
@@ -112,19 +113,6 @@ requirement TRACE_003 where
     criterion exit_status tested
       when "`kukw check-links` is run at the root of a project"
       shall "exit with status 1 when it reports a criterion as linked by no spec or as model checked by no property, a link that the level of its criterion does not allow, or anything that `TRACE_005` states, and with status 0 otherwise"
-    /-- Without `Specs.lean`, `kukw check-links` reads only the requirements, and reports every criterion at `proved` as linked by no spec and every criterion at `modelChecked` as model checked by no property. -/
-    criterion without_specs tested
-      while "the directory of the formal base has no file `Specs.lean`, such as in a project that has requirements and no specs yet"
-      when "`kukw check-links` is run at the root of a project"
-      shall "read only the requirements of the modules that the root module `Requirements` imports, and report every criterion at `proved` of them as linked by no spec, and every criterion at `modelChecked` of them as model checked by no property"
-    /-- Before the formal base is built, `kukw check-links` says only that it is not built and that `lake build` in its directory builds it, and exits with status 1. -/
-    criterion not_built tested
-      if "`kukw check-links` is run and the root module `Requirements` of the formal base, the root module `Specs` when `Specs.lean` exists in the directory of the formal base, or a module that they import has no build in the directory of the formal base, such as before the first `lake build`"
-      shall "print on standard error only that the formal base is not built and that it is built with `lake build` in its directory, print nothing on standard output, and exit with status 1"
-    /-- If the formal base was last built with another Lean version than `kukw`, `kukw check-links` names both versions, says that they must match, and exits with status 1. -/
-    criterion lean_version tested
-      if "`kukw check-links` is run and the root module `Requirements` of the formal base, the root module `Specs` when `Specs.lean` exists in the directory of the formal base, or a module that they import was last built with another Lean version than `kukw`"
-      shall "print on standard error the Lean version of `kukw` and the one that the module was built with, and that they must match, print nothing on standard output, and exit with status 1"
 
 /--
 Kukw shall read a `kukw:` trace link comment of the implementation or the tests
@@ -185,7 +173,7 @@ requirement TRACE_005 where
       shall "report the comment with that error"
     /-- `kukw check-links` reports each requirement after `implements` that is not declared, as withdrawn when it is withdrawn. -/
     criterion requirement_resolved proved
-      if "`kukw check-links` is run at the root of a project and a requirement after `implements` is not declared in the formal base"
+      if "`kukw check-links` is run at the root of a project and a requirement after `implements` is not declared in the {formal_base}"
       shall "report it, as withdrawn when it is withdrawn"
     /-- `kukw check-links` reports each reference after `tests` that is not a declared criterion, as withdrawn when its requirement is withdrawn. -/
     criterion criterion_resolved proved
@@ -193,11 +181,11 @@ requirement TRACE_005 where
       shall "report it, as withdrawn when its requirement is withdrawn"
     /-- `kukw check-links` reports each name after `follows` or `checks` that is not a declaration of the formal base. -/
     criterion declaration_resolved proved
-      if "`kukw check-links` is run at the root of a project and a name after `follows` or `checks` is not a declaration of a module of the formal base that it reads, such as a declaration of Kukw or of another dependency of the formal base"
+      if "`kukw check-links` is run at the root of a project and a name after `follows` or `checks` is not a declaration of a module of the {formal_base} that it reads, such as a declaration of Kukw or of another dependency of the {formal_base}"
       shall "report it"
     /-- `kukw check-links` reports each name after `checks` that is neither a theorem nor a property of a Veil model. -/
     criterion checks_proposition proved
-      if "`kukw check-links` is run at the root of a project and a name after `checks` is a declaration of the formal base that is neither a theorem nor a property of a Veil model, recognized as `formalizes` recognizes a property"
+      if "`kukw check-links` is run at the root of a project and a name after `checks` is a declaration of the {formal_base} that is neither a theorem nor a property of a Veil model, recognized as `formalizes` recognizes a property"
       shall "report it"
     /-- `kukw check-links` reports each criterion at `tested` that no well-formed `tests` comment names. -/
     criterion missing_test proved
@@ -211,15 +199,6 @@ requirement TRACE_005 where
     criterion report tested
       when "`kukw check-links` is run at the root of a project"
       shall "name in its report the file and the line of each comment that it reports, and the number of trace link comments and of criteria at `tested` that it checked"
-    /-- Without `code`, `kukw check-links` reads no files, says why in its report, and reports every criterion at `tested`. -/
-    criterion not_configured tested
-      while "`kukw.config.toml` has no setting `code`"
-      when "`kukw check-links` is run at the root of a project"
-      shall "read no files, say in the report that it read no comments because the setting is missing, and check as if no comment existed, so that every criterion at `tested` is reported"
-    /-- If a file cannot be read or is not valid UTF-8, `kukw check-links` names it, says why, and exits with status 1. -/
-    criterion unreadable_file tested
-      if "`kukw check-links` is run at the root of a project and a file that it reads cannot be read, or is not valid UTF-8"
-      shall "print on standard error which file and why, print nothing on standard output, and exit with status 1"
     /-- `kukw check-links` exits with status 1 when it reports anything that this requirement states, and with status 0 when it reports nothing at all. -/
     criterion exit_status tested
       when "`kukw check-links` is run at the root of a project"

@@ -417,7 +417,7 @@ def Entry.lines (style : Style) : Entry → Array String
       lines := lines ++ e.lines style term
     return lines
 
--- kukw: implements VIEW_001
+-- kukw: implements VIEW_001, PROJ_002
 /--
 The text that `kukw show-requirements` prints for the requirements `shown`, with
 colors when `color` holds. `commentsRead` is false when `code` in

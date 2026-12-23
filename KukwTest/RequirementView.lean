@@ -346,7 +346,7 @@ run_cmd do
     Lean.throwError m!"unexpected text:\n{text}"
 
 -- Without comments read, the text says so first.
--- kukw: tests VIEW_001.not_configured
+-- kukw: tests PROJ_002.not_set_reported
 run_cmd do
   let text ← shownText false false
   unless text == "Read no trace link comments, because kukw.config.toml sets no `code`.\n\n" ++ expected do

@@ -282,7 +282,7 @@ class CheckLinksTest(unittest.TestCase):
         )
         self.assertIn("Checked the links to 3 criteria at proved and 1 criterion at modelChecked.", result.stdout)
 
-    # kukw: tests TRACE_003.run_at_root, TRACE_003.not_built
+    # kukw: tests PROJ_003.reads_last_build, PROJ_003.not_built
     def test_does_not_build(self) -> None:
         olean = self.lib / "Specs.olean"
         self.assert_fails_with(NOT_BUILT)
@@ -293,18 +293,18 @@ class CheckLinksTest(unittest.TestCase):
 
     # A formal base that is not built is reported alone, also when a file of
     # the tests cannot be read, because the files are read after it.
-    # kukw: tests TRACE_003.not_built
+    # kukw: tests PROJ_003.not_built
     def test_not_built_with_a_file_that_cannot_be_read(self) -> None:
         (self.project / "tests" / "test_fix.py").write_bytes(b"\xff\xfe\n")
         self.assert_fails_with(NOT_BUILT)
 
-    # kukw: tests TRACE_003.not_built
+    # kukw: tests TRACE_003.run_at_root, PROJ_003.not_built
     def test_a_root_module_is_not_built(self) -> None:
         self.lake("build", "Requirements")
         self.assertFalse((self.lib / "Specs.olean").exists())
         self.assert_fails_with(NOT_BUILT)
 
-    # kukw: tests TRACE_003.without_specs, TRACE_003.reported, TRACE_003.no_property; checks CriterionLinks.mem_unlinked, CriterionLinks.not_mem_unlinked_of_ne_proved, CriterionLinks.mem_withoutProperty
+    # kukw: tests TRACE_003.run_at_root, TRACE_003.reported, TRACE_003.no_property; checks CriterionLinks.mem_unlinked, CriterionLinks.not_mem_unlinked_of_ne_proved, CriterionLinks.mem_withoutProperty
     def test_without_specs(self) -> None:
         self.remove_specs()
         with (self.package / "Requirements" / "Fix.lean").open("a", encoding="utf-8") as file:
@@ -323,12 +323,12 @@ class CheckLinksTest(unittest.TestCase):
         self.assertNotIn("FIX_001.second", result.stdout)
         self.assertNotIn("FIX_002.untested_one", result.stdout)
 
-    # kukw: tests TRACE_003.without_specs, TRACE_003.not_built
+    # kukw: tests TRACE_003.run_at_root, PROJ_003.not_built
     def test_without_specs_not_built(self) -> None:
         self.remove_specs()
         self.assert_fails_with(NOT_BUILT)
 
-    # kukw: tests TRACE_003.lean_version
+    # kukw: tests PROJ_003.lean_version
     def test_built_with_another_lean_version(self) -> None:
         self.build()
         write_header(self.lib / "Specs" / "Fix.olean", "4.0.0", "0" * 40)
@@ -338,7 +338,7 @@ class CheckLinksTest(unittest.TestCase):
         self.assertIn("Lean 4.0.0", result.stderr)
         self.assertIn("must match", result.stderr)
 
-    # kukw: tests TRACE_003.run_at_root
+    # kukw: tests PROJ_001.no_default_base
     def test_not_at_the_root_of_a_project(self) -> None:
         self.build()
         for cwd in [self.package, self.package / "Specs"]:

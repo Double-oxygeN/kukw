@@ -189,7 +189,7 @@ class NextIdTest(unittest.TestCase):
         result = self.next_id(*args)
         self.assertEqual((result.returncode, result.stdout, result.stderr), (1, "", stderr))
 
-    # kukw: tests REQ_001.reads_last_build, REQ_001.not_built
+    # kukw: tests PROJ_003.reads_last_build, PROJ_003.not_built
     def test_does_not_build(self) -> None:
         olean = self.lib / "Requirements.olean"
         self.assert_fails_with(["FIX"], NOT_BUILT)
@@ -198,13 +198,13 @@ class NextIdTest(unittest.TestCase):
         self.build()
         self.assertTrue(olean.exists())
 
-    # kukw: tests REQ_001.not_built
+    # kukw: tests PROJ_003.not_built
     def test_a_module_that_the_root_module_imports_is_not_built(self) -> None:
         self.build()
         (self.lib / "Requirements" / "Empty.olean").unlink()
         self.assert_fails_with(["FIX"], NOT_BUILT)
 
-    # kukw: tests REQ_001.lean_version
+    # kukw: tests PROJ_003.lean_version
     def test_built_with_another_lean_version(self) -> None:
         self.build()
         olean = self.lib / "Requirements" / "Fix.olean"
@@ -246,7 +246,7 @@ class NextIdTest(unittest.TestCase):
         self.assertTrue((self.package / ".lake" / "build" / "lib" / "lean" / "Requirements" / "Hidden.olean").exists())
         self.assert_fails(["HIDDEN"], "not declared")
 
-    # kukw: tests REQ_001.reads_last_build, REQ_001.shows_next; checks RequirementIds.next_id_is_next
+    # kukw: tests PROJ_003.reads_last_build, REQ_001.shows_next; checks RequirementIds.next_id_is_next
     def test_reads_the_last_build(self) -> None:
         self.build()
         with (self.package / "Requirements" / "Fix.lean").open("a", encoding="utf-8") as file:
@@ -254,6 +254,14 @@ class NextIdTest(unittest.TestCase):
         self.assert_prints("FIX", "FIX_006")
         self.build()
         self.assert_prints("FIX", "FIX_010")
+
+    # The specs have no build, and `kukw next-id` neither reads them nor says so.
+    # kukw: tests REQ_001.reads_requirements
+    def test_does_not_read_the_specs(self) -> None:
+        self.build()
+        (self.package / "Specs.lean").write_text("module\n", encoding="utf-8")
+        self.assertFalse((self.lib / "Specs.olean").exists())
+        self.assert_prints("FIX", "FIX_006")
 
     # kukw: tests REQ_001.prints_id
     def test_run_by_lake_exe_in_another_package(self) -> None:
@@ -270,7 +278,7 @@ class NextIdTest(unittest.TestCase):
         )
         self.assertEqual((result.returncode, result.stdout), (0, "FIX_006\n"), result.stderr)
 
-    # kukw: tests REQ_001.run_at_root
+    # kukw: tests PROJ_001.no_default_base
     def test_not_at_the_root_of_a_project(self) -> None:
         self.build()
         src = self.project / "src"

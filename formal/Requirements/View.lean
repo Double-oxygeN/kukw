@@ -1,6 +1,7 @@
 module
 
 public import Kukw.Requirement
+public import Requirements.Glossary
 
 /-!
 # Requirements: views
@@ -99,36 +100,14 @@ requirement VIEW_001 where
     criterion withdrawn tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
       shall "show for each withdrawn requirement that it shows that it is withdrawn, and the reason of its withdrawal"
-    /-- `kukw show-requirements` reads the requirements and the specs that the root modules import, as they were last built, without building them. -/
+    /-- `kukw show-requirements` reads the requirements, and the specs when the formal base has any. -/
     criterion run_at_root tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "read the requirements and the specs of the modules that the root modules `Requirements` and `Specs` of the formal base import, in its directory, as they were last built, and not build them"
-    /-- Without `Specs.lean`, it reads only the requirements, and shows every criterion at `proved` as missing a spec and every criterion at `modelChecked` as missing a property. -/
-    criterion without_specs tested
-      while "the directory of the formal base has no file `Specs.lean`"
-      when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "read only the requirements of the modules that the root module `Requirements` imports, and show every criterion at `proved` as missing a spec, and every criterion at `modelChecked` as missing a property"
-    /-- Before the formal base is built, it says only that it is not built and that `lake build` in its directory builds it, and exits with status 1. -/
-    criterion not_built tested
-      if "`kukw show-requirements` is run with arguments that it accepts and the root module `Requirements` of the formal base, the root module `Specs` when `Specs.lean` exists in the directory of the formal base, or a module that they import has no build in the directory of the formal base, such as before the first `lake build`"
-      shall "print on standard error only that the formal base is not built and that it is built with `lake build` in its directory, print nothing on standard output, and exit with status 1"
-    /-- If the formal base was last built with another Lean version than `kukw`, it names both versions, says that they must match, and exits with status 1. -/
-    criterion lean_version tested
-      if "`kukw show-requirements` is run with arguments that it accepts and the root module `Requirements` of the formal base, the root module `Specs` when `Specs.lean` exists in the directory of the formal base, or a module that they import was last built with another Lean version than `kukw`"
-      shall "print on standard error the Lean version of `kukw` and the one that the module was built with, and that they must match, print nothing on standard output, and exit with status 1"
+      shall "read the {requirement_modules} and the {spec_modules}"
     /-- It reads the trace link comments of the files that `code` names, as `kukw check-links` reads them. -/
     criterion reads_comments tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
       shall "read the trace link comments of the files that the setting `code` of `kukw.config.toml` names, as `kukw check-links` reads them"
-    /-- Without `code`, it reads no files, says why, and shows every criterion at `tested` as missing a test. -/
-    criterion not_configured tested
-      while "`kukw.config.toml` has no setting `code`"
-      when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "read no files, say that it read no comments because the setting is missing, and show every criterion at `tested` as missing a test"
-    /-- If a file cannot be read or is not valid UTF-8, it names the file, says why, and exits with status 1. -/
-    criterion unreadable_file tested
-      if "`kukw show-requirements` is run at the root of a project with arguments that it accepts and a file that it reads cannot be read, or is not valid UTF-8"
-      shall "print on standard error which file and why, print nothing on standard output, and exit with status 1"
     /-- On a terminal, without `NO_COLOR` and without a color option, the output has colors. -/
     criterion colors_on_terminal tested
       while "standard output is a terminal and the environment variable `NO_COLOR` is not set to a non-empty value"

@@ -311,7 +311,7 @@ class TraceCommentsTest(unittest.TestCase):
             ]
         )
 
-    # kukw: tests TRACE_005.not_configured, TRACE_005.missing_test; checks TraceComments.missingTest_mem_problems
+    # kukw: tests PROJ_002.not_set_reported, TRACE_005.missing_test; checks TraceComments.missingTest_mem_problems
     def test_without_code(self) -> None:
         for config in [None, ['formalDir = "formal"']]:
             with self.subTest(config=config):
@@ -329,7 +329,7 @@ class TraceCommentsTest(unittest.TestCase):
                     ]
                 )
 
-    # kukw: tests TRACE_005.unreadable_file
+    # kukw: tests PROJ_002.unreadable_file
     def test_a_file_that_is_not_valid_utf8(self) -> None:
         (self.project / "src" / "Main.lean").write_bytes(b"-- kukw: implements FIX_001\n\xff\xfe\n")
         result = self.check_links()
@@ -338,7 +338,7 @@ class TraceCommentsTest(unittest.TestCase):
             (1, "", "kukw check-links: cannot read src/Main.lean: it is not valid UTF-8\n"),
         )
 
-    # kukw: tests TRACE_005.unreadable_file
+    # kukw: tests PROJ_002.unreadable_file
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads a file without permission")
     def test_a_file_that_cannot_be_read(self) -> None:
         (self.project / "tests" / "test_main.py").chmod(0)

@@ -295,7 +295,7 @@ class CheckAxiomsTest(unittest.TestCase):
         stdout = self.assert_reports()
         self.assertIn("error: FIX_001.holds is to be proved, but its proof holds depends on sorryAx", stdout)
 
-    # kukw: tests CHECK_001.run_at_root
+    # kukw: tests PROJ_003.reads_last_build
     def test_reads_the_last_build(self) -> None:
         self.build()
         self.append("Specs/Fix.lean", NATIVE)
@@ -303,7 +303,7 @@ class CheckAxiomsTest(unittest.TestCase):
         self.build()
         self.assertRegex(self.assert_reports(), NATIVE_REPORTED)
 
-    # kukw: tests CHECK_001.run_at_root, CHECK_001.not_built
+    # kukw: tests PROJ_003.reads_last_build, PROJ_003.not_built
     def test_does_not_build(self) -> None:
         olean = self.lib / "Specs.olean"
         self.assert_fails_with(NOT_BUILT)
@@ -312,13 +312,13 @@ class CheckAxiomsTest(unittest.TestCase):
         self.build()
         self.assertTrue(olean.exists())
 
-    # kukw: tests CHECK_001.not_built
+    # kukw: tests CHECK_001.run_at_root, PROJ_003.not_built
     def test_a_root_module_is_not_built(self) -> None:
         self.lake("build", "Requirements")
         self.assertFalse((self.lib / "Specs.olean").exists())
         self.assert_fails_with(NOT_BUILT)
 
-    # kukw: tests CHECK_001.without_specs, CHECK_001.checked_declarations; checks DeclarationAxioms.mem_checked
+    # kukw: tests CHECK_001.run_at_root, CHECK_001.checked_declarations; checks DeclarationAxioms.mem_checked
     def test_without_specs(self) -> None:
         self.remove_specs()
         self.lake("build", "Requirements")
@@ -328,12 +328,12 @@ class CheckAxiomsTest(unittest.TestCase):
         self.lake("build", "Requirements")
         self.assertRegex(self.assert_reports(), NATIVE_REPORTED)
 
-    # kukw: tests CHECK_001.without_specs, CHECK_001.not_built
+    # kukw: tests CHECK_001.run_at_root, PROJ_003.not_built
     def test_without_specs_not_built(self) -> None:
         self.remove_specs()
         self.assert_fails_with(NOT_BUILT)
 
-    # kukw: tests CHECK_001.lean_version
+    # kukw: tests PROJ_003.lean_version
     def test_built_with_another_lean_version(self) -> None:
         self.build()
         write_header(self.lib / "Specs" / "Fix.olean", "4.0.0", "0" * 40)
@@ -343,7 +343,7 @@ class CheckAxiomsTest(unittest.TestCase):
         self.assertIn("Lean 4.0.0", result.stderr)
         self.assertIn("must match", result.stderr)
 
-    # kukw: tests CHECK_001.run_at_root
+    # kukw: tests PROJ_001.no_default_base
     def test_not_at_the_root_of_a_project(self) -> None:
         self.build()
         for cwd in [self.package, self.package / "Specs"]:
