@@ -58,7 +58,7 @@ requirement PROJ_001 where
     /-- Run where `formalDir` is not set and `formal/` has no formal base, such as in `formal/` itself, a `kukw` command says that it is to be run at the root of the project, and exits with status 1. -/
     criterion no_default_base tested
       if "a `kukw` command that reads the {formal_base} is run with arguments that it accepts where `formalDir` is not set, and `formal/` in the working directory is not a symbolic link and has no {formal_base}, such as in `formal/` itself"
-      shall "print on standard error that it is to be run at the root of the project, print nothing on standard output, and exit with status 1"
+      shall "print on standard error that it is to be run at the root of the project, or the error that another criterion states, such as `PROJ_002.invalid_code`, when that applies too, print nothing on standard output, and exit with status 1"
     /-- Keys of `kukw.config.toml` other than `formalDir` do not change the directory of the formal base. -/
     criterion unknown_keys_ignored proved
       while "`kukw.config.toml` has a key other than `formalDir`"
@@ -162,4 +162,4 @@ requirement PROJ_003 where
     /-- If the formal base cannot be read for another reason, such as a wrong `lakefile.toml`, a `kukw` command says why, and exits with status 1. -/
     criterion other_reason tested
       if "a `kukw` command that reads the {formal_base} is run at the root of a project with arguments that it accepts, and the {formal_base} cannot be read for another reason than those that `not_built` and `lean_version` state, such as a `lakefile.toml` that is not valid"
-      shall "print the reason on standard error, print nothing on standard output, and exit with status 1"
+      shall "print the reason on standard error, or the error that another criterion states, such as `not_built`, when that applies too, print nothing on standard output, and exit with status 1"
