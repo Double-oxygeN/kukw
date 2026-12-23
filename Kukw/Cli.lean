@@ -32,16 +32,17 @@ def usage : String := "usage: kukw --version
 -- kukw: implements PROJ_001, PROJ_003
 /--
 Whether the directory `dir` has a formal base: the Lake package of one. Throws
-the error when it finds none and cannot tell whether there is one, such as
-without the permission to search `dir`.
+the error when it cannot tell, such as without the permission to search `dir`.
+
+It looks for the files in the order of Lake, which uses `lakefile.lean` when
+both exist. Lake takes a `lakefile.lean` that it cannot look at as missing and
+uses `lakefile.toml`, which may give another build, so that is an error here
+also when `lakefile.toml` exists.
 -/
 def hasFormalBase (dir : System.FilePath) : IO Bool := do
-  let toml ← (Kukw.Config.pathExists (dir / "lakefile.toml")).toBaseIO
-  let lean ← (Kukw.Config.pathExists (dir / "lakefile.lean")).toBaseIO
-  match toml, lean with
-  | .ok true, _ | _, .ok true => return true
-  | .error e, _ | _, .error e => throw e
-  | .ok false, .ok false => return false
+  if ← Kukw.Config.pathExists (dir / "lakefile.lean") then
+    return true
+  Kukw.Config.pathExists (dir / "lakefile.toml")
 
 -- kukw: implements PROJ_001, PROJ_002, PROJ_003
 /--
@@ -235,7 +236,7 @@ the specs are never left out without a word.
 -/
 def rootModules (command : String) (dir : System.FilePath) : IO (Except UInt32 (Array Name)) := do
   let specs := dir / "Specs.lean"
-  let hasSpecs ← try Kukw.Config.pathExists specs
+  let hasSpecs ← try Kukw.Config.optionalFileExists specs
     catch e =>
       IO.eprintln s!"kukw {command}: cannot read {specs}: {Kukw.Config.withoutFile e}"
       return .error 1

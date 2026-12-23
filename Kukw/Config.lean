@@ -120,6 +120,19 @@ def pathExists (p : System.FilePath) : IO Bool := do
     | .noFileOrDirectory .. | .inappropriateType .. => return false
     | e => throw e
 
+-- kukw: implements PROJ_001, PROJ_003
+/--
+Whether the file `p`, which a project may leave out, exists. Unlike
+`pathExists`, it throws an error when `p` is a symbolic link to nothing: the
+project has such a file, and it cannot be read.
+-/
+def optionalFileExists (p : System.FilePath) : IO Bool := do
+  if ← pathExists p then
+    return true
+  match ← p.symlinkMetadata.toBaseIO with
+  | .ok _ => throw <| IO.userError "it is a symbolic link to a file that does not exist"
+  | .error _ => return false
+
 -- kukw: implements PROJ_001
 /--
 What `kukw.config.toml` in the working directory, the root of the project,
@@ -128,7 +141,7 @@ file in the directories above.
 -/
 def load : IO Config := do
   let input ← try
-      unless ← pathExists file do
+      unless ← optionalFileExists file do
         return {}
       IO.FS.readFile file
     catch e => return { settings := .error s!"cannot read {file}: {withoutFile e}" }

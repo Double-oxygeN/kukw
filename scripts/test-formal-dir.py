@@ -49,6 +49,20 @@ name = "Specs"
 globs = ["Specs", "Specs.+"]
 """
 
+# The same package as `LAKEFILE`, as far as reading its build needs it.
+LEAN_LAKEFILE = """\
+import Lake
+open Lake DSL
+
+package fixture where
+  packagesDir := "{packages}"
+
+require kukw from "{root}"
+
+lean_lib Requirements
+lean_lib Specs
+"""
+
 MODULES = {
     "Requirements.lean": """\
 module
@@ -269,6 +283,22 @@ class FormalDirTest(unittest.TestCase):
                 stderr = self.assert_fails(args)
                 self.assertEqual(stderr, f"kukw {args[0]}: cannot read kukw.config.toml: permission denied (error code: 13)\n")
 
+    # The settings that the user meant are not replaced by the defaults.
+    # kukw: tests PROJ_001.unreadable_config
+    def test_config_that_links_to_nothing(self) -> None:
+        for target in ["nothing.toml", "spec/formal/lakefile.toml/config.toml"]:
+            self.config_file.symlink_to(target)
+            try:
+                for args in COMMANDS:
+                    with self.subTest(target=target, args=args):
+                        stderr = self.assert_fails(args)
+                        self.assertEqual(
+                            stderr,
+                            f"kukw {args[0]}: cannot read kukw.config.toml: it is a symbolic link to a file that does not exist\n",
+                        )
+            finally:
+                self.config_file.unlink()
+
     # kukw: tests PROJ_001.unreadable_config
     def test_config_that_is_a_directory(self) -> None:
         self.config_file.mkdir()
@@ -419,16 +449,41 @@ class FormalDirTest(unittest.TestCase):
             finally:
                 locked.chmod(mode)
 
-    # The formal base has its `lakefile.toml`, so it does not matter that Kukw
-    # cannot look at a `lakefile.lean` beside it.
-    # kukw: tests PROJ_001.reads_formal_dir
+    # Lake uses `lakefile.lean` when both exist, and `lakefile.toml` when it
+    # cannot look at the other, so Kukw could read another build than the one
+    # of the project.
+    # kukw: tests PROJ_003.other_reason
     @unittest.skipIf(os.geteuid() == 0, "root can search a directory with mode 000")
-    def test_reads_a_formal_base_beside_a_lakefile_without_permission(self) -> None:
+    def test_a_lean_lakefile_without_permission_beside_a_toml_one(self) -> None:
         self.write_config(CONFIG)
         locked = self.make_directory("locked")
         (locked / "lakefile.lean").write_text("", encoding="utf-8")
         lakefile = self.package / "lakefile.lean"
         lakefile.symlink_to(locked / "lakefile.lean")
+        self.addCleanup(lakefile.unlink)
+        self.lock(locked)
+        for args in COMMANDS:
+            with self.subTest(args=args):
+                stderr = self.assert_fails(args)
+                self.assertEqual(
+                    stderr, f"kukw {args[0]}: cannot read the formal base in {FORMAL_DIR}/: permission denied (error code: 13)\n"
+                )
+
+    # Lake does not use the `lakefile.toml`, so it does not matter.
+    # kukw: tests PROJ_001.reads_formal_dir
+    @unittest.skipIf(os.geteuid() == 0, "root can search a directory with mode 000")
+    def test_a_toml_lakefile_without_permission_beside_a_lean_one(self) -> None:
+        self.write_config(CONFIG)
+        locked = self.make_directory("locked")
+        toml = self.package / "lakefile.toml"
+        text = toml.read_text(encoding="utf-8")
+        (locked / "lakefile.toml").write_text(text, encoding="utf-8")
+        toml.unlink()
+        self.addCleanup(toml.write_text, text, encoding="utf-8")
+        self.addCleanup(toml.unlink)
+        toml.symlink_to(locked / "lakefile.toml")
+        lakefile = self.package / "lakefile.lean"
+        lakefile.write_text(LEAN_LAKEFILE.format(packages=ROOT / ".lake" / "packages", root=ROOT), encoding="utf-8")
         self.addCleanup(lakefile.unlink)
         self.lock(locked)
         for args in COMMANDS:
@@ -466,6 +521,26 @@ class FormalDirTest(unittest.TestCase):
                     stderr = self.assert_fails(args)
                     self.assertEqual(
                         stderr, f"kukw {args[0]}: cannot read {FORMAL_DIR}/Specs.lean: permission denied (error code: 13)\n"
+                    )
+
+    # kukw: tests PROJ_003.other_reason
+    def test_specs_that_link_to_nothing(self) -> None:
+        self.write_config(CONFIG)
+        specs = self.package / "Specs.lean"
+        text = specs.read_text(encoding="utf-8")
+        specs.unlink()
+        self.addCleanup(specs.write_text, text, encoding="utf-8")
+        self.addCleanup(specs.unlink)
+        specs.symlink_to("Nothing.lean")
+        for args in COMMANDS:
+            with self.subTest(args=args):
+                if args[0] == "next-id":  # It does not read the specs.
+                    self.assert_works(args)
+                else:
+                    stderr = self.assert_fails(args)
+                    self.assertEqual(
+                        stderr,
+                        f"kukw {args[0]}: cannot read {FORMAL_DIR}/Specs.lean: it is a symbolic link to a file that does not exist\n",
                     )
 
     # The build exists, but Kukw has no permission to look at it, so the
