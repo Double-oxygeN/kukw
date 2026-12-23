@@ -40,6 +40,10 @@ requirement PROJ_001 where
     criterion invalid_config tested
       if "a `kukw` command reads `kukw.config.toml`, and it is not valid TOML or the value of `formalDir` is not a string that is a {plain_path}"
       shall "print on standard error what is wrong, naming `kukw.config.toml`, print nothing on standard output, and exit with status 1"
+    /-- If `kukw.config.toml` exists and cannot be read, a `kukw` command says so, naming the file, and why, and exits with status 1. -/
+    criterion unreadable_config tested
+      if "a `kukw` command that reads the {formal_base} is run with arguments that it accepts, and `kukw.config.toml` in the working directory exists and cannot be read, such as a file without the permission to read it, or one that is not valid UTF-8"
+      shall "print on standard error that it cannot read `kukw.config.toml` and why, print nothing on standard output, and exit with status 1"
     /-- Kukw reads the formal base only from a directory strictly below the root of the project. -/
     criterion inside_root proved
       shall "read the {formal_base} only from a directory strictly below the root of the project"
@@ -130,15 +134,19 @@ requirement PROJ_002 where
     /-- If entries with different line comments select one file, a `kukw` command that reads the files says so, naming `kukw.config.toml`, and exits with status 1. -/
     criterion ambiguous_line_comment tested
       if "a `kukw` command reads the files of the implementation and the tests, and entries of `code` with different line comments select one file"
-      shall "print on standard error what is wrong, naming `kukw.config.toml`, print nothing on standard output, and exit with status 1"
+      shall "print on standard error what is wrong, naming `kukw.config.toml`, or the error that another criterion states, such as `PROJ_001.no_default_base`, when that applies too, print nothing on standard output, and exit with status 1"
+    /-- If a directory in which a pattern of `code` may match a file cannot be searched, a `kukw` command that reads the files says so, and why, and exits with status 1. -/
+    criterion unsearchable_directory tested
+      if "a `kukw` command that reads the files of the implementation and the tests is run with arguments that it accepts, and a directory of the project outside the directory of the {formal_base}, in which or below which a pattern of `code` that does not start with `!` may match a file, cannot be searched, such as one without the permission to read it"
+      shall "print on standard error that it cannot search the files that `code` in `kukw.config.toml` names and why, or the error that another criterion states, such as `PROJ_001.no_default_base`, when that applies too, print nothing on standard output, and exit with status 1"
     /-- A `kukw` command that reads the files warns about each pattern that matches no file, or that excludes no file of its entry, without changing its exit status. -/
     criterion no_match_warned tested
-      if "a `kukw` command reads the files of the implementation and the tests, and a pattern that does not start with `!` matches no file, or a pattern that starts with `!` excludes no file that a pattern of its own entry without `!` matches"
+      if "a `kukw` command reads the files of the implementation and the tests, no error that another criterion states, such as `ambiguous_line_comment` or `unsearchable_directory`, stops it before it has determined which files to read, and a pattern that does not start with `!` matches no file, or a pattern that starts with `!` excludes no file that a pattern of its own entry without `!` matches"
       shall "print a warning that names the pattern on standard error, without changing its exit status"
     /-- If a file cannot be read or is not valid UTF-8, a `kukw` command that reads the files names it, says why, and exits with status 1. -/
     criterion unreadable_file tested
       if "a `kukw` command reads the files of the implementation and the tests, and one of them cannot be read, or is not valid UTF-8"
-      shall "print on standard error which file and why, print nothing on standard output, and exit with status 1"
+      shall "print on standard error which file and why, or the error that another criterion states, such as `PROJ_003.not_built`, when that applies too, print nothing on standard output, and exit with status 1"
 
 /--
 Every `kukw` command that reads the formal base of a project shall read it as it

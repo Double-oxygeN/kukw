@@ -50,7 +50,7 @@ requirement VIEW_001 where
     /-- An ID that is neither declared nor withdrawn is reported, and nothing is shown. -/
     criterion undeclared_id tested
       if "`kukw show-requirements` is run at the root of a project with arguments that it accepts and an ID that is given is neither declared nor withdrawn"
-      shall "print every such ID on standard error, print nothing on standard output, and exit with status 1"
+      shall "print every such ID on standard error, or the error that another criterion states, such as `PROJ_003.not_built`, when that applies too, print nothing on standard output, and exit with status 1"
     /-- Each declared requirement is shown with its ID, title and statement, and the numbers of its criteria at each verification level and of its missing links. -/
     criterion summary tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
