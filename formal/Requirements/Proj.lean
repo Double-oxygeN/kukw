@@ -43,10 +43,10 @@ requirement PROJ_001 where
     /-- Kukw reads the formal base only from a directory strictly below the root of the project. -/
     criterion inside_root proved
       shall "read the {formal_base} only from a directory strictly below the root of the project"
-    /-- Kukw does not read the formal base through a symbolic link, and reports the first symbolic link on the way down from the root. -/
+    /-- Kukw does not read the formal base through a symbolic link, and a symbolic link that it reports is the first one on the way down from the root. -/
     criterion no_symlink proved
       if "a `kukw` command that reads the {formal_base} is run, and the directory of the {formal_base}, or a directory between it and the root of the project, is a symbolic link"
-      shall "not read the {formal_base}, and report as the symbolic link the first such directory on the way down from the root"
+      shall "not read the {formal_base}, and, when it reports a symbolic link, name the first such directory on the way down from the root"
     /-- When the way to the formal base goes through a symbolic link, a `kukw` command says so, naming the first symbolic link on the way down from the root, and exits with status 1. -/
     criterion symlink_rejected tested
       if "a `kukw` command that reads the {formal_base} is run with arguments that it accepts, and the directory of the {formal_base}, or a directory between it and the root of the project, is a symbolic link"
