@@ -7,7 +7,7 @@ date: 2026-12-23
 
 ## Context and Problem Statement
 
-Criteria, specs and the implementation refer to the terms of 0082, "Define the terms that requirements share in a glossary of Lean declarations".
+Criteria, specs and the implementation refer to the terms of 0082, "Define the terms of requirements in a glossary of Lean declarations".
 A reference stands inside the sentence of a criterion, which may be written in any language, while a `kukw:` comment and a link of a spec need a name that a machine reads.
 A requirement is referenced by an ID with a number, and an acceptance criterion by its name within its requirement.
 How is a term referenced, and how is it shown?

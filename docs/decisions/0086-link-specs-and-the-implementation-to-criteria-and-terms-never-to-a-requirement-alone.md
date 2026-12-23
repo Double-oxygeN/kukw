@@ -8,7 +8,7 @@ date: 2026-12-23
 ## Context and Problem Statement
 
 0016, "Link specs and tests to acceptance criteria, never to a requirement alone", had every link of a spec or a test name a criterion, and left the implementation linked to requirements.
-0082, "Define the terms that requirements share in a glossary of Lean declarations", adds terms, whose meaning is carried by definitions of specs and by code.
+0082, "Define the terms of requirements in a glossary of Lean declarations", adds terms, whose meaning is carried by definitions of specs and by code.
 Some terms have no definition in a spec, such as a formal base that is not built, and are carried by code alone.
 A link of the implementation to a requirement does not say which part of the requirement the code implements.
 The following was found by reading the 148 `implements` comments of an implementation:

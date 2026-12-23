@@ -174,7 +174,7 @@ The current level is stated in the [current state](../ROADMAP.md#current-state),
 | --- | --- |
 | Requirement | A statement of what the system must do or satisfy, written in natural language. It gets a stable ID when it is clarified. |
 | Clarification | A question about a requirement and its answer. |
-| Term | A word or phrase that several requirements use, defined once in the glossary of the formal base and linked to the spec definitions and the code that carry its meaning (see [docs/formal-base.md](formal-base.md#glossary)). |
+| Term | A word or phrase that one or more requirements use, defined once in the glossary of the formal base and linked to the spec definitions and the code that carry its meaning (see [docs/formal-base.md](formal-base.md#glossary)). |
 | Specification (spec) | A formal description of a requirement, written in Veil or Lean 4. |
 | Property | A statement about a spec that must hold, such as an invariant or a temporal property. |
 | Formal base | The requirements and specs of a target project, which Kukw builds and checks as a Lean package of their own. They live in `formal/` at the root of the project, or in the directory that `kukw.config.toml` sets (see [docs/formal-base.md](formal-base.md)). |

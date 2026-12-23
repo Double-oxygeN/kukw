@@ -21,7 +21,7 @@ It is ignored by version control, and nothing tracked is stored in it.
 | Path in the directory | Holds |
 | --- | --- |
 | `lakefile.toml`, `lean-toolchain`, `lake-manifest.json` | The configuration of the Lake package. It depends on Kukw, which also provides Veil. |
-| `Requirements.lean`, `Requirements/` | The library `Requirements`: the clarified requirements of the project, one module `Requirements/<Area>.lean` for each requirement area (see [Requirements](#requirements)), and the glossary, `Requirements/Glossary.lean` (see [Glossary](#glossary)). A project without shared terms has no glossary. |
+| `Requirements.lean`, `Requirements/` | The library `Requirements`: the clarified requirements of the project, one module `Requirements/<Area>.lean` for each requirement area (see [Requirements](#requirements)), and the glossary, `Requirements/Glossary.lean` (see [Glossary](#glossary)). A project without terms has no glossary. |
 | `Specs.lean`, `Specs/` | The library `Specs`: the specs of the project (see [Specs](#specs)). A project without specs has no `Specs.lean`. |
 
 - `Requirements` and `Specs` are the default targets of the package, and each builds every module in its directory, also one that its root module does not import. So building the formal base runs every model check and every proof.
@@ -110,7 +110,7 @@ After its name and its level, a criterion gives the keywords of its pattern, eac
 The criteria are written as follows:
 
 - A criterion states one claim, so that a property, a theorem or a test can be linked to it on its own: one condition, with one or more responses of the same verification level. Responses with different levels, such as a response that is proved and one that is tested, are split into two criteria with the same condition. Together, the criteria cover the statement.
-- A term that several requirements use is defined once, in the [glossary](#glossary), and the criteria refer to it.
+- A term is defined once, in the [glossary](#glossary), and the criteria refer to it, also when a single requirement uses it.
 
 These are guidelines for writing criteria, not rules that every criterion has to meet:
 
@@ -162,7 +162,8 @@ A criterion at `modelChecked`, or at `proved` and formalized in a Veil model, ma
 
 ### Glossary
 
-The glossary defines the terms that several requirements use, each once, so that a term, and what carries its meaning in the specs and the implementation, is reviewed in one place.
+The glossary defines the terms of the requirements, each once, so that a term, and what carries its meaning in the specs and the implementation, is reviewed in one place.
+A term that a single requirement uses is defined here too, so that the specs and the implementation can link to it.
 See the [interim arrangements](../ROADMAP.md#interim-arrangements) for what Kukw does not provide yet.
 
 - The terms are Lean declarations in the module `Requirements/Glossary.lean`. The modules of the areas import it, and it imports none of them. No area has a module of this name.

@@ -7,7 +7,7 @@ date: 2026-12-23
 
 ## Context and Problem Statement
 
-A term of 0082, "Define the terms that requirements share in a glossary of Lean declarations", has a definition, and links to the spec definitions and the code that carry its meaning.
+A term of 0082, "Define the terms of requirements in a glossary of Lean declarations", has a definition, and links to the spec definitions and the code that carry its meaning.
 How is the definition worded?
 This was asked in [#99](https://github.com/Double-oxygeN/kukw/issues/99).
 

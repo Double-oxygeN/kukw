@@ -7,7 +7,7 @@ date: 2026-12-23
 
 ## Context and Problem Statement
 
-0082, "Define the terms that requirements share in a glossary of Lean declarations", declares terms in the formal base.
+0082, "Define the terms of requirements in a glossary of Lean declarations", declares terms in the formal base.
 The library `Requirements` has one module for each requirement area, and these modules do not import each other.
 A module that refers to a term imports the module that declares it.
 Where are the terms declared?

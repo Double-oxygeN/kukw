@@ -8,7 +8,7 @@ date: 2026-12-23
 ## Context and Problem Statement
 
 Each acceptance criterion has a verification level, which says how strongly it is guaranteed and what must link to it.
-The terms of 0082, "Define the terms that requirements share in a glossary of Lean declarations", are linked to the definitions of the specs and to the implementation too.
+The terms of 0082, "Define the terms of requirements in a glossary of Lean declarations", are linked to the definitions of the specs and to the implementation too.
 Does a term have a verification level?
 This was asked in [#99](https://github.com/Double-oxygeN/kukw/issues/99).
 

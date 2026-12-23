@@ -3,21 +3,21 @@ status: accepted
 date: 2026-12-23
 ---
 
-# Define the terms that requirements share in a glossary of Lean declarations
+# Define the terms of requirements in a glossary of Lean declarations
 
 ## Context and Problem Statement
 
-Several requirements use the same thing, such as "an ID that is declared or withdrawn" or "a property of a Veil model".
+The criteria of requirements use terms, such as "an ID that is declared or withdrawn" or "a property of a Veil model".
 0057, "State only behavior that a user observes in acceptance criteria", had each criterion write such a term out, and left open whether requirements share a glossary ([#99](https://github.com/Double-oxygeN/kukw/issues/99)).
-Written out, a term is spread over the requirements, and nothing connects it to the definitions of the specs and to the code that carry its meaning.
-The following was found by reading requirements, specs and an implementation that share terms without a glossary:
+Written out, a term that several requirements use is spread over them, and nothing connects a term, also one that a single requirement uses, to the definitions of the specs and to the code that carry its meaning.
+The following was found by reading requirements, specs and an implementation that use the same terms without a glossary:
 
 - The same set was worded in some criteria with an element that others left out, while one function of the implementation gave it to all of them.
 - The same words stood for a type in each of several specs, and for two functions of the implementation that decided a border case differently.
 - A relation of a spec had the name of a term, but agreed with what the criteria said only under an assumption of the spec.
 
 Each was found only by comparing all the places by hand.
-How is a term that several requirements use defined?
+How is a term defined?
 
 ## Decision Drivers
 
@@ -37,6 +37,7 @@ How is a term that several requirements use defined?
 
 Chosen option: "A glossary of Lean declarations in the formal base, to which criteria refer", because it gives a term one place to be reviewed, and a declaration of its own kind lets Kukw require the correspondence of exactly the definitions that carry a term.
 
+- A term does not have to be used by several requirements. A term that a single requirement uses is defined in the glossary too, so that the specs and the implementation can link to it.
 - How a definition is worded is decided in 0088, "Word the definition of a term as what a user observes".
 - A criterion refers to a term in the text of its slots, and Lean resolves the reference when the formal base is built.
 - How a reference is written and shown is decided in 0084, "Give a term a reference name and a display name".
