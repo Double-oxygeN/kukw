@@ -10,7 +10,7 @@ areas import this module, and it imports none of them.
 -/
 
 glossary_term blank where
-  definition := "empty, or only whitespace"
+  definition := "empty, or only spaces, tabs and line breaks"
 
 glossary_term plain_path where
   display := "plain path"
