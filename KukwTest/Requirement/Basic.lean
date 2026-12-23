@@ -51,3 +51,10 @@ withdrawn_requirement TEST_006
 
 -- The form of requirement IDs, read by the `kukw` command as well as by the commands.
 #guard isValidAreaPrefix "CORE" && isValidAreaPrefix "A2" && !isValidAreaPrefix "Core" && !isValidAreaPrefix ""
+
+-- The terms of an imported module are read, with the terms that they refer to.
+-- kukw: tests REQ_007.readable
+run_cmd do
+  let terms := (glossaryTerms (← Lean.getEnv)).filter (·.name.toString.startsWith "test_")
+  unless terms.map (fun t => (t.name, t.definition.terms)) == #[(`test_flag, []), (`test_set, [`test_flag])] do
+    Lean.throwError m!"the terms of the imported module are not read: {repr terms}"

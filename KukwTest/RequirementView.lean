@@ -175,6 +175,59 @@ run_cmd do
   unless names (missing criteria links (comments.eraseIdx! 3)) == names (missing criteria links comments) do
     Lean.throwError m!"a comment of a wrong form changes the missing links"
 
+/-! ## Which terms are shown -/
+
+/-- A fictional glossary, in which `c` refers to `b`, and `b` to `a`. -/
+meta def glossary : Array GlossaryTerm := #[
+  { name := `a, definition := "the first" },
+  { name := `b, display := some "term b", definition := { parts := [.text "after ", .term `a] } },
+  { name := `other, definition := { parts := [.term `a] } },
+  { name := `c, display := some "term c", definition := { parts := [.text "after ", .term `b, .text " and ", .term `b] } }]
+
+-- The terms are found directly and through definitions, each once, in the order
+-- of the glossary, and no other term.
+-- kukw: tests VIEW_001.terms_shown; checks RequirementView.mem_shownTerms, RequirementView.shownTerms_nodup
+#guard (shownTerms glossary [`c, `c]).map (·.name) == #[`a, `b, `c]
+-- kukw: tests VIEW_001.terms_shown; checks RequirementView.mem_shownTerms, RequirementView.shownTerms_nodup
+#guard (shownTerms glossary [`b, `a]).map (·.name) == #[`a, `b] && (shownTerms glossary []).isEmpty
+
+/-- A requirement whose criterion refers to `c` and `a`, as it is shown. -/
+meta def withTerms : Entry :=
+  let criterion : Criterion := {
+    requirementId := `SHOW_009, name := `one, statement := "One.", level := .untested,
+    pattern := { trigger := some (.unwanted { parts := [.term `c, .text " fails"] }),
+                 response := { parts := [.text "use ", .term `a, .text " in `{}`"] } } }
+  .declared { id := `SHOW_009, title := "Terms", statement := "It has terms." } #[{ criterion }] #[]
+    (shownTerms glossary (criterion.pattern.slots.flatMap (·.terms)))
+
+-- kukw: tests VIEW_001.pattern_sentence, VIEW_001.terms_shown
+#guard render false true #[withTerms] == "\
+SHOW_009: Terms
+  Criteria: 1 untested
+  Missing links: 0
+
+  It has terms.
+
+  Terms:
+    a
+      the first
+    b, shown as term b
+      after a
+    c, shown as term c
+      after term b and term b
+
+  Implemented at: nothing
+
+  SHOW_009.one: untested
+    One.
+    IF term c fails, THEN THE SYSTEM SHALL use a in `{}`
+"
+
+-- With colors, a term is in magenta, which nothing else in the sentence is.
+-- kukw: tests VIEW_001.term_color
+#guard ((render true true #[withTerms]).splitOn "\n").contains
+  "    \x1b[36mIF\x1b[0m \x1b[35mterm c\x1b[0m fails, \x1b[36mTHEN THE SYSTEM SHALL\x1b[0m use \x1b[35ma\x1b[0m in `{}`"
+
 /-! ## The text -/
 
 -- kukw: tests VIEW_001.pattern_sentence

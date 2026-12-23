@@ -5,9 +5,10 @@ public import Lean
 /-!
 # Requirements: data
 
-The structures of requirements, their acceptance criteria, requirement areas
-and withdrawals, the form of requirement IDs, and the environment extensions
-that record which of them are declared. The commands that declare them are in
+The structures of requirements, their acceptance criteria, requirement areas,
+withdrawals and the terms of the glossary, the forms of requirement IDs and of
+the reference names of terms, and the environment extensions that record which
+of them are declared. The commands that declare them are in
 `Kukw.Requirement`.
 
 The extensions and the functions that read them are not `meta`, so that a
@@ -52,6 +53,51 @@ structure RequirementArea where
   description : String
   deriving Repr, Inhabited
 
+-- kukw: implements REQ_007
+/-- A part of a text that may refer to terms of the glossary. -/
+inductive TextPart where
+  /-- Plain text, as it is read: `\{` in the source is `{` here. -/
+  | text (text : String)
+  /-- A reference to a term, written `{name}`, with the reference name of the term. -/
+  | term (name : Name)
+  deriving Repr, DecidableEq, Inhabited
+
+-- kukw: implements REQ_007
+/--
+A text that may refer to terms of the glossary: a slot of a criterion, or the
+definition of a term. A string is taken as a text without references.
+-/
+structure TermText where
+  /-- The parts of the text, in order. -/
+  parts : List TextPart
+  deriving Repr, DecidableEq, Inhabited
+
+instance : Coe String TermText where
+  coe text := { parts := [.text text] }
+
+/-- The reference names of the terms that the text refers to, in order, each as often as it is referred to. -/
+def TermText.terms (t : TermText) : List Name :=
+  t.parts.filterMap fun
+    | .text _ => none
+    | .term name => some name
+
+/-- The text, with each reference to a term written with `term`. -/
+def TermText.render (t : TermText) (term : Name → String) : String :=
+  String.join <| t.parts.map fun
+    | .text text => text
+    | .term name => term name
+
+/-- The text without whitespace at its start and at its end. It has no parts when it was empty or only whitespace. -/
+def TermText.trim (t : TermText) : TermText :=
+  let trimStart : List TextPart → List TextPart
+    | .text text :: rest => .text text.trimAsciiStart.toString :: rest
+    | parts => parts
+  let trimEnd (parts : List TextPart) : List TextPart :=
+    match parts.reverse with
+    | .text text :: rest => (.text text.trimAsciiEnd.toString :: rest).reverse
+    | _ => parts
+  { parts := (trimEnd (trimStart t.parts)).filter (· != .text "") }
+
 -- kukw: implements REQ_005
 /--
 The condition of a pattern of EARS that comes right before its response: an
@@ -60,28 +106,35 @@ pattern has at most one of them.
 -/
 inductive CriterionTrigger where
   /-- An event, written after `when`: the pattern is event-driven. -/
-  | event (text : String)
+  | event (text : TermText)
   /-- An unwanted behavior, written after `if`: the pattern is about unwanted behavior. -/
-  | unwanted (text : String)
+  | unwanted (text : TermText)
   deriving Repr, DecidableEq, Inhabited
 
 -- kukw: implements REQ_005
 /--
 The pattern of EARS of an acceptance criterion: the text of each of its slots,
-in any language, as written after its keyword. A pattern with a response alone
-is ubiquitous. There is no slot for the system: the response is what the system
-whose requirement it is does.
+in any language, as written after its keyword, with its references to terms. A
+pattern with a response alone is ubiquitous. There is no slot for the system:
+the response is what the system whose requirement it is does.
 -/
 structure CriterionPattern where
   /-- The feature, written after `where`, if the pattern has one. -/
-  feature : Option String := none
+  feature : Option TermText := none
   /-- The state, written after `while`, if the pattern has one. -/
-  state : Option String := none
+  state : Option TermText := none
   /-- The event or the unwanted behavior, written after `when` or `if`, if the pattern has one. -/
   trigger : Option CriterionTrigger := none
   /-- What the system does, written after `shall`. -/
-  response : String
+  response : TermText
   deriving Repr, DecidableEq, Inhabited
+
+/-- The texts of the slots of the pattern, in the order of its keywords. -/
+def CriterionPattern.slots (p : CriterionPattern) : List TermText :=
+  let trigger := match p.trigger with
+    | some (.event text) | some (.unwanted text) => [text]
+    | none => []
+  p.feature.toList ++ p.state.toList ++ trigger ++ [p.response]
 
 -- kukw: implements REQ_003, REQ_005, REQ_006
 /--
@@ -131,6 +184,31 @@ structure WithdrawnRequirement where
   reason : String
   deriving Repr, Inhabited
 
+-- kukw: implements REQ_007
+/--
+A term of the glossary. It is declared with the `glossary_term` command, as
+`Kukw.Glossary.<name>`, a namespace of its own, so that no other declaration is
+taken for a term.
+-/
+structure GlossaryTerm where
+  /-- The reference name, such as `veil_property`, which references and links use. -/
+  name : Name
+  /-- The display name, such as "property of a Veil model", if the term has one. -/
+  display : Option String := none
+  /-- What the term means, as a user of the system observes it. -/
+  definition : TermText
+  deriving Repr, DecidableEq, Inhabited
+
+/-- How the term is shown where a text refers to it: its display name, or its reference name when it has none. -/
+def GlossaryTerm.shownName (t : GlossaryTerm) : String :=
+  t.display.getD t.name.toString
+
+/-- The module that declares the terms, the only one that may. -/
+def glossaryModule : Name := `Requirements.Glossary
+
+/-- The namespace that the declarations of the terms are in. -/
+def glossaryNamespace : Name := `Kukw.Glossary
+
 -- kukw: implements REQ_004; follows RequirementIdText.isAreaPrefix
 /-- Whether `s` is a valid area prefix: an upper-case letter from `A` to `Z`, followed by such letters and the digits `0` to `9`. -/
 def isValidAreaPrefix (s : String) : Bool :=
@@ -155,6 +233,17 @@ def splitRequirementId? (s : String) : Option (String × String) :=
     else
       none
   | _ => none
+
+/-- Whether `s` is one identifier without dots and without `«»`, such as `shows_next`. -/
+def isPlainIdent (s : String) : Bool :=
+  match s.toList with
+  | c :: cs => isIdFirst c && cs.all isIdRest
+  | [] => false
+
+-- kukw: implements REQ_007; follows Glossary.isTermName
+/-- Whether `s` is accepted as the reference name of a term: one identifier that does not have the form of the ID of a requirement. -/
+def isValidTermName (s : String) : Bool :=
+  isPlainIdent s && (splitRequirementId? s).isNone
 
 -- kukw: implements REQ_004
 /-- The declared requirement areas, with their descriptions. -/
@@ -195,6 +284,15 @@ initialize withdrawnRequirementExt : SimplePersistentEnvExtension WithdrawnRequi
     name := `Kukw.withdrawnRequirementExt
     addEntryFn := fun set w => set.insert w.id
     addImportedFn := fun modules => modules.foldl (fun set entries => entries.foldl (fun set w => set.insert w.id) set) {}
+  }
+
+-- kukw: implements REQ_007
+/-- The terms of the glossary, with their display names and definitions. -/
+initialize glossaryExt : SimplePersistentEnvExtension GlossaryTerm NameSet ←
+  registerSimplePersistentEnvExtension {
+    name := `Kukw.glossaryExt
+    addEntryFn := fun set t => set.insert t.name
+    addImportedFn := fun modules => modules.foldl (fun set entries => entries.foldl (fun set t => set.insert t.name) set) {}
   }
 
 /-- The entries of `ext` in all modules of `env`: the imported ones, then the current one. -/
@@ -240,6 +338,11 @@ def withdrawnRequirements (env : Environment) : Array WithdrawnRequirement :=
 /-- The IDs of the requirements withdrawn in `env`. -/
 def withdrawnRequirementIds (env : Environment) : NameSet :=
   (withdrawnRequirements env).foldl (fun set w => set.insert w.id) {}
+
+-- kukw: implements REQ_007
+/-- The terms of the glossary declared in `env`, in the order they are declared, so that each comes after the terms that its definition refers to. -/
+def glossaryTerms (env : Environment) : Array GlossaryTerm :=
+  allEntries glossaryExt env
 
 end Kukw
 

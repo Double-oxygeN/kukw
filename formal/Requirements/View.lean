@@ -23,7 +23,8 @@ requirements of its formal base whose IDs are given, or every requirement with
   sentence, and its verification level;
 - the links of each criterion, from the specs, the implementation and the
   tests, and the links that are missing;
-- the declarations that formalize each criterion, as the specs write them.
+- the declarations that formalize each criterion, as the specs write them;
+- the terms of the glossary that its criteria refer to, with their definitions.
 
 It shows, and does not check: checking is the task of `kukw check-links`.
 -/
@@ -60,7 +61,16 @@ requirement VIEW_001 where
     /-- The pattern of a criterion is written out as one English sentence in upper case, with the subject `THE SYSTEM`. -/
     criterion pattern_sentence tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "write out the pattern of each criterion that it shows as one sentence: the clauses of its slots in the order `WHERE`, `WHILE`, `WHEN` or `IF`, then `THE SYSTEM SHALL`, separated by commas, with `THEN` before `THE SYSTEM SHALL` after a clause of `IF`, the keywords in upper case and the text of each slot as written, whatever its language"
+      shall "write out the pattern of each criterion that it shows as one sentence: the clauses of its slots in the order `WHERE`, `WHILE`, `WHEN` or `IF`, then `THE SYSTEM SHALL`, separated by commas, with `THEN` before `THE SYSTEM SHALL` after a clause of `IF`, the keywords in upper case and the text of each slot as written, whatever its language, except that a reference to a term is shown as its display name, or as its reference name when it has none, and `\\\{` as `\{`"
+    /-- With colors, a reference to a term has a color of its own in the sentence. -/
+    criterion term_color tested
+      while "the output has colors"
+      when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
+      shall "show each reference to a term in the pattern of a criterion in a color that nothing else in the sentence has"
+    /-- Each declared requirement is shown with exactly the terms that its criteria refer to, directly or through definitions, with their names and definitions. -/
+    criterion terms_shown proved
+      when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
+      shall "show for each declared requirement that it shows exactly the terms that its criteria refer to, directly or through the definitions of other terms, each once, with its reference name, its display name if it has one, and its definition"
     /-- Each criterion is shown with exactly the declarations that link to it with `formalizes`. -/
     criterion spec_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"

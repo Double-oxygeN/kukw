@@ -75,16 +75,10 @@ private def splitWord (s : String) : String × String :=
   let word := cs.takeWhile (!·.isWhitespace)
   (String.ofList word, (String.ofList (cs.drop word.length)).trimAscii.toString)
 
-/-- Whether `s` is an atomic identifier without escapes, such as `shows_next`. -/
-private def isIdent (s : String) : Bool :=
-  match s.toList with
-  | c :: cs => isIdFirst c && cs.all isIdRest
-  | [] => false
-
 /-- The name written as `s`, if `s` is a name of identifiers separated by dots, such as `RequirementIdText.lt_nextNumber`. -/
 private def readName? (s : String) : Option Name :=
   let parts := s.splitOn "."
-  if parts.all isIdent then
+  if parts.all isPlainIdent then
     some (parts.foldl Name.mkStr .anonymous)
   else
     none
@@ -99,7 +93,7 @@ private def readReference (kind : Kind) (s : String) : Except String Name :=
   | .implements, [id] =>
     if (splitRequirementId? id).isSome then .ok (.mkSimple id) else notReference
   | .tests, [id, name] =>
-    if (splitRequirementId? id).isSome && isIdent name then .ok (Name.mkStr (.mkSimple id) name)
+    if (splitRequirementId? id).isSome && isPlainIdent name then .ok (Name.mkStr (.mkSimple id) name)
     else notReference
   | _, _ => notReference
 where

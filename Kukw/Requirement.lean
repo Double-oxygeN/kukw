@@ -39,6 +39,18 @@ the text of its slot. Every keyword but `shall` may be left out, and `when` and
 `if` are not both given. The doc comment summarizes the criterion in readable
 text.
 
+The terms that the criteria use are declared with `glossary_term`, in the module
+`Requirements.Glossary`, which the modules of the areas import:
+
+```lean
+glossary_term semantic_version where
+  display := "Semantic Versioning"
+  definition := "the form `MAJOR.MINOR.PATCH` of a version"
+```
+
+A slot, or the definition of a later term, refers to a term as
+`{semantic_version}`, and the character `{` is written `\{` there.
+
 A clarified requirement is withdrawn with `withdrawn_requirement`, which replaces
 its declaration and keeps its ID, so that the ID is never declared again:
 
@@ -77,16 +89,40 @@ clarification: `untested`, `tested`, `modelChecked` or `proved`.
 -/
 syntax verificationLevel := &" untested" <|> &" tested" <|> &" modelChecked" <|> &" proved"
 
+-- kukw: implements REQ_007
+/--
+A string that may refer to terms of the glossary: `{name}` refers to the term
+with the reference name `name`, and `\{` is the character `{`.
+-/
+syntax termText := interpolatedStr(ident)
+
+-- kukw: implements REQ_007
+/--
+Declares a term of the glossary, in the module `Requirements.Glossary`: its
+reference name, optionally the display name with which it is shown, and its
+definition, which may refer to terms that are declared before it.
+
+```lean
+glossary_term veil_property where
+  display := "property of a Veil model"
+  definition := "a `safety` or `invariant` declaration of a Veil model"
+```
+
+The slots of a criterion refer to it as `{veil_property}`.
+-/
+syntax (name := glossaryTermCmd) "glossary_term " ident " where"
+  ppIndent((ppLine &"display" " := " str)? ppLine &"definition" " := " termText) : command
+
 -- kukw: implements REQ_005
 /--
 The pattern of EARS of an acceptance criterion: the keywords `where`, `while`,
 `when` or `if`, and `shall`, in this order, each followed by the text of its
-slot. Every keyword but `shall` may be left out, and `when` and `if` are not
-both given.
+slot, which may refer to terms of the glossary (`termText`). Every keyword but
+`shall` may be left out, and `when` and `if` are not both given.
 -/
 syntax criterionPattern :=
-  ppIndent((ppLine &"where " str)? (ppLine &"while " str)? (ppLine ((&"when " str) <|> ("if " str)))?
-    ppLine &"shall " str)
+  ppIndent((ppLine &"where " termText)? (ppLine &"while " termText)?
+    (ppLine ((&"when " termText) <|> ("if " termText)))? ppLine &"shall " termText)
 
 -- kukw: implements REQ_003, REQ_005, REQ_006
 /--
@@ -155,6 +191,87 @@ meta def elabRequirementArea : CommandElab := fun stx => do
       { name := $(quote name), description := $(quote description) }))
   modifyEnv (requirementAreaExt.addEntry · { name, description })
 
+/-- The identifier `stx` as the source writes it, with `«»` if it is written with them, which its name does not keep. -/
+meta def writtenIdent (stx : Syntax) : String :=
+  match stx with
+  | .ident _ rawVal _ _ => rawVal.toString
+  | _ => ""
+
+-- kukw: implements REQ_007; follows Glossary.resolves
+/--
+Reads `stx`, a text that may refer to terms, without the whitespace around it.
+A reference that is not exactly the reference name of a term that is declared
+before it, between `{` and `}`, is an error at its place. The parser skips
+whitespace and comments between tokens, so they are found here by the places of
+the parts.
+-/
+meta def readTermText (stx : TSyntax ``termText) : CommandElabM TermText := do
+  let env ← getEnv
+  let declared := glossaryTerms env
+  let glossaryRead := env.mainModule == glossaryModule || env.header.moduleNames.contains glossaryModule
+  let args := stx.raw[0].getArgs
+  let mut parts := #[]
+  for h : i in [0:args.size] do
+    let part := args[i]
+    if part.isIdent then
+      let name := part.getId
+      unless isValidTermName (writtenIdent part) do
+        throwErrorAt part "'{writtenIdent part}' is not the reference name of a term: a reference is written `\{name}`, with one identifier, without `«»`, that is not the ID of a requirement; write `\\\{` for the character `\{`"
+      -- A reference stands between two parts of plain text, which end with `{` and start with `}`.
+      unless args[i - 1]!.getTailPos? == part.getPos? && part.getTailPos? == args[i + 1]!.getPos? do
+        throwErrorAt part "the reference to '{name}' has whitespace or a comment inside its braces: write `\{{name}}`"
+      unless declared.any (·.name == name) do
+        unless glossaryRead do
+          throwErrorAt part "'{name}' is not a term of the glossary that is declared before it: this module does not import {glossaryModule}, which declares the terms"
+        throwErrorAt part "'{name}' is not a term of the glossary that is declared before it: declare it with `glossary_term {name}` in the module {glossaryModule}"
+      liftCoreM <| addConstInfo part (glossaryNamespace ++ name)
+      parts := parts.push (.term name)
+    else
+      let some text := part.isInterpolatedStrLit?
+        | throwErrorAt part "invalid text"
+      parts := parts.push (.text text)
+  return ({ parts := parts.toList } : TermText).trim
+
+meta instance : Quote TextPart where
+  quote
+    | .text text => Syntax.mkCApp ``TextPart.text #[quote text]
+    | .term name => Syntax.mkCApp ``TextPart.term #[quote name]
+
+meta instance : Quote TermText where
+  quote text := Syntax.mkCApp ``TermText.mk #[quote text.parts]
+
+-- kukw: implements REQ_007; follows Glossary.declare
+@[command_elab glossaryTermCmd, inherit_doc glossaryTermCmd]
+meta def elabGlossaryTerm : CommandElab := fun stx => do
+  let `(glossary_term $id:ident where $[display := $display?:str]? definition := $definitionStx:termText) := stx
+    | throwUnsupportedSyntax
+  let name := id.getId
+  unless isValidTermName (writtenIdent id) do
+    throwErrorAt id "invalid reference name '{writtenIdent id}': use one identifier, without `«»`, that is not the ID of a requirement, such as `veil_property`"
+  let env ← getEnv
+  unless env.mainModule == glossaryModule do
+    throwErrorAt id "term '{name}' must be declared in the module {glossaryModule}: the glossary is kept in one module"
+  if (glossaryTerms env).any (·.name == name) then
+    throwErrorAt id "term '{name}' is already declared"
+  let display ← display?.mapM fun stx => do
+    let text := stx.getString.trimAscii.toString
+    if text.isEmpty then
+      throwErrorAt stx "the display name of term '{name}' is empty: write it, or leave out `display`"
+    return text
+  let definition ← readTermText definitionStx
+  if definition.parts.isEmpty then
+    throwErrorAt definitionStx "the definition of term '{name}' is empty: write what the term means"
+  let term : GlossaryTerm := { name, display, definition }
+  let declName := glossaryNamespace ++ name
+  let declId := mkIdentFrom id (`_root_ ++ declName)
+  elabCommand (← `(
+    @[expose] public def $declId : Kukw.GlossaryTerm :=
+      { name := $(quote name), display := $(quote display), definition := $(quote definition) }))
+  -- The definition is shown where the editor shows the doc comment of the term.
+  let shown := (glossaryTerms env).foldl (init := ({} : NameMap String)) fun map t => map.insert t.name t.shownName
+  liftCoreM <| addDocStringCore declName (definition.render fun n => (shown.find? n).getD n.toString)
+  modifyEnv (glossaryExt.addEntry · term)
+
 /-- The names of the fields of `Requirement`, which a criterion does not take as its name. -/
 meta def requirementFieldNames : List Name :=
   [`id, `statement, `title, `acceptance]
@@ -164,9 +281,9 @@ meta def requirementFieldNames : List Name :=
 The text of the slot `stx` of a pattern, written after `keyword`, in the
 criterion `name`. A slot that is empty or blank is an error.
 -/
-meta def readSlot (name : Name) (keyword : String) (stx : Syntax) : CommandElabM String := do
-  let text := (stx.isStrLit?.getD "").trimAscii.toString
-  if text.isEmpty then
+meta def readSlot (name : Name) (keyword : String) (stx : TSyntax ``termText) : CommandElabM TermText := do
+  let text ← readTermText stx
+  if text.parts.isEmpty then
     throwErrorAt stx "the slot after `{keyword}` of criterion '{name}' is empty: write its text"
   return text
 
@@ -177,17 +294,17 @@ The parser has already checked the keywords and their order.
 -/
 meta def readPattern (name : Name) (stx : Syntax) : CommandElabM CriterionPattern := do
   -- An optional slot is a node with no argument, or with one node of its keyword and its text.
-  let slot? (opt : Syntax) : CommandElabM (Option (String × String)) := do
+  let slot? (opt : Syntax) : CommandElabM (Option (String × TermText)) := do
     if opt.getNumArgs == 0 then return none
     let some keyword := opt.find? (·.isAtom) | return none
-    let some text := opt.find? (·.isOfKind strLitKind) | return none
+    let some text := opt.find? (·.isOfKind ``termText) | return none
     let keyword := keyword.getAtomVal.trimAscii.toString
-    return some (keyword, ← readSlot name keyword text)
+    return some (keyword, ← readSlot name keyword ⟨text⟩)
   let feature := (← slot? stx[0]).map (·.2)
   let state := (← slot? stx[1]).map (·.2)
   let trigger := (← slot? stx[2]).map fun (keyword, text) =>
     if keyword == "if" then CriterionTrigger.unwanted text else .event text
-  let response ← readSlot name "shall" stx[4]
+  let response ← readSlot name "shall" ⟨stx[4]⟩
   return { feature, state, trigger, response }
 
 -- kukw: implements REQ_006
