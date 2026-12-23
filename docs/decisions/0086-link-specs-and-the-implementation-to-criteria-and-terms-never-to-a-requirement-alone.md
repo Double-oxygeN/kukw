@@ -58,7 +58,7 @@ This record supersedes 0016.
 * Good, because code that matches no criterion shows either a link that is not needed or a behavior that no criterion states.
 * Bad, because whether a link names the right criterion is still judged by a person.
 * Bad, because the form of the `kukw:` comments changes, and every link of an implementation to a requirement has to be replaced.
-* Bad, because code that names a criterion follows a theorem or a property, where it has followed a definition so far. A definition that code follows needs a term.
+* Bad, because code that names a criterion has followed definitions that are linked to nothing so far. Such a definition needs a link to a term, or to the criterion where the verification level of the criterion allows it, or the code follows the theorem or the property instead.
 * Bad, because code shared by several commands names several criteria as long as their requirements repeat a behavior.
 * Bad, because the report of criteria without an implementation covers a project only once its links are complete.
 

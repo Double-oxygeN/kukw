@@ -66,7 +66,7 @@ What the implementation names depends on what the code does:
 | --- | --- | --- |
 | carries the meaning of a term that a spec defines | the term, and the definition | `implements used_id; follows Ids.used` |
 | carries the meaning of a term that no spec defines | the term | `implements not_built` |
-| decides a behavior that a spec formalizes | the criterion, and the theorem or the property that formalizes it | `implements CORE_001.semantic_version; follows Version.render_isSemVer` |
+| decides a behavior that a spec formalizes | the criterion, and the theorem or the property that formalizes it, or another declaration linked to the criterion where its verification level allows one ([docs/formal-base.md](formal-base.md#verification-levels)) | `implements CORE_001.semantic_version; follows Version.render_isSemVer` |
 | decides a behavior that no spec formalizes, such as what a command prints | the criterion | `implements CORE_001.prints_version` |
 | does both | it is split, or it calls the code of the term, so that each part names its own | |
 | follows a helper of a spec that is linked to nothing | the criterion or the term that it helps with, without the helper; or the helper is linked to a term of its own | `implements CORE_001.semantic_version` |

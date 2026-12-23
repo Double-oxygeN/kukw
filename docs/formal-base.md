@@ -171,7 +171,7 @@ See the [interim arrangements](../ROADMAP.md#interim-arrangements) for what Kukw
 - The definition is worded as what a user of the system observes. It names no type of a spec and no function of the implementation: these link to the term.
 - A term has no verification level. Behavior that is to be tested or proved is stated in a criterion, which may refer to the term.
 - A criterion refers to a term in the text of its slots, and Lean resolves the reference when the formal base is built. A term written in plain words, without a reference, is not found by a machine: review checks it.
-- The proposition that formalizes a criterion uses the definitions linked to the terms that the criterion refers to, so that a term means the same in the criterion and in the spec. Review checks it.
+- The proposition that formalizes a criterion uses the definitions linked to the terms that the criterion refers to, so that a term means the same in the criterion and in the spec. For a property of a Veil model, the actions that set the state that it speaks of count too: a property that states that a ghost flag is never set uses what the action that sets the flag uses. Review checks it.
 - A spec links to a term the declarations that carry its meaning, and the implementation names the terms that it carries ([docs/trace-links.md](trace-links.md#what-a-comment-names)). Kukw reports a spec definition linked to a term that no implementation follows, and a criterion that no implementation is linked to. Whether the definitions and the code mean what the term says is judged by a person ([docs/vision.md](vision.md#validation)).
 
 <a id="ids-and-areas"></a>
