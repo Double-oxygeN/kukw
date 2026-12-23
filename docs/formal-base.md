@@ -21,7 +21,7 @@ It is ignored by version control, and nothing tracked is stored in it.
 | Path in the directory | Holds |
 | --- | --- |
 | `lakefile.toml`, `lean-toolchain`, `lake-manifest.json` | The configuration of the Lake package. It depends on Kukw, which also provides Veil. |
-| `Requirements.lean`, `Requirements/` | The library `Requirements`: the clarified requirements of the project, one module `Requirements/<Area>.lean` for each requirement area (see [Requirements](#requirements)). |
+| `Requirements.lean`, `Requirements/` | The library `Requirements`: the clarified requirements of the project, one module `Requirements/<Area>.lean` for each requirement area (see [Requirements](#requirements)), and the glossary, `Requirements/Glossary.lean` (see [Glossary](#glossary)). A project without shared terms has no glossary. |
 | `Specs.lean`, `Specs/` | The library `Specs`: the specs of the project (see [Specs](#specs)). A project without specs has no `Specs.lean`. |
 
 - `Requirements` and `Specs` are the default targets of the package, and each builds every module in its directory, also one that its root module does not import. So building the formal base runs every model check and every proof.
@@ -84,7 +84,7 @@ requirement CORE_001 where
 - `title` and `acceptance` are written in this order.
 - A requirement has no verification level of its own: each of its criteria has one (see [Verification levels](#verification-levels)).
 - A requirement holds nothing else: no stage, no version, no origin and no links to its artifacts. Its status is tracked outside it, and its artifacts link to it.
-- The statement and the criteria explain the requirement on their own. What was learned during clarification is written into them; the questions themselves are not recorded. A requirement that becomes complex is split into simpler requirements.
+- The statement and the criteria explain the requirement on their own, together with the definitions of the terms that they refer to (see [Glossary](#glossary)). What was learned during clarification is written into them; the questions themselves are not recorded. A requirement that becomes complex is split into simpler requirements.
 - A requirement that is no longer wanted is withdrawn with `withdrawn_requirement`, as `REQ_002` states. A withdrawal is never removed, and a requirement leaves the module of its area only by being withdrawn; Kukw cannot detect a violation of either rule.
 
 <a id="acceptance-criteria"></a>
@@ -109,10 +109,13 @@ After its name and its level, a criterion gives the keywords of its pattern, eac
 
 The criteria are written as follows:
 
-- A criterion states only behavior that a user of the system observes. How the system works inside, such as the function that reads an ID, is left to the specs.
-- A form that a user writes or reads, such as the syntax of a declaration or the form of an ID, is stated as a pair of criteria in one requirement: a criterion that the system accepts the form, "accept as the … a …", which is Ubiquitous, or State-driven when the form applies only in a state, and an Unwanted criterion, with the same state, that anything else is an error. Other criteria refer to the form through that behavior, such as "the ID that `requirement` accepts as the ID of a requirement".
-- A term is written out in each criterion that uses it, rather than defined once.
 - A criterion states one claim, so that a property, a theorem or a test can be linked to it on its own: one condition, with one or more responses of the same verification level. Responses with different levels, such as a response that is proved and one that is tested, are split into two criteria with the same condition. Together, the criteria cover the statement.
+- A term that several requirements use is defined once, in the [glossary](#glossary), and the criteria refer to it.
+
+These are guidelines for writing criteria, not rules that every criterion has to meet:
+
+- A criterion states behavior that a user of the system observes. Take care not to write how the system works inside, such as the function that reads an ID: that is left to the specs.
+- A form that a user writes or reads, such as the syntax of a declaration or the form of an ID, is stated by a requirement, also when a term names the form. It is best stated as a pair of criteria in one requirement: a criterion that the system accepts the form, "accept as the … a …", which is Ubiquitous, or State-driven when the form applies only in a state, and an Unwanted criterion, with the same state, that anything else is an error. Other criteria can refer to the form through that behavior, such as "the ID that `requirement` accepts as the ID of a requirement".
 
 <a id="verification-levels"></a>
 
@@ -155,6 +158,19 @@ A criterion at `modelChecked`, or at `proved` and formalized in a Veil model, ma
   A mutation tried by hand, such as removing a guard and seeing the model check fail, shows the last two. Kukw does not record or repeat mutations.
 - A criterion that is formalized in Lean without Veil, with no transition system, is decided at `proved`.
 
+<a id="glossary"></a>
+
+### Glossary
+
+The glossary defines the terms that several requirements use, each once, so that a term, and what carries its meaning in the specs and the implementation, is reviewed in one place.
+
+- The terms are Lean declarations in the module `Requirements/Glossary.lean`. The modules of the areas import it, and it imports none of them.
+- A term has a reference name, a definition, and optionally a display name. References and links use the reference name. `kukw show-requirements` shows a reference as the display name, or as the reference name when there is none, and with a color of its own when it shows colors.
+- The definition is worded as what a user of the system observes. It names no type of a spec and no function of the implementation: these link to the term.
+- A term has no verification level. Behavior that is to be tested or proved is stated in a criterion, which may refer to the term.
+- A criterion refers to a term in the text of its slots, and Lean resolves the reference when the formal base is built. A term written in plain words, without a reference, is not found by a machine: review checks it.
+- A spec links to a term the declarations that carry its meaning, and the implementation names the terms that it carries ([docs/trace-links.md](trace-links.md#what-a-comment-names)). Kukw reports a spec definition linked to a term that no implementation follows, and a criterion that no implementation is linked to. Whether the definitions and the code mean what the term says is judged by a person ([docs/vision.md](vision.md#validation)).
+
 <a id="ids-and-areas"></a>
 
 ### IDs and areas
@@ -180,4 +196,5 @@ A Lean spec has no model check, so a criterion formalized only in Lean is decide
 
 - The library `Specs` sets the option `veil.smt.trust` to `false`, so that Veil reconstructs a Lean proof from every result of the SMT solver instead of trusting it, and `veil.violationIsError` to `true`, so that a failed model check or proof is an error and fails the build. A spec does not change either option.
 - A goal that Veil cannot reconstruct is proved by hand, or, in the proofs of a criterion whose decided verification level is below `proved`, left as `sorry`.
+- A spec links to a term of the [glossary](#glossary) the declarations that carry its meaning.
 - A spec links the declarations that formalize a criterion with `formalizes`, as `TRACE_001` states. The proofs of a criterion to be proved are found from these links, as `TRACE_002` states, and checked by `kukw check-axioms`, as `CHECK_001` states.

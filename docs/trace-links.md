@@ -3,7 +3,7 @@
 The implementation and the tests of a target project, Kukw included, link to the requirements and the acceptance criteria they serve, and to the spec declarations they follow and check, with `kukw:` line comments.
 This document describes how a project writes them, as far as the requirements of Kukw do not state it.
 The requirements of Kukw are in [formal/Requirements/](../formal/Requirements/), and are named below by their IDs.
-Specs link to criteria with `formalizes` instead, as `TRACE_001` states.
+Specs link to criteria with `formalizes` instead, as `TRACE_001` states, and to the terms of the [glossary](formal-base.md#glossary).
 
 <a id="what-kukw-reads"></a>
 
@@ -22,7 +22,7 @@ At most one such line stands above a declaration or a command. A test that would
 A language other than Lean uses its own line comment, such as `#` in Python, directly above a function, a method or a class.
 
 ```lean
--- kukw: implements CORE_001; follows Version.render
+-- kukw: implements CORE_001.semantic_version; follows Version.render
 /-- Renders a version. -/
 def render (v : Version) : String := ...
 
@@ -42,7 +42,9 @@ Kukw does not check where a comment stands: review does.
 
 ## What a comment names
 
-- The implementation names the requirements that it implements, after `implements`, and the spec declarations that it follows, such as a function of a spec or an action of a Veil model, after `follows`.
+- The implementation names the acceptance criteria and the terms of the [glossary](formal-base.md#glossary) that it implements, after `implements`, never a requirement alone, and the spec declarations that it follows, such as a function of a spec or an action of a Veil model, after `follows`.
+- Code that carries the meaning of a term, such as a function that decides whether an ID is used, names the term, also when no spec defines it. Code that decides a behavior, such as what a command prints, names the criterion that states it. Code that only passes work on to other code needs no comment.
+- When code would name many criteria, choose what fits the case: name the criteria, name a term, split the code, or state a behavior that several requirements repeat only once. When no criterion fits, either the code needs no link, or a criterion is missing.
 - A test names the acceptance criteria that it checks, after `tests`, and the theorems and properties of a spec whose claims it checks with representative values, after `checks`; this holds also for a test that runs the program as a user does. A test may name a criterion at any verification level, such as one at `proved` whose spec it checks in this way.
 - A named spec declaration does not have to be linked with `formalizes`.
 - When a requirement is withdrawn, the comments that link to it are removed with it.
