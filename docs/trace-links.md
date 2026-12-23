@@ -22,7 +22,7 @@ At most one such line stands above a declaration or a command. A test that would
 A language other than Lean uses its own line comment, such as `#` in Python, directly above a function, a method or a class.
 
 ```lean
--- kukw: implements CORE_001.semantic_version; follows Version.render
+-- kukw: implements CORE_001.semantic_version; follows Version.render_isSemVer
 /-- Renders a version. -/
 def render (v : Version) : String := ...
 
@@ -43,8 +43,22 @@ Kukw does not check where a comment stands: review does.
 ## What a comment names
 
 A comment has two sides. Before the semicolon, it names what the code is responsible for or what the test checks: criteria, and terms after `implements`. After the semicolon, it names the declarations of the specs that the code follows or whose claims the test checks, if there are any.
-A criterion is written `<ID>.<name>`, and a term by its reference name, so that the two are told apart by their form. One comment may name both.
+A criterion is written `<ID>.<name>`, and a term by its reference name, so that the two are told apart by their form. A comment names criteria or terms, not both.
 See the [interim arrangements](../ROADMAP.md#interim-arrangements) for what Kukw does not read or report yet.
+
+A criterion refers to terms, and the proposition that formalizes the criterion uses the definitions that carry these terms. A comment of the implementation stays in one of these layers:
+
+```mermaid
+flowchart LR
+    criterion["Criterion"] -- "refers to" --> term["Term"]
+    claim["Theorem or property"] -- "uses" --> definition["Definition"]
+    claim -- "formalizes" --> criterion
+    definition -- "carries" --> term
+    behavior["Code of the behavior"] -- "implements" --> criterion
+    behavior -- "follows" --> claim
+    meaning["Code of the term"] -- "implements" --> term
+    meaning -- "follows" --> definition
+```
 
 What the implementation names depends on what the code does:
 
@@ -52,14 +66,14 @@ What the implementation names depends on what the code does:
 | --- | --- | --- |
 | carries the meaning of a term that a spec defines | the term, and the definition | `implements used_id; follows Ids.used` |
 | carries the meaning of a term that no spec defines | the term | `implements not_built` |
-| decides a behavior that a spec formalizes | the criterion, and the declaration that it follows | `implements CORE_001.semantic_version; follows Version.render` |
+| decides a behavior that a spec formalizes | the criterion, and the theorem or the property that formalizes it | `implements CORE_001.semantic_version; follows Version.render_isSemVer` |
 | decides a behavior that no spec formalizes, such as what a command prints | the criterion | `implements CORE_001.prints_version` |
-| does both | the terms and the criteria | `implements used_id, CORE_002.shows_next` |
-| only follows a helper of a spec | the criterion or the term that it helps with, and the helper | `implements CORE_001.semantic_version; follows Version.digits` |
+| does both | it is split, or it calls the code of the term, so that each part names its own | |
+| follows a helper of a spec that is linked to nothing | the criterion or the term that it helps with, without the helper; or the helper is linked to a term of its own | `implements CORE_001.semantic_version` |
 | only passes work on to other code | nothing: it needs no comment | |
 
-- The implementation names the acceptance criteria and the terms of the [glossary](formal-base.md#glossary) that it implements, after `implements`, never a requirement alone, and the spec declarations that it follows, such as a function of a spec or an action of a Veil model, after `follows`.
+- The implementation names the acceptance criteria or the terms of the [glossary](formal-base.md#glossary) that it implements, after `implements`, never a requirement alone, and the spec declarations linked to them that it follows, after `follows`: for a term, such as a function of a spec or an action of a Veil model, and for a criterion, such as a theorem or a property.
 - When code would name many criteria, choose what fits the case: name the criteria, name a term, split the code, or state a behavior that several requirements repeat only once. When neither a criterion nor a term fits, either the code needs no link, or a criterion or a term is missing.
 - A test names the acceptance criteria that it checks, after `tests`, and the theorems and properties of a spec whose claims it checks with representative values, after `checks`; this holds also for a test that runs the program as a user does. A test may name a criterion at any verification level, such as one at `proved` whose spec it checks in this way.
-- A named spec declaration does not have to be linked to a criterion or a term. When it is, the code that follows it names what it carries of these criteria and terms. Kukw reports code that leaves one out: the code has to name it, the declaration is linked to the wrong one, or the declaration is linked to several and the code carries only some of them, which needs no change.
+- A declaration after `follows` is linked to one of the criteria or the terms that the comment names. Kukw reports one that is not as an error, and so a comment that names both a criterion and a term. A declaration after `checks` does not have to be linked to anything.
 - When a requirement is withdrawn, the comments that link to it are removed with it.

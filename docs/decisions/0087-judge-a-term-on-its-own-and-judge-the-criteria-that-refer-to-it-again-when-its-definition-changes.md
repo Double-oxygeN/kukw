@@ -30,7 +30,7 @@ This was asked in [#99](https://github.com/Double-oxygeN/kukw/issues/99).
 Chosen option: "A judgment of the term, and the criteria that refer to it judged again in full when its definition changes", because a changed definition changes what the criterion states, as a change to its own text does, while a change to the artifacts of the term is judged once.
 
 - The judgment of a term keeps a fingerprint of its definition and of each artifact linked to it. It stops counting when one of them changes, and when an artifact is linked to the term or unlinked from it.
-- The definitions of the terms that a criterion refers to are part of the content that its judgment covers. It stops counting when one of them changes, but not when only an artifact linked to the term changes. Code that names only a term (0086) is an artifact of the term, not of the criteria that refer to it. As 0076 has it, code that follows a declaration linked to a criterion is an artifact of that criterion too, whatever it names. The same holds for a term: code that follows a declaration linked to a term is an artifact of the term, also when it names only a criterion. Any other artifact linked to both is an artifact of both.
+- The definitions of the terms that a criterion refers to are part of the content that its judgment covers. It stops counting when one of them changes, but not when only an artifact linked to the term changes. Code that names a term is an artifact of the term, not of the criteria that refer to it. As 0076 has it, code that follows a declaration linked to a criterion is an artifact of that criterion. Code that follows the definition of a term is not, unless the definition is linked to a criterion too.
 
 The rules are stated by the requirement of the command that records the judgments, [#117](https://github.com/Double-oxygeN/kukw/issues/117), and by the requirement of [#123](https://github.com/Double-oxygeN/kukw/issues/123).
 
@@ -38,7 +38,8 @@ The rules are stated by the requirement of the command that records the judgment
 
 * Good, because a change to a spec definition or to code that carries a term is judged once, however many criteria refer to the term.
 * Good, because no criterion keeps a judgment made with an older definition.
-* Bad, because the fingerprint of a declaration of a Veil model covers the whole model (0078, "Fingerprint a spec declaration by its source text, recorded when the formal base is built"), so any change to the model asks for each term linked to it to be judged again.
+* Good, because a definition that a theorem uses outside its own declaration, which the fingerprint of the theorem does not cover (0078, "Fingerprint a spec declaration by its source text, recorded when the formal base is built"), is covered by the judgment of the term that it is linked to.
+* Bad, because the fingerprint of a declaration of a Veil model covers the whole model (0078), so any change to the model asks for each term linked to it to be judged again.
 * Bad, because a change to the definition of a term that many criteria refer to, also one that only rewords it, asks for all of them to be judged again.
 
 ## Pros and Cons of the Options
