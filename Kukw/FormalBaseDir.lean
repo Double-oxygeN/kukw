@@ -65,8 +65,8 @@ def firstLink [Monad m] (isLink : List String → m Bool) (d : List String) :
 /--
 Whether the path with the components `p`, relative to the working directory, is
 a symbolic link, without following it. A path that does not exist or cannot be
-read is not one: the directory then has no formal base, which is reported as
-such.
+looked at is not one: that the directory then has no formal base, or cannot be
+read, is found and reported when the formal base is looked for in it.
 -/
 def isSymlink (p : List String) : IO Bool := do
   try

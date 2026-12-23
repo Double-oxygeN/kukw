@@ -104,6 +104,35 @@ def withoutFile : IO.Error → IO.Error
   | .interrupted _ code _ => .otherError code "interrupted system call"
   | e => e
 
+-- kukw: implements PROJ_001, PROJ_003
+/--
+Whether the path `p` exists, following symbolic links. Unlike
+`System.FilePath.pathExists`, which is `false` for every error, it throws the
+error when it cannot tell, such as without the permission to search a directory
+on the way to `p`. A path below a file, and a symbolic link to nothing, do not
+exist.
+-/
+def pathExists (p : System.FilePath) : IO Bool := do
+  try
+    discard p.metadata
+    return true
+  catch
+    | .noFileOrDirectory .. | .inappropriateType .. => return false
+    | e => throw e
+
+-- kukw: implements PROJ_001, PROJ_003
+/--
+Whether the file `p`, which a project may leave out, exists. Unlike
+`pathExists`, it throws an error when `p` is a symbolic link to nothing: the
+project has such a file, and it cannot be read.
+-/
+def optionalFileExists (p : System.FilePath) : IO Bool := do
+  if ← pathExists p then
+    return true
+  match ← p.symlinkMetadata.toBaseIO with
+  | .ok _ => throw <| IO.userError "it is a symbolic link to a file that does not exist"
+  | .error _ => return false
+
 -- kukw: implements PROJ_001
 /--
 What `kukw.config.toml` in the working directory, the root of the project,
@@ -111,9 +140,10 @@ gives, or the defaults when there is no such file. It does not look for the
 file in the directories above.
 -/
 def load : IO Config := do
-  unless ← file.pathExists do
-    return {}
-  let input ← try IO.FS.readFile file
+  let input ← try
+      unless ← optionalFileExists file do
+        return {}
+      IO.FS.readFile file
     catch e => return { settings := .error s!"cannot read {file}: {withoutFile e}" }
   parse input
 

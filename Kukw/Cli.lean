@@ -29,20 +29,30 @@ def usage : String := "usage: kukw --version
        kukw next-id <area>
        kukw show-requirements (<ID>... | --all) [--color | --no-color]"
 
--- kukw: implements PROJ_001
-/-- Whether the directory `dir` has a formal base: the Lake package of one. -/
-def hasFormalBase (dir : System.FilePath) : IO Bool := do
-  return (← (dir / "lakefile.toml").pathExists) || (← (dir / "lakefile.lean").pathExists)
+-- kukw: implements PROJ_001, PROJ_003
+/--
+Whether the directory `dir` has a formal base: the Lake package of one. Throws
+the error when it cannot tell, such as without the permission to search `dir`.
 
--- kukw: implements PROJ_001, PROJ_002
+It looks for the files in the order of Lake, which uses `lakefile.lean` when
+both exist. Lake takes a `lakefile.lean` that it cannot look at as missing and
+uses `lakefile.toml`, which may give another build, so that is an error here
+also when `lakefile.toml` exists.
+-/
+def hasFormalBase (dir : System.FilePath) : IO Bool := do
+  if ← Kukw.Config.pathExists (dir / "lakefile.lean") then
+    return true
+  Kukw.Config.pathExists (dir / "lakefile.toml")
+
+-- kukw: implements PROJ_001, PROJ_002, PROJ_003
 /--
 The settings of the project whose root is the working directory, as
 `kukw.config.toml` there sets them, with the directory of the formal base,
 `formal` by default. Prints a warning on standard error for each key of the
 file that Kukw does not know. When the file is wrong, the directory or a
 directory on the way to it is a symbolic link, or the directory has no formal
-base, prints why on standard error, for the subcommand `command`, and returns
-the exit code instead.
+base or cannot be searched for one, prints why on standard error, for the
+subcommand `command`, and returns the exit code instead.
 -/
 def findFormalBase (command : String) : IO (Except UInt32 Kukw.Config.Settings) := do
   let config ← Kukw.Config.load
@@ -57,7 +67,11 @@ def findFormalBase (command : String) : IO (Except UInt32 Kukw.Config.Settings) 
   if let some link ← settings.formalBase.symlink? then
     IO.eprintln s!"kukw {command}: {System.mkFilePath link} is a symbolic link, and kukw does not read the formal base in {dir}/ through a symbolic link"
     return .error 1
-  unless ← hasFormalBase dir do
+  let found ← try hasFormalBase dir
+    catch e =>
+      IO.eprintln s!"kukw {command}: cannot read the formal base in {dir}/: {Kukw.Config.withoutFile e}"
+      return .error 1
+  unless found do
     if settings.formalBase.set then
       IO.eprintln s!"kukw {command}: the directory {dir}/ that `formalDir` in {Kukw.Config.file} sets has no formal base"
     else
@@ -98,14 +112,32 @@ inductive Unreadable where
   | notBuilt
   /-- A module was built with another Lean than `kukw`: with `build`, if its header says which. -/
   | otherLean (build : Option Kukw.OLeanHeader.LeanBuild)
+  /-- Whether the module `mod` has a build cannot be told, because of `error`, such as without the permission to search its directory. -/
+  | inaccessible (mod : Name) (error : IO.Error)
+
+-- kukw: implements PROJ_003
+/--
+The `.olean` file of the module `mod` in the search path `path`, or `none` when
+it has no build. Unlike `Lean.SearchPath.findModuleWithExt`, which takes what it
+cannot look at as missing, it throws the error when it finds no build and cannot
+tell whether there is one.
+-/
+def findOLean (path : Lean.SearchPath) (mod : Name) : IO (Option System.FilePath) := do
+  if let some file ← path.findWithExt "olean" mod then
+    return if ← Kukw.Config.pathExists file then some file else none
+  for dir in path do
+    let package := dir / mod.getRoot.toString (escape := false)
+    discard <| Kukw.Config.pathExists package
+    discard <| Kukw.Config.pathExists (package.addExtension "olean")
+  return none
 
 -- kukw: implements PROJ_003
 /--
 Finds why the modules `todo` and the modules that they import cannot be read
 from the search path, as they were last built: the first module that has no
-build, or whose header says that it was built with another Lean than `kukw`, in
-the order of the imports. Modules in `seen` are skipped. Returns `none` when it
-finds neither.
+build, whose build cannot be looked for, or whose header says that it was built
+with another Lean than `kukw`, in the order of the imports. Modules in `seen`
+are skipped. Returns `none` when it finds none of these.
 
 The data of the modules that it reads is not freed: it runs only before `kukw`
 exits with an error.
@@ -116,7 +148,9 @@ partial def findUnreadable (todo : List Name) (seen : NameHashSet := {}) : IO (O
   | mod :: rest =>
     if seen.contains mod then
       return ← findUnreadable rest seen
-    let some file ← (← searchPathRef.get).findModuleWithExt "olean" mod
+    let found ← try findOLean (← searchPathRef.get) mod
+      catch e => return some (.inaccessible mod e)
+    let some file := found
       | return some .notBuilt
     let bytes ← IO.FS.withFile file .read (·.read (USize.ofNat Kukw.OLeanHeader.size))
     match Kukw.OLeanHeader.read bytes with
@@ -139,6 +173,8 @@ def Unreadable.message (command : String) (dir : System.FilePath) : Unreadable �
       | some build => Kukw.OLeanHeader.describe build current
       | none => "another Lean version, which kukw cannot read from the build"
     s!"kukw {command}: kukw was built with {Kukw.OLeanHeader.describe current (build.getD default)}, but the formal base in {dir}/ was built with {theirs}\nThe Lean versions of kukw and of the formal base must match."
+  | .inaccessible mod error =>
+    s!"kukw {command}: cannot read the module {mod} of the formal base in {dir}/: {error}"
 
 -- kukw: implements PROJ_001, PROJ_003
 /--
@@ -146,8 +182,9 @@ Imports the modules `modules` of the formal base in the directory `dir`, as
 they were last built, without building them. Run at the root of the project.
 When they cannot be read, prints why on standard error, for the subcommand
 `command`, and returns the exit code instead: that the formal base is not
-built, or that it was built with another Lean than `kukw`, when
-`findUnreadable` finds so, and the error of Lean otherwise.
+built, that its build cannot be looked for, or that it was built with another
+Lean than `kukw`, when `findUnreadable` finds so, and the error of Lean
+otherwise.
 -/
 def importFormalBase (command : String) (dir : System.FilePath) (modules : Array Name) :
     IO (Except UInt32 Environment) := do
@@ -188,17 +225,22 @@ def nextId (area : String) : IO UInt32 := do
     IO.eprintln s!"kukw next-id: {message}"
     return 1
 
--- kukw: implements TRACE_003, CHECK_001, VIEW_001
+-- kukw: implements TRACE_003, CHECK_001, VIEW_001, PROJ_003
 /--
 The root modules of the formal base in the directory `dir` that
 `kukw check-links`, `kukw check-axioms` and `kukw show-requirements` read: `Requirements`, and `Specs`
 when the directory has the file `Specs.lean`. A formal base without it has no
-specs yet.
+specs yet. When it cannot tell whether the file exists, prints why on standard
+error, for the subcommand `command`, and returns the exit code instead, so that
+the specs are never left out without a word.
 -/
-def rootModules (dir : System.FilePath) : IO (Array Name) := do
-  if ← (dir / "Specs.lean").pathExists then
-    return #[`Requirements, `Specs]
-  return #[`Requirements]
+def rootModules (command : String) (dir : System.FilePath) : IO (Except UInt32 (Array Name)) := do
+  let specs := dir / "Specs.lean"
+  let hasSpecs ← try Kukw.Config.optionalFileExists specs
+    catch e =>
+      IO.eprintln s!"kukw {command}: cannot read {specs}: {Kukw.Config.withoutFile e}"
+      return .error 1
+  return .ok (if hasSpecs then #[`Requirements, `Specs] else #[`Requirements])
 
 -- kukw: implements PROJ_002
 /--
@@ -270,7 +312,10 @@ def checkLinks : IO UInt32 := do
   let found ← match ← findCodeFiles "check-links" settings with
     | .ok found => pure found
     | .error code => return code
-  let env ← match ← importFormalBase "check-links" dir (← rootModules dir) with
+  let modules ← match ← rootModules "check-links" dir with
+    | .ok modules => pure modules
+    | .error code => return code
+  let env ← match ← importFormalBase "check-links" dir modules with
     | .ok env => pure env
     | .error code => return code
   let files ← match ← readCodeFiles "check-links" found.files with
@@ -292,7 +337,10 @@ def checkAxioms : IO UInt32 := do
   let dir ← match ← findFormalBase "check-axioms" with
     | .ok settings => pure settings.formalBase.dir
     | .error code => return code
-  let env ← match ← importFormalBase "check-axioms" dir (← rootModules dir) with
+  let modules ← match ← rootModules "check-axioms" dir with
+    | .ok modules => pure modules
+    | .error code => return code
+  let env ← match ← importFormalBase "check-axioms" dir modules with
     | .ok env => pure env
     | .error code => return code
   let result := Kukw.AxiomCheck.check env (Kukw.AxiomCheck.isInFormalBase env)
@@ -323,7 +371,10 @@ def showRequirements (args : List String) : IO UInt32 := do
   let found ← match ← findCodeFiles "show-requirements" settings with
     | .ok found => pure found
     | .error code => return code
-  let env ← match ← importFormalBase "show-requirements" dir (← rootModules dir) with
+  let modules ← match ← rootModules "show-requirements" dir with
+    | .ok modules => pure modules
+    | .error code => return code
+  let env ← match ← importFormalBase "show-requirements" dir modules with
     | .ok env => pure env
     | .error code => return code
   let known := (declaredRequirements env).map (·.id) ++ (withdrawnRequirements env).map (·.id)

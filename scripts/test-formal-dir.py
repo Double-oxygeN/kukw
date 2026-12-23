@@ -23,6 +23,7 @@ find no problem, and `kukw show-requirements FIX_001` shows `FIX_001`.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -46,6 +47,20 @@ globs = ["Requirements", "Requirements.+"]
 [[lean_lib]]
 name = "Specs"
 globs = ["Specs", "Specs.+"]
+"""
+
+# The same package as `LAKEFILE`, as far as reading its build needs it.
+LEAN_LAKEFILE = """\
+import Lake
+open Lake DSL
+
+package fixture where
+  packagesDir := "{packages}"
+
+require kukw from "{root}"
+
+lean_lib Requirements
+lean_lib Specs
 """
 
 MODULES = {
@@ -177,6 +192,18 @@ class FormalDirTest(unittest.TestCase):
             self.assertIn(part, result.stderr)
         return result.stderr
 
+    def lock(self, directory: Path) -> None:
+        """Take every permission on `directory` away until the end of the test."""
+        self.addCleanup(directory.chmod, directory.stat().st_mode & 0o777)
+        directory.chmod(0)
+
+    def make_directory(self, name: str) -> Path:
+        """Make the directory `name` at the root of the project, which is removed at the end of the test."""
+        directory = self.project / name
+        directory.mkdir()
+        self.addCleanup(shutil.rmtree, directory)
+        return directory
+
     # The fixture is in `spec/formal/`, a nested directory below the root, and
     # nothing else in the project is a formal base.
     # kukw: tests PROJ_001.every_command, PROJ_001.reads_formal_dir, PROJ_001.inside_root; checks FormalBaseDir.formalDir_of_allowed, FormalBaseDir.inside_root
@@ -242,6 +269,50 @@ class FormalDirTest(unittest.TestCase):
             with self.subTest(args=args):
                 stderr = self.assert_fails(args)
                 self.assertEqual(stderr, f"kukw {args[0]}: cannot read kukw.config.toml: permission denied (error code: 13)\n")
+
+    # The file exists, but Kukw has no permission to look at it.
+    # kukw: tests PROJ_001.unreadable_config
+    @unittest.skipIf(os.geteuid() == 0, "root can search a directory with mode 000")
+    def test_config_that_links_into_a_directory_without_permission(self) -> None:
+        locked = self.make_directory("locked")
+        (locked / "config.toml").write_text(CONFIG, encoding="utf-8")
+        self.config_file.symlink_to("locked/config.toml")
+        self.lock(locked)
+        for args in COMMANDS:
+            with self.subTest(args=args):
+                stderr = self.assert_fails(args)
+                self.assertEqual(stderr, f"kukw {args[0]}: cannot read kukw.config.toml: permission denied (error code: 13)\n")
+
+    # The settings that the user meant are not replaced by the defaults.
+    # kukw: tests PROJ_001.unreadable_config
+    def test_config_that_links_to_nothing(self) -> None:
+        for target in ["nothing.toml", "spec/formal/lakefile.toml/config.toml"]:
+            self.config_file.symlink_to(target)
+            try:
+                for args in COMMANDS:
+                    with self.subTest(target=target, args=args):
+                        stderr = self.assert_fails(args)
+                        self.assertEqual(
+                            stderr,
+                            f"kukw {args[0]}: cannot read kukw.config.toml: it is a symbolic link to a file that does not exist\n",
+                        )
+            finally:
+                self.config_file.unlink()
+
+    # kukw: tests PROJ_001.unreadable_config
+    def test_config_that_is_a_directory(self) -> None:
+        self.config_file.mkdir()
+        self.addCleanup(self.config_file.rmdir)
+        for args in COMMANDS:
+            with self.subTest(args=args):
+                self.assert_fails(args, f"kukw {args[0]}: cannot read kukw.config.toml: ")
+
+    # kukw: tests PROJ_001.unreadable_config
+    def test_config_that_links_to_itself(self) -> None:
+        self.config_file.symlink_to("kukw.config.toml")
+        for args in COMMANDS:
+            with self.subTest(args=args):
+                self.assert_fails(args, f"kukw {args[0]}: cannot read kukw.config.toml: ", "too many symbolic links")
 
     # kukw: tests PROJ_001.unreadable_config
     def test_config_that_is_not_valid_utf8(self) -> None:
@@ -350,6 +421,156 @@ class FormalDirTest(unittest.TestCase):
                     stderr = self.assert_fails(args, f"kukw {args[0]}: kukw.config.toml: `code` must be an array of tables")
                     self.assertNotIn("symbolic link", stderr)
                     self.assertNotIn("no formal base", stderr)
+
+    # kukw: tests PROJ_003.other_reason, PROJ_001.every_command
+    @unittest.skipIf(os.geteuid() == 0, "root can search a directory with mode 000")
+    def test_the_directory_cannot_be_searched(self) -> None:
+        # The directory that `formalDir` sets, a directory above it, and the
+        # default directory.
+        formal = self.make_directory("formal")
+        for config, locked, directory in [
+            (CONFIG, self.package, FORMAL_DIR),
+            (CONFIG, self.project / "spec", FORMAL_DIR),
+            (None, formal, "formal"),
+        ]:
+            self.config_file.unlink(missing_ok=True)
+            if config is not None:
+                self.write_config(config)
+            mode = locked.stat().st_mode & 0o777
+            locked.chmod(0)
+            try:
+                for args in COMMANDS:
+                    with self.subTest(locked=locked.name, config=config, args=args):
+                        stderr = self.assert_fails(args)
+                        self.assertEqual(
+                            stderr,
+                            f"kukw {args[0]}: cannot read the formal base in {directory}/: permission denied (error code: 13)\n",
+                        )
+            finally:
+                locked.chmod(mode)
+
+    # Lake uses `lakefile.lean` when both exist, and `lakefile.toml` when it
+    # cannot look at the other, so Kukw could read another build than the one
+    # of the project.
+    # kukw: tests PROJ_003.other_reason
+    @unittest.skipIf(os.geteuid() == 0, "root can search a directory with mode 000")
+    def test_a_lean_lakefile_without_permission_beside_a_toml_one(self) -> None:
+        self.write_config(CONFIG)
+        locked = self.make_directory("locked")
+        (locked / "lakefile.lean").write_text("", encoding="utf-8")
+        lakefile = self.package / "lakefile.lean"
+        lakefile.symlink_to(locked / "lakefile.lean")
+        self.addCleanup(lakefile.unlink)
+        self.lock(locked)
+        for args in COMMANDS:
+            with self.subTest(args=args):
+                stderr = self.assert_fails(args)
+                self.assertEqual(
+                    stderr, f"kukw {args[0]}: cannot read the formal base in {FORMAL_DIR}/: permission denied (error code: 13)\n"
+                )
+
+    # Lake does not use the `lakefile.toml`, so it does not matter.
+    # kukw: tests PROJ_001.reads_formal_dir
+    @unittest.skipIf(os.geteuid() == 0, "root can search a directory with mode 000")
+    def test_a_toml_lakefile_without_permission_beside_a_lean_one(self) -> None:
+        self.write_config(CONFIG)
+        locked = self.make_directory("locked")
+        toml = self.package / "lakefile.toml"
+        text = toml.read_text(encoding="utf-8")
+        (locked / "lakefile.toml").write_text(text, encoding="utf-8")
+        toml.unlink()
+        self.addCleanup(toml.write_text, text, encoding="utf-8")
+        self.addCleanup(toml.unlink)
+        toml.symlink_to(locked / "lakefile.toml")
+        lakefile = self.package / "lakefile.lean"
+        lakefile.write_text(LEAN_LAKEFILE.format(packages=ROOT / ".lake" / "packages", root=ROOT), encoding="utf-8")
+        self.addCleanup(lakefile.unlink)
+        self.lock(locked)
+        for args in COMMANDS:
+            with self.subTest(args=args):
+                self.assert_works(args)
+
+    # A path below a file does not exist, so it is no error of its own.
+    # kukw: tests PROJ_001.no_formal_base
+    def test_the_directory_is_below_a_file(self) -> None:
+        self.write_config('formalDir = "kukw.config.toml/formal"\n')
+        for args in COMMANDS:
+            with self.subTest(args=args):
+                self.assert_fails(args, "the directory kukw.config.toml/formal/ that `formalDir` in kukw.config.toml sets has no formal base")
+
+    # The specs are not taken as missing: without them, `kukw check-axioms`
+    # would find no problem.
+    # kukw: tests PROJ_003.other_reason
+    @unittest.skipIf(os.geteuid() == 0, "root can search a directory with mode 000")
+    def test_specs_that_link_into_a_directory_without_permission(self) -> None:
+        self.write_config(CONFIG)
+        locked = self.make_directory("locked")
+        specs = self.package / "Specs.lean"
+        text = specs.read_text(encoding="utf-8")
+        (locked / "Specs.lean").write_text(text, encoding="utf-8")
+        specs.unlink()
+        self.addCleanup(specs.write_text, text, encoding="utf-8")
+        self.addCleanup(specs.unlink)
+        specs.symlink_to(locked / "Specs.lean")
+        self.lock(locked)
+        for args in COMMANDS:
+            with self.subTest(args=args):
+                if args[0] == "next-id":  # It does not read the specs.
+                    self.assert_works(args)
+                else:
+                    stderr = self.assert_fails(args)
+                    self.assertEqual(
+                        stderr, f"kukw {args[0]}: cannot read {FORMAL_DIR}/Specs.lean: permission denied (error code: 13)\n"
+                    )
+
+    # kukw: tests PROJ_003.other_reason
+    def test_specs_that_link_to_nothing(self) -> None:
+        self.write_config(CONFIG)
+        specs = self.package / "Specs.lean"
+        text = specs.read_text(encoding="utf-8")
+        specs.unlink()
+        self.addCleanup(specs.write_text, text, encoding="utf-8")
+        self.addCleanup(specs.unlink)
+        specs.symlink_to("Nothing.lean")
+        for args in COMMANDS:
+            with self.subTest(args=args):
+                if args[0] == "next-id":  # It does not read the specs.
+                    self.assert_works(args)
+                else:
+                    stderr = self.assert_fails(args)
+                    self.assertEqual(
+                        stderr,
+                        f"kukw {args[0]}: cannot read {FORMAL_DIR}/Specs.lean: it is a symbolic link to a file that does not exist\n",
+                    )
+
+    # The build exists, but Kukw has no permission to look at it, so the
+    # commands do not say that the formal base is not built.
+    # kukw: tests PROJ_003.other_reason
+    @unittest.skipIf(os.geteuid() == 0, "root can search a directory with mode 000")
+    def test_the_build_cannot_be_searched(self) -> None:
+        self.write_config(CONFIG)
+        library = self.package / ".lake" / "build" / "lib" / "lean"
+        for locked, module in [
+            (self.package / ".lake" / "build", "Requirements"),
+            (library, "Requirements"),
+            (library / "Requirements", "Requirements.Fix"),
+            (library / "Specs", "Specs.Fix"),
+        ]:
+            mode = locked.stat().st_mode & 0o777
+            locked.chmod(0)
+            try:
+                for args in COMMANDS:
+                    with self.subTest(locked=locked.name, args=args):
+                        if args[0] == "next-id" and module == "Specs.Fix":  # It does not read the specs.
+                            self.assert_works(args)
+                            continue
+                        stderr = self.assert_fails(
+                            args, f"kukw {args[0]}: cannot read the module {module} of the formal base in {FORMAL_DIR}/: permission denied"
+                        )
+                        self.assertNotIn("not built", stderr)
+                        self.assertNotIn("lake build", stderr)
+            finally:
+                locked.chmod(mode)
 
     # The byte after the marker `olean` is the format of the header.
     # kukw: tests PROJ_003.lean_version
