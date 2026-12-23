@@ -329,6 +329,25 @@ class FormalDirTest(unittest.TestCase):
                     )
                     self.assertNotIn("Run it at the root", stderr)
 
+    # The byte after the marker `olean` is the format of the header.
+    # kukw: tests PROJ_003.lean_version
+    def test_built_with_a_lean_version_that_cannot_be_read(self) -> None:
+        olean = self.package / ".lake" / "build" / "lib" / "lean" / "Requirements" / "Fix.olean"
+        data = olean.read_bytes()
+        self.assertEqual(data[:5], b"olean")
+        self.addCleanup(olean.write_bytes, data)
+        olean.unlink()
+        olean.write_bytes(data[:5] + b"\xff" + data[6:])
+        self.write_config(CONFIG)
+        for args in COMMANDS:
+            with self.subTest(args=args):
+                self.assert_fails(
+                    args,
+                    f"kukw {args[0]}: kukw was built with Lean ",
+                    "was built with another Lean version, which kukw cannot read from the build\n",
+                    "must match",
+                )
+
 
 class FormalDirNotBuiltTest(unittest.TestCase):
     """Cases with the fixture in `spec/formal/` of the project, not built."""
