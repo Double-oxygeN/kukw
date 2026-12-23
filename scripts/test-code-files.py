@@ -73,6 +73,9 @@ CODE = [
 
 COMMANDS = [["next-id", "FIX"], ["check-links"], ["check-axioms"], ["show-requirements", "FIX_001"]]
 
+# The commands that read the files of the implementation and the tests.
+CODE_COMMANDS = [["check-links"], ["show-requirements", "FIX_001"]]
+
 
 def clean_env() -> dict[str, str]:
     """The environment without the search path and the toolchain of a Lake that runs the tests, and without GitHub's variables."""
@@ -256,6 +259,77 @@ class CodeFilesTest(unittest.TestCase):
                     result = self.kukw(*args)
                     self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
                     self.assertIn(f"kukw {args[0]}: kukw.config.toml: {message}", result.stderr)
+
+    def assert_only_error(self, args: list[str], *messages: str) -> None:
+        """`kukw` with the arguments `args` fails and prints the error that starts with the first of `messages` and has the others, and no warning."""
+        result = self.kukw(*args)
+        self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
+        self.assertTrue(result.stderr.startswith(f"kukw {args[0]}: {messages[0]}"), result.stderr)
+        for message in messages[1:]:
+            self.assertIn(message, result.stderr)
+        self.assertNotIn("warning", result.stderr)
+        self.assertEqual(result.stderr.count(f"kukw {args[0]}: "), 1, result.stderr)
+
+    # kukw: tests PROJ_002.unsearchable_directory, PROJ_002.no_match_warned
+    @unittest.skipIf(os.geteuid() == 0, "root can search a directory with mode 000")
+    def test_a_directory_that_cannot_be_searched(self) -> None:
+        directory = self.project / "src" / "vendor"
+        self.addCleanup(directory.chmod, 0o755)
+        directory.chmod(0)
+        # A pattern with `!` does not keep Kukw from searching a directory,
+        # `src/*` matches the path of the directory, and `nope/**` matches no
+        # file, which is not reported.
+        for files in [["src/**/*.lean"], ["src/**/*.lean", "!src/vendor/**"], ["src/*"], ["src/**/*.lean", "nope/**"]]:
+            self.write_config(entry(files, "--"))
+            for args in CODE_COMMANDS:
+                with self.subTest(files=files, args=args):
+                    self.assert_only_error(
+                        args, "cannot search the files that `code` in kukw.config.toml names: permission denied", "src/vendor"
+                    )
+            for args in COMMANDS:
+                if args not in CODE_COMMANDS:
+                    with self.subTest(files=files, args=args):
+                        result = self.kukw(*args)
+                        self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
+        # An error of the directory of the formal base comes first.
+        self.write_config('formalDir = "nope"\n', entry(["src/**/*.lean"], "--"))
+        for args in CODE_COMMANDS:
+            with self.subTest(args=args):
+                self.assert_only_error(args, "the directory nope/ that `formalDir` in kukw.config.toml sets has no formal base")
+        # No pattern may match a file in the directory, or matches its path, so it is not searched.
+        self.write_config(entry(["src/*.lean"], "--"))
+        self.assert_unmatched()
+
+    # kukw: tests PROJ_002.ambiguous_line_comment, PROJ_002.no_match_warned, PROJ_002.unreadable_file, VIEW_001.undeclared_id
+    def test_one_error_when_several_apply(self) -> None:
+        # `src/Bad.lean` is not valid UTF-8, `nope/**` matches no file, and
+        # `NOPE_001` is not declared. `Specs.lean` has no build.
+        bad = self.project / "src" / "Bad.lean"
+        self.addCleanup(bad.unlink, missing_ok=True)
+        bad.write_bytes(b"\xff\xfe\n")
+        specs = self.project / "formal" / "Specs.lean"
+        self.addCleanup(specs.unlink, missing_ok=True)
+        specs.write_text("module\n", encoding="utf-8")
+        commands = [*CODE_COMMANDS, ["show-requirements", "NOPE_001"]]
+        conflict = [entry(["src/**/*.lean", "nope/**"], "--"), entry(["src/Main.lean"], "//")]
+        for args in commands:
+            with self.subTest(args=args):
+                self.write_config('formalDir = "nope"\n', *conflict)
+                self.assert_only_error(args, "the directory nope/ that `formalDir` in kukw.config.toml sets has no formal base")
+                self.write_config(*conflict)
+                self.assert_only_error(args, "kukw.config.toml: the file src/Main.lean is selected by entries")
+                self.write_config(entry(["src/**/*.lean"], "--"))
+                self.assert_only_error(args, "the formal base in formal/ is not built")
+        # The warning comes before an error that is found after the files are.
+        self.write_config(entry(["src/**/*.lean", "nope/**"], "--"))
+        for args in commands:
+            with self.subTest(args=args):
+                result = self.kukw(*args)
+                self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
+                self.assertIn('the pattern "nope/**" in `code` matches no file', result.stderr)
+                self.assertIn("the formal base in formal/ is not built", result.stderr)
+                self.assertNotIn("Bad.lean", result.stderr)
+                self.assertNotIn("NOPE_001", result.stderr)
 
     # kukw: tests PROJ_002.not_set
     def test_without_code_no_file_is_searched(self) -> None:

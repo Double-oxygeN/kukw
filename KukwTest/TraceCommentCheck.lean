@@ -191,7 +191,7 @@ meta def everyProblem : Array Problem :=
 #guard ({ fileCount := some 1, commentCount := 1, testedCount := 1 } : Result).lines ==
   #["Checked 1 trace link comment in 1 file, and the tests of 1 criterion at tested."]
 
--- kukw: tests TRACE_005.not_configured
+-- kukw: tests PROJ_002.not_set_reported
 #guard ({ testedCount := 0 } : Result).lines ==
   #["Read no trace link comments, because kukw.config.toml sets no `code`.",
     "Checked the tests of 0 criteria at tested."]

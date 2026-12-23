@@ -29,12 +29,12 @@ def usage : String := "usage: kukw --version
        kukw next-id <area>
        kukw show-requirements (<ID>... | --all) [--color | --no-color]"
 
--- kukw: implements REQ_001, PROJ_001, VIEW_001
+-- kukw: implements PROJ_001
 /-- Whether the directory `dir` has a formal base: the Lake package of one. -/
 def hasFormalBase (dir : System.FilePath) : IO Bool := do
   return (← (dir / "lakefile.toml").pathExists) || (← (dir / "lakefile.lean").pathExists)
 
--- kukw: implements REQ_001, TRACE_003, PROJ_001, PROJ_002, CHECK_001, VIEW_001
+-- kukw: implements PROJ_001, PROJ_002
 /--
 The settings of the project whose root is the working directory, as
 `kukw.config.toml` there sets them, with the directory of the formal base,
@@ -65,7 +65,7 @@ def findFormalBase (command : String) : IO (Except UInt32 Kukw.Config.Settings) 
     return .error 1
   return .ok settings
 
--- kukw: implements REQ_001, VIEW_001
+-- kukw: implements PROJ_003
 /--
 The search path of the formal base in the directory `dir`, as `lake env` gives it:
 the build directories of the package and its dependencies, and the library of
@@ -91,7 +91,7 @@ def formalSearchPath (dir : System.FilePath) : IO (Except String System.SearchPa
   | some line => return .ok (System.SearchPath.parse (line.drop "LEAN_PATH=".length).toString)
   | none => return .error s!"`lake env` in {dir} gave no LEAN_PATH"
 
--- kukw: implements REQ_001, TRACE_003, CHECK_001, VIEW_001
+-- kukw: implements PROJ_003
 /-- Why the modules of the formal base cannot be read. -/
 inductive Unreadable where
   /-- A module has no build. -/
@@ -99,7 +99,7 @@ inductive Unreadable where
   /-- A module was built with another Lean than `kukw`: with `build`, if its header says which. -/
   | otherLean (build : Option Kukw.OLeanHeader.LeanBuild)
 
--- kukw: implements REQ_001, TRACE_003, CHECK_001, VIEW_001
+-- kukw: implements PROJ_003
 /--
 Finds why the modules `todo` and the modules that they import cannot be read
 from the search path, as they were last built: the first module that has no
@@ -128,7 +128,7 @@ partial def findUnreadable (todo : List Name) (seen : NameHashSet := {}) : IO (O
     let (data, _) ← readModuleData file
     findUnreadable (data.imports.toList.map (·.module) ++ rest) (seen.insert mod)
 
--- kukw: implements REQ_001, TRACE_003, PROJ_001, CHECK_001, VIEW_001
+-- kukw: implements PROJ_001, PROJ_003
 /-- The message of `kukw command` for why the formal base in the directory `dir` cannot be read. -/
 def Unreadable.message (command : String) (dir : System.FilePath) : Unreadable → String
   | .notBuilt =>
@@ -140,7 +140,7 @@ def Unreadable.message (command : String) (dir : System.FilePath) : Unreadable �
       | none => "another Lean version, which kukw cannot read from the build"
     s!"kukw {command}: kukw was built with {Kukw.OLeanHeader.describe current (build.getD default)}, but the formal base in {dir}/ was built with {theirs}\nThe Lean versions of kukw and of the formal base must match."
 
--- kukw: implements REQ_001, TRACE_003, PROJ_001, CHECK_001, VIEW_001
+-- kukw: implements PROJ_001, PROJ_003
 /--
 Imports the modules `modules` of the formal base in the directory `dir`, as
 they were last built, without building them. Run at the root of the project.
@@ -200,7 +200,7 @@ def rootModules (dir : System.FilePath) : IO (Array Name) := do
     return #[`Requirements, `Specs]
   return #[`Requirements]
 
--- kukw: implements PROJ_002, VIEW_001
+-- kukw: implements PROJ_002
 /--
 Finds the files of the implementation and the tests that the setting `code` of
 `settings` selects, below the working directory, the root of the project.
@@ -229,7 +229,7 @@ def findCodeFiles (command : String) (settings : Kukw.Config.Settings) :
     IO.eprintln s!"kukw {command}: {Kukw.Config.file}: {message}"
     return .error 1
 
--- kukw: implements TRACE_005, VIEW_001
+-- kukw: implements PROJ_002
 /--
 Reads the text of the files `files` of the implementation and the tests, each
 given as the components of its path relative to the working directory, the

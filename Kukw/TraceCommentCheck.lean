@@ -263,7 +263,7 @@ def Problem.message : Problem → String
     s!"error: {loc.file}:{loc.line}: `checks` names {name}, which is neither a theorem nor a property of a Veil model"
   | .missingTest c => s!"error: {c} is at tested, but no test links to it with `tests`"
 
--- kukw: implements TRACE_005
+-- kukw: implements TRACE_005, PROJ_002
 /-- The lines of the report of `result`. -/
 def Result.lines (result : Result) : Array String :=
   let tested := count result.testedCount "criterion" "criteria"

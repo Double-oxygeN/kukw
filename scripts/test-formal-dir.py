@@ -186,7 +186,7 @@ class FormalDirTest(unittest.TestCase):
             with self.subTest(args=args):
                 self.assert_works(args)
 
-    # kukw: tests PROJ_001.default_dir, PROJ_001.every_command; checks FormalBaseDir.formalDir_nil, FormalBaseDir.formalDir_of_lookup_none
+    # kukw: tests PROJ_001.default_dir, PROJ_001.every_command, PROJ_001.no_default_base; checks FormalBaseDir.formalDir_nil, FormalBaseDir.formalDir_of_lookup_none
     def test_without_the_setting_reads_formal(self) -> None:
         # The fixture is not in `formal/`, so the commands say that there is
         # none there, as without the file.
@@ -197,7 +197,7 @@ class FormalDirTest(unittest.TestCase):
                 with self.subTest(config=config, args=args):
                     self.assert_fails(args, "no formal base in formal/", "Run it at the root of the project.")
 
-    # kukw: tests PROJ_001.every_command
+    # kukw: tests PROJ_001.every_command, PROJ_001.no_default_base
     def test_reads_the_file_in_the_working_directory_only(self) -> None:
         # In `src/` under the root, the file at the root is not read, so the
         # commands look for the formal base in `src/formal/`, which does not
@@ -233,6 +233,7 @@ class FormalDirTest(unittest.TestCase):
                 with self.subTest(text=text, args=args):
                     self.assert_fails(args, f"kukw {args[0]}: kukw.config.toml is not valid TOML")
 
+    # kukw: tests PROJ_001.unreadable_config
     @unittest.skipIf(os.geteuid() == 0, "root can read a file with mode 000")
     def test_unreadable_config(self) -> None:
         self.write_config(CONFIG)
@@ -241,6 +242,14 @@ class FormalDirTest(unittest.TestCase):
             with self.subTest(args=args):
                 stderr = self.assert_fails(args)
                 self.assertEqual(stderr, f"kukw {args[0]}: cannot read kukw.config.toml: permission denied (error code: 13)\n")
+
+    # kukw: tests PROJ_001.unreadable_config
+    def test_config_that_is_not_valid_utf8(self) -> None:
+        self.config_file.write_bytes(CONFIG.encode() + b"# \xff\xfe\n")
+        for args in COMMANDS:
+            with self.subTest(args=args):
+                stderr = self.assert_fails(args, f"kukw {args[0]}: cannot read kukw.config.toml: ")
+                self.assertIn("UTF-8", stderr)
 
     # kukw: tests PROJ_001.rejects_other_path, PROJ_001.invalid_config, PROJ_001.unknown_keys_warned; checks FormalBaseDir.formalDir_of_other
     def test_formal_dir_is_not_a_string(self) -> None:
@@ -329,11 +338,43 @@ class FormalDirTest(unittest.TestCase):
                     )
                     self.assertNotIn("Run it at the root", stderr)
 
+    # kukw: tests PROJ_001.symlink_rejected, PROJ_001.no_formal_base, PROJ_002.invalid_code
+    def test_an_error_of_code_comes_before_those_of_the_directory(self) -> None:
+        link = self.project / "link"
+        link.symlink_to(self.package, target_is_directory=True)
+        self.addCleanup(link.unlink)
+        for path in ["link", "nope"]:
+            self.write_config(f'formalDir = "{path}"\ncode = 1\n')
+            for args in COMMANDS:
+                with self.subTest(path=path, args=args):
+                    stderr = self.assert_fails(args, f"kukw {args[0]}: kukw.config.toml: `code` must be an array of tables")
+                    self.assertNotIn("symbolic link", stderr)
+                    self.assertNotIn("no formal base", stderr)
+
+    # The byte after the marker `olean` is the format of the header.
+    # kukw: tests PROJ_003.lean_version
+    def test_built_with_a_lean_version_that_cannot_be_read(self) -> None:
+        olean = self.package / ".lake" / "build" / "lib" / "lean" / "Requirements" / "Fix.olean"
+        data = olean.read_bytes()
+        self.assertEqual(data[:5], b"olean")
+        self.addCleanup(olean.write_bytes, data)
+        olean.unlink()
+        olean.write_bytes(data[:5] + b"\xff" + data[6:])
+        self.write_config(CONFIG)
+        for args in COMMANDS:
+            with self.subTest(args=args):
+                self.assert_fails(
+                    args,
+                    f"kukw {args[0]}: kukw was built with Lean ",
+                    "was built with another Lean version, which kukw cannot read from the build\n",
+                    "must match",
+                )
+
 
 class FormalDirNotBuiltTest(unittest.TestCase):
     """Cases with the fixture in `spec/formal/` of the project, not built."""
 
-    # kukw: tests PROJ_001.every_command, REQ_001.not_built, TRACE_003.not_built, CHECK_001.not_built
+    # kukw: tests PROJ_001.every_command, PROJ_003.not_built, PROJ_003.reads_last_build
     def test_names_the_directory_when_not_built(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -348,6 +389,44 @@ class FormalDirNotBuiltTest(unittest.TestCase):
                     (1, "", f"kukw {args[0]}: the formal base in {FORMAL_DIR}/ is not built\nRun `lake build` in {FORMAL_DIR}/ first.\n"),
                 )
         self.assertFalse((project / FORMAL_DIR / ".lake" / "build").exists())
+
+    # A key that Kukw does not know is still warned about, before the error.
+    # kukw: tests PROJ_003.not_built, PROJ_001.unknown_keys_warned
+    def test_warns_before_it_says_that_it_is_not_built(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        project = Path(tmp.name)
+        write_fixture(project / FORMAL_DIR)
+        (project / "kukw.config.toml").write_text(CONFIG + "later = 1\n", encoding="utf-8")
+        for args in COMMANDS:
+            with self.subTest(args=args):
+                result = subprocess.run([str(KUKW), *args], cwd=project, capture_output=True, text=True, env=clean_env())
+                self.assertEqual(
+                    (result.returncode, result.stdout, result.stderr),
+                    (
+                        1,
+                        "",
+                        f"kukw {args[0]}: warning: kukw.config.toml: unknown key `later` is ignored\n"
+                        f"kukw {args[0]}: the formal base in {FORMAL_DIR}/ is not built\nRun `lake build` in {FORMAL_DIR}/ first.\n",
+                    ),
+                )
+
+    # kukw: tests PROJ_003.other_reason
+    def test_says_why_lake_cannot_read_the_package(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        project = Path(tmp.name)
+        package = project / FORMAL_DIR
+        package.mkdir(parents=True)
+        (package / "lakefile.toml").write_text("broken = [\n", encoding="utf-8")
+        (package / "lean-toolchain").write_text((ROOT / "lean-toolchain").read_text(encoding="utf-8"), encoding="utf-8")
+        (project / "kukw.config.toml").write_text(CONFIG, encoding="utf-8")
+        for args in COMMANDS:
+            with self.subTest(args=args):
+                result = subprocess.run([str(KUKW), *args], cwd=project, capture_output=True, text=True, env=clean_env())
+                self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
+                self.assertTrue(result.stderr.startswith(f"kukw {args[0]}: `lake env` failed in {FORMAL_DIR}:\n"), result.stderr)
+                self.assertIn("lakefile.toml", result.stderr)
 
 
 if __name__ == "__main__":

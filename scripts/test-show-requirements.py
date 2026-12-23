@@ -512,7 +512,7 @@ class OwnProjectTest(unittest.TestCase):
         self.assertIn("    Missing: no spec links to it with `formalizes`\n", result.stdout)
         self.assertIn("    Missing: no test names it with `tests`\n", result.stdout)
 
-    # kukw: tests VIEW_001.not_configured, VIEW_001.missing_links
+    # kukw: tests PROJ_002.not_set_reported, VIEW_001.missing_links
     def test_without_code(self) -> None:
         (self.project / "kukw.config.toml").unlink()
         self.build()
@@ -526,7 +526,7 @@ class OwnProjectTest(unittest.TestCase):
         self.assertIn("  Missing links: 1\n", result.stdout)
         self.assertIn("    Missing: no test names it with `tests`\n", result.stdout)
 
-    # kukw: tests VIEW_001.unreadable_file
+    # kukw: tests PROJ_002.unreadable_file
     def test_a_file_that_is_not_utf8(self) -> None:
         self.build()
         (self.project / "tests" / "test_fix.py").write_bytes(b"\xff\xfe\n")
@@ -534,17 +534,17 @@ class OwnProjectTest(unittest.TestCase):
         self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
         self.assertIn("kukw show-requirements: cannot read tests/test_fix.py: it is not valid UTF-8", result.stderr)
 
-    # kukw: tests VIEW_001.run_at_root, VIEW_001.not_built
+    # kukw: tests PROJ_003.reads_last_build, PROJ_003.not_built
     def test_does_not_build(self) -> None:
         self.assert_fails_with(NOT_BUILT)
         self.assertFalse((self.lib / "Requirements.olean").exists())
 
-    # kukw: tests VIEW_001.not_built
+    # kukw: tests VIEW_001.run_at_root, PROJ_003.not_built
     def test_a_root_module_is_not_built(self) -> None:
         lake(self.package, "build", "Requirements")
         self.assert_fails_with(NOT_BUILT)
 
-    # kukw: tests VIEW_001.run_at_root
+    # kukw: tests PROJ_003.reads_last_build
     def test_reads_the_last_build(self) -> None:
         self.build()
         path = self.package / "Requirements" / "Fix.lean"
@@ -553,7 +553,7 @@ class OwnProjectTest(unittest.TestCase):
         self.build()
         self.assertIn("FIX_001: Changed\n", show(self.project, "FIX_001").stdout)
 
-    # kukw: tests VIEW_001.without_specs
+    # kukw: tests VIEW_001.run_at_root, VIEW_001.missing_links
     def test_without_specs(self) -> None:
         (self.package / "lakefile.toml").write_text(
             LAKEFILE.format(packages=ROOT / ".lake" / "packages", root=ROOT), encoding="utf-8"
@@ -567,7 +567,7 @@ class OwnProjectTest(unittest.TestCase):
         self.assertIn("    Missing: no property of a Veil model is linked to it inside its model\n", result.stdout)
         self.assertNotIn("Formalized by:", result.stdout)
 
-    # kukw: tests VIEW_001.lean_version
+    # kukw: tests PROJ_003.lean_version
     def test_built_with_another_lean_version(self) -> None:
         self.build()
         write_header(self.lib / "Specs" / "Fix.olean", "4.0.0", "0" * 40)
