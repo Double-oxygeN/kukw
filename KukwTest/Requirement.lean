@@ -446,3 +446,211 @@ withdrawn_requirement NOPE_001
 #guard_msgs in
 /-- Not in the form of an ID. -/
 withdrawn_requirement TEST_06
+
+/-! ## The glossary -/
+
+-- Terms are declared only in the module `Requirements.Glossary`, not here.
+-- kukw: tests REQ_007.in_glossary; checks Glossary.declare_of_other_module
+/-- error: term 'test_flag' must be declared in the module Requirements.Glossary: the glossary is kept in one module -/
+#guard_msgs in
+glossary_term test_flag where
+  definition := "a value that is on or off"
+
+/-- Elaborates `cmd` as if it stood in the module `Requirements.Glossary`, so that the declaration of terms is tested here. -/
+elab "in_glossary_module " cmd:command : command => do
+  let main := (← Lean.getEnv).mainModule
+  Lean.modifyEnv (·.setMainModule glossaryModule)
+  try Lean.Elab.Command.elabCommand cmd finally Lean.modifyEnv (·.setMainModule main)
+
+-- kukw: tests REQ_007.accepts_term
+in_glossary_module glossary_term test_flag where
+  definition := " a value that is on or off "
+
+-- kukw: tests REQ_007.accepts_term, REQ_007.accepts_reference
+in_glossary_module glossary_term test_set where
+  display := "set flag"
+  definition := "a {test_flag} that is on, written `\{on}`"
+
+-- A term is recorded with its display name, its definition and the terms that
+-- the definition refers to, without the whitespace around the definition.
+-- kukw: tests REQ_007.accepts_term, REQ_007.accepts_reference
+#guard Glossary.test_flag == { name := `test_flag, definition := "a value that is on or off" }
+-- kukw: tests REQ_007.accepts_term, REQ_007.accepts_reference
+#guard Glossary.test_set == ({
+  name := `test_set, display := some "set flag",
+  definition := { parts := [.text "a ", .term `test_flag, .text " that is on, written `{on}`"] } } : GlossaryTerm)
+#guard Glossary.test_flag.shownName == "test_flag" && Glossary.test_set.shownName == "set flag"
+
+/-- Whether the parser accepts `src` as a whole command. -/
+meta def parsesCommand (src : String) : Lean.CoreM Bool := do
+  match Lean.Parser.runParserCategory (← Lean.getEnv) `command src with
+  | .ok stx => return (stx.getTailPos?.map (·.byteIdx)) == some src.utf8ByteSize
+  | .error _ => return false
+
+-- kukw: tests REQ_007.accepts_term, REQ_007.rejects_other_term
+run_cmd Lean.Elab.Command.liftCoreM do
+  unless ← parsesCommand "glossary_term a where\n  display := \"b\"\n  definition := \"c\"" do
+    throwError "the declaration of a term is not accepted"
+  for src in ["glossary_term a", "glossary_term a where", "glossary_term a where\n  display := \"b\"",
+      "glossary_term a where\n  definition := \"c\"\n  display := \"b\""] do
+    if ← parsesCommand src then
+      throwError m!"the declaration of a term is accepted: {src}"
+
+-- kukw: tests REQ_007.rejects_other_term
+/-- error: the definition of term 'test_other' is empty: write what the term means -/
+#guard_msgs in
+in_glossary_module glossary_term test_other where
+  definition := "  "
+
+-- kukw: tests REQ_007.rejects_other_term
+/-- error: the display name of term 'test_other' is empty: write it, or leave out `display` -/
+#guard_msgs in
+in_glossary_module glossary_term test_other where
+  display := " "
+  definition := "something else"
+
+-- kukw: tests REQ_007.accepts_name; checks Glossary.isTermName_of_form
+#guard isValidTermName "veil_property" && isValidTermName "x" && isValidTermName "α₁" &&
+  isValidTermName "REQ" && isValidTermName "req_001" && isValidTermName "REQ_01"
+-- kukw: tests REQ_007.rejects_other_name; checks Glossary.form_of_isTermName, Glossary.no_dot_of_isTermName
+#guard !isValidTermName "" && !isValidTermName "a.b" && !isValidTermName "REQ_001" && !isValidTermName "a b" &&
+  !isValidTermName "1a" && !isValidTermName "«a»" && !isValidTermName "a-b" && !isValidTermName "用語"
+
+-- kukw: tests REQ_007.rejects_other_name; checks Glossary.declare_of_not_isTermName
+/-- error: invalid reference name 'TEST_001': use one identifier, without `«»`, that is not the ID of a requirement, such as `veil_property` -/
+#guard_msgs in
+in_glossary_module glossary_term TEST_001 where
+  definition := "named like a requirement"
+
+-- kukw: tests REQ_007.rejects_other_name; checks Glossary.declare_of_not_isTermName
+/-- error: invalid reference name 'test.other': use one identifier, without `«»`, that is not the ID of a requirement, such as `veil_property` -/
+#guard_msgs in
+in_glossary_module glossary_term test.other where
+  definition := "a name of two components"
+
+-- kukw: tests REQ_007.rejects_other_name; checks Glossary.declare_of_not_isTermName
+/-- error: invalid reference name '«test_other»': use one identifier, without `«»`, that is not the ID of a requirement, such as `veil_property` -/
+#guard_msgs in
+in_glossary_module glossary_term «test_other» where
+  definition := "a name written with quotes"
+
+-- kukw: tests REQ_007.declared_once; checks Glossary.declare_of_declared, Glossary.nodup_names
+/-- error: term 'test_flag' is already declared -/
+#guard_msgs in
+in_glossary_module glossary_term test_flag where
+  definition := "declared twice"
+
+-- A definition does not refer to a term that is not declared, or to its own term.
+-- kukw: tests REQ_007.unresolved; checks Glossary.declare_of_unresolved
+/-- error: 'test_other' is not a term of the glossary that is declared before it: declare it with `glossary_term test_other` in the module Requirements.Glossary -/
+#guard_msgs in
+in_glossary_module glossary_term test_other where
+  definition := "not {test_other}"
+
+-- A rejected term is not declared.
+-- kukw: tests REQ_007.rejects_other_term, REQ_007.unresolved
+run_cmd do
+  let env ← Lean.getEnv
+  if (glossaryTerms env).any (·.name == `test_other) || env.contains `Kukw.Glossary.test_other then
+    Lean.throwError "a rejected term is declared"
+
+/-- Kukw shall refer to terms. -/
+-- kukw: tests REQ_005.accepts_pattern, REQ_007.accepts_reference
+requirement TEST_009 where
+  title := "References to terms"
+  acceptance
+    /-- A set flag is shown. -/
+    criterion shown untested
+      where "{test_flag}" while "フラグが{test_set}である" when "`\{x}` is } written"
+      shall "show the {test_set} and the {test_flag}"
+
+-- Each slot is recorded with the terms that it refers to.
+-- kukw: tests REQ_007.accepts_reference, REQ_007.readable; checks Glossary.resolves_iff
+#guard TEST_009.shown.pattern.slots.map (·.terms) == [[`test_flag], [`test_set], [], [`test_set, `test_flag]]
+-- kukw: tests REQ_007.accepts_reference
+#guard TEST_009.shown.pattern.slots.map (·.render (s!"<{·}>")) ==
+  ["<test_flag>", "フラグが<test_set>である", "`{x}` is } written", "show the <test_set> and the <test_flag>"]
+
+-- kukw: tests REQ_007.unresolved; checks Glossary.resolves_iff
+/-- error: 'test_flg' is not a term of the glossary that is declared before it: declare it with `glossary_term test_flg` in the module Requirements.Glossary -/
+#guard_msgs in
+/-- A misspelled reference. -/
+requirement TEST_010 where
+  title := "x"
+  acceptance
+    /-- One. -/
+    criterion it_is_done untested
+      shall "show the {test_flg}"
+
+-- Another declaration of the name does not hide a term, and is not taken for one.
+namespace Other
+def test_flag := 0
+def test_flg := 0
+
+/-- A reference where another declaration has the name of the term. -/
+-- kukw: tests REQ_007.accepts_reference
+requirement TEST_011 where
+  title := "x"
+  acceptance
+    /-- One. -/
+    criterion it_is_done untested
+      shall "show the {test_flag}"
+
+-- kukw: tests REQ_007.unresolved; checks Glossary.resolves_iff
+/-- error: 'test_flg' is not a term of the glossary that is declared before it: declare it with `glossary_term test_flg` in the module Requirements.Glossary -/
+#guard_msgs in
+/-- A declaration that is not a term. -/
+requirement TEST_010 where
+  title := "x"
+  acceptance
+    /-- One. -/
+    criterion it_is_done untested
+      shall "show the {test_flg}"
+end Other
+
+-- A `{` that starts no reference is an error, and `}` alone is not.
+-- kukw: tests REQ_007.rejects_other_reference
+run_cmd Lean.Elab.Command.liftCoreM do
+  for pattern in ["shall \"a \\{ b\"", "shall \"a } b\"", "shall \"{a}\""] do
+    unless ← parsesPattern pattern do
+      throwError m!"the slot is not accepted: {pattern}"
+  for pattern in ["shall \"a { b\"", "shall \"a {b\"", "shall \"{}\"", "shall \"{...}\"", "shall \"{a b}\""] do
+    if ← parsesPattern pattern then
+      throwError m!"the slot is accepted: {pattern}"
+
+-- A reference to a name that no term can have says how references are written.
+-- kukw: tests REQ_007.rejects_other_reference
+/-- error: 'a.b' is not the reference name of a term: a reference is written `{name}`, with one identifier, without `«»`, that is not the ID of a requirement; write `\{` for the character `{` -/
+#guard_msgs in
+/-- A reference with a dot. -/
+requirement TEST_010 where
+  title := "x"
+  acceptance
+    /-- One. -/
+    criterion it_is_done untested
+      shall "show {a.b}"
+
+-- kukw: tests REQ_007.rejects_other_reference
+/-- error: '«test_flag»' is not the reference name of a term: a reference is written `{name}`, with one identifier, without `«»`, that is not the ID of a requirement; write `\{` for the character `{` -/
+#guard_msgs in
+/-- A reference written with quotes. -/
+requirement TEST_010 where
+  title := "x"
+  acceptance
+    /-- One. -/
+    criterion it_is_done untested
+      shall "show {«test_flag»}"
+
+-- The terms are recorded in the order they are declared, so that the `kukw`
+-- command can read them, and are public, with their values exposed and their
+-- definitions as doc comments.
+-- kukw: tests REQ_007.readable
+run_cmd do
+  let env ← Lean.getEnv
+  let recorded := (glossaryTerms env).filter (·.name.toString.startsWith "test_")
+  unless recorded == #[Glossary.test_flag, Glossary.test_set] do
+    Lean.throwError m!"the terms are not recorded: {repr recorded}"
+  unless ((env.setExporting true).find? `Kukw.Glossary.test_set).any (·.hasValue) do
+    Lean.throwError "the value of the term is not exposed"
+  unless (← Lean.findDocString? env `Kukw.Glossary.test_set) == some "a test_flag that is on, written `{on}`" do
+    Lean.throwError "the definition is not the doc comment of the term"

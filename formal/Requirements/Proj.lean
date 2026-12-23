@@ -1,6 +1,7 @@
 module
 
 public import Kukw.Requirement
+public import Requirements.Glossary
 
 /-!
 # Requirements: projects
@@ -30,14 +31,14 @@ requirement PROJ_001 where
       shall "read the formal base from `formal/`"
     /-- `formalDir` is a relative path of one or more components separated by `/`, none of which is empty, `.` or `..`. -/
     criterion accepts_path proved
-      shall "accept as the value of `formalDir` a string that is a path of one or more components separated by `/`, none of which is empty, `.` or `..`"
+      shall "accept as the value of `formalDir` a string that is a {plain_path}"
     /-- A value of `formalDir` that is not a string, is an absolute path, or has an empty component, `.` or `..`, is an error. -/
     criterion rejects_other_path proved
-      if "the value of `formalDir` is not a string that is a path of one or more components separated by `/`, none of which is empty, `.` or `..`, such as a value that is not a string, an absolute path, or a path with an empty component, `.` or `..`"
+      if "the value of `formalDir` is not a string that is a {plain_path}, such as a value that is not a string, an absolute path, or a path with an empty component, `.` or `..`"
       shall "report an error"
     /-- If `kukw.config.toml` is not valid TOML, or its `formalDir` is not a valid path, a `kukw` command says what is wrong, naming the file, and exits with status 1. -/
     criterion invalid_config tested
-      if "a `kukw` command reads `kukw.config.toml`, and it is not valid TOML or the value of `formalDir` is not a string that is a path of one or more components separated by `/`, none of which is empty, `.` or `..`"
+      if "a `kukw` command reads `kukw.config.toml`, and it is not valid TOML or the value of `formalDir` is not a string that is a {plain_path}"
       shall "print on standard error what is wrong, naming `kukw.config.toml`, print nothing on standard output, and exit with status 1"
     /-- Kukw reads the formal base only from a directory strictly below the root of the project. -/
     criterion inside_root proved
@@ -84,14 +85,14 @@ requirement PROJ_002 where
       shall "report an error"
     /-- A pattern may start with `!`, followed by a relative path of one or more components separated by `/`, none of which is empty, `.` or `..`. -/
     criterion accepts_pattern proved
-      shall "accept as a pattern a string that may start with `!`, followed by one or more components separated by `/`, none of which is empty, `.` or `..`"
+      shall "accept as a pattern a string that may start with `!`, followed by a {plain_path}"
     /-- A pattern that is an absolute path, or that has an empty component, `.` or `..`, is an error. -/
     criterion rejects_other_pattern proved
-      if "a pattern is not a string that may start with `!`, followed by one or more components separated by `/`, none of which is empty, `.` or `..`, such as an absolute path, or a path with an empty component, `.` or `..`"
+      if "a pattern is not a string that may start with `!`, followed by a {plain_path}, such as an absolute path, or a path with an empty component, `.` or `..`"
       shall "report an error"
     /-- In a pattern, `*` matches any characters within a component, a component `**` matches any number of components, and every other character matches itself. -/
     criterion matching proved
-      shall "match, in a component of a pattern, `*` with any sequence of characters other than `/`, a component that is exactly `**` with zero or more components, and every other character with itself, so that `?`, `[...]` and `{...}` have no special meaning"
+      shall "match, in a component of a pattern, `*` with any sequence of characters other than `/`, a component that is exactly `**` with zero or more components, and every other character with itself, so that `?`, `[...]` and `\{...}` have no special meaning"
     /-- `*` and `**` do not match a component that starts with `.`: only a component of a pattern that starts with `.` does. -/
     criterion hidden proved
       shall "match a component that starts with `.` only with a component of a pattern that itself starts with `.`, so that `*` and `**` do not match it"

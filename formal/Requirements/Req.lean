@@ -1,12 +1,14 @@
 module
 
 public import Kukw.Requirement
+public import Requirements.Glossary
 
 /-!
 # Requirements: management of requirements
 
 The requirements on how Kukw declares requirement areas, declares, identifies
-and withdraws requirements, and declares their acceptance criteria.
+and withdraws requirements, and declares their acceptance criteria and the terms
+that they use.
 -/
 
 /-- The management of requirements: how they, their areas and their acceptance criteria are declared, and how requirements are identified and withdrawn. -/
@@ -74,7 +76,7 @@ requirement REQ_002 where
       shall "report an error"
     /-- A withdrawal without a reason in its doc comment is an error. -/
     criterion reason_required tested
-      if "a withdrawal has no doc comment, or one that is empty or blank"
+      if "a withdrawal has no doc comment, or one that is {blank}"
       shall "report an error"
     /-- A withdrawal of an ID whose area is not declared is an error. -/
     criterion declared_area proved
@@ -108,14 +110,14 @@ requirement REQ_003 where
   acceptance
     /-- A requirement without a statement in its doc comment is an error. -/
     criterion rejects_no_statement tested
-      if "a requirement has no doc comment, or one that is empty or blank"
+      if "a requirement has no doc comment, or one that is {blank}"
       shall "report an error"
     /-- A criterion is written in the `acceptance` section with a doc comment that states it, and a name after `criterion` that is one identifier and not a field of a requirement. -/
     criterion accepts_criterion tested
-      shall "accept as the statement of a criterion, in the `acceptance` section of `requirement`, a doc comment that is not blank, and as its name, after the keyword `criterion`, one identifier other than the name of a field of a requirement"
+      shall "accept as the statement of a criterion, in the `acceptance` section of `requirement`, a doc comment that is not {blank}, and as its name, after the keyword `criterion`, one identifier other than the name of a field of a requirement"
     /-- A criterion without a statement, or whose name has several components or is a field of a requirement, is an error. -/
     criterion rejects_other_criterion tested
-      if "a criterion has no doc comment or one that is empty or blank, or a name of several components or the name of a field of a requirement"
+      if "a criterion has no doc comment or one that is {blank}, or a name of several components or the name of a field of a requirement"
       shall "report an error"
     /-- A criterion `<name>` of the requirement `<ID>` is declared as `<ID>.<name>`. -/
     criterion declared_as tested
@@ -143,7 +145,7 @@ requirement REQ_004 where
       shall "accept as the declaration of an area `requirement_area` followed by a prefix that it accepts as the prefix of an area, with a doc comment that describes the area"
     /-- An area without a description in its doc comment is an error. -/
     criterion no_description tested
-      if "the declaration of an area has no doc comment, or one that is empty or blank"
+      if "the declaration of an area has no doc comment, or one that is {blank}"
       shall "report an error"
     /-- The prefix of an area is an upper-case letter from `A` to `Z`, followed by such letters and digits, such as `CORE`. -/
     criterion accepts_prefix proved
@@ -180,12 +182,12 @@ own.
 requirement REQ_005 where
   title := "Write acceptance criteria in EARS"
   acceptance
-    /-- Every criterion gives a pattern of EARS after its name and its verification level: `where`, `while`, `when` or `if`, and `shall`, in this order, each with the text of its slot in any language. Only `shall` is required. -/
+    /-- Every criterion gives a pattern of EARS after its name and its verification level: `where`, `while`, `when` or `if`, and `shall`, in this order, each with the text of its slot in any language, which may refer to terms of the glossary. Only `shall` is required. -/
     criterion accepts_pattern tested
-      shall "accept as the pattern of a criterion, after its name and its verification level, the keywords `where`, `while`, `when` or `if`, and `shall`, in this order, each followed by a string that is not blank, in any language, where every keyword but `shall` may be left out and `when` and `if` are not both given"
+      shall "accept as the pattern of a criterion, after its name and its verification level, the keywords `where`, `while`, `when` or `if`, and `shall`, in this order, each followed by a string that is not {blank}, in any language, which may refer to terms as `REQ_007` states, where every keyword but `shall` may be left out and `when` and `if` are not both given"
     /-- A pattern without `shall`, with both `when` and `if`, with a keyword repeated or out of order, or with an empty slot is an error. -/
     criterion rejects_other_pattern tested
-      if "the pattern of a criterion has no `shall`, has both `when` and `if`, has a keyword twice or its keywords in another order, or has a slot whose string is empty or blank"
+      if "the pattern of a criterion has no `shall`, has both `when` and `if`, has a keyword twice or its keywords in another order, or has a slot whose string is {blank}"
       shall "report an error"
     /-- The `kukw` command can read the slots of each criterion, with their keywords, from the built environment. -/
     criterion readable tested
@@ -210,3 +212,48 @@ requirement REQ_006 where
     /-- The `kukw` command can read the verification level of each criterion from the built environment. -/
     criterion readable tested
       shall "let the `kukw` command read from the built environment the verification level of each criterion, beside its name"
+
+/--
+Kukw shall let a project define the terms of its requirements in a glossary of
+its formal base, each once, and let acceptance criteria and definitions refer to
+them, so that a term means the same wherever it is used.
+-/
+requirement REQ_007 where
+  title := "Define the terms of requirements in a glossary"
+  acceptance
+    /-- A term is declared with `glossary_term <name> where`, optionally a display name after `display :=`, and its definition after `definition :=`. -/
+    criterion accepts_term tested
+      shall "accept as the declaration of a term `glossary_term`, a reference name that it accepts as the reference name of a term, `where`, optionally `display :=` with a string that is not {blank}, and `definition :=` with a string that is not {blank}"
+    /-- A term without a definition, or whose definition or display name is empty or blank, is an error. -/
+    criterion rejects_other_term tested
+      if "the declaration of a term has no definition, or a definition or a display name that is {blank}"
+      shall "report an error"
+    /-- The reference name of a term is one identifier that does not look like the ID of a requirement, such as `plain_path`. -/
+    criterion accepts_name proved
+      shall "accept as the reference name of a term one identifier, without dots and `«»`, that does not have the form of the ID of a requirement, such as `plain_path`"
+    /-- A reference name of another form, such as `REQ_001` or `a.b`, is an error. -/
+    criterion rejects_other_name proved
+      if "the reference name of a term is not one identifier, without dots and `«»`, or has the form of the ID of a requirement, such as `a.b` or `REQ_001`"
+      shall "report an error"
+    /-- A term declared outside the module `Requirements.Glossary` is an error. -/
+    criterion in_glossary proved
+      if "a term is declared in a module other than `Requirements.Glossary`"
+      shall "report an error"
+    /-- Declaring a term twice is an error. -/
+    criterion declared_once proved
+      if "a term is declared with a reference name that is already declared"
+      shall "report an error"
+    /-- In a slot of a criterion and in the definition of a term, `{<name>}` refers to a term, and `\{` is the character `{`. -/
+    criterion accepts_reference tested
+      shall "accept, in the slots of a criterion and in the definition of a term, `\{<name>}` as a reference to the term with the reference name `<name>`, and `\\\{` as the character `\{`"
+    /-- A `{` that starts no reference is an error, unless it is written `\{`. -/
+    criterion rejects_other_reference tested
+      if "a `\{` in a slot of a criterion or in the definition of a term is not written `\\\{`, and is not followed by a reference name and `}`"
+      shall "report an error"
+    /-- A reference to a term that is not declared before it is an error. -/
+    criterion unresolved proved
+      if "a reference names a term that is not declared before it, in its module or in a module that its module imports"
+      shall "report an error"
+    /-- The `kukw` command can read the terms, and which terms each slot and each definition refer to, from the built environment. -/
+    criterion readable tested
+      shall "let the `kukw` command read from the built environment each term, with its display name and its definition, and the terms that each slot of a criterion and each definition refer to"

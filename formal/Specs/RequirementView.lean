@@ -2,20 +2,22 @@ module
 
 public import Kukw.TraceLink
 public import Requirements.View
+public import Specs.Glossary
 public import Specs.TraceComments
 
 /-!
 # Spec: what `kukw show-requirements` shows
 
 Which requirements `kukw show-requirements` shows, in which order, and which
-links it shows for each requirement and each criterion, as Lean functions on
-the IDs of the requirements, the links of the specs and the comments of the
-implementation and the tests. It formalizes `VIEW_001`. The tests of the
+links and which terms it shows for each requirement and each criterion, as Lean
+functions on the IDs of the requirements, the links of the specs, the comments
+of the implementation and the tests, and the glossary. It formalizes `VIEW_001`. The tests of the
 implementation check the claim of each theorem with representative values.
 
 A comment is a comment of `TraceComments`, as `TRACE_004` reads it, and which
 criteria a comment names after `tests` is `TraceComments.testedBy`, as for
-`kukw check-links`. Which files and lines are read, how the formal base is
+`kukw check-links`. The glossary is a glossary of `Glossary`, whose terms were
+declared one after another, the latest first. Which files and lines are read, how the formal base is
 read, the text of the output, its colors and the exit status are at the
 boundary of the spec.
 
@@ -102,6 +104,25 @@ inside its model, among the criteria `properties` to which one is, and those at
     (c.level = .proved ∧ (c.requirementId, c.name) ∉ linked) ∨
       (c.level = .modelChecked ∧ (c.requirementId, c.name) ∉ properties) ∨
       (c.level = .tested ∧ ∀ x ∈ comments, (c.requirementId, c.name) ∉ testedBy x)
+
+/-! ## Which terms are shown -/
+
+/--
+The terms among `glossary`, whose latest term is first, that `refs` refer to,
+directly or through the definitions of other terms, in the order of the
+glossary. A term refers only to terms that are declared before it, so one pass
+finds them all.
+-/
+@[expose] def shownTerms : List Glossary.Term → List String → List Glossary.Term
+  | [], _ => []
+  | t :: earlier, refs =>
+    if t.name ∈ refs then t :: shownTerms earlier (refs ++ t.refs) else shownTerms earlier refs
+
+/-- Whether `refs` refer to the term with the reference name `r`, directly or through the definitions of terms of `glossary`. -/
+inductive Refers (glossary : List Glossary.Term) (refs : List String) : String → Prop
+  | direct {r : String} : r ∈ refs → Refers glossary refs r
+  | through {t : Glossary.Term} {r : String} :
+      Refers glossary refs t.name → t ∈ glossary → r ∈ t.refs → Refers glossary refs r
 
 /-! ## Which requirements are shown -/
 
@@ -285,6 +306,102 @@ theorem missing_malformed {criteria : List Criterion} {linked properties : List 
   apply decide_eq_decide.mpr
   simp [testedBy, h]
 
+/-! ## Which terms are shown -/
+
+/-- The terms that are shown are terms of the glossary, in its order. -/
+theorem shownTerms_sublist (glossary : List Glossary.Term) (refs : List String) :
+    (shownTerms glossary refs).Sublist glossary := by
+  induction glossary generalizing refs with
+  | nil => simp [shownTerms]
+  | cons t earlier ih =>
+    simp only [shownTerms]
+    split
+    · exact (ih _).cons_cons t
+    · exact (ih _).cons t
+
+/-- Each term is shown once. -/
+theorem shownTerms_nodup {ic : TraceCommentText.IdentChars} {glossary : List Glossary.Term}
+    (h : Glossary.Declared ic glossary) (refs : List String) :
+    ((shownTerms glossary refs).map (·.name)).Nodup :=
+  (Glossary.nodup_names h).sublist ((shownTerms_sublist glossary refs).map _)
+
+/-- More references refer to more terms, and more terms carry more references. -/
+theorem Refers.mono {g g' : List Glossary.Term} {refs refs' : List String} {r : String}
+    (hg : ∀ t ∈ g, t ∈ g') (hr : ∀ r ∈ refs, Refers g' refs' r) (h : Refers g refs r) :
+    Refers g' refs' r := by
+  induction h with
+  | direct h => exact hr _ h
+  | through _ ht hrt ih => exact .through ih (hg _ ht) hrt
+
+/-- The latest term is referred to only directly, because no earlier term refers to it. -/
+theorem refers_latest {t : Glossary.Term} {earlier : List Glossary.Term} {refs : List String}
+    (hn : t.name ∉ Glossary.names earlier) (ht : ∀ r ∈ t.refs, r ∈ Glossary.names earlier)
+    (he : ∀ s ∈ earlier, ∀ r ∈ s.refs, r ∈ Glossary.names earlier) :
+    Refers (t :: earlier) refs t.name ↔ t.name ∈ refs := by
+  refine ⟨fun h => ?_, .direct⟩
+  generalize hx : t.name = x at h
+  cases h with
+  | direct h => exact h
+  | through _ hs hr =>
+    subst hx
+    rcases List.mem_cons.mp hs with rfl | hs
+    · exact absurd (ht _ hr) hn
+    · exact absurd (he _ hs _ hr) hn
+
+/-- What is referred to in a glossary, apart from its latest term, is referred to in the earlier glossary, with the references of the latest term when it is referred to. -/
+theorem refers_earlier {t : Glossary.Term} {earlier : List Glossary.Term} {refs : List String}
+    (hn : t.name ∉ Glossary.names earlier) (ht : ∀ r ∈ t.refs, r ∈ Glossary.names earlier)
+    (he : ∀ s ∈ earlier, ∀ r ∈ s.refs, r ∈ Glossary.names earlier) {r : String} :
+    Refers (t :: earlier) refs r ↔
+      Refers earlier (if t.name ∈ refs then refs ++ t.refs else refs) r := by
+  have latest := refers_latest (refs := refs) hn ht he
+  constructor
+  · intro h
+    induction h with
+    | direct h => exact .direct (by split <;> simp [h])
+    | @through s r hs hmem hr ih =>
+      rcases List.mem_cons.mp hmem with rfl | hmem
+      · exact .direct (by simp [latest.mp hs, hr])
+      · exact .through ih hmem hr
+  · refine Refers.mono (fun _ => List.mem_cons_of_mem _) fun r hr => ?_
+    split at hr
+    · rename_i hin
+      rcases List.mem_append.mp hr with hr | hr
+      · exact .direct hr
+      · exact .through (.direct hin) List.mem_cons_self hr
+    · exact .direct hr
+
+/-- The terms that are shown are exactly those that the references refer to, directly or through definitions. -/
+theorem mem_shownTerms {ic : TraceCommentText.IdentChars} {glossary : List Glossary.Term}
+    (h : Glossary.Declared ic glossary) {refs : List String} {t : Glossary.Term} :
+    t ∈ shownTerms glossary refs ↔ t ∈ glossary ∧ Refers glossary refs t.name := by
+  induction h generalizing refs t with
+  | empty => simp [shownTerms]
+  | @declare _ earlier _ s hd' hd ih =>
+    obtain ⟨rfl, hn, hs⟩ := Glossary.eq_of_declare hd
+    have he := Glossary.refs_declared hd'
+    have latest := refers_latest (refs := refs) hn hs he
+    have rest := @refers_earlier s earlier refs hn hs he
+    simp only [shownTerms]
+    by_cases hin : s.name ∈ refs
+    · simp only [hin, ite_true] at rest ⊢
+      rw [List.mem_cons, ih, List.mem_cons, rest]
+      constructor
+      · rintro (rfl | ⟨h1, h2⟩)
+        · exact ⟨.inl rfl, rest.mp (latest.mpr hin)⟩
+        · exact ⟨.inr h1, h2⟩
+      · rintro ⟨rfl | h1, h2⟩
+        · exact .inl rfl
+        · exact .inr ⟨h1, h2⟩
+    · simp only [hin, ite_false] at rest ⊢
+      rw [ih, List.mem_cons, rest]
+      constructor
+      · rintro ⟨h1, h2⟩
+        exact ⟨.inr h1, h2⟩
+      · rintro ⟨rfl | h1, h2⟩
+        · exact absurd (latest.mp (rest.mpr h2)) hin
+        · exact ⟨h1, h2⟩
+
 end RequirementView
 
 end
@@ -355,5 +472,14 @@ formalizes VIEW_001.malformed_comment
     x.read = some (.error e) →
       missing criteria linked properties (x :: comments) = missing criteria linked properties comments
   with missing_malformed
+formalizes VIEW_001.terms_shown
+  as ∀ (ic : TraceCommentText.IdentChars) (glossary : List Glossary.Term), Glossary.Declared ic glossary →
+    ∀ (refs : List String) (t : Glossary.Term),
+      t ∈ shownTerms glossary refs ↔ t ∈ glossary ∧ Refers glossary refs t.name
+  with mem_shownTerms
+formalizes VIEW_001.terms_shown
+  as ∀ (ic : TraceCommentText.IdentChars) (glossary : List Glossary.Term), Glossary.Declared ic glossary →
+    ∀ refs : List String, ((shownTerms glossary refs).map (·.name)).Nodup
+  with shownTerms_nodup
 
 end

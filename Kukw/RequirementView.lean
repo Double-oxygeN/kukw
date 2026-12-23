@@ -11,8 +11,8 @@ public import Kukw.LinkCheck
 
 What `kukw show-requirements` shows: the requirements of the formal base of a
 project whose IDs are given, or all of them, each with its acceptance criteria,
-the links to them from the specs, the implementation and the tests, the links
-that are missing, and the declarations that formalize the criteria, as the
+the terms that these refer to, the links to them from the specs, the
+implementation and the tests, the links that are missing, and the declarations that formalize the criteria, as the
 specs write them.
 
 `Kukw.RequirementView.Arguments.parse` reads the arguments of the command,
@@ -148,6 +148,20 @@ def missing (criteria : Array Criterion) (links : Array TraceLink) (comments : A
   let withoutTest := TraceCommentCheck.missingTests { criteria } comments
   (unlinked ++ withoutProperty ++ withoutTest).foldl (fun set c => set.insert c.fullName) {}
 
+/-! ## Which terms are shown -/
+
+-- kukw: implements VIEW_001; follows RequirementView.shownTerms
+/--
+The terms among `glossary`, in their order, that `names` refer to, directly or
+through the definitions of other terms, each once. In `glossary`, each term
+comes after the terms that its definition refers to, so one pass from the last
+term to the first finds them all.
+-/
+def shownTerms (glossary : Array GlossaryTerm) (names : List Name) : Array GlossaryTerm :=
+  let (_, shown) := glossary.foldr (init := (names, [])) fun t (needed, shown) =>
+    if needed.contains t.name then (needed ++ t.definition.terms, t :: shown) else (needed, shown)
+  shown.toArray
+
 /-! ## What is shown -/
 
 /-- A declaration that links to a criterion with `formalizes`, as it is shown. -/
@@ -187,9 +201,13 @@ structure CriterionEntry where
 
 /-- A requirement, as it is shown. -/
 inductive Entry where
-  /-- A declared requirement, with its criteria and the well-formed `implements` comments that name it, with the names after `follows`. -/
+  /--
+  A declared requirement, with its criteria, the well-formed `implements`
+  comments that name it, with the names after `follows`, and the terms that its
+  criteria refer to, directly or through definitions.
+  -/
   | declared (requirement : Requirement) (criteria : Array CriterionEntry)
-      (implementations : Array (Location × Array Name))
+      (implementations : Array (Location × Array Name)) (terms : Array GlossaryTerm := #[])
   /-- A withdrawn requirement, with the reason of its withdrawal. -/
   | withdrawn (withdrawal : WithdrawnRequirement)
   deriving Repr, Inhabited
@@ -213,17 +231,20 @@ def entries (env : Environment) (ids : Array Name) (comments : Array Comment) : 
   let withdrawals := withdrawnRequirements env
   let criteria := Kukw.criteria env
   let links := traceLinks env
+  let glossary := glossaryTerms env
   let missingNames := missing criteria links comments
   let mut shown := #[]
   for id in ids do
     if let some r := requirements.find? (·.id == id) then
       let mut entries := #[]
-      for c in criteria.filter (·.requirementId == id) do
+      let ownCriteria := criteria.filter (·.requirementId == id)
+      for c in ownCriteria do
         let specs ← (specLinks links c.fullName).mapM (declaration env)
         entries := entries.push
           { criterion := c, specs, tests := testComments comments c.fullName,
             missing := missingNames.contains c.fullName }
-      shown := shown.push (.declared r entries (implementationComments comments id))
+      shown := shown.push (.declared r entries (implementationComments comments id)
+        (shownTerms glossary (ownCriteria.toList.flatMap (·.pattern.slots.flatMap (·.terms)))))
     else if let some w := withdrawals.find? (·.id == id) then
       shown := shown.push (.withdrawn w)
   return shown
@@ -254,6 +275,9 @@ def Style.dim (style : Style) (text : String) : String := style.paint "2" text
 
 /-- `text` in cyan, for the keywords of a pattern of EARS and its subject. -/
 def Style.cyan (style : Style) (text : String) : String := style.paint "36" text
+
+/-- `text` in magenta, for a term of the glossary. Nothing else is written in this color. -/
+def Style.magenta (style : Style) (text : String) : String := style.paint "35" text
 
 /-- `text` in bold and red, for the label of a missing link. -/
 def Style.boldRed (style : Style) (text : String) : String := style.paint "1;31" text
@@ -292,10 +316,12 @@ clauses of its slots in the order `WHERE`, `WHILE`, `WHEN` or `IF`, then
 `THE SYSTEM SHALL`, separated by commas, with `THEN` before
 `THE SYSTEM SHALL` after a clause of `IF`, and the text of each slot as
 written. The keywords and the subject `THE SYSTEM` are written with `keyword`,
-such as in cyan.
+such as in cyan, and each reference to a term with `term`, such as with its
+display name.
 -/
-def patternSentence (p : CriterionPattern) (keyword : String → String := id) : String :=
-  let clause (word text : String) := s!"{keyword word} {text}"
+def patternSentence (p : CriterionPattern) (keyword : String → String := id)
+    (term : Name → String := toString) : String :=
+  let clause (word : String) (text : TermText) := s!"{keyword word} {text.render term}"
   let trigger := match p.trigger with
     | some (.event text) => [clause "WHEN" text]
     | some (.unwanted text) => [clause "IF" text]
@@ -310,12 +336,12 @@ def commentText (word : String) (loc : Location) (declarations : Array Name) : S
   if declarations.isEmpty then s!"{loc.file}:{loc.line}" else s!"{loc.file}:{loc.line}; {word} {names}"
 
 -- kukw: implements VIEW_001
-/-- The lines that show the criterion `e`. -/
-def CriterionEntry.lines (style : Style) (e : CriterionEntry) : Array String := Id.run do
+/-- The lines that show the criterion `e`, with each reference to a term written with `term`. -/
+def CriterionEntry.lines (style : Style) (term : Name → String) (e : CriterionEntry) : Array String := Id.run do
   let c := e.criterion
   let mut lines := #[s!"  {style.bold c.fullName.toString}: {levelText c.level}"]
   lines := lines ++ indented 4 c.statement
-  lines := lines.push s!"    {patternSentence c.pattern style.cyan}"
+  lines := lines.push s!"    {patternSentence c.pattern style.cyan term}"
   unless e.specs.isEmpty do
     lines := lines.push s!"    {style.bold "Formalized by:"}"
     for d in e.specs do
@@ -340,11 +366,28 @@ def CriterionEntry.lines (style : Style) (e : CriterionEntry) : Array String := 
   return lines
 
 -- kukw: implements VIEW_001
+/--
+How a reference to the term `name` is shown among the terms `terms`: with its
+display name, or its reference name when it has none, in a color of its own.
+-/
+def termText (style : Style) (terms : Array GlossaryTerm) (name : Name) : String :=
+  style.magenta <| ((terms.find? (·.name == name)).map (·.shownName)).getD name.toString
+
+-- kukw: implements VIEW_001
+/-- The lines that show the term `t`: its reference name, its display name if it has one, and its definition, with each reference to a term written with `term`. -/
+def termLines (style : Style) (term : Name → String) (t : GlossaryTerm) : Array String :=
+  let display := match t.display with
+    | some display => s!", shown as {style.magenta display}"
+    | none => ""
+  #[s!"    {style.magenta t.name.toString}{display}"] ++ indented 6 (t.definition.render term)
+
+-- kukw: implements VIEW_001
 /-- The lines that show the requirement `e`. -/
 def Entry.lines (style : Style) : Entry → Array String
   | .withdrawn w =>
     #[s!"{style.bold w.id.toString}: {style.yellow "withdrawn"}"] ++ indented 2 w.reason
-  | .declared r criteria implementations => Id.run do
+  | .declared r criteria implementations terms => Id.run do
+    let term := termText style terms
     let levels := [VerificationLevel.proved, .modelChecked, .tested, .untested].map fun level =>
       ((criteria.filter (·.criterion.level == level)).size, levelText level)
     let levels := (levels.filter (·.1 > 0)).map fun (n, word) => s!"{n} {word}"
@@ -358,6 +401,11 @@ def Entry.lines (style : Style) : Entry → Array String
       ""]
     lines := lines ++ indented 2 r.statement
     lines := lines.push ""
+    unless terms.isEmpty do
+      lines := lines.push s!"  {style.bold "Terms:"}"
+      for t in terms do
+        lines := lines ++ termLines style term t
+      lines := lines.push ""
     if implementations.isEmpty then
       lines := lines.push s!"  {style.bold "Implemented at:"} nothing"
     else
@@ -366,7 +414,7 @@ def Entry.lines (style : Style) : Entry → Array String
         lines := lines.push s!"    {commentText "follows" loc ds}"
     for e in criteria do
       lines := lines.push ""
-      lines := lines ++ e.lines style
+      lines := lines ++ e.lines style term
     return lines
 
 -- kukw: implements VIEW_001

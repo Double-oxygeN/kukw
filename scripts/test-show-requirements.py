@@ -10,7 +10,8 @@ The fixture declares the area `FIX`, with `FIX_001`, whose criterion `first`
 is at `proved` and `second` at `tested`, and the withdrawn `FIX_002`, and then
 the area `ALT`, with `ALT_001`, whose criterion `done` is at `untested` and
 `checked` at `modelChecked`, so that the order of the IDs differs from the
-order of the declarations. A spec links a theorem to `first`. The project has a test that
+order of the declarations. The glossary has three terms: `done` refers to one,
+whose definition refers to another. A spec links a theorem to `first`. The project has a test that
 links to `second` and an implementation that links to `FIX_001`, which
 `kukw.config.toml` names, and a comment of a wrong form.
 
@@ -58,8 +59,24 @@ MODULES = {
 module
 
 public import Kukw.Requirement
+public import Requirements.Glossary
 public import Requirements.Fix
 public import Requirements.Alt
+""",
+    "Requirements/Glossary.lean": """\
+module
+
+public import Kukw.Requirement
+
+glossary_term thing where
+  definition := "what the system does"
+
+glossary_term unused where
+  definition := "a {thing} that no criterion refers to"
+
+glossary_term other_thing where
+  display := "something else"
+  definition := "a {thing} other than the first two"
 """,
     "Requirements/Fix.lean": """\
 module
@@ -89,6 +106,7 @@ withdrawn_requirement FIX_002
 module
 
 public import Kukw.Requirement
+public import Requirements.Glossary
 
 /-- Another fictional area. -/
 requirement_area ALT
@@ -99,7 +117,7 @@ requirement ALT_001 where
   acceptance
     /-- Something else is done. -/
     criterion done untested
-      shall "do something else"
+      shall "do {other_thing}"
     /-- A model checks it. -/
     criterion checked modelChecked
       shall "do what it states"
@@ -325,7 +343,7 @@ FIX_001: Two things
     # A criterion at `modelChecked` is shown with the properties and the other
     # declarations of the Veil model that are linked to it inside the model,
     # such as an action, with its declaration as the model writes it.
-    # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.formal_definitions, VIEW_001.spec_links, VIEW_001.missing_links; checks RequirementView.mem_specLinks, RequirementView.mem_missing
+    # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.formal_definitions, VIEW_001.spec_links, VIEW_001.missing_links, VIEW_001.terms_shown, VIEW_001.pattern_sentence, REQ_007.accepts_term, REQ_007.readable; checks RequirementView.mem_specLinks, RequirementView.mem_missing, RequirementView.mem_shownTerms, RequirementView.shownTerms_nodup
     def test_shows_the_declarations_of_a_model(self) -> None:
         result = show(self.project, "ALT_001")
         self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
@@ -337,6 +355,12 @@ ALT_001: Something else
   Missing links: 0
 
   The system shall do something else.
+
+  Terms:
+    thing
+      what the system does
+    other_thing, shown as something else
+      a thing other than the first two
 
   Implemented at: nothing
 
@@ -432,6 +456,12 @@ ALT_001: Something else
         result = show(self.project, "--color", "FIX_001", NO_COLOR="1")
         self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
         self.assertIn("\x1b[1mFIX_001: Two things\x1b[0m", result.stdout)
+
+    # kukw: tests VIEW_001.term_color
+    def test_a_term_has_a_color_of_its_own(self) -> None:
+        result = show(self.project, "--color", "ALT_001")
+        self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
+        self.assertIn("    \x1b[36mTHE SYSTEM SHALL\x1b[0m do \x1b[35msomething else\x1b[0m\n", result.stdout)
 
     # kukw: tests VIEW_001.no_color_option
     def test_no_color_option(self) -> None:

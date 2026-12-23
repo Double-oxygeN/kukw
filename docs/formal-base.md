@@ -55,7 +55,7 @@ An arrow points from a library to a library it may import.
 ## Lean's module system
 
 - Every Lean file of the formal base uses Lean's module system: it starts with `module`.
-- The `requirement_area`, `requirement` and `withdrawn_requirement` commands make public declarations with their values exposed, so that specs can refer to them and read them. They also work in files that do not use the module system.
+- The `requirement_area`, `requirement`, `withdrawn_requirement` and `glossary_term` commands make public declarations with their values exposed, so that specs can refer to them and read them. They also work in files that do not use the module system.
 - A module of `Requirements` imports `Kukw.Requirement` with `public import`, and a module of `Specs` that holds a Veil model imports Veil with `public import Veil`.
 
 <a id="requirements"></a>
@@ -105,6 +105,7 @@ After its name and its level, a criterion gives the keywords of its pattern, eac
 - The keywords come in the order of the table, and every keyword but `shall` may be left out. A criterion has at most one of `when` and `if`. There is no `then` after `if`.
 - There is no slot for the system: the subject of every criterion is the system whose requirement it is, and the slot after `shall` holds what it does, such as `"report an error"`.
 - The keywords are fixed, and the text of the slots may be in any language.
+- The text of a slot refers to a term of the [glossary](#glossary) as `{name}`, and the character `{` is written `\{`, as `REQ_007` states.
 - The doc comment summarizes the criterion in natural, readable text, in the language of the project, rather than repeating its slots. It can be read on its own. It may leave out details that the slots state, but it does not contradict them or claim more than they do.
 
 The criteria are written as follows:
@@ -165,12 +166,27 @@ A criterion at `modelChecked`, or at `proved` and formalized in a Veil model, ma
 The glossary defines the terms of the requirements, each once, so that a term, and what carries its meaning in the specs and the implementation, is reviewed in one place.
 A term that a single requirement uses is defined here too, so that the specs and the implementation can link to it.
 See the [interim arrangements](../ROADMAP.md#interim-arrangements) for what Kukw does not provide yet.
+A term is declared with the `glossary_term` command of `Kukw.Requirement`, as `REQ_007` states:
 
-- The terms are Lean declarations in the module `Requirements/Glossary.lean`. The modules of the areas import it, and it imports none of them. No area has a module of this name.
-- A term has a reference name, a definition, and optionally a display name. References and links use the reference name. `kukw show-requirements` shows a reference as the display name, or as the reference name when there is none, and with a color of its own when it shows colors.
+```lean
+glossary_term formal_base where
+  display := "formal base"
+  definition := "the clarified requirements and the specs of a project"
+
+glossary_term not_built where
+  display := "not built"
+  definition := "a {formal_base} that `lake build` has not built yet"
+```
+
+A criterion refers to it in a slot, such as `if "the {formal_base} is {not_built}"`.
+
+- The terms are Lean declarations in the module `Requirements/Glossary.lean`. The modules of the areas import it, and it imports none of them. No area has a module of this name. A term declared in another module is an error.
+- A term has a reference name, a definition, and optionally a display name. References and links use the reference name, which is one identifier of Lean without `«»`; the display name and the definition may be in any language. `kukw show-requirements` shows a reference as the display name, or as the reference name when there is none, and with a color of its own when it shows colors. It also shows the terms that the criteria of a requirement refer to, with their definitions, as `VIEW_001` states.
+- A definition may refer to other terms, as a slot does. A term is declared before the definitions that refer to it.
+- The display name is put into the sentence as it is, so it is worded to fit there, and a criterion is worded so that it needs no inflection.
 - The definition is worded as what a user of the system observes. It names no type of a spec and no function of the implementation: these link to the term.
 - A term has no verification level. Behavior that is to be tested or proved is stated in a criterion, which may refer to the term.
-- A criterion refers to a term in the text of its slots, and Lean resolves the reference when the formal base is built. A term written in plain words, without a reference, is not found by a machine: review checks it.
+- A criterion refers to a term in the text of its slots, and Lean resolves the reference when the formal base is built. Doc comments and the statement of a requirement hold no references: they name a term in plain words. A term written in plain words, without a reference, is not found by a machine: review checks it.
 - The proposition that formalizes a criterion uses the definitions linked to the terms that the criterion refers to, so that a term means the same in the criterion and in the spec. For a property of a Veil model, the actions that set the state that it speaks of count too: a property that states that a ghost flag is never set uses what the action that sets the flag uses. Review checks it.
 - A spec links to a term the declarations that carry its meaning, and the implementation names the terms that it carries ([docs/trace-links.md](trace-links.md#what-a-comment-names)). Kukw reports a spec definition linked to a term that no implementation follows, and a criterion that no implementation is linked to. Whether the definitions and the code mean what the term says is judged by a person ([docs/vision.md](vision.md#validation)).
 
