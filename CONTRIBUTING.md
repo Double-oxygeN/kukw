@@ -215,7 +215,7 @@ Kukw is laid out like any other target project, as [docs/formal-base.md](docs/fo
 
 | Path | Holds |
 | --- | --- |
-| `formal/Requirements/` | Kukw's own clarified requirements, one module per requirement area (see [Writing a requirement](#writing-a-requirement)). |
+| `formal/Requirements/` | Kukw's own clarified requirements, one module per requirement area, and the glossary (see [Writing a requirement](#writing-a-requirement)). |
 | `formal/Specs/` | Kukw's own specs. Each module holds one Veil model, its properties, its model checks and the proofs of its properties, or the Lean definitions of one part of the system and the theorems about them ([docs/formal-base.md](docs/formal-base.md#specs)), and is named after what it models, not after a requirement area. |
 | `Kukw/` | The implementation, which projects that depend on Kukw use. |
 | `Main.lean` | The `kukw` executable, which runs the command of `Kukw/Cli.lean`. |
@@ -238,6 +238,7 @@ Clarified requirements are written as [docs/formal-base.md](docs/formal-base.md#
 - Each requirement area has one module, `formal/Requirements/<Area>.lean`, named after the prefix of the area with only its first letter in upper case, such as `Req.lean` for `REQ`. It declares the area with `requirement_area` and then its requirements with `requirement`. A new area module is imported from `formal/Requirements.lean`. Requirement areas are independent of the `area:` labels on GitHub.
 - `lake exe kukw next-id <AREA>`, run at the root of the repository after `lake build` in `formal/`, prints the ID of the next requirement of an area. A requirement that is not clarified yet has no ID and is referred to by the number of its Issue, such as `#123`.
 - `lake exe kukw show-requirements <ID>...`, run at the root of the repository after `lake build` in `formal/`, shows requirements with their criteria, their links and the links that are missing, for review.
+- A term is defined in the glossary, `formal/Requirements/Glossary.lean`, also when a single requirement uses it, as [docs/formal-base.md](docs/formal-base.md#glossary) describes. See the [interim arrangements](ROADMAP.md#interim-arrangements) for what Kukw does not provide yet.
 - Names of criteria are short, in `snake_case`, and say what the criterion is about, such as `prints_id`.
 - During clarification, each criterion of Kukw's own requirements is decided at the strongest verification level that it can reach: `proved` when a spec can formalize it in Lean or in a Veil model and its proofs can be completed, `modelChecked` when a Veil model can formalize it and its properties can be model checked but not proved, `tested` when it cannot be formalized well, such as behavior at the boundary of the model, and `untested` only when it cannot be tested either. A weaker level is never decided because it is easier to reach.
 - Write only what the requirement demands, and keep it short.
@@ -249,6 +250,7 @@ Clarified requirements are written as [docs/formal-base.md](docs/formal-base.md#
 ### Writing trace links
 
 Specs, implementations and tests link to the requirements they serve: specs and tests link to the individual acceptance criteria (`TRACE_001`, `TRACE_004`), and the implementation and the tests also name the spec declarations they follow and check ([docs/trace-links.md](docs/trace-links.md)).
+Specs also link to the terms of the glossary whose meaning they carry, and the implementation links to criteria and terms, never to a requirement alone ([docs/trace-links.md](docs/trace-links.md#what-a-comment-names)); see the [interim arrangements](ROADMAP.md#interim-arrangements) for the links that Kukw does not read yet.
 A requirement does not link to its artifacts.
 
 - **Specs** link the declarations that formalize an acceptance criterion with the `formalizes` command of `Kukw.TraceLink`, written after the declarations it names. It names a criterion, never the requirement alone. Lean checks the criterion and the declarations when `formal/` is built.

@@ -66,6 +66,7 @@ The machines check only part of what a verification level claims: that the tests
 That the tests, the spec and the implementation that follows the spec capture what an acceptance criterion means is judged by a person.
 The person judges the artifacts of each criterion with a command of Kukw, which presents questions for its verification level one at a time, to answer with yes or no, and writes a signed record of the criterion when every answer is yes.
 The judgment counts while the requirement and each artifact linked to the criterion have the content that was judged; a change to either makes it stop counting, and the criterion is judged again.
+A term of the glossary is judged on its own in the same way: whether the spec definitions and the code linked to it carry its meaning. A change to these asks only for the term to be judged again, unless they are linked to a criterion too; a change to the definition of the term changes what the criteria that refer to it state, so they are judged again too.
 The artifacts may be judged in any step, such as right after a spec or a test is written, or all of them before validation.
 
 Validation starts once a requirement is implemented, each of its acceptance criteria has reached the verification level decided for it, and the judgment of the artifacts of each criterion counts.
@@ -173,6 +174,7 @@ The current level is stated in the [current state](../ROADMAP.md#current-state),
 | --- | --- |
 | Requirement | A statement of what the system must do or satisfy, written in natural language. It gets a stable ID when it is clarified. |
 | Clarification | A question about a requirement and its answer. |
+| Term | A word or phrase that one or more requirements use, defined once in the glossary of the formal base and linked to the spec definitions and the code that carry its meaning (see [docs/formal-base.md](formal-base.md#glossary)). |
 | Specification (spec) | A formal description of a requirement, written in Veil or Lean 4. |
 | Property | A statement about a spec that must hold, such as an invariant or a temporal property. |
 | Formal base | The requirements and specs of a target project, which Kukw builds and checks as a Lean package of their own. They live in `formal/` at the root of the project, or in the directory that `kukw.config.toml` sets (see [docs/formal-base.md](formal-base.md)). |
