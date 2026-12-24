@@ -29,7 +29,7 @@ What do the links of the specs, the tests and the implementation name, and which
 * Everything that carries the meaning of a term is found from the term, also when only code carries it.
 * What is missing is found by a machine: a definition that carries a term and that no code follows, and a criterion that no code implements.
 * Review compares one claim, stated in one criterion, with what formalizes, tests or implements it.
-* What a declaration is linked to does not depend on the verification level of a criterion, which may change.
+* Whether a declaration is linked to a criterion or to a term does not depend on the verification level of a criterion, which may change.
 
 ## Considered Options
 
@@ -44,7 +44,7 @@ What do the links of the specs, the tests and the implementation name, and which
 Chosen option: "Criteria are linked to claims and to declarations of Veil models, and definitions to terms only", because the specs then have the same two layers as the requirements, at every verification level.
 
 - A spec links to a criterion theorems, with their propositions, and declarations of a Veil model, inside that model. The other declarations of a model, such as its actions, belong here beside its properties, because the condition of a criterion may be in them (0071, "Link to a criterion at modelChecked only declarations of Veil models inside their models").
-- A spec links to a term the declarations that carry its meaning: definitions, types, constructors, and declarations of a Veil model such as actions and ghost relations. A theorem or a property of a Veil model is not linked to a term, because a term claims nothing (0085, "Give a term no verification level").
+- A spec links to a term the declarations that carry its meaning: definitions, types, constructors, and declarations of a Veil model such as actions and ghost relations. A theorem, or a property or a trusted invariant of a Veil model, is not linked to a term, because a term claims nothing (0085, "Give a term no verification level").
 - A definition that fits no term is linked to nothing, or gets a term of its own.
 - Tests name criteria. The implementation names criteria or terms: code that carries the meaning of a term names the term, and code that decides a behavior names the criterion that states it. Code that only passes work on to other code needs no link.
 - When code would name many criteria, what fits is chosen case by case: naming the criteria, naming a term, splitting the code, or stating a behavior that several requirements repeat only once. No number of criteria is a limit.
@@ -64,7 +64,7 @@ This record supersedes 0086.
 * Good, because a change to code asks only for the judgments of the criteria or the terms that it names, and of any other criterion that a declaration that it follows is linked to.
 * Good, because the definitions of several specs that carry one term, and the code that decides it, are shown side by side.
 * Good, because code that matches no criterion shows either a link that is not needed or a behavior that no criterion states.
-* Good, because a link of a spec stays right when the level of its criterion changes, except for the declarations of Veil models that a level does not allow.
+* Good, because a definition stays linked to the same term when the level of a criterion changes. A theorem or a declaration of a Veil model stays linked to its criterion only as far as the new level allows it.
 * Bad, because a definition that helps to read a criterion, and that carries no term, cannot be linked to it.
 * Bad, because a declaration of a Veil model is linked to a criterion only inside its model, also where the level of the criterion asks for no proof.
 * Bad, because whether a link names the right criterion or term is still judged by a person.

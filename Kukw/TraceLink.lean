@@ -67,8 +67,8 @@ the model, as far as the verification level of the criterion allows;
 `kukw check-links` checks it.
 
 With the reference name of a term of the glossary, links to the term the
-declarations that carry its meaning, such as definitions, but no theorem and no
-property of a Veil model.
+declarations that carry its meaning, such as definitions, but no theorem, and no
+property or trusted invariant of a Veil model.
 
 ```lean
 formalizes CORE_001.one_leader with single_leader, unique_ids

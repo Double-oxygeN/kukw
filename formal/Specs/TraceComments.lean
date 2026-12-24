@@ -312,7 +312,13 @@ theorem notProposition_mem_problems {fb : FormalBase} {comments : List (Comment 
     {name : String} :
     .notProposition loc name ∈ problems fb comments ↔
       ∃ c ∈ comments, c.loc = loc ∧ (∃ crs ds, c.read = some (.ok (.tests crs ds)) ∧ name ∈ ds) ∧
-        fb.declaration name = some .other := by
+        ∃ d, fb.declaration name = some d ∧ d ≠ .theorem ∧ d ≠ .property ∧ d ≠ .trustedInvariant := by
+  have other : (∃ d, fb.declaration name = some d ∧ d ≠ .theorem ∧ d ≠ .property ∧ d ≠ .trustedInvariant) ↔
+      fb.declaration name = some .other := by
+    cases fb.declaration name with
+    | none => simp
+    | some d => cases d <;> simp
+  rw [other]
   simp_problems
   constructor
   · rintro ⟨c, hc, crs, ds, hr, _, hd, ⟨rfl, rfl⟩, hn⟩
@@ -431,7 +437,7 @@ formalizes TRACE_005.checks_proposition
   as ∀ (Loc : Type) (fb : FormalBase) (comments : List (Comment Loc)) (loc : Loc) (name : String),
     .notProposition loc name ∈ problems fb comments ↔
       ∃ c ∈ comments, c.loc = loc ∧ (∃ crs ds, c.read = some (.ok (.tests crs ds)) ∧ name ∈ ds) ∧
-        fb.declaration name = some .other
+        ∃ d, fb.declaration name = some d ∧ d ≠ .theorem ∧ d ≠ .property ∧ d ≠ .trustedInvariant
   with notProposition_mem_problems
 
 formalizes TRACE_005.missing_test
