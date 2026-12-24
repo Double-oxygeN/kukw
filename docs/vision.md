@@ -45,12 +45,14 @@ flowchart LR
 | Step | Input | Output | Main actor |
 | --- | --- | --- | --- |
 | Requirements | Stakeholder intent, existing docs or code | Requirements in natural language | Human |
-| Clarification | Requirements in natural language | Clarified requirements with stable IDs, their acceptance criteria, the verification level of each criterion, and the accepted decisions they touch | Agent asks, human answers |
+| Clarification | Requirements in natural language | Clarified requirements with stable IDs, their acceptance criteria, the verification level of each criterion, the accepted decisions they touch, and the cases outside normal use that they leave out on purpose | Agent asks, human answers |
 | Formal spec | Clarified requirements | Veil models of the system and its properties, or Lean definitions and theorems | Agent drafts, human reviews |
 | Model checking | Veil models | Checked models or counterexamples | Tool (Veil) |
 | Proof | Model-checked Veil models, and Lean specs | Lean 4 proofs of the properties | Agent drafts, Lean checks |
 | Implementation & tests | Clarified requirements, and their specs where they exist | Code and tests in the target language, linked to the requirement and its spec | Agent drafts, human reviews |
 | Validation & feedback | Implemented requirements and the running system | Validated requirements, or the cause for which a requirement goes back; observations that become new or changed requirements | Agent checks, human decides |
+
+The cases outside normal use that clarification goes through, such as errors of the user and an environment that is not set up, are listed in [docs/clarification.md](clarification.md#cases-outside-normal-use).
 
 A counterexample from model checking, a failed proof, or a failing test is not just an error.
 It is evidence that the requirement, the spec, or the implementation is wrong.

@@ -110,7 +110,7 @@ After its name and its level, a criterion gives the keywords of its pattern, eac
 
 The criteria are written as follows:
 
-- A criterion states one claim, so that a property, a theorem or a test can be linked to it on its own: one condition, with one or more responses of the same verification level. Responses with different levels, such as a response that is proved and one that is tested, are split into two criteria with the same condition. Together, the criteria cover the statement.
+- A criterion states one claim, so that a property, a theorem or a test can be linked to it on its own: one condition, with one or more responses of the same verification level. Responses with different levels, such as a response that is proved and one that is tested, are split into two criteria with the same condition. Together, the criteria cover the statement, also in the cases outside normal use that clarification does not leave out ([docs/clarification.md](clarification.md#cases-outside-normal-use)).
 - A term is defined once, in the [glossary](#glossary), and the criteria refer to it, also when a single requirement uses it.
 
 These are guidelines for writing criteria, not rules that every criterion has to meet:
