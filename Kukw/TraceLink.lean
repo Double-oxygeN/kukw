@@ -169,17 +169,13 @@ meta def veilModelOutside? (decl : Name) : CommandElabM (Option Name) := do
 
 -- kukw: implements TRACE_001
 /--
-Whether the declaration `decl` is a theorem. A theorem of an imported module
-whose proof is not exported is seen as an axiom while elaborating; it is taken
-as a theorem here, and `kukw check-axioms`, which reads the modules with their
-proofs, finds an imported axiom that is not one.
+Whether the declaration `decl` was declared as a theorem. While elaborating, a
+theorem of an imported module whose proof is not exported is seen as an axiom,
+and so is a definition whose value is not exported, so the kind that Lean
+records for the original declaration tells them apart.
 -/
-meta def isTheoremLike (decl : Name) : CommandElabM Bool := do
-  let env ← getEnv
-  match env.find? decl with
-  | some (.thmInfo _) => return true
-  | some (.axiomInfo _) => return (env.getModuleIdxFor? decl).isSome
-  | _ => return false
+meta def isTheorem (decl : Name) : CommandElabM Bool :=
+  return wasOriginallyTheorem (← getEnv) decl
 
 -- kukw: implements REQ_002, TRACE_001, TRACE_002, TRACE_003, VIEW_001; follows RequirementIds.link
 @[command_elab formalizesCmd, inherit_doc formalizesCmd]
@@ -205,7 +201,7 @@ meta def elabFormalizes : CommandElab := fun stx => do
     if h : declStxs.size = 1 then
       let declStx := declStxs[0]
       let decl ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo declStx
-      unless ← isTheoremLike decl do
+      unless ← isTheorem decl do
         throwErrorAt declStx "'{privateToUserName decl}' is not a theorem: `as` states the proposition that a theorem proves"
       liftTermElabM do
         let expected ← Term.elabType proposition
@@ -225,7 +221,7 @@ meta def elabFormalizes : CommandElab := fun stx => do
   | none =>
     for declStx in declStxs do
       let decl ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo declStx
-      if ← isTheoremLike decl then
+      if ← isTheorem decl then
         throwErrorAt declStx "state the proposition that theorem '{privateToUserName decl}' proves: `formalizes {criterion} as <proposition> with {privateToUserName decl}`"
       let modelProof ← veilModelProof? decl
       let outsideModel ← if modelProof.isNone then veilModelOutside? decl else pure none

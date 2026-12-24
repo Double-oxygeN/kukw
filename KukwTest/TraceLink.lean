@@ -123,6 +123,11 @@ formalizes LINK_002.greater as ∀ k : Nat, k + 1 > k with lt_succ'
 -- kukw: tests TRACE_001.accepts_link, TRACE_001.links, TRACE_001.proposition_checked
 formalizes LINK_002.greater as ∀ n : Nat, n < n + 1 with importedLtSucc
 
+-- A definition of an imported module is linked like one of the same module, also
+-- when its value is not exported, so that it is seen as an axiom.
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.links
+formalizes LINK_002.greater with importedOne
+
 /-- A definition that the proposition of a link does not unfold. -/
 @[expose] public def double (n : Nat) : Nat := n + n
 
@@ -160,6 +165,9 @@ run_cmd do
   let imported : TraceLink ← find `LINK_002.greater `importedLtSucc
   unless imported.hasProposition do
     Lean.throwError m!"the link to an imported theorem is not recorded with its proposition: {repr imported}"
+  let definition : TraceLink ← find `LINK_002.greater `importedOne
+  unless !definition.hasProposition && definition.modelProof.isNone do
+    Lean.throwError m!"the link to an imported definition records a proposition or a proof: {repr definition}"
 
 -- A link records whether its declaration is a declaration of the Veil model in
 -- which it is linked: a property, an action or a ghost relation linked inside
@@ -288,3 +296,14 @@ formalizes LINK_002.greater with lt_succ'
 /-- error: state the proposition that theorem 'importedLtSucc' proves: `formalizes LINK_002.greater as <proposition> with importedLtSucc` -/
 #guard_msgs in
 formalizes LINK_002.greater with importedLtSucc
+
+-- kukw: tests TRACE_001.proposition_needed
+/-- error: 'importedOne' is not a theorem: `as` states the proposition that a theorem proves -/
+#guard_msgs in
+formalizes LINK_002.greater as 1 = 1 with importedOne
+
+-- An axiom of an imported module is not a theorem either.
+-- kukw: tests TRACE_001.proposition_needed
+/-- error: 'propext' is not a theorem: `as` states the proposition that a theorem proves -/
+#guard_msgs in
+formalizes LINK_002.greater as ∀ {a b : Prop}, (a ↔ b) → a = b with propext
