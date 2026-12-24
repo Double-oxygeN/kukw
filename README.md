@@ -9,6 +9,7 @@ Kukw is developed with Kukw itself.
 
 - [Vision](docs/vision.md): purpose, the Kukw cycle and principles
 - [Roadmap](ROADMAP.md): v1.0 goal, goals of the current and the next milestone, and interim arrangements
+- [Clarification](docs/clarification.md): the cases outside normal use that the clarification of a requirement goes through
 - [The formal base](docs/formal-base.md): the form of the requirements and specs of a target project
 - [Trace links](docs/trace-links.md): the trace link comments of the code of a target project
 - [Contributing](CONTRIBUTING.md): development workflow and rules

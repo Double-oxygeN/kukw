@@ -10,6 +10,7 @@ When Kukw's own mechanisms check this project, they treat it like any other targ
 - [ROADMAP.md](ROADMAP.md): the v1.0 goal, the goal of the current milestone (and of the next milestone, once it is planned), the current state, interim arrangements, and decisions to revisit. The scope of a milestone and its own exit criteria are in the description of its GitHub Milestone, and the exit criteria that every milestone has are in [CONTRIBUTING.md](CONTRIBUTING.md#planning).
 - [CONTRIBUTING.md](CONTRIBUTING.md): where information lives, planning, Issues, labels, branches, commits and pull requests. Agents follow it like any contributor.
 - GitHub Issues: themes, open questions, unclarified requirements and the status of requirements. Read them with `gh` (for example `gh issue list --label "type: theme"`).
+- [docs/clarification.md](docs/clarification.md): the cases outside normal use that the clarification of a requirement goes through, in every target project.
 - [docs/formal-base.md](docs/formal-base.md): the form of the formal base, its requirements and specs, in every target project.
 - [docs/trace-links.md](docs/trace-links.md): the trace link comments of the implementation and the tests in every target project.
 - [docs/decisions/](docs/decisions/): the choices that hold, one per record (MADR 4.0). Do not reopen them without a new decision record.

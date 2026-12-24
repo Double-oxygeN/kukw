@@ -33,6 +33,11 @@ body:
       label: Open questions
       description: Known ambiguities or decisions that are still needed.
   - type: textarea
+    id: cases-left-out
+    attributes:
+      label: Cases left out
+      description: Cases outside normal use that no acceptance criterion states on purpose, each with a short reason. Clarification goes through the lists in docs/clarification.md and fills this in; a draft may leave it empty. Write "None" if clarification leaves out none.
+  - type: textarea
     id: levels
     attributes:
       label: Intended verification levels

@@ -45,12 +45,14 @@ flowchart LR
 | Step | Input | Output | Main actor |
 | --- | --- | --- | --- |
 | Requirements | Stakeholder intent, existing docs or code | Requirements in natural language | Human |
-| Clarification | Requirements in natural language | Clarified requirements with stable IDs, their acceptance criteria, the verification level of each criterion, and the accepted decisions they touch | Agent asks, human answers |
+| Clarification | Requirements in natural language | Clarified requirements with stable IDs, their acceptance criteria, the verification level of each criterion, the accepted decisions they touch, and the cases outside normal use that they leave out on purpose | Agent asks, human answers |
 | Formal spec | Clarified requirements | Veil models of the system and its properties, or Lean definitions and theorems | Agent drafts, human reviews |
 | Model checking | Veil models | Checked models or counterexamples | Tool (Veil) |
 | Proof | Model-checked Veil models, and Lean specs | Lean 4 proofs of the properties | Agent drafts, Lean checks |
 | Implementation & tests | Clarified requirements, and their specs where they exist | Code and tests in the target language, linked to the requirement and its spec | Agent drafts, human reviews |
 | Validation & feedback | Implemented requirements and the running system | Validated requirements, or the cause for which a requirement goes back; observations that become new or changed requirements | Agent checks, human decides |
+
+The cases outside normal use that clarification goes through, such as errors of the user and an environment that is not set up, are listed in [docs/clarification.md](clarification.md#cases-outside-normal-use).
 
 A counterexample from model checking, a failed proof, or a failing test is not just an error.
 It is evidence that the requirement, the spec, or the implementation is wrong.
@@ -75,14 +77,14 @@ Passing tests are a precondition of validation, not part of it: running them aga
 It also checks the requirement against its intent and against the accepted decisions it touches, which clarification lists and checks the criteria against.
 This finds what no model check, proof or test finds: a requirement whose criteria all hold and that is still not what was intended.
 An agent may run the checks and draft the record; the human who owns the requirement decides whether it is accepted.
-The result is recorded where the project tracks the status of its requirements, with the version that was validated, what was observed for each criterion, and the verdict. Observations that no criterion covers are recorded with it, each with where it is followed up.
+The result is recorded where the project tracks the status of its requirements, with the version that was validated, what was observed for each criterion, and the verdict. Observations that no criterion covers are recorded with it, each with where it is followed up. An observation of a case that clarification left out on purpose ([docs/clarification.md](clarification.md#outcome-of-a-case)) refers to the record of that case instead, and needs no follow-up while the owner still accepts its reason.
 When the owner accepts it, the requirement reaches the stage "validated", and it is done when each of its criteria has also reached its decided verification level.
 
 A finding, from validation or later, sends the requirement back as far as its cause, also when it was validated:
 
 - If the requirement or the spec is wrong or incomplete, including when every criterion holds and the owner does not accept the requirement, it goes back to clarification, as stage "clarified". A wrong or incomplete requirement is changed under the same ID, unless clarification splits off a separate behavior as a new requirement or withdraws it; a spec that does not match the requirement is changed. The steps after it are repeated for what the change makes stale.
 - If a criterion does not hold because the implementation or the tests are wrong, it goes back to stage "implemented", and they are fixed.
-- An observation that no criterion covers, and that the owner does not want in the requirement, is fixed as a defect or becomes a new requirement. The stage does not change.
+- An observation that no criterion covers, that was not left out on purpose, and that the owner does not want in the requirement, is fixed as a defect or becomes a new requirement. The stage does not change.
 - While the cause is not known, the requirement goes back to stage "implemented" if a criterion does not hold, and otherwise keeps its stage. Once the cause is known, it follows the case of that cause.
 
 A requirement that goes back no longer counts as done.
