@@ -29,7 +29,7 @@ glossary_term spec_modules where
   definition := "the root module `Specs` of the {formal_base}, and every module that it imports, directly or through other modules, when the directory of the {formal_base} has the file `Specs.lean`, and no module otherwise"
 
 glossary_term used_id where
-  display := "declared or withdrawn"
+  display := "in use"
   definition := "said of the ID of a requirement: a requirement is declared with it, or it is withdrawn"
 
 glossary_term veil_property where
