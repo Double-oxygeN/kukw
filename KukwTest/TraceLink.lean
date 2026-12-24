@@ -301,3 +301,9 @@ formalizes LINK_002.greater with importedLtSucc
 /-- error: 'importedOne' is not a theorem: `as` states the proposition that a theorem proves -/
 #guard_msgs in
 formalizes LINK_002.greater as 1 = 1 with importedOne
+
+-- An axiom of an imported module is not a theorem either.
+-- kukw: tests TRACE_001.proposition_needed
+/-- error: 'propext' is not a theorem: `as` states the proposition that a theorem proves -/
+#guard_msgs in
+formalizes LINK_002.greater as ∀ {a b : Prop}, (a ↔ b) → a = b with propext
