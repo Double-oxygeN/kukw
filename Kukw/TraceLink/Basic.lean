@@ -6,13 +6,18 @@ public import Kukw.Requirement.Basic
 /-!
 # Trace links from specs: data
 
-The structure of a trace link and the environment extension that records the
+The structures of the trace links and the environment extensions that record the
 links declared with `formalizes`, from declarations of specs to the acceptance
-criteria of requirements. The command is in `Kukw.TraceLink`.
+criteria of requirements and to the terms of the glossary. The command is in
+`Kukw.TraceLink`.
 
-The extension and the function that reads it are not `meta`, so that a program
+The links to criteria and those to terms are recorded apart, because a term has
+no verification level: the checks of the levels and the proofs read only the
+links to criteria.
+
+The extensions and the functions that read them are not `meta`, so that a program
 such as the `kukw` command can read them from an imported environment.
-The function reads the entries of each module, so it also works in an
+The functions read the entries of each module, so they also work in an
 environment imported without loading the states of its extensions.
 -/
 
@@ -25,7 +30,8 @@ open Lean
 -- kukw: implements TRACE_001, TRACE_002, TRACE_003, VIEW_001
 /--
 A trace link from a declaration of a spec to the acceptance criterion that it
-formalizes.
+formalizes: a theorem, linked with the proposition that it proves, or a
+declaration of a Veil model, linked inside that model.
 -/
 structure TraceLink where
   /-- The ID of the requirement, such as `CORE_001`. -/
@@ -46,29 +52,32 @@ structure TraceLink where
   -/
   modelProof : Option (Array Name) := none
   /--
-  When the declaration is a property or a trusted invariant of a Veil model,
-  linked outside the model, the model. Such a link has no verification
-  conditions.
-  -/
-  outsideModel : Option Name := none
-  /--
-  Whether the declaration is a declaration of the Veil model that is being
-  elaborated where it is linked, such as a property, an action or a ghost
-  relation of the model: a declaration of a Veil model linked inside its model.
-  -/
-  inModel : Bool := false
-  /--
   The text of what the declaration formalizes, as the spec writes it: the
   proposition after `as` of a theorem, the expression of a property of a Veil
-  model linked inside its model, or the declaration of an action, a transition,
-  a procedure, the initializer, an assumption or a trusted invariant of a Veil
-  model linked inside its model. It is `none` for any other declaration, such
-  as a ghost relation, whose text Veil does not keep.
+  model, or the declaration of an action, a transition, a procedure, the
+  initializer, an assumption or a trusted invariant of a Veil model. It is
+  `none` for any other declaration, such as a ghost relation, whose text Veil
+  does not keep.
   -/
   text : Option String := none
   deriving Repr, BEq, Inhabited
 
-/-- The trace links declared with `formalizes`, collected across imported modules. -/
+-- kukw: implements TRACE_006, VIEW_001
+/-- A trace link from a declaration of a spec to the term of the glossary whose meaning it carries. -/
+structure TermLink where
+  /-- The reference name of the term, such as `veil_property`. -/
+  term : Name
+  /-- The declaration that carries the meaning of the term, such as a definition. -/
+  decl : Name
+  /--
+  The declaration as the spec writes it, when it is an action, a transition, a
+  procedure, the initializer or an assumption of a Veil model linked inside its
+  model. It is `none` for any other declaration, such as a definition.
+  -/
+  text : Option String := none
+  deriving Repr, BEq, Inhabited
+
+/-- The trace links to criteria declared with `formalizes`, collected across imported modules. -/
 initialize traceLinkExt : SimplePersistentEnvExtension TraceLink (Array TraceLink) ←
   registerSimplePersistentEnvExtension {
     name := `Kukw.traceLinkExt
@@ -76,9 +85,21 @@ initialize traceLinkExt : SimplePersistentEnvExtension TraceLink (Array TraceLin
     addImportedFn := fun modules => modules.foldl (· ++ ·) #[]
   }
 
-/-- The trace links declared in `env`. -/
+/-- The trace links to criteria declared in `env`. -/
 def traceLinks (env : Environment) : Array TraceLink :=
   allEntries traceLinkExt env
+
+/-- The trace links to terms declared with `formalizes`, collected across imported modules. -/
+initialize termLinkExt : SimplePersistentEnvExtension TermLink (Array TermLink) ←
+  registerSimplePersistentEnvExtension {
+    name := `Kukw.termLinkExt
+    addEntryFn := Array.push
+    addImportedFn := fun modules => modules.foldl (· ++ ·) #[]
+  }
+
+/-- The trace links to terms declared in `env`. -/
+def termLinks (env : Environment) : Array TermLink :=
+  allEntries termLinkExt env
 
 /--
 The name of the conjunction of the properties and trusted invariants of a Veil
@@ -88,7 +109,7 @@ reads an environment does not import Veil; the tests check that they agree.
 -/
 def veilInvariantsName : Name := `Invariants
 
--- kukw: implements TRACE_003, TRACE_005
+-- kukw: implements TRACE_001, TRACE_005, TRACE_006
 /--
 When the declaration `decl` of `env` is a property or a trusted invariant of a
 Veil model, the model, found from the conjunction of the properties and

@@ -56,19 +56,10 @@ requirement COVER_003 where
     /-- Nothing is linked. -/
     criterion nothing_linked modelChecked
       shall "do what it states"
-    /-- A property is linked outside its model. -/
-    criterion outside modelChecked
-      shall "do what it states"
 
 /-- A theorem proved by hand. -/
 public theorem cover_first : True := trivial
 formalizes COVER_001.first as True with cover_first
-
-/-- A definition, which is not a proof. -/
-public def coverDefinition : Nat := 0
-formalizes COVER_001.fourth with coverDefinition
--- Any declaration may be linked to a criterion below `modelChecked`.
-formalizes COVER_002.it_is_done with coverDefinition
 
 veil module CoverTest
 
@@ -93,10 +84,11 @@ formalizes COVER_003.checked with stays, turn_on
 formalizes COVER_003.only_action with turn_on
 formalizes COVER_003.with_theorem with stays
 formalizes COVER_003.with_theorem as True with cover_first
+-- An action is not a proof, but may be linked to a criterion below `proved`.
+formalizes COVER_001.fourth with turn_on
+formalizes COVER_002.it_is_done with turn_on
 
 end CoverTest
-
-formalizes COVER_003.outside with CoverTest.stays
 
 /-- A file of the tests that links to the criterion at `tested`. -/
 meta def testFile : TraceCommentCheck.CodeFile :=
@@ -126,7 +118,7 @@ run_cmd do
 run_cmd do
   let env ← Lean.getEnv
   let found := criteriaWithoutProperty (coverCriteria env) (coverLinks env)
-  unless found.map (·.fullName) == #[`COVER_003.only_action, `COVER_003.nothing_linked, `COVER_003.outside] do
+  unless found.map (·.fullName) == #[`COVER_003.only_action, `COVER_003.nothing_linked] do
     Lean.throwError m!"unexpected criteria model checked by no property: {found.map (·.fullName)}"
 
 -- The links that the level of their criterion does not allow are reported with
@@ -138,18 +130,17 @@ run_cmd do
 run_cmd do
   let env ← Lean.getEnv
   let disallowed := (disallowedLinks (coverCriteria env) (coverLinks env)).map fun (c, l) => (c.fullName, l.decl)
-  unless disallowed == #[(`COVER_001.fourth, `coverDefinition), (`COVER_003.with_theorem, `cover_first),
-      (`COVER_003.outside, `CoverTest.stays)] do
+  unless disallowed == #[(`COVER_001.fourth, `CoverTest.turn_on), (`COVER_003.with_theorem, `cover_first)] do
     Lean.throwError m!"unexpected links that their levels do not allow: {disallowed}"
 
 -- What a level allows, checked with every kind of link.
 -- kukw: tests TRACE_003.outside_model; checks CriterionLinks.allows_modelChecked
 #guard allows .modelChecked .property && allows .modelChecked .modelDeclaration &&
-  !allows .modelChecked .theorem && !allows .modelChecked .other
+  !allows .modelChecked .theorem
 -- kukw: tests TRACE_003.not_proof; checks CriterionLinks.allows_proved
 #guard allows .proved .theorem && allows .proved .property &&
-  !allows .proved .modelDeclaration && !allows .proved .other
-#guard [Linked.theorem, .property, .modelDeclaration, .other].all fun k => allows .tested k && allows .untested k
+  !allows .proved .modelDeclaration
+#guard [Linked.theorem, .property, .modelDeclaration].all fun k => allows .tested k && allows .untested k
 
 -- The report names each criterion and each link that the check finds, then
 -- the report of the comments follows.
@@ -159,31 +150,21 @@ run_cmd do
   let criteria := coverCriteria env
   let links := coverLinks env
   let result : Result := {
-    provedCount := 3, modelCheckedCount := 5
+    provedCount := 3, modelCheckedCount := 4
     unlinked := unlinkedCriteria criteria links
     withoutProperty := criteriaWithoutProperty criteria links
     disallowed := disallowedLinks criteria links
     comments := TraceCommentCheck.check env (some #[testFile]) }
   let expected := "\n".intercalate [
-    "Checked the links to 3 criteria at proved and 5 criteria at modelChecked.",
+    "Checked the links to 3 criteria at proved and 4 criteria at modelChecked.",
     "error: COVER_001.third is at proved, but no spec links to it with `formalizes`",
     "error: COVER_003.only_action is at modelChecked, but no property of a Veil model is linked to it inside its model",
     "error: COVER_003.nothing_linked is at modelChecked, but no property of a Veil model is linked to it inside its model",
-    "error: COVER_003.outside is at modelChecked, but no property of a Veil model is linked to it inside its model",
-    "error: COVER_001.fourth is at proved, but it links coverDefinition, which is neither a theorem nor a property of a Veil model linked inside its model",
+    "error: COVER_001.fourth is at proved, but it links CoverTest.turn_on, which is neither a theorem nor a property of a Veil model linked inside its model",
     "error: COVER_003.with_theorem is at modelChecked, but it links cover_first, which is not a declaration of a Veil model linked inside that model",
-    "error: COVER_003.outside is at modelChecked, but it links CoverTest.stays, declared in Veil model CoverTest, outside the model, which is not a declaration of a Veil model linked inside that model",
     "Checked 1 trace link comment in 1 file, and the tests of 1 criterion at tested."] ++ "\n"
   unless result.report == expected do
     Lean.throwError m!"unexpected report:\n{result.report}"
-
--- A property linked outside its model to a criterion at `proved` is reported
--- with its model.
--- kukw: tests TRACE_003.not_proof
-#guard disallowedMessage COVER_001.first
-    { requirementId := `COVER_001, criterion := `COVER_001.first, decl := `CoverTest.stays,
-      outsideModel := some `CoverTest : TraceLink } ==
-  "error: COVER_001.first is at proved, but it links CoverTest.stays, declared in Veil model CoverTest, outside the model: a property (an invariant or a safety property) is a proof only when it is linked inside its model, after `#gen_theorems`"
 
 -- The check fails when it finds anything, or when the check of the comments
 -- reports something, and passes only when neither finds anything.

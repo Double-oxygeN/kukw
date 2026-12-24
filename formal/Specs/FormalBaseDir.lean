@@ -83,7 +83,7 @@ abbrev Settings := List (String × Value)
 @[expose] def componentAllowed (c : String) : Bool :=
   c != "" && c != "." && c != ".."
 
-/-- Whether `formalDir` may be the path `p`: every component of it is allowed. -/
+/-- Whether every component of the path `p` is allowed, so that `formalDir` may be `p`. -/
 @[expose] def allowed (p : String) : Bool :=
   (components p).all componentAllowed
 
@@ -382,6 +382,8 @@ end
 
 section
 open FormalBaseDir
+
+formalizes plain_path with allowed
 
 formalizes PROJ_001.default_dir as formalDir [] = some ["formal"] with formalDir_nil
 formalizes PROJ_001.default_dir

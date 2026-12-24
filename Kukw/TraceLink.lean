@@ -34,11 +34,22 @@ as `>` for `<`, so that the proposition says what the theorem says:
 formalizes CORE_002.next_is_greater as ∀ n, n < next n with lt_next
 ```
 
-Lean resolves the criterion, the declarations and the proposition when the
-spec is built, so a link to a criterion or a declaration that does not exist,
-or to a theorem that does not prove the proposition, is an error. A `module`
-file that uses the command imports this module with `public import`. The links
-are read with `traceLinks` of `Kukw.TraceLink.Basic`.
+A criterion states a claim, so nothing else is linked to it. The declarations
+that carry the meaning of a term of the glossary, such as the definitions that
+these claims use, are linked to the term, by its reference name:
+
+```lean
+formalizes next_number with next
+```
+
+One identifier after `formalizes` is always a term, and a criterion is written
+`<ID>.<name>`.
+
+Lean resolves the criterion or the term, the declarations and the proposition
+when the spec is built, so a link to one that does not exist, or to a theorem
+that does not prove the proposition, is an error. A `module` file that uses the
+command imports this module with `public import`. The links are read with
+`traceLinks` and `termLinks` of `Kukw.TraceLink.Basic`.
 -/
 
 public section
@@ -49,14 +60,20 @@ open Lean Elab Command
 
 /--
 Links declarations of a spec to the acceptance criterion `<ID>.<name>` of a
-requirement that they formalize: the properties of a Veil model, or, with `as`
-and the proposition that it proves, a theorem. Other declarations, such as the
-actions of a Veil model, may also be linked, as far as the verification level
-of the criterion allows; `kukw check-links` checks it.
+requirement that they formalize: the properties of a Veil model, inside the
+model, or, with `as` and the proposition that it proves, a theorem. Other
+declarations of a Veil model, such as its actions, may also be linked inside
+the model, as far as the verification level of the criterion allows;
+`kukw check-links` checks it.
+
+With the reference name of a term of the glossary, links to the term the
+declarations that carry its meaning, such as definitions, but no theorem and no
+property of a Veil model.
 
 ```lean
 formalizes CORE_001.one_leader with single_leader, unique_ids
 formalizes CORE_002.next_is_greater as ∀ n, n < next n with lt_next
+formalizes next_number with next
 ```
 -/
 syntax (name := formalizesCmd) "formalizes " ident (&" as " term)? " with " ident,+ : command
@@ -123,7 +140,7 @@ meta def veilPropertyText? (decl : Name) : CommandElabM (Option String) := do
     | return none
   writtenText assertion.term
 
--- kukw: implements TRACE_003
+-- kukw: implements TRACE_001
 /--
 Whether `decl` is a declaration of the Veil model that is being elaborated, as
 Veil records the declarations of the model, such as a property, an action, a
@@ -155,19 +172,19 @@ meta def veilDeclarationText? (decl : Name) : CommandElabM (Option String) := do
     return ← writtenDeclaration a.userSyntax
   return none
 
--- kukw: implements TRACE_003
+-- kukw: implements TRACE_006
 /--
-When `decl` is a property or a trusted invariant of a Veil model other than the
-one that is being elaborated, such as after `end` of its model, the model, as
-`veilPropertyModel?` finds it. One linked outside its model before `#gen_spec`
-is not found.
+Whether `decl` is a property or a trusted invariant of a Veil model: of the one
+that is being elaborated, or of another one, as `veilPropertyModel?` finds it.
 -/
-meta def veilModelOutside? (decl : Name) : CommandElabM (Option Name) := do
+meta def isVeilClaim (decl : Name) : CommandElabM Bool := do
   if let some mod := (Veil.localEnv.getState (← getEnv)).currentModule then
-    if mod.name == decl.getPrefix then return none
-  return veilPropertyModel? (← getEnv) decl
+    if mod.assertions.any fun a =>
+        (a.kind matches .invariant | .safety | .trustedInvariant) && mod.name ++ a.name == decl then
+      return true
+  return (veilPropertyModel? (← getEnv) decl).isSome
 
--- kukw: implements TRACE_001
+-- kukw: implements TRACE_001, TRACE_006
 /--
 Whether the declaration `decl` was declared as a theorem. While elaborating, a
 theorem of an imported module whose proof is not exported is seen as an axiom,
@@ -177,12 +194,37 @@ records for the original declaration tells them apart.
 meta def isTheorem (decl : Name) : CommandElabM Bool :=
   return wasOriginallyTheorem (← getEnv) decl
 
--- kukw: implements REQ_002, TRACE_001, TRACE_002, TRACE_003, VIEW_001; follows RequirementIds.link
+-- kukw: implements TRACE_006, VIEW_001
+/--
+Links the declarations `declStxs` to the term whose reference name is written
+at `termStx`. `proposition?` is the proposition after `as`, which such a link
+does not have.
+-/
+meta def elabTermLink (termStx : Ident) (proposition? : Option Term) (declStxs : Array Ident) :
+    CommandElabM Unit := do
+  let term := termStx.getId
+  resolveTerm termStx term "; an acceptance criterion is written `<ID>.<name>`"
+  if let some proposition := proposition? then
+    throwErrorAt proposition "a link to a term has no `as`: a term states no proposition, so write `formalizes {term} with <declaration>`"
+  for declStx in declStxs do
+    let decl ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo declStx
+    let what ← if ← isTheorem decl then pure (some "a theorem")
+      else if ← isVeilClaim decl then pure (some "a property or a trusted invariant of a Veil model")
+      else pure none
+    if let some what := what then
+      throwErrorAt declStx "'{privateToUserName decl}' is {what}, which states a claim: link it to an acceptance criterion, and to the term '{term}' what carries its meaning, such as a definition"
+    modifyEnv (termLinkExt.addEntry · { term, decl, text := ← veilDeclarationText? decl })
+
+-- kukw: implements REQ_002, TRACE_001, TRACE_002, TRACE_006, VIEW_001; follows RequirementIds.link
 @[command_elab formalizesCmd, inherit_doc formalizesCmd]
 meta def elabFormalizes : CommandElab := fun stx => do
   let criterionStx : Ident := ⟨stx[1]⟩
   let proposition? : Option Term := if stx[2].getNumArgs == 0 then none else some ⟨stx[2][1]⟩
   let declStxs : Array Ident := stx[4].getSepArgs.map (⟨·⟩)
+  -- One identifier is a term, unless it has the form of the ID of a requirement.
+  if criterionStx.getId.isAtomic && (splitRequirementId? criterionStx.getId.toString).isNone then
+    elabTermLink criterionStx proposition? declStxs
+    return
   let withdrawn := withdrawnRequirementIds (← getEnv)
   for name in [criterionStx.getId, criterionStx.getId.getPrefix] do
     if withdrawn.contains name then
@@ -224,10 +266,12 @@ meta def elabFormalizes : CommandElab := fun stx => do
       if ← isTheorem decl then
         throwErrorAt declStx "state the proposition that theorem '{privateToUserName decl}' proves: `formalizes {criterion} as <proposition> with {privateToUserName decl}`"
       let modelProof ← veilModelProof? decl
-      let outsideModel ← if modelProof.isNone then veilModelOutside? decl else pure none
-      let inModel ← isVeilModelDeclaration decl
+      unless modelProof.isSome || (← isVeilModelDeclaration decl) do
+        if let some model := veilPropertyModel? (← getEnv) decl then
+          throwErrorAt declStx "'{privateToUserName decl}' is declared in Veil model {privateToUserName model}: link it to a criterion inside the model"
+        throwErrorAt declStx "'{privateToUserName decl}' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and a definition to a term of the glossary, `formalizes <term> with {privateToUserName decl}`"
       let text ← if modelProof.isSome then veilPropertyText? decl else veilDeclarationText? decl
-      modifyEnv (traceLinkExt.addEntry · { link with decl, modelProof, outsideModel, inModel, text })
+      modifyEnv (traceLinkExt.addEntry · { link with decl, modelProof, text })
 
 end Kukw
 

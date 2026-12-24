@@ -13,9 +13,9 @@ what each links. It formalizes `TRACE_003`. The tests of the implementation
 check the claim of each theorem with representative values.
 
 What a link links is at the boundary of the spec: whether a declaration is a
-theorem, a property of a Veil model linked inside its model, another
-declaration of a Veil model linked inside that model, or any other
-declaration, as `formalizes` records it. So are where `kukw check-links` is
+theorem, a property of a Veil model linked inside its model, or another
+declaration of a Veil model linked inside that model, as `formalizes` records
+it, which accepts nothing else. So are where `kukw check-links` is
 run, what it reads and its exit status.
 -/
 
@@ -31,8 +31,6 @@ inductive Linked where
   | property
   /-- Another declaration of a Veil model, linked inside that model, such as an action or a ghost relation. -/
   | modelDeclaration
-  /-- Any other declaration, such as a definition, or a declaration of a Veil model linked outside its model. -/
-  | other
   deriving DecidableEq
 
 /-- An acceptance criterion: its full name, such as `CORE_001.prints_version`, and its verification level. -/
@@ -140,6 +138,8 @@ end
 
 section
 open CriterionLinks
+
+formalizes linked_property with Linked.property
 
 formalizes TRACE_003.reported
   as ∀ (criteria : List Criterion) (links : List Link) (c : Criterion),

@@ -73,9 +73,16 @@ formalizes TEST_001.it_is_done with single_leader
 
 end LinkTest
 
--- A property linked outside its model is not linked inside the model.
--- kukw: tests TRACE_001.accepts_link, TRACE_001.links
+-- A declaration of a model is linked to a criterion only inside its model: a
+-- property outside its model, and an action, which is seen as a definition there.
+-- kukw: tests TRACE_001.rejects_definition
+/-- error: 'LinkTest.single_leader' is declared in Veil model LinkTest: link it to a criterion inside the model -/
+#guard_msgs in
 formalizes LINK_001.one_leader with LinkTest.single_leader
+-- kukw: tests TRACE_001.rejects_definition
+/-- error: 'LinkTest.elect' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and a definition to a term of the glossary, `formalizes <term> with LinkTest.elect` -/
+#guard_msgs in
+formalizes LINK_001.one_leader with LinkTest.elect
 
 -- A model with the other declarations whose text Veil keeps.
 veil module TextTest
@@ -123,11 +130,6 @@ formalizes LINK_002.greater as ∀ k : Nat, k + 1 > k with lt_succ'
 -- kukw: tests TRACE_001.accepts_link, TRACE_001.links, TRACE_001.proposition_checked
 formalizes LINK_002.greater as ∀ n : Nat, n < n + 1 with importedLtSucc
 
--- A definition of an imported module is linked like one of the same module, also
--- when its value is not exported, so that it is seen as an axiom.
--- kukw: tests TRACE_001.accepts_link, TRACE_001.links
-formalizes LINK_002.greater with importedOne
-
 /-- A definition that the proposition of a link does not unfold. -/
 @[expose] public def double (n : Nat) : Nat := n + n
 
@@ -165,40 +167,17 @@ run_cmd do
   let imported : TraceLink ← find `LINK_002.greater `importedLtSucc
   unless imported.hasProposition do
     Lean.throwError m!"the link to an imported theorem is not recorded with its proposition: {repr imported}"
-  let definition : TraceLink ← find `LINK_002.greater `importedOne
-  unless !definition.hasProposition && definition.modelProof.isNone do
-    Lean.throwError m!"the link to an imported definition records a proposition or a proof: {repr definition}"
-
--- A link records whether its declaration is a declaration of the Veil model in
--- which it is linked: a property, an action or a ghost relation linked inside
--- the model, and not a theorem or a property linked outside its model.
--- kukw: tests TRACE_003.outside_model, TRACE_003.no_property
-run_cmd do
-  let links := traceLinks (← Lean.getEnv)
-  let inModel (criterion decl : Lean.Name) : List Bool :=
-    (links.filter fun l => l.criterion == criterion && l.decl == decl).toList.map (·.inModel)
-  unless inModel `LINK_001.one_leader `LinkTest.single_leader == [true, false] do
-    Lean.throwError m!"a property is not recorded as linked inside its model, and then outside it: {inModel `LINK_001.one_leader `LinkTest.single_leader}"
-  unless inModel `LINK_001.elect_without_leader `LinkTest.elect == [true] &&
-      inModel `LINK_001.elect_without_leader `LinkTest.has_leader == [true] do
-    Lean.throwError "an action or a ghost relation is not recorded as a declaration of its model"
-  unless inModel `LINK_002.greater `lt_succ' == [false, false] do
-    Lean.throwError "a theorem is recorded as a declaration of a model"
-  let outside := links.filter fun l => l.criterion == `LINK_001.one_leader && !l.inModel
-  unless outside.map (·.outsideModel) == #[some `LinkTest] do
-    Lean.throwError m!"the model of a property linked outside it is not recorded: {repr outside}"
 
 -- A link records what it formalizes as the spec writes it: the proposition after
 -- `as` of a theorem, the expression of a property of a Veil model linked inside
 -- its model, or the declaration of an action of the model, and nothing for a
--- ghost relation, whose text Veil does not keep, or for a property linked
--- outside its model.
+-- ghost relation, whose text Veil does not keep.
 -- kukw: tests VIEW_001.formal_definitions
 run_cmd do
   let links := traceLinks (← Lean.getEnv)
   let text (criterion decl : Lean.Name) : List (Option String) :=
     (links.filter fun l => l.criterion == criterion && l.decl == decl).toList.map (·.text)
-  unless text `LINK_001.one_leader `LinkTest.single_leader == [some "leader N ∧ leader M → N = M", none] do
+  unless text `LINK_001.one_leader `LinkTest.single_leader == [some "leader N ∧ leader M → N = M"] do
     Lean.throwError m!"the expression of a property is not recorded: {text `LINK_001.one_leader `LinkTest.single_leader}"
   unless text `LINK_001.elect_without_leader `LinkTest.elect ==
       [some "action elect (n : node) {\n  require ∀ m, ¬ leader m\n  leader n := true\n}"] do
@@ -307,3 +286,122 @@ formalizes LINK_002.greater as 1 = 1 with importedOne
 /-- error: 'propext' is not a theorem: `as` states the proposition that a theorem proves -/
 #guard_msgs in
 formalizes LINK_002.greater as ∀ {a b : Prop}, (a ↔ b) → a = b with propext
+
+-- A definition is linked to no criterion, at any level: of this module, and of an
+-- imported module, where it is seen as an axiom when its value is not exported.
+-- kukw: tests TRACE_001.rejects_definition
+/-- error: 'double' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and a definition to a term of the glossary, `formalizes <term> with double` -/
+#guard_msgs in
+formalizes TEST_001.it_is_done with double
+-- kukw: tests TRACE_001.rejects_definition
+/-- error: 'importedOne' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and a definition to a term of the glossary, `formalizes <term> with importedOne` -/
+#guard_msgs in
+formalizes LINK_002.greater with importedOne
+
+/-! ## Links to terms
+
+The terms `test_flag` and `test_set` are declared in `KukwTest.Requirement`. -/
+
+-- A term is linked to what carries its meaning: definitions, also of an imported
+-- module, types, constructors, and declarations of a Veil model outside it.
+-- kukw: tests TRACE_006.accepts_link, TRACE_006.links
+formalizes test_flag with double, importedOne, Bool, Bool.true
+-- kukw: tests TRACE_006.accepts_link, TRACE_006.links
+formalizes test_set with LinkTest.elect, LinkTest.has_leader
+
+veil module TermTest
+
+individual flag : Bool
+
+#gen_state
+
+ghost relation is_set := flag = true
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  flag := true
+}
+
+safety [flag_bool] flag = true ∨ flag = false
+trusted invariant [flag_kept] flag = true ∨ flag = false
+
+-- A property or a trusted invariant is recognized also before `#gen_spec`.
+-- kukw: tests TRACE_006.rejects_claim
+/-- error: 'TermTest.flag_bool' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_set' what carries its meaning, such as a definition -/
+#guard_msgs in
+formalizes test_set with flag_bool
+
+#guard_msgs (drop warning) in
+#gen_spec
+
+-- kukw: tests TRACE_006.accepts_link, TRACE_006.links
+formalizes test_set with is_set, set_flag
+
+-- kukw: tests TRACE_006.rejects_claim
+/-- error: 'TermTest.flag_kept' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_set' what carries its meaning, such as a definition -/
+#guard_msgs in
+formalizes test_set with flag_kept
+
+end TermTest
+
+-- The links to terms are recorded apart from those to criteria, with the full
+-- names of the declarations, and with the text of an action linked inside its
+-- model.
+-- kukw: tests TRACE_006.links, VIEW_001.formal_definitions
+run_cmd do
+  let env ← Lean.getEnv
+  let recorded (term : Lean.Name) := ((termLinks env).filter (·.term == term)).map fun l => (l.decl, l.text)
+  unless recorded `test_flag == #[(`double, none), (`importedOne, none), (`Bool, none), (`Bool.true, none)] do
+    Lean.throwError m!"the links to a term are not recorded: {recorded `test_flag}"
+  unless recorded `test_set == #[(`LinkTest.elect, none), (`LinkTest.has_leader, none), (`TermTest.is_set, none),
+      (`TermTest.set_flag, some "action set_flag {\n  flag := true\n}")] do
+    Lean.throwError m!"the links to a term are not recorded: {recorded `test_set}"
+  if (traceLinks env).any (·.criterion.isAtomic) then
+    Lean.throwError "a link to a term is recorded as a link to a criterion"
+
+-- One identifier is a term, also where it would name a criterion of an open namespace.
+-- kukw: tests TRACE_006.one_identifier, TRACE_006.unresolved
+/-- error: 'greater' is not a term of the glossary that is declared before it: this module does not import Requirements.Glossary, which declares the terms; an acceptance criterion is written `<ID>.<name>` -/
+#guard_msgs in
+open LINK_002 in
+formalizes greater as ∀ n : Nat, n < n + 1 with lt_succ'
+
+-- With the glossary, the message says how to declare the term.
+-- kukw: tests TRACE_006.unresolved
+/-- error: 'test_flg' is not a term of the glossary that is declared before it: declare it with `glossary_term test_flg` in the module Requirements.Glossary; an acceptance criterion is written `<ID>.<name>` -/
+#guard_msgs in
+in_glossary_module formalizes test_flg with double
+
+-- kukw: tests TRACE_006.unresolved
+/-- error: Unknown constant `no_such_definition` -/
+#guard_msgs in
+formalizes test_flag with no_such_definition
+
+-- kukw: tests TRACE_006.rejects_other_link
+/-- error: a link to a term has no `as`: a term states no proposition, so write `formalizes test_flag with <declaration>` -/
+#guard_msgs in
+formalizes test_flag as ∀ n : Nat, n < n + 1 with lt_succ'
+
+-- A link to a term without `with`, or without a declaration, is not parsed.
+-- kukw: tests TRACE_006.rejects_other_link
+run_cmd do
+  for src in ["formalizes test_flag", "formalizes test_flag with", "formalizes test_flag with double,",
+      "formalizes test_flag, test_set with double"] do
+    if (Lean.Parser.runParserCategory (← Lean.getEnv) `command src).toOption.isSome then
+      Lean.throwError "'{src}' is parsed"
+
+-- kukw: tests TRACE_006.rejects_claim
+/-- error: 'lt_succ'' is a theorem, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what carries its meaning, such as a definition -/
+#guard_msgs in
+formalizes test_flag with lt_succ'
+-- kukw: tests TRACE_006.rejects_claim
+/-- error: 'importedLtSucc' is a theorem, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what carries its meaning, such as a definition -/
+#guard_msgs in
+formalizes test_flag with importedLtSucc
+-- kukw: tests TRACE_006.rejects_claim
+/-- error: 'LinkTest.single_leader' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what carries its meaning, such as a definition -/
+#guard_msgs in
+formalizes test_flag with LinkTest.single_leader

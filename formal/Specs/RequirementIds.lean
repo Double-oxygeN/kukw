@@ -58,6 +58,14 @@ that formalize it;
 each property is every theorem that `#gen_theorems` adds, since each of them
 assumes all properties and invariants. The invariants `used_recorded` and
 `recorded_used` formalize no criterion: the properties rely on them.
+
+The ghost relations `declared` and `withdrawn` carry the meaning of the term
+`used_id` together. The ghost record `used` does not: it is about the past, and
+only the two invariants say that it agrees with what the modules declare. The
+actions that set the ghost flags of `never_redeclared`, `next_id_unused` and
+`next_id_is_next` use `used`, so these properties reach the meaning of the term
+through `used_recorded` and `recorded_used`: an ID is in `used` exactly when it
+is `declared` or `withdrawn`.
 -/
 
 veil module RequirementIds
@@ -234,6 +242,9 @@ invariant [recorded_used] decl_in A N F ∨ wd_in A N F → used A N
   { sees := fun x y => x == y || x == 0 || (x == 2 && y == 1), root := 0 }
 
 #gen_theorems
+
+-- The definitions that carry the meaning of a term of the glossary.
+formalizes used_id with declared, withdrawn
 
 -- The properties that formalize the criteria. Kukw finds their proof: every
 -- theorem that `#gen_theorems` adds for the verification conditions of the model.

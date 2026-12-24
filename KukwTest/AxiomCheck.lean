@@ -135,6 +135,27 @@ run_cmd withoutModifyingEnv do
 
 #gen_theorems
 
+-- An action, or a definition that Veil derives from it, is not part of the proof
+-- of a criterion to be proved, even when Veil has added theorems that mention it,
+-- such as its equation lemmas: the check of the axioms passes, and
+-- `kukw check-links` reports the links.
+-- kukw: tests TRACE_003.not_proof; checks CriterionLinks.allows_proved, RequirementProofs.passes_proved
+run_cmd withoutModifyingEnv do
+  declareProved "AXIOM_007"
+  elabText "formalizes AXIOM_007.c with elect, elect.ext"
+  unless (← linkedKinds `AXIOM_007.c) ==
+      #[(`AxiomTest.elect, .modelDeclaration), (`AxiomTest.elect.ext, .modelDeclaration)] do
+    throwError "unexpected links: {repr (← linkedKinds `AXIOM_007.c)}"
+  let env ← getEnv
+  let criteria := (Kukw.criteria env).filter (·.fullName == `AXIOM_007.c)
+  let lines := (LinkCheck.disallowedLinks criteria (traceLinks env)).map fun (c, l) => LinkCheck.disallowedMessage c l
+  unless lines.contains "error: AXIOM_007.c is at proved, but it links AxiomTest.elect, which is neither a theorem nor a property of a Veil model linked inside its model" &&
+      lines.size == 2 do
+    throwError "unexpected report: {lines}"
+  let result ← checkThisModule
+  unless result.isOk && !result.proved.any (·.1 == `AXIOM_007.c) do
+    throwError "unexpected result: {repr result}"
+
 -- A property is linked inside its model, after `#gen_theorems`.
 formalizes AXIOM_001.one_leader with single_leader
 
@@ -211,17 +232,12 @@ run_cmd withoutModifyingEnv do
   unless unprovedNames result == #[(`AXIOM_010.c, #[], #[], withSorry)] do
     throwError "unexpected result: {repr result}"
 
--- A property linked inside another model is linked outside its own model: it
--- is not part of the proof, and `kukw check-links` reports the link.
--- kukw: tests TRACE_003.not_proof; checks CriterionLinks.allows_proved, RequirementProofs.passes_proved
-run_cmd withoutModifyingEnv do
-  declareProved "AXIOM_012"
-  elabText "formalizes AXIOM_012.c with AxiomTest.single_leader"
-  unless (← linkedKinds `AXIOM_012.c) == #[(`AxiomTest.single_leader, .other)] do
-    throwError "unexpected links: {repr (← linkedKinds `AXIOM_012.c)}"
-  let result ← checkThisModule
-  unless result.isOk && !result.proved.any (·.1 == `AXIOM_012.c) do
-    throwError "unexpected result: {repr result}"
+-- A property linked inside another model is linked outside its own model, which
+-- `formalizes` rejects.
+-- kukw: tests TRACE_001.rejects_definition
+/-- error: 'AxiomTest.single_leader' is declared in Veil model AxiomTest: link it to a criterion inside the model -/
+#guard_msgs in
+formalizes AXIOM_003.it_is_done with AxiomTest.single_leader
 
 end TrustedTest
 
@@ -262,20 +278,12 @@ run_cmd withoutModifyingEnv do
 
 end AssumedTest
 
--- Outside its model, a trusted invariant cannot be told apart from a property,
--- so the report of `kukw check-links` says what a proof is, and does not call it
--- a property.
--- kukw: tests TRACE_003.not_proof; checks CriterionLinks.mem_disallowed, CriterionLinks.allows_proved
-run_cmd withoutModifyingEnv do
-  declareProved "AXIOM_014"
-  elabText "formalizes AXIOM_014.c with AssumedTest.r_assumed"
-  let env ← getEnv
-  let criteria := (Kukw.criteria env).filter (·.fullName == `AXIOM_014.c)
-  let lines := (LinkCheck.disallowedLinks criteria (traceLinks env)).map fun (c, l) => LinkCheck.disallowedMessage c l
-  unless lines == #["error: AXIOM_014.c is at proved, but it links AssumedTest.r_assumed, declared in Veil model AssumedTest, outside the model: a property (an invariant or a safety property) is a proof only when it is linked inside its model, after `#gen_theorems`"] do
-    throwError "unexpected report: {lines}"
-  unless (← checkThisModule).isOk do
-    throwError "the check of the axioms fails for a link that is not part of a proof"
+-- Outside its model, a trusted invariant is rejected as a property is, from which
+-- it cannot be told apart there.
+-- kukw: tests TRACE_001.rejects_definition
+/-- error: 'AssumedTest.r_assumed' is declared in Veil model AssumedTest: link it to a criterion inside the model -/
+#guard_msgs in
+formalizes AXIOM_003.it_is_done with AssumedTest.r_assumed
 
 /-- A theorem proved by hand. -/
 public theorem HandProof.holds : True := trivial
@@ -343,32 +351,20 @@ run_cmd withoutModifyingEnv do
   unless result.isOk do
     throwError "unexpected problems:\n{result.report}"
 
--- An action, a definition of a model, or a property linked outside its model
--- is not part of the proof of a criterion to be proved, even when Veil has
--- added theorems that mention them, such as their equation lemmas: the check of
--- the axioms passes, and `kukw check-links` reports the links. It sees that a
--- property is linked outside its model, and with which model, but not for the
--- state or the theory of a model, which are not properties.
--- kukw: tests TRACE_003.not_proof; checks CriterionLinks.allows_proved, RequirementProofs.passes_proved
-run_cmd withoutModifyingEnv do
-  declareProved "AXIOM_007"
-  elabText "formalizes AXIOM_007.c with AxiomTest.single_leader, AxiomTest.elect"
-  elabText "formalizes AXIOM_007.c with UnprovenTest.r_excluded, UnprovenTest.keep, UnprovenTest.Init"
-  elabText "formalizes AXIOM_007.c with UnprovenTest.State, UnprovenTest.Theory"
-  let env ← getEnv
-  let links := (traceLinks env).filter (·.criterion == `AXIOM_007.c)
-  let outside := (links.filterMap fun l => l.outsideModel.map (privateToUserName l.decl, privateToUserName ·))
-  unless (← linkedKinds `AXIOM_007.c).all (·.2 == .other) &&
-      outside == #[(`AxiomTest.single_leader, `AxiomTest), (`UnprovenTest.r_excluded, `UnprovenTest)] do
-    throwError "unexpected links: {repr (← linkedKinds `AXIOM_007.c)}, outside their models: {outside}"
-  let criteria := (Kukw.criteria env).filter (·.fullName == `AXIOM_007.c)
-  let lines := (LinkCheck.disallowedLinks criteria links).map fun (c, l) => LinkCheck.disallowedMessage c l
-  unless lines.contains "error: AXIOM_007.c is at proved, but it links AxiomTest.elect, which is neither a theorem nor a property of a Veil model linked inside its model" &&
-      lines.size == 7 do
-    throwError "unexpected report: {lines}"
-  let result ← checkThisModule
-  unless result.isOk && !result.proved.any (·.1 == `AXIOM_007.c) do
-    throwError "unexpected result: {repr result}"
+-- The state and the theory of a model, and what Veil derives from its actions,
+-- are not properties: outside the model, they are rejected as definitions are.
+-- kukw: tests TRACE_001.rejects_definition
+/-- error: 'UnprovenTest.Init' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and a definition to a term of the glossary, `formalizes <term> with UnprovenTest.Init` -/
+#guard_msgs in
+formalizes AXIOM_003.it_is_done with UnprovenTest.Init
+-- kukw: tests TRACE_001.rejects_definition
+/-- error: 'UnprovenTest.State' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and a definition to a term of the glossary, `formalizes <term> with UnprovenTest.State` -/
+#guard_msgs in
+formalizes AXIOM_003.it_is_done with UnprovenTest.State
+-- kukw: tests TRACE_001.rejects_definition
+/-- error: 'UnprovenTest.Theory' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and a definition to a term of the glossary, `formalizes <term> with UnprovenTest.Theory` -/
+#guard_msgs in
+formalizes AXIOM_003.it_is_done with UnprovenTest.Theory
 
 -- The decision for each criterion, checked with representative values.
 -- kukw: tests TRACE_002.veil_proof; checks RequirementProofs.complete_property

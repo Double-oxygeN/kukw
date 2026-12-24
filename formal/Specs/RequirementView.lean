@@ -8,9 +8,9 @@ public import Specs.TraceComments
 /-!
 # Spec: what `kukw show-requirements` shows
 
-Which requirements `kukw show-requirements` shows, in which order, and which
-links and which terms it shows for each requirement and each criterion, as Lean
-functions on the IDs of the requirements, the links of the specs, the comments
+Which requirements `kukw show-requirements` shows, in which order, which links
+and which terms it shows for each requirement and each criterion, and which
+links it shows for each term, as Lean functions on the IDs of the requirements, the links of the specs, the comments
 of the implementation and the tests, and the glossary. It formalizes `VIEW_001`. The tests of the
 implementation check the claim of each theorem with representative values.
 
@@ -19,8 +19,10 @@ criteria a comment names after `tests` is `TraceComments.testedBy`, as for
 `kukw check-links`. The glossary is a glossary of `Glossary`, whose terms were
 declared one after another, the latest first. Which files and lines are read,
 how the formal base is read, that the references of a requirement are those of
-every slot of each of its criteria, the text of the output, its colors and the
-exit status are at the boundary of the spec.
+every slot of each of its criteria, to which criteria a property of a Veil model is
+linked inside its model (the criteria `properties` of `missing`, which
+`CriterionLinks.Linked.property` tells for each link), the text of the output, its
+colors and the exit status are at the boundary of the spec.
 
 The links at the end of the module state, for each theorem, the proposition
 that formalizes an acceptance criterion of `VIEW_001`.
@@ -71,7 +73,16 @@ structure SpecLink where
   criterion : String × String
   declaration : String
 
+/-- A link of a spec with `formalizes` to a term: the reference name of the term, and the declaration. -/
+structure TermLink where
+  term : String
+  declaration : String
+
 variable {Loc : Type}
+
+/-- The declarations that are shown for the term `t`: those that a link among `links` links to it, in the order of the links. -/
+@[expose] def termLinks (links : List TermLink) (t : String) : List String :=
+  (links.filter (·.term = t)).map (·.declaration)
 
 /-- The declarations that are shown for the criterion `c`: those that a link among `links` links to it, in the order of the links. -/
 @[expose] def specLinks (links : List SpecLink) (c : String × String) : List String :=
@@ -232,6 +243,11 @@ theorem selectAll_pairwise (ids : List Id) :
 theorem mem_specLinks {links : List SpecLink} {c : String × String} {d : String} :
     d ∈ specLinks links c ↔ ∃ l ∈ links, l.criterion = c ∧ l.declaration = d := by
   simp [specLinks, and_assoc]
+
+/-- The declarations shown for a term are exactly those that a spec links to it. -/
+theorem mem_termLinks {links : List TermLink} {t d : String} :
+    d ∈ termLinks links t ↔ ∃ l ∈ links, l.term = t ∧ l.declaration = d := by
+  simp [termLinks, and_assoc]
 
 /-- The comments shown for a criterion are exactly the well-formed `tests` comments that name it, with the names after `checks`. -/
 theorem mem_testComments {comments : List (Comment Loc)} {c : String × String} {p : Loc × List String} :
@@ -430,6 +446,10 @@ formalizes VIEW_001.all_requirements
   as ∀ (ids : List Id), (selectAll ids).Pairwise fun a b =>
     a.area < b.area ∨ (a.area = b.area ∧ a.number ≤ b.number)
   with selectAll_pairwise
+formalizes VIEW_001.term_links
+  as ∀ (links : List TermLink) (t d : String),
+    d ∈ termLinks links t ↔ ∃ l ∈ links, l.term = t ∧ l.declaration = d
+  with mem_termLinks
 formalizes VIEW_001.spec_links
   as ∀ (links : List SpecLink) (c : String × String) (d : String),
     d ∈ specLinks links c ↔ ∃ l ∈ links, l.criterion = c ∧ l.declaration = d

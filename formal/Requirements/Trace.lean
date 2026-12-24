@@ -7,24 +7,25 @@ public import Requirements.Glossary
 # Requirements: trace links
 
 The requirements on how the artifacts of a project link to its requirements,
-their acceptance criteria and the declarations of its specs, and how Kukw reads
-and checks the links.
+their acceptance criteria, the terms of its glossary and the declarations of
+its specs, and how Kukw reads and checks the links.
 -/
 
-/-- Trace links: how the artifacts of a project link to its requirements, their acceptance criteria and the declarations of its specs, and how Kukw reads and checks the links. -/
+/-- Trace links: how the artifacts of a project link to its requirements, their acceptance criteria, the terms of its glossary and the declarations of its specs, and how Kukw reads and checks the links. -/
 requirement_area TRACE
 
 /--
-Kukw shall let a spec link declarations to an individual acceptance criterion of
-a requirement, and let a link to a theorem proved by hand state the proposition
+Kukw shall let a spec link to an individual acceptance criterion of a requirement
+the declarations that formalize it, which are declarations of a Veil model and
+theorems proved by hand, and let a link to such a theorem state the proposition
 that formalizes the criterion.
 -/
 requirement TRACE_001 where
   title := "Link specs to acceptance criteria"
   acceptance
-    /-- A spec links declarations to a criterion with `formalizes <ID>.<name> with <decl>, …`, or one theorem with the proposition that it proves, `formalizes <ID>.<name> as <P> with <thm>`. -/
+    /-- A spec links declarations of a Veil model to a criterion, inside the model, with `formalizes <ID>.<name> with <decl>, …`, or one theorem with the proposition that it proves, `formalizes <ID>.<name> as <P> with <thm>`. -/
     criterion accepts_link tested
-      shall "accept as a link of a spec `formalizes` followed by an acceptance criterion `<ID>.<name>`, then `with` and one or more declarations separated by commas, or `as`, a proposition `<P>`, `with` and one theorem"
+      shall "accept as a link of a spec `formalizes` followed by an acceptance criterion `<ID>.<name>`, then `with` and one or more declarations of a Veil model separated by commas, inside that model, or `as`, a proposition `<P>`, `with` and one theorem"
     /-- `formalizes <ID>.<name> with <decl>, …` links the declarations to the criterion. -/
     criterion links tested
       when "a spec declares `formalizes <ID>.<name> with <decl>, ...`"
@@ -37,13 +38,17 @@ requirement TRACE_001 where
     criterion unresolved tested
       if "the criterion or a declaration that a link names does not exist, or the requirement of the criterion is withdrawn"
       shall "report an error"
+    /-- A link to a criterion of a declaration that is neither a theorem nor a declaration of a Veil model linked inside that model, such as a definition, is an error. -/
+    criterion rejects_definition tested
+      if "a link to a criterion names a declaration that is neither a theorem nor a declaration of a Veil model linked inside that model, such as a definition, or a {veil_property} linked outside its model"
+      shall "report an error"
     /-- The proposition after `as` must be the type of the theorem, unfolding only reducible definitions; otherwise the link is an error. -/
     criterion proposition_checked tested
       if "a link states as a proposition `<P>` that is not the type of the theorem after `with`, unfolding only reducible definitions, such as `>` for `<`, so that a proposition that holds only once a definition is computed does not match"
       shall "report an error"
     /-- A link to a theorem without `as`, or a link with `as` to a declaration that is not a theorem, is an error. -/
     criterion proposition_needed tested
-      if "a link to a theorem has no `as`, or a link with `as` names a declaration that is not a theorem, such as a property of a Veil model"
+      if "a link to a theorem has no `as`, or a link with `as` names a declaration that is not a theorem, such as a {veil_property}"
       shall "report an error"
 
 /--
@@ -59,26 +64,26 @@ requirement TRACE_002 where
     /-- For a criterion to be proved, the proof of a property of a Veil model that is linked to it inside its model is every verification condition that Veil generates for the model, except the alternatives that Veil does not prove: for the initializer and every action, one for each property and invariant, and one for `doesNotThrow`. -/
     criterion veil_proof proved
       while "the decided verification level of a criterion is `proved`"
-      when "`kukw check-axioms` checks a property of a Veil model that a spec links, inside its model, to the criterion"
+      when "`kukw check-axioms` checks a {linked_property} of the criterion"
       shall "take as the proof of the property every verification condition that Veil generates for the model, except the alternatives that it does not prove: for the initializer and every action, one for every property and invariant, and one for `doesNotThrow`"
     /-- For a criterion to be proved, `kukw check-axioms` fails and names the theorem when a theorem of the proof of a linked property is missing, or when the property has no verification conditions. -/
     criterion missing_proof proved
       while "the decided verification level of a criterion is `proved`"
-      if "a theorem that `#gen_theorems` adds for a verification condition of the model of a property linked to the criterion does not exist, such as when `#gen_theorems` is not run before the link, or such a linked property has no verification conditions, such as one linked before `#gen_spec`"
+      if "a theorem that `#gen_theorems` adds for a verification condition of the model of a {linked_property} of the criterion does not exist, such as when `#gen_theorems` is not run before the link, or a {linked_property} of the criterion has no verification conditions, such as one linked before `#gen_spec`"
       shall "fail the check of `kukw check-axioms`, naming the missing theorem"
     /-- For a criterion to be proved, a linked theorem, or a theorem of the proof of a linked property, that depends on `sorryAx` fails the check of `kukw check-axioms`. -/
     criterion sorry_found proved
       while "the decided verification level of a criterion is `proved`"
-      if "a theorem linked to the criterion, or a theorem that `#gen_theorems` adds for a verification condition of the model of a property linked to it, depends on `sorryAx`"
+      if "a theorem linked to the criterion, or a theorem that `#gen_theorems` adds for a verification condition of the model of a {linked_property} of the criterion, depends on `sorryAx`"
       shall "fail the check of `kukw check-axioms`"
     /-- For a criterion below `proved`, proofs that depend on `sorryAx` do not fail the check of `kukw check-axioms`. -/
     criterion below_proved proved
       while "the decided verification level of a criterion is below `proved`"
-      shall "not fail the check of `kukw check-axioms` because a theorem linked to the criterion, or one that proves a property linked to it, depends on `sorryAx`"
+      shall "not fail the check of `kukw check-axioms` because a theorem linked to the criterion, or one that proves a {linked_property} of the criterion, depends on `sorryAx`"
     /-- The report of `kukw check-axioms` names each property linked to a criterion to be proved, with the number of theorems of its proof. -/
     criterion report tested
       when "`kukw check-axioms` is run"
-      shall "name in its report each property linked to a criterion whose decided verification level is `proved`, with the number of theorems of its proof"
+      shall "name in its report each {linked_property} of a criterion whose decided verification level is `proved`, with the number of theorems of its proof"
 
 /--
 Kukw shall report every acceptance criterion whose decided verification level
@@ -100,14 +105,14 @@ requirement TRACE_003 where
     /-- `kukw check-links` reports exactly the criteria at `modelChecked` to which no property of a Veil model is linked inside its model. -/
     criterion no_property proved
       when "`kukw check-links` is run at the root of a project"
-      shall "report as model checked by no property exactly the criteria whose decided verification level is `modelChecked`, of every declared requirement, to which no property of a Veil model is linked inside its model"
+      shall "report as model checked by no property exactly the criteria whose decided verification level is `modelChecked`, of every declared requirement, that have no {linked_property}"
     /-- `kukw check-links` reports each link to a criterion at `modelChecked` of a declaration that is not a declaration of a Veil model, linked inside that model. -/
     criterion outside_model proved
-      if "`kukw check-links` is run at the root of a project and a spec links to a criterion whose decided verification level is `modelChecked` a declaration that is not a declaration of a Veil model linked inside that model, such as a theorem, a definition, or a property linked outside its model"
+      if "`kukw check-links` is run at the root of a project and a spec links to a criterion whose decided verification level is `modelChecked` a declaration that is not a declaration of a Veil model linked inside that model, such as a theorem"
       shall "report the link, with the criterion and the declaration"
     /-- `kukw check-links` reports each link to a criterion at `proved` of a declaration that is neither a theorem nor a property of a Veil model linked inside its model. -/
     criterion not_proof proved
-      if "`kukw check-links` is run at the root of a project and a spec links to a criterion whose decided verification level is `proved` a declaration that is neither a theorem nor a property of a Veil model linked inside its model, such as an action, a definition, or a property linked outside its model"
+      if "`kukw check-links` is run at the root of a project and a spec links to a criterion whose decided verification level is `proved` a declaration that is neither a theorem nor a {linked_property} of the criterion, such as an action"
       shall "report the link, with the criterion and the declaration"
     /-- `kukw check-links` exits with status 1 when it reports anything that this requirement or `TRACE_005` states, and with status 0 otherwise. -/
     criterion exit_status tested
@@ -183,9 +188,9 @@ requirement TRACE_005 where
     criterion declaration_resolved proved
       if "`kukw check-links` is run at the root of a project and a name after `follows` or `checks` is not a declaration of a module of the {formal_base} that it reads, such as a declaration of Kukw or of another dependency of the {formal_base}"
       shall "report it"
-    /-- `kukw check-links` reports each name after `checks` that is neither a theorem nor a property of a Veil model. -/
+    /-- `kukw check-links` reports each name after `checks` that is neither a theorem nor a property or a trusted invariant of a Veil model. -/
     criterion checks_proposition proved
-      if "`kukw check-links` is run at the root of a project and a name after `checks` is a declaration of the {formal_base} that is neither a theorem nor a property of a Veil model, recognized as `formalizes` recognizes a property"
+      if "`kukw check-links` is run at the root of a project and a name after `checks` is a declaration of the {formal_base} that is neither a theorem, nor a {veil_property}, nor a trusted invariant of a Veil model"
       shall "report it"
     /-- `kukw check-links` reports each criterion at `tested` that no well-formed `tests` comment names. -/
     criterion missing_test proved
@@ -203,3 +208,35 @@ requirement TRACE_005 where
     criterion exit_status tested
       when "`kukw check-links` is run at the root of a project"
       shall "exit with status 1 when it reports anything that this requirement states, and with status 0 when it reports nothing here and nothing that `TRACE_003` states"
+
+/--
+Kukw shall let a spec link to a term of the glossary the declarations that carry
+its meaning, such as definitions, so that the definitions of several specs that
+carry one term are found from the term.
+-/
+requirement TRACE_006 where
+  title := "Link specs to the terms of the glossary"
+  acceptance
+    /-- A spec links declarations to a term with `formalizes <term> with <decl>, …`. -/
+    criterion accepts_link tested
+      shall "accept as a link of a spec to a term `formalizes` followed by the reference name of a term of the glossary, then `with` and one or more declarations separated by commas"
+    /-- `formalizes <term> with <decl>, …` links the declarations to the term. -/
+    criterion links tested
+      when "a spec declares `formalizes <term> with <decl>, ...`"
+      shall "link the declarations to the term `<term>`"
+    /-- One identifier after `formalizes` names a term, never a criterion. -/
+    criterion one_identifier tested
+      when "a link names after `formalizes` one identifier that does not have the form of the ID of a requirement"
+      shall "take it as the reference name of a term, and not as a criterion, also where the namespace of a requirement is open"
+    /-- A link to a term that states a proposition with `as`, or has another form, is an error. -/
+    criterion rejects_other_link tested
+      if "a link to a term has `as` with a proposition, or has another form"
+      shall "report an error"
+    /-- A link to a term or a declaration that does not exist is an error. -/
+    criterion unresolved tested
+      if "the term that a link names is not declared in the glossary, or the spec does not import the glossary, or a declaration that the link names does not exist"
+      shall "report an error"
+    /-- A theorem, or a property or a trusted invariant of a Veil model, states a claim, so a link of it to a term is an error. -/
+    criterion rejects_claim tested
+      if "a link to a term names a theorem, a {veil_property}, or a trusted invariant of a Veil model"
+      shall "report an error"

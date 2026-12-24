@@ -3,6 +3,7 @@ module
 public import Veil
 public import Kukw.TraceLink
 public import Kukw.RequirementView
+public import KukwTest.Requirement
 public import KukwTest.TraceLink.Imported
 meta import Kukw.RequirementView
 
@@ -135,6 +136,11 @@ run_cmd do
   unless shown == #[`show_first, `importedLtSucc] && (specLinks links `SHOW_001.third).isEmpty do
     Lean.throwError m!"unexpected links: {shown}"
 
+-- kukw: tests VIEW_001.term_links; checks RequirementView.mem_termLinks
+#guard (linksOfTerm #[{ term := `a, decl := `x }, { term := `b, decl := `y }, { term := `a, decl := `z }] `a).map (·.decl) == #[`x, `z]
+-- kukw: tests VIEW_001.term_links; checks RequirementView.mem_termLinks
+#guard (linksOfTerm #[{ term := `a, decl := `x }] `b).isEmpty
+
 -- kukw: tests VIEW_001.test_links; checks RequirementView.mem_testComments
 #guard (testComments comments `SHOW_001.second).map (fun (loc, ds) => (loc.line, ds)) == #[(2, #[`Spec.three, `Spec.missing])]
 -- kukw: tests VIEW_001.test_links; checks RequirementView.mem_testComments
@@ -198,9 +204,13 @@ meta def withTerms : Entry :=
     pattern := { trigger := some (.unwanted { parts := [.term `c, .text " fails"] }),
                  response := { parts := [.text "use ", .term `a, .text " in `{}`"] } } }
   .declared { id := `SHOW_009, title := "Terms", statement := "It has terms." } #[{ criterion }] #[]
-    (shownTerms glossary (criterion.pattern.slots.flatMap (·.terms)))
+    ((shownTerms glossary (criterion.pattern.slots.flatMap (·.terms))).map fun term =>
+      { term, specs := if term.name == `b then
+          #[{ name := `Spec.isB, doc := some "Whether it is b.", «module» := some `Specs.B },
+            { name := `B.set, text := some "action set {\n  b := true\n}", isDeclaration := true }] else #[] })
 
--- kukw: tests VIEW_001.pattern_sentence, VIEW_001.terms_shown
+-- A term is shown with the declarations that carry its meaning, if there are any.
+-- kukw: tests VIEW_001.pattern_sentence, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.formal_definitions
 #guard render false true #[withTerms] == "\
 SHOW_009: Terms
   Criteria: 1 untested
@@ -213,6 +223,13 @@ SHOW_009: Terms
       the first
     b, shown as term b
       after a
+      Carried by:
+        Spec.isB, in Specs.B
+          Whether it is b.
+        B.set
+          action set {
+            b := true
+          }
     c, shown as term c
       after term b and term b
 

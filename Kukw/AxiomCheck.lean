@@ -25,9 +25,8 @@ it:
   properties and invariants of the model. Each of them must exist, so
   `#gen_theorems` runs before the link.
 * A theorem, linked with the proposition that it proves, is its own proof.
-* Any other declaration, such as an action of a Veil model, a definition, or a
-  property linked outside its model, is not part of the proof.
-  `kukw check-links` reports such a link (see `Kukw.LinkCheck`).
+* Any other declaration of a Veil model, such as an action, is not part of the
+  proof. `kukw check-links` reports such a link (see `Kukw.LinkCheck`).
 
 The axioms of a theorem include those of every declaration it depends on, so a
 `sorry` in any part of a proof is found. A criterion that no spec links to yet

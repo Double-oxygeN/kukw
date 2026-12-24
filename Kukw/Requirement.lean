@@ -197,7 +197,21 @@ meta def writtenIdent (stx : Syntax) : String :=
   | .ident _ rawVal _ _ => rawVal.toString
   | _ => ""
 
--- kukw: implements REQ_007; follows Glossary.resolves
+-- kukw: implements REQ_007, TRACE_006; follows Glossary.resolves
+/--
+Checks that `name`, written at `stx`, is the reference name of a term of the
+glossary that is declared before it, and shows the term there in the editor.
+Otherwise it is an error at `stx`, whose message `hint` ends.
+-/
+meta def resolveTerm (stx : Syntax) (name : Name) (hint : String := "") : CommandElabM Unit := do
+  let env ← getEnv
+  unless (glossaryTerms env).any (·.name == name) do
+    unless env.mainModule == glossaryModule || env.header.moduleNames.contains glossaryModule do
+      throwErrorAt stx "'{name}' is not a term of the glossary that is declared before it: this module does not import {glossaryModule}, which declares the terms{hint}"
+    throwErrorAt stx "'{name}' is not a term of the glossary that is declared before it: declare it with `glossary_term {name}` in the module {glossaryModule}{hint}"
+  liftCoreM <| addConstInfo stx (glossaryNamespace ++ name)
+
+-- kukw: implements REQ_007
 /--
 Reads `stx`, a text that may refer to terms, without the whitespace around it.
 A reference that is not exactly the reference name of a term that is declared
@@ -206,9 +220,6 @@ whitespace and comments between tokens, so they are found here by the places of
 the parts.
 -/
 meta def readTermText (stx : TSyntax ``termText) : CommandElabM TermText := do
-  let env ← getEnv
-  let declared := glossaryTerms env
-  let glossaryRead := env.mainModule == glossaryModule || env.header.moduleNames.contains glossaryModule
   let args := stx.raw[0].getArgs
   let mut parts := #[]
   for h : i in [0:args.size] do
@@ -220,11 +231,7 @@ meta def readTermText (stx : TSyntax ``termText) : CommandElabM TermText := do
       -- A reference stands between two parts of plain text, which end with `{` and start with `}`.
       unless args[i - 1]!.getTailPos? == part.getPos? && part.getTailPos? == args[i + 1]!.getPos? do
         throwErrorAt part "the reference to '{name}' has whitespace or a comment inside its braces: write `\{{name}}`"
-      unless declared.any (·.name == name) do
-        unless glossaryRead do
-          throwErrorAt part "'{name}' is not a term of the glossary that is declared before it: this module does not import {glossaryModule}, which declares the terms"
-        throwErrorAt part "'{name}' is not a term of the glossary that is declared before it: declare it with `glossary_term {name}` in the module {glossaryModule}"
-      liftCoreM <| addConstInfo part (glossaryNamespace ++ name)
+      resolveTerm part name
       parts := parts.push (.term name)
     else
       let some text := part.isInterpolatedStrLit?

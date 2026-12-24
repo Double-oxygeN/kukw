@@ -3,7 +3,7 @@
 The implementation and the tests of a target project, Kukw included, link to the acceptance criteria they serve, the implementation also to the terms of the glossary whose meaning it carries, and both to the spec declarations they follow and check, with `kukw:` line comments.
 This document describes how a project writes them, as far as the requirements of Kukw do not state it.
 The requirements of Kukw are in [formal/Requirements/](../formal/Requirements/), and are named below by their IDs.
-Specs link to criteria with `formalizes` instead, as `TRACE_001` states, and to the terms of the [glossary](formal-base.md#glossary).
+Specs link to criteria, and to the terms of the [glossary](formal-base.md#glossary), with `formalizes` instead, as `TRACE_001` and `TRACE_006` state.
 
 <a id="what-kukw-reads"></a>
 

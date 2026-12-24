@@ -18,7 +18,7 @@ them against the formal base of a project, as an environment shows it:
   declared, or whose requirement is withdrawn, is reported;
 * a name after `follows` or `checks` that is not a declaration of the formal
   base is reported, and so is a name after `checks` that is neither a theorem
-  nor a property of a Veil model;
+  nor a property or a trusted invariant of a Veil model;
 * a criterion at `tested` that no comment of `tests` names is reported.
 
 `kukw check-links` runs it on the files that `code` in `kukw.config.toml`
@@ -73,7 +73,7 @@ def read (file lineComment text : String) : Array Comment := Id.run do
 inductive DeclarationKind where
   /-- A theorem. -/
   | theorem
-  /-- A property or a trusted invariant of a Veil model, as `veilPropertyModel?` finds it. -/
+  /-- A property or a trusted invariant of a Veil model, as `veilPropertyModel?` finds it. The build does not tell them apart, and `checks` accepts both. -/
   | property
   /-- Any other declaration, such as a definition or an action of a Veil model. -/
   | other
@@ -99,7 +99,7 @@ def FormalBase.declares (fb : FormalBase) (criterion : Name) : Bool :=
 -- kukw: implements TRACE_005
 /--
 What the declaration `name` of `env`, whose information is `info`, is: a
-theorem, a property of a Veil model as `formalizes` recognizes it, or another
+theorem, a property or a trusted invariant of a Veil model, or another
 declaration.
 -/
 def declarationKind (env : Environment) (name : Name) (info : ConstantInfo) : DeclarationKind :=
@@ -260,7 +260,7 @@ def Problem.message : Problem → String
   | .unknownDeclaration loc word name =>
     s!"error: {loc.file}:{loc.line}: `{word}` names {name}, which is not a declaration of the formal base"
   | .notProposition loc name =>
-    s!"error: {loc.file}:{loc.line}: `checks` names {name}, which is neither a theorem nor a property of a Veil model"
+    s!"error: {loc.file}:{loc.line}: `checks` names {name}, which is neither a theorem nor a property or a trusted invariant of a Veil model"
   | .missingTest c => s!"error: {c} is at tested, but no test links to it with `tests`"
 
 -- kukw: implements TRACE_005, PROJ_002

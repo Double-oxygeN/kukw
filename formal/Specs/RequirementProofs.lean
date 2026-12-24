@@ -10,8 +10,8 @@ How `kukw check-axioms` decides whether an acceptance criterion has complete
 proofs, as Lean functions on the verification level of the criterion and on
 what the check sees of each declaration linked to it: a theorem and whether it
 depends on `sorryAx`, a property of a Veil model linked inside the model and
-the verification conditions of the model, or any other declaration, which is
-not part of the proof. It formalizes `TRACE_002`. The tests of the implementation check the claim of
+the verification conditions of the model, or another declaration of a Veil
+model, which is not part of the proof. It formalizes `TRACE_002`. The tests of the implementation check the claim of
 each theorem with representative values.
 
 What the check sees is at the boundary of the spec: which declaration is a
@@ -37,7 +37,7 @@ inductive Linked where
   | theorem (usesSorry : Bool)
   /-- A property of a Veil model, linked inside the model, with the verification conditions of the model. -/
   | property (conditions : List Condition)
-  /-- Any other declaration, such as an action, a definition, or a property linked outside its model. -/
+  /-- Another declaration of a Veil model, such as an action. -/
   | other
 
 /-- The proof of a property: the verification conditions of its model that are not alternatives. -/
@@ -121,6 +121,8 @@ end
 
 section
 open RequirementProofs
+
+formalizes linked_property with Linked.property
 
 formalizes TRACE_002.veil_proof
   as ∀ (conditions : List Condition) (c : Condition),
