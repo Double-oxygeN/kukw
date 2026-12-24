@@ -41,17 +41,14 @@ inductive Linked where
   | property
   /-- Another declaration of a Veil model, linked inside that model, such as an action or a ghost relation. -/
   | modelDeclaration
-  /-- Any other declaration, such as a definition, or a declaration of a Veil model linked outside its model. -/
-  | other
   deriving Repr, DecidableEq, Inhabited
 
 -- kukw: implements TRACE_003
-/-- What the link `link` links, as `formalizes` recorded it. -/
+/-- What the link `link` links, as `formalizes` recorded it, which accepts only theorems and declarations of a Veil model linked inside that model. -/
 def linkedOf (link : TraceLink) : Linked :=
   if link.hasProposition then .theorem
   else if link.modelProof.isSome then .property
-  else if link.inModel then .modelDeclaration
-  else .other
+  else .modelDeclaration
 
 -- kukw: implements TRACE_003; follows CriterionLinks.allows
 /-- Whether a criterion at the level `level` allows a link of what `linked` is. -/
@@ -125,18 +122,11 @@ def check (env : Environment) (files : Option (Array TraceCommentCheck.CodeFile)
 /-- The line of the report for the link `link` to the criterion `c`, which its level does not allow. -/
 def disallowedMessage (c : Criterion) (link : TraceLink) : String :=
   let decl := privateToUserName link.decl
-  let outside := match link.outsideModel with
-    | some model => s!", declared in Veil model {privateToUserName model}, outside the model"
-    | none => ""
   match c.level with
   | .modelChecked =>
-    s!"error: {c.fullName} is at modelChecked, but it links {decl}{outside}, which is not a declaration of a Veil model linked inside that model"
+    s!"error: {c.fullName} is at modelChecked, but it links {decl}, which is not a declaration of a Veil model linked inside that model"
   | _ =>
-    match link.outsideModel with
-    | some _ =>
-      s!"error: {c.fullName} is at proved, but it links {decl}{outside}: a property (an invariant or a safety property) is a proof only when it is linked inside its model, after `#gen_theorems`"
-    | none =>
-      s!"error: {c.fullName} is at proved, but it links {decl}, which is neither a theorem nor a property of a Veil model linked inside its model"
+    s!"error: {c.fullName} is at proved, but it links {decl}, which is neither a theorem nor a property of a Veil model linked inside its model"
 
 /-- `n` criteria, with the noun in the singular when `n` is 1. -/
 private def criteriaCount (n : Nat) : String :=

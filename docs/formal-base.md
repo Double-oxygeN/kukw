@@ -126,10 +126,12 @@ The verification level of a criterion is how strongly it is guaranteed. The leve
 
 | Level | Meaning | What links to the criterion |
 | --- | --- | --- |
-| `untested` | Clarified, and not tested. | Any declaration of a spec, or none. |
-| `tested` | Tests check it. | Tests, with `tests` comments ([docs/trace-links.md](trace-links.md)); a spec may link any declaration. |
+| `untested` | Clarified, and not tested. | Theorems and declarations of Veil models, as below, or nothing. |
+| `tested` | Tests check it. | Tests, with `tests` comments ([docs/trace-links.md](trace-links.md)); a spec may link theorems and declarations of Veil models, as below. |
 | `modelChecked` | Properties of a Veil model formalize it, and model checking checks them. | Only declarations of Veil models, each linked inside its model, at least one of them a property. |
 | `proved` | A spec formalizes it, and its proofs are complete. | Theorems with their propositions, and properties of Veil models linked inside their models, whose proofs are complete. |
+
+At every level, a spec links to a criterion only theorems, with their propositions, and declarations of a Veil model inside that model, as `TRACE_001` states. A definition is linked to a term of the [glossary](#glossary) instead.
 
 - The level of each criterion is decided during clarification, for each criterion on its own: the project chooses how strongly each criterion is to be guaranteed (see [docs/vision.md](vision.md#formalize-what-matters)). A criterion is decided at `modelChecked` or `proved` only when a spec can formalize it.
 - `kukw check-links` reports a criterion at `proved` that no spec links to, a criterion at `modelChecked` to which no property of a Veil model is linked, and every link that the level of its criterion does not allow, as `TRACE_003` states, and a criterion at `tested` that no test names, as `TRACE_005` states.
@@ -188,7 +190,8 @@ A criterion refers to it in a slot, such as `if "the {formal_base} is {not_built
 - A term has no verification level. Behavior that is to be tested or proved is stated in a criterion, which may refer to the term.
 - A criterion refers to a term in the text of its slots, and Lean resolves the reference when the formal base is built. Doc comments and the statement of a requirement hold no references: they name a term in plain words. A term written in plain words, without a reference, is not found by a machine: review checks it.
 - The proposition that formalizes a criterion uses the definitions linked to the terms that the criterion refers to, so that a term means the same in the criterion and in the spec. For a property of a Veil model, the actions that set the state that it speaks of count too: a property that states that a ghost flag is never set uses what the action that sets the flag uses. Review checks it.
-- A spec links to a term the declarations that carry its meaning, and the implementation names the terms that it carries ([docs/trace-links.md](trace-links.md#what-a-comment-names)). Kukw reports a spec definition linked to a term that no implementation follows, and a criterion that no implementation is linked to. Whether the definitions and the code mean what the term says is judged by a person ([docs/vision.md](vision.md#validation)).
+- A spec links to a term the declarations that carry its meaning, with `formalizes <term> with <decl>, …`, as `TRACE_006` states: definitions, types, constructors, and declarations of a Veil model such as actions and ghost relations. A theorem, or a property or a trusted invariant of a Veil model, states a claim, and is linked to a criterion. A `relation` or an `individual` of the state of a Veil model cannot be named: a `ghost relation` that is defined from it can. Not every term has a definition in a spec. `kukw show-requirements` shows the linked declarations under the term, as `VIEW_001` states.
+- The implementation names the terms that it carries ([docs/trace-links.md](trace-links.md#what-a-comment-names)). Kukw reports a spec definition linked to a term that no implementation follows, and a criterion that no implementation is linked to. Whether the definitions and the code mean what the term says is judged by a person ([docs/vision.md](vision.md#validation)).
 
 <a id="ids-and-areas"></a>
 
@@ -215,5 +218,4 @@ A Lean spec has no model check, so a criterion formalized only in Lean is decide
 
 - The library `Specs` sets the option `veil.smt.trust` to `false`, so that Veil reconstructs a Lean proof from every result of the SMT solver instead of trusting it, and `veil.violationIsError` to `true`, so that a failed model check or proof is an error and fails the build. A spec does not change either option.
 - A goal that Veil cannot reconstruct is proved by hand, or, in the proofs of a criterion whose decided verification level is below `proved`, left as `sorry`.
-- A spec links to a term of the [glossary](#glossary) the declarations that carry its meaning.
-- A spec links the declarations that formalize a criterion with `formalizes`, as `TRACE_001` states. The proofs of a criterion to be proved are found from these links, as `TRACE_002` states, and checked by `kukw check-axioms`, as `CHECK_001` states.
+- A spec links to a term of the [glossary](#glossary) the declarations that carry its meaning, and to a criterion the theorems and the declarations of a Veil model that formalize it. Both are written with `formalizes`, as `TRACE_006` and `TRACE_001` state. One identifier after `formalizes` is a term, and a criterion is written `<ID>.<name>`. The proofs of a criterion to be proved are found from these links, as `TRACE_002` states, and checked by `kukw check-axioms`, as `CHECK_001` states.

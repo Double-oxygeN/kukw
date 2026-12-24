@@ -253,7 +253,7 @@ Specs, implementations and tests link to the requirements they serve: specs and 
 Specs also link to the terms of the glossary whose meaning they carry, and the implementation links to criteria and terms, never to a requirement alone ([docs/trace-links.md](docs/trace-links.md#what-a-comment-names)); see the [interim arrangements](ROADMAP.md#interim-arrangements) for the links that Kukw does not read yet.
 A requirement does not link to its artifacts.
 
-- **Specs** link the declarations that formalize an acceptance criterion with the `formalizes` command of `Kukw.TraceLink`, written after the declarations it names. It names a criterion, never the requirement alone. Lean checks the criterion and the declarations when `formal/` is built.
+- **Specs** link the declarations that formalize an acceptance criterion with the `formalizes` command of `Kukw.TraceLink`, written after the declarations it names. It names a criterion or a term, never the requirement alone. Lean checks the criterion or the term, and the declarations, when `formal/` is built.
   - A property of a Veil model is linked inside the model, after `#gen_spec` and `#gen_theorems`. Its proof is every theorem that `#gen_theorems` adds for the verification conditions of the model, which `formalizes` records, so model checks and proofs are linked through the properties they check.
 
     ```lean
@@ -269,7 +269,12 @@ A requirement does not link to its artifacts.
     formalizes CORE_001.semantic_version as ∀ v, isSemVer (render v) with render_isSemVer
     ```
 
-  - Which other declarations may be linked depends on the verification level of the criterion ([docs/formal-base.md](docs/formal-base.md#verification-levels)): to a criterion at `modelChecked`, the other declarations of the Veil model that it is linked inside, such as its actions; to a criterion at `proved`, only theorems and properties; to a criterion at `untested` or `tested`, any declaration. `kukw check-links` checks this (`TRACE_003`).
+  - The other declarations of a Veil model, such as its actions, are linked inside the model too, to a criterion at any level but `proved`, and a theorem to a criterion at any level but `modelChecked` ([docs/formal-base.md](docs/formal-base.md#verification-levels)). `kukw check-links` checks this (`TRACE_003`).
+  - Nothing else is linked to a criterion. A definition that carries the meaning of a term is linked to the term, by its reference name (`TRACE_006`):
+
+    ```lean
+    formalizes semantic_version with isSemVer
+    ```
 
 - **Implementation** (`Kukw/`, `Main.lean`) and **tests** (`KukwTest/`, and the tests in `scripts/`) link with `kukw:` comments, as [docs/trace-links.md](docs/trace-links.md) describes: `--` in Lean and `#` in the Python tests in `scripts/`, as `kukw.config.toml` sets. This repository always writes the marker `kukw:` in lower case. A test that runs the `kukw` command as a user does names the theorems and properties whose claims it checks after `checks`, like any other test. `kukw check-links` checks the comments (`TRACE_005`). Review checks that a comment stands directly above the declaration or the command that it links, and that the implementation and the tests that relate to a spec name its declarations.
 

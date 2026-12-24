@@ -11,9 +11,10 @@ public import Kukw.LinkCheck
 
 What `kukw show-requirements` shows: the requirements of the formal base of a
 project whose IDs are given, or all of them, each with its acceptance criteria,
-the terms that these refer to, the links to them from the specs, the
-implementation and the tests, the links that are missing, and the declarations that formalize the criteria, as the
-specs write them.
+the terms that these refer to, with the declarations of the specs that carry
+their meaning, the links to the criteria from the specs, the implementation and
+the tests, the links that are missing, and the declarations that formalize the
+criteria, as the specs write them.
 
 `Kukw.RequirementView.Arguments.parse` reads the arguments of the command,
 `selectGiven` and `selectAll` choose the requirements, `entries` collects what
@@ -116,6 +117,11 @@ def selectAll (ids : Array Name) : Array Name :=
 def specLinks (links : Array TraceLink) (criterion : Name) : Array TraceLink :=
   links.filter (·.criterion == criterion)
 
+-- kukw: implements VIEW_001; follows RequirementView.termLinks
+/-- The links among `links` that link a declaration to the term `term`, in their order. -/
+def linksOfTerm (links : Array TermLink) (term : Name) : Array TermLink :=
+  links.filter (·.term == term)
+
 -- kukw: implements VIEW_001; follows RequirementView.testComments
 /-- The well-formed `tests` comments among `comments` that name the criterion `criterion`, with their locations and the names after `checks`, in their order. -/
 def testComments (comments : Array Comment) (criterion : Name) : Array (Location × Array Name) :=
@@ -164,7 +170,7 @@ def shownTerms (glossary : Array GlossaryTerm) (names : List Name) : Array Gloss
 
 /-! ## What is shown -/
 
-/-- A declaration that links to a criterion with `formalizes`, as it is shown. -/
+/-- A declaration that links to a criterion or to a term with `formalizes`, as it is shown. -/
 structure Declaration where
   /-- Its name, without the module of a private declaration. -/
   name : Name
@@ -199,6 +205,14 @@ structure CriterionEntry where
   missing : Bool := false
   deriving Repr, BEq, Inhabited
 
+/-- A term of the glossary, as it is shown. -/
+structure TermEntry where
+  /-- The term. -/
+  term : GlossaryTerm
+  /-- The declarations that link to it with `formalizes`. -/
+  specs : Array Declaration := #[]
+  deriving Repr, Inhabited
+
 /-- A requirement, as it is shown. -/
 inductive Entry where
   /--
@@ -207,17 +221,17 @@ inductive Entry where
   criteria refer to, directly or through definitions.
   -/
   | declared (requirement : Requirement) (criteria : Array CriterionEntry)
-      (implementations : Array (Location × Array Name)) (terms : Array GlossaryTerm := #[])
+      (implementations : Array (Location × Array Name)) (terms : Array TermEntry := #[])
   /-- A withdrawn requirement, with the reason of its withdrawal. -/
   | withdrawn (withdrawal : WithdrawnRequirement)
   deriving Repr, Inhabited
 
 -- kukw: implements VIEW_001
-/-- The declaration `link.decl` of `env`, as it is shown, with its doc comment and its module. -/
-def declaration (env : Environment) (link : TraceLink) : IO Declaration := do
-  let module := (env.getModuleIdxFor? link.decl).bind fun idx => env.header.moduleNames[idx.toNat]?
-  return { name := privateToUserName link.decl, doc := ← findDocString? env link.decl, module, text := link.text,
-           isDeclaration := !link.hasProposition && link.modelProof.isNone }
+/-- The declaration `decl` of `env`, as it is shown, with its doc comment, its module, and the text `text`, which is a declaration when `isDeclaration` holds. -/
+def declaration (env : Environment) (decl : Name) (text : Option String) (isDeclaration : Bool) :
+    IO Declaration := do
+  let module := (env.getModuleIdxFor? decl).bind fun idx => env.header.moduleNames[idx.toNat]?
+  return { name := privateToUserName decl, doc := ← findDocString? env decl, module, text, isDeclaration }
 
 -- kukw: implements VIEW_001
 /--
@@ -231,6 +245,7 @@ def entries (env : Environment) (ids : Array Name) (comments : Array Comment) : 
   let withdrawals := withdrawnRequirements env
   let criteria := Kukw.criteria env
   let links := traceLinks env
+  let termLinks := Kukw.termLinks env
   let glossary := glossaryTerms env
   let missingNames := missing criteria links comments
   let mut shown := #[]
@@ -239,12 +254,16 @@ def entries (env : Environment) (ids : Array Name) (comments : Array Comment) : 
       let mut entries := #[]
       let ownCriteria := criteria.filter (·.requirementId == id)
       for c in ownCriteria do
-        let specs ← (specLinks links c.fullName).mapM (declaration env)
+        let specs ← (specLinks links c.fullName).mapM fun link =>
+          declaration env link.decl link.text (!link.hasProposition && link.modelProof.isNone)
         entries := entries.push
           { criterion := c, specs, tests := testComments comments c.fullName,
             missing := missingNames.contains c.fullName }
-      shown := shown.push (.declared r entries (implementationComments comments id)
-        (shownTerms glossary (ownCriteria.toList.flatMap (·.pattern.slots.flatMap (·.terms)))))
+      let terms ← (shownTerms glossary (ownCriteria.toList.flatMap (·.pattern.slots.flatMap (·.terms)))).mapM
+        fun term => do
+          let specs ← (linksOfTerm termLinks term.name).mapM fun link => declaration env link.decl link.text true
+          return { term, specs : TermEntry }
+      shown := shown.push (.declared r entries (implementationComments comments id) terms)
     else if let some w := withdrawals.find? (·.id == id) then
       shown := shown.push (.withdrawn w)
   return shown
@@ -336,6 +355,19 @@ def commentText (word : String) (loc : Location) (declarations : Array Name) : S
   if declarations.isEmpty then s!"{loc.file}:{loc.line}" else s!"{loc.file}:{loc.line}; {word} {names}"
 
 -- kukw: implements VIEW_001
+/-- The lines that show the linked declaration `d`, after `indent` spaces: its name and its module, its doc comment, and its text. -/
+def Declaration.lines (style : Style) (indent : Nat) (d : Declaration) : Array String := Id.run do
+  let module := match d.module with
+    | some m => s!", in {m}"
+    | none => ""
+  let mut lines := indented indent s!"{d.name}{module}"
+  if let some doc := d.doc then
+    lines := lines ++ (indented (indent + 2) doc.trimAscii.toString).map style.dim
+  if let some text := d.text then
+    lines := lines ++ if d.isDeclaration then indented (indent + 2) text else indentedSource (indent + 2) text
+  return lines
+
+-- kukw: implements VIEW_001
 /-- The lines that show the criterion `e`, with each reference to a term written with `term`. -/
 def CriterionEntry.lines (style : Style) (term : Name → String) (e : CriterionEntry) : Array String := Id.run do
   let c := e.criterion
@@ -344,15 +376,7 @@ def CriterionEntry.lines (style : Style) (term : Name → String) (e : Criterion
   lines := lines.push s!"    {patternSentence c.pattern style.cyan term}"
   unless e.specs.isEmpty do
     lines := lines.push s!"    {style.bold "Formalized by:"}"
-    for d in e.specs do
-      let module := match d.module with
-        | some m => s!", in {m}"
-        | none => ""
-      lines := lines.push s!"      {d.name}{module}"
-      if let some doc := d.doc then
-        lines := lines ++ (indented 8 doc.trimAscii.toString).map style.dim
-      if let some text := d.text then
-        lines := lines ++ if d.isDeclaration then indented 8 text else indentedSource 8 text
+    lines := lines ++ e.specs.flatMap (·.lines style 6)
   unless e.tests.isEmpty do
     lines := lines.push s!"    {style.bold "Tested at:"}"
     for (loc, ds) in e.tests do
@@ -374,12 +398,15 @@ def termText (style : Style) (terms : Array GlossaryTerm) (name : Name) : String
   style.magenta <| ((terms.find? (·.name == name)).map (·.shownName)).getD name.toString
 
 -- kukw: implements VIEW_001
-/-- The lines that show the term `t`: its reference name, its display name if it has one, and its definition, with each reference to a term written with `term`. -/
-def termLines (style : Style) (term : Name → String) (t : GlossaryTerm) : Array String :=
+/-- The lines that show the term of `e`: its reference name, its display name if it has one, its definition, with each reference to a term written with `term`, and the declarations that are linked to it. -/
+def TermEntry.lines (style : Style) (term : Name → String) (e : TermEntry) : Array String :=
+  let t := e.term
   let display := match t.display with
     | some display => s!", shown as {style.magenta display}"
     | none => ""
-  #[s!"    {style.magenta t.name.toString}{display}"] ++ indented 6 (t.definition.render term)
+  #[s!"    {style.magenta t.name.toString}{display}"] ++ indented 6 (t.definition.render term) ++
+    if e.specs.isEmpty then #[] else
+      #[s!"      {style.bold "Carried by:"}"] ++ e.specs.flatMap (·.lines style 8)
 
 -- kukw: implements VIEW_001
 /-- The lines that show the requirement `e`. -/
@@ -387,7 +414,7 @@ def Entry.lines (style : Style) : Entry → Array String
   | .withdrawn w =>
     #[s!"{style.bold w.id.toString}: {style.yellow "withdrawn"}"] ++ indented 2 w.reason
   | .declared r criteria implementations terms => Id.run do
-    let term := termText style terms
+    let term := termText style (terms.map (·.term))
     let levels := [VerificationLevel.proved, .modelChecked, .tested, .untested].map fun level =>
       ((criteria.filter (·.criterion.level == level)).size, levelText level)
     let levels := (levels.filter (·.1 > 0)).map fun (n, word) => s!"{n} {word}"
@@ -404,7 +431,7 @@ def Entry.lines (style : Style) : Entry → Array String
     unless terms.isEmpty do
       lines := lines.push s!"  {style.bold "Terms:"}"
       for t in terms do
-        lines := lines ++ termLines style term t
+        lines := lines ++ t.lines style term
       lines := lines.push ""
     if implementations.isEmpty then
       lines := lines.push s!"  {style.bold "Implemented at:"} nothing"

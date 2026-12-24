@@ -27,7 +27,7 @@ This was asked in [#99](https://github.com/Double-oxygeN/kukw/issues/99).
 
 Chosen option: "No level: Kukw checks that the correspondence is there, and a person judges whether it is right", because a term gives a meaning and claims nothing that a test or a proof could show.
 Behavior that is to be tested or proved is stated in a criterion, which may refer to the term.
-What Kukw checks is decided in 0086, "Link specs and the implementation to criteria and terms, never to a requirement alone", and how a person judges in 0087, "Judge a term on its own, and judge the criteria that refer to it again when its definition changes".
+What Kukw checks is decided in 0093, "Link claims to criteria and definitions to terms, never to a requirement alone", and how a person judges in 0087, "Judge a term on its own, and judge the criteria that refer to it again when its definition changes".
 
 ### Consequences
 

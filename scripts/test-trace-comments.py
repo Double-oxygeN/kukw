@@ -237,7 +237,7 @@ class TraceCommentsTest(unittest.TestCase):
                 "Checked 4 trace link comments in 2 files, and the tests of 2 criteria at tested.",
                 "error: src/Main.lean:3: `follows` names Fix.gone, which is not a declaration of the formal base",
                 "error: src/Main.lean:3: `follows` names Kukw.traceLinks, which is not a declaration of the formal base",
-                "error: tests/test_main.py:3: `checks` names Fix.helper, which is neither a theorem nor a property of a Veil model",
+                "error: tests/test_main.py:3: `checks` names Fix.helper, which is neither a theorem nor a property or a trusted invariant of a Veil model",
                 "error: FIX_001.printed is at tested, but no test links to it with `tests`",
             ]
         )
@@ -269,7 +269,7 @@ class TraceCommentsTest(unittest.TestCase):
                 "error: src/Main.lean:5: `follows` names Kukw.traceLinks, which is not a declaration of the formal base",
                 "error: tests/test_main.py:2: `tests` names FIX_001.gone, which is not an acceptance criterion of a declared requirement",
                 "error: tests/test_main.py:2: `tests` names FIX_002.shown, whose requirement FIX_002 is withdrawn",
-                "error: tests/test_main.py:2: `checks` names Fix.helper, which is neither a theorem nor a property of a Veil model",
+                "error: tests/test_main.py:2: `checks` names Fix.helper, which is neither a theorem nor a property or a trusted invariant of a Veil model",
                 "error: FIX_001.printed is at tested, but no test links to it with `tests`",
             ]
         )

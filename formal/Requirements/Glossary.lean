@@ -27,3 +27,15 @@ glossary_term requirement_modules where
 glossary_term spec_modules where
   display := "modules of the specs"
   definition := "the root module `Specs` of the {formal_base}, and every module that it imports, directly or through other modules, when the directory of the {formal_base} has the file `Specs.lean`, and no module otherwise"
+
+glossary_term used_id where
+  display := "in use"
+  definition := "said of the ID of a requirement: a requirement is declared with it, or it is withdrawn"
+
+glossary_term veil_property where
+  display := "property of a Veil model"
+  definition := "an `invariant` or a `safety` property of a Veil model"
+
+glossary_term linked_property where
+  display := "linked property"
+  definition := "said of an acceptance criterion: a {veil_property} that a spec links to the criterion with `formalizes`, inside the Veil model"

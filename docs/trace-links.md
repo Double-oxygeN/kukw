@@ -3,7 +3,7 @@
 The implementation and the tests of a target project, Kukw included, link to the acceptance criteria they serve, the implementation also to the terms of the glossary whose meaning it carries, and both to the spec declarations they follow and check, with `kukw:` line comments.
 This document describes how a project writes them, as far as the requirements of Kukw do not state it.
 The requirements of Kukw are in [formal/Requirements/](../formal/Requirements/), and are named below by their IDs.
-Specs link to criteria with `formalizes` instead, as `TRACE_001` states, and to the terms of the [glossary](formal-base.md#glossary).
+Specs link to criteria, and to the terms of the [glossary](formal-base.md#glossary), with `formalizes` instead, as `TRACE_001` and `TRACE_006` state.
 
 <a id="what-kukw-reads"></a>
 
@@ -64,7 +64,7 @@ What the implementation names depends on what the code does:
 
 | The code | Names | Example |
 | --- | --- | --- |
-| carries the meaning of a term that a spec defines | the term, and the definition | `implements used_id; follows Ids.used` |
+| carries the meaning of a term that a spec defines | the term, and the definition | `implements used_id; follows Ids.declared` |
 | carries the meaning of a term that no spec defines | the term | `implements not_built` |
 | decides a behavior that a spec formalizes | the criterion, and the theorem or the property that formalizes it, or another declaration linked to the criterion where its verification level allows one ([docs/formal-base.md](formal-base.md#verification-levels)) | `implements CORE_001.semantic_version; follows Version.render_isSemVer` |
 | decides a behavior that no spec formalizes, such as what a command prints | the criterion | `implements CORE_001.prints_version` |

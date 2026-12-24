@@ -116,14 +116,38 @@ requirement FIX_002 where
 """
 
 # Links that the levels of their criteria do not allow: a theorem to a
-# criterion at `modelChecked`, and a definition to one at `proved`. Any
-# declaration may be linked to a criterion at `untested`.
+# criterion at `modelChecked`, and an action of a Veil model to one at `proved`.
+# An action may be linked to a criterion at `untested`.
 LEVEL_LINKS = """
-public def fixDefinition : Nat := 0
 formalizes FIX_002.checked as True with first_holds
-formalizes FIX_002.proved_too with fixDefinition
-formalizes FIX_002.untested_one with fixDefinition
+
+veil module Fix
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  flag := true
+}
+
+safety [flag_bool] flag = true ∨ flag = false
+
+#gen_spec
+
+formalizes FIX_002.proved_too with set_flag
+formalizes FIX_002.untested_one with set_flag
+
+end Fix
 """
+
+# A link of a definition to a criterion, which does not build, and to a term,
+# which `kukw check-links` does not report.
+DEFINITION = "\npublic def fixDefinition : Nat := 0\n"
 CONFIG = '[[code]]\nfiles = ["tests/*.py"]\nlineComment = "#"\n'
 
 # The test of the project, which links to the criterion at `tested`.
@@ -266,8 +290,9 @@ class CheckLinksTest(unittest.TestCase):
     def test_reports_links_that_the_level_does_not_allow(self) -> None:
         with (self.package / "Requirements" / "Fix.lean").open("a", encoding="utf-8") as file:
             file.write(LEVELS)
-        with (self.package / "Specs" / "Fix.lean").open("a", encoding="utf-8") as file:
-            file.write(LINK_THIRD + LEVEL_LINKS)
+        spec = self.package / "Specs" / "Fix.lean"
+        source = spec.read_text(encoding="utf-8").replace("public import Kukw", "public import Veil\npublic import Kukw")
+        spec.write_text(source + LINK_THIRD + LEVEL_LINKS, encoding="utf-8")
         self.build()
         result = self.check_links()
         self.assertEqual((result.returncode, result.stderr), (1, ""), result.stdout)
@@ -277,10 +302,34 @@ class CheckLinksTest(unittest.TestCase):
             [
                 "error: FIX_002.checked is at modelChecked, but no property of a Veil model is linked to it inside its model",
                 "error: FIX_002.checked is at modelChecked, but it links first_holds, which is not a declaration of a Veil model linked inside that model",
-                "error: FIX_002.proved_too is at proved, but it links fixDefinition, which is neither a theorem nor a property of a Veil model linked inside its model",
+                "error: FIX_002.proved_too is at proved, but it links Fix.set_flag, which is neither a theorem nor a property of a Veil model linked inside its model",
             ],
         )
         self.assertIn("Checked the links to 3 criteria at proved and 1 criterion at modelChecked.", result.stdout)
+
+    # A definition is linked to a term of the glossary, and the link is not
+    # counted as one to a criterion. Linked to a criterion, it does not build.
+    # kukw: tests TRACE_001.rejects_definition, TRACE_006.accepts_link, TRACE_006.links, TRACE_003.reported
+    def test_a_definition_is_linked_to_a_term(self) -> None:
+        (self.package / "Requirements" / "Glossary.lean").write_text(
+            "module\n\npublic import Kukw.Requirement\n\nglossary_term thing where\n  definition := \"what is done\"\n",
+            encoding="utf-8",
+        )
+        spec = self.package / "Specs" / "Fix.lean"
+        source = spec.read_text(encoding="utf-8").replace(
+            "public import Requirements.Fix", "public import Requirements.Fix\npublic import Requirements.Glossary"
+        )
+        spec.write_text(source + DEFINITION + "formalizes FIX_001.third with fixDefinition\n", encoding="utf-8")
+        result = subprocess.run(
+            ["lake", "build", "Specs"], cwd=self.package, capture_output=True, text=True, env=clean_env()
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("'fixDefinition' is neither a theorem nor a declaration of the Veil model", result.stdout)
+        spec.write_text(source + DEFINITION + "formalizes thing with fixDefinition\n", encoding="utf-8")
+        self.build()
+        result = self.check_links()
+        errors = [line for line in result.stdout.splitlines() if line.startswith("error: ")]
+        self.assertEqual(errors, ["error: FIX_001.third is at proved, but no spec links to it with `formalizes`"])
 
     # kukw: tests PROJ_003.reads_last_build, PROJ_003.not_built
     def test_does_not_build(self) -> None:

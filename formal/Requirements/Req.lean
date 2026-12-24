@@ -25,11 +25,11 @@ requirement REQ_001 where
     /-- For an area declared in the requirements that it reads, `kukw next-id` shows the ID after the highest number used in the area, counting withdrawn IDs and leaving gaps unfilled, or the ID numbered `001`, such as `CORE_001`, for an area that has none. -/
     criterion shows_next proved
       when "`kukw next-id <AREA>` is run at the root of a project, for an area `<AREA>` declared in the {requirement_modules}"
-      shall "show the ID that `requirement` accepts as the ID of a requirement of the area `<AREA>` with the number one more than the highest number among the IDs of the area that are declared or withdrawn in the {requirement_modules}, or with the number 1 if there is none, without filling gaps between numbers"
+      shall "show the ID that `requirement` accepts as the ID of a requirement of the area `<AREA>` with the number one more than the highest number among the IDs of the area that are {used_id} in the {requirement_modules}, or with the number 1 if there is none, without filling gaps between numbers"
     /-- The ID that `kukw next-id` shows is never one that is already declared or withdrawn in the requirements that it reads. -/
     criterion fresh proved
       when "`kukw next-id <AREA>` is run at the root of a project, for an area `<AREA>` declared in the {requirement_modules}"
-      shall "show an ID that is not declared or withdrawn in the {requirement_modules}"
+      shall "show an ID that is not {used_id} in the {requirement_modules}"
     /-- For an area declared in the requirements that it reads, `kukw next-id` prints only the ID, as one line on standard output, and exits with status 0. -/
     criterion prints_id tested
       when "`kukw next-id <AREA>` is run at the root of a project, for an area `<AREA>` declared in the {requirement_modules}"
@@ -73,7 +73,7 @@ requirement REQ_002 where
     /-- As long as no withdrawal is removed, and requirements leave their module only by being withdrawn, an ID that is declared or withdrawn is never declared again, in any module. -/
     criterion never_redeclared proved
       while "no withdrawal has been removed, and every requirement that left the module of its area was withdrawn"
-      if "a requirement is declared with an ID that is declared or withdrawn, in the same module or in another one"
+      if "a requirement is declared with an ID that is {used_id}, in the same module or in another one"
       shall "report an error"
     /-- Withdrawing an ID that is already withdrawn is an error. -/
     criterion withdrawn_once proved

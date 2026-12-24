@@ -150,8 +150,8 @@ meta def at_ (line : Nat) : Location := { file := "a.lean", line }
 /-- A theorem of this module. An imported theorem whose proof is not exported is seen as an axiom here, but not in an environment that `kukw` imports. -/
 public theorem localTheorem : True := trivial
 
--- A theorem, a property of a Veil model of an imported module, an action of
--- the model and a definition.
+-- A theorem, a property and a trusted invariant of a Veil model of an imported
+-- module, which are not told apart, an action of the model and a definition.
 -- kukw: tests TRACE_005.checks_proposition
 run_cmd do
   let env := (← getEnv).setExporting false
@@ -159,6 +159,7 @@ run_cmd do
     let some info := env.find? name | throwError "{name} is not declared"
     return declarationKind env name info
   for (name, expected) in [(`localTheorem, DeclarationKind.theorem), (`LinkTest.single_leader, .property),
+      (`TextTest.kept, .property),
       (`LinkTest.elect, .other), (`Kukw.traceLinks, .other)] do
     unless (← kind name) == expected do
       throwError "{name} is seen as {repr (← kind name)}, not {repr expected}"
@@ -181,7 +182,7 @@ meta def everyProblem : Array Problem :=
   "error: a.lean:2: `implements` names REQ_002, which is withdrawn",
   "error: a.lean:3: `tests` names REQ_001.x, which is not an acceptance criterion of a declared requirement",
   "error: a.lean:3: `tests` names REQ_002.b, whose requirement REQ_002 is withdrawn",
-  "error: a.lean:3: `checks` names Spec.fn, which is neither a theorem nor a property of a Veil model",
+  "error: a.lean:3: `checks` names Spec.fn, which is neither a theorem nor a property or a trusted invariant of a Veil model",
   "error: a.lean:3: `checks` names Spec.missing, which is not a declaration of the formal base",
   "error: a.lean:4: `follows` names Spec.gone, which is not a declaration of the formal base",
   "error: REQ_001.b is at tested, but no test links to it with `tests`",
