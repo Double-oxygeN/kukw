@@ -1050,6 +1050,40 @@ formalizes LINK_002.greater as □ ⌜ low = low ⌝ with low_is_low
 
 end OpenedAgainTest
 
+-- Veil takes the property, although it cannot make the state for it: the source has a
+-- `Theory` of its own, with the components in another order.
+veil module OwnTheoryTest
+
+immutable individual low : Bool
+immutable individual high : Bool
+individual flag : Bool
+
+structure Theory where
+  high : Bool
+  low : Bool
+
+#guard_msgs (drop all) in
+invariant [never] low = low
+
+after_init {
+  flag := false
+}
+
+action rest {
+  flag := flag
+}
+
+#gen_spec
+
+temporal (only := verify) [low_is_low] □ ⌜ low = low ⌝
+
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: the Veil model OwnTheoryTest does not have the property 'never' as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ low = low ⌝ with low_is_low
+
+end OwnTheoryTest
+
 -- The actions of a model whose name is below that of another one are not lost ones of it.
 veil module NamedModelTest.Small
 
