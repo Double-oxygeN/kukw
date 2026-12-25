@@ -139,9 +139,9 @@ meta def misreadNames (source : String) : CommandElabM (List String) := do
       if Parser.isTerminalCommand command then break
       for message in (← Tactic.GuardMsgs.runAndCollectMessages command).toList do
         let text ← message.data.toString
-        for start in ["Veil writes the name '", "has a component '"] do
+        for (start, stop) in [("Veil writes the name '", "' into"), ("in the model ZzTaken, '", "' means a component")] do
           let [_, rest] := text.splitOn start | continue
-          found := ((rest.splitOn "'").head!.splitOn ".").head! :: found
+          found := ((rest.splitOn stop).head!.splitOn ".").head! :: found
     return found
   set saved
   return found.eraseDups
@@ -171,6 +171,12 @@ run_cmd do
         "ghost function seen (chosen : Bool) : Bool := chosen" set),
       ("a parameter of a transition called like the state", ["chosen"], zzModel "individual chosen : Bool" "" set
         (after := "transition choose (chosen : Bool) {\n  flag' = flag ∧ chosen' = chosen\n}")),
+      ("a parameter of a transition called like the next state", ["chosen'"], zzModel "individual chosen : Bool" "" set
+        (after := "transition choose (chosen' : Bool) {\n  flag' = flag ∧ chosen = chosen'\n}")),
+      ("a variable called like a field of the next state", ["flagconc"], zzModel "" "ghost relation seen := flag true" set
+        (after := "transition choose {\n  (let flagconc := flagconc'; seen) ∧ flag' = flag\n}")),
+      ("a quantifier of a formula called like the state", ["chosen"], zzModel "individual chosen : Bool" "" set
+        (last := "temporal (only := verify) [always] □ (∀ chosen : Bool, ⌜ flag chosen ⌝)")),
       ("a quantifier called like the state", ["chosen"], zzModel "immutable individual chosen : Bool"
         "ghost relation isChosen (b : Bool) := b = chosen\nghost relation all := ∀ chosen : Bool, isChosen chosen" set),
       ("a variable called like the model", ["ZzTaken"], zzModel "" "" set
@@ -191,7 +197,9 @@ run_cmd do
   -- Neither does one that is called like the state, where Veil does not write that name.
   let found ← misreadNames (zzModel "individual chosen : Bool\nimmutable individual fixed : Bool"
     "theory ghost relation same (chosen : Bool) := chosen = fixed\nghost relation all := ∀ chosen : Bool, flag chosen"
-    "flag chosen := true" (parameters := "(chosen : Bool)"))
+    "flag chosen := true" (parameters := "(chosen : Bool)")
+    (after := "transition choose (fixed' : Bool) {\n  flag' = flag ∧ chosen' = fixed'\n}")
+    (last := "temporal (only := verify) [always] □ ⌜ ∀ chosen : Bool, flag chosen → flag chosen ⌝"))
   unless found.isEmpty do throwError "unexpected reports for the state: {found}"
   -- Neither does one that is a type.
   let source := (zzModel "" "" "flag b := true").replace "relation flag" "type Format\nrelation known (f : Format)\nrelation flag"

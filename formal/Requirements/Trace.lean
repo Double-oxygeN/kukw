@@ -66,7 +66,7 @@ requirement TRACE_001 where
       shall "report an error"
     /-- Veil writes names into a model as text, so a declaration or a variable of the model could take the place of what Veil means; a model in which one does is an error. -/
     criterion names_not_hidden tested
-      if "Lean reads a name that Veil writes into a definition or a statement of a Veil model as another declaration than the one of Veil or of Lean that Veil means, or as another variable, or a ghost relation, a ghost function or a `transition` of a Veil model has a parameter with the name of a component of the state that hides it, or a link states the formula of a {temporal_property} of a Veil model that has a parameter with the name of a definition of the model that Veil names where the parameter is seen"
+      if "Lean reads a name that Veil writes into a definition or a statement of a Veil model as another declaration than the one of Veil or of Lean that Veil means, or as another variable, or a component of the state hides a parameter of a ghost relation, a ghost function or a `transition` of a Veil model, or a variable that a formula quantifies, or a link states the formula of a {temporal_property} of a Veil model that has a parameter with the name of a definition of the model that Veil names where the parameter is seen"
       shall "report an error"
     /-- `prove_progress_by`, inside a Veil model, proves that every state that satisfies the invariants has a next one. -/
     criterion accepts_progress tested

@@ -41,6 +41,8 @@ inductive Reading where
   | constant (name : Name)
   /-- A variable: whether it is applied to arguments, whether it is a type, and whether the user has named it where the command binds it. -/
   | variable (applied isType ofUser : Bool)
+  /-- A variable that Veil binds, for an identifier of the source, where a variable that the user has named so is hidden by it. -/
+  | hiding
   deriving BEq, Inhabited
 
 /-- An identifier that a command wrote. -/
@@ -70,7 +72,8 @@ partial def variablesOfUser (tree : InfoTree) (found : FVarIdSet := {}) : FVarId
 
 /--
 The identifiers in `tree` that no position in the source has, so that a command
-wrote them. An identifier with macro scopes cannot be read as something of the
+wrote them, and those of the source that were read as a variable of Veil although
+the user has bound one of the same name. An identifier with macro scopes cannot be read as something of the
 user, and one that declares something is not read. `parent` is the enclosing term,
 `variables` are those of `variablesOfUser`. An identifier that was read as a
 constant for which `isHarmless` holds, and whose name ends in it, is left out. `mctx` gives the types that
@@ -88,7 +91,14 @@ partial def writtenIdentifiers (tree : InfoTree) (variables : FVarIdSet) (isHarm
       | .ofTermInfo { stx, expr, isBinder, lctx, .. } =>
         match stx with
         | .ident source _ name _ =>
-          if isBinder || source matches .original .. || name.hasMacroScopes then (found, stx)
+          if isBinder || name.hasMacroScopes then (found, stx)
+          else if source matches .original .. then
+            match expr with
+            | .fvar id =>
+              let hides := !variables.contains id &&
+                lctx.any fun other => other.userName == name && variables.contains other.fvarId
+              (if hides then found.push { name, reading := .hiding } else found, stx)
+            | _ => (found, stx)
           else match expr.getAppFn.consumeMData with
             | .const constant _ =>
               if name.isSuffixOf constant && isHarmless constant then (found, stx)
@@ -123,15 +133,19 @@ def data : Data := .of veilNames veilVariables
 /--
 The data `data` with the names that depend on the Veil model `mod`. Veil binds a
 variable for each component of the state, such as `leader`, `leader_conc` and
-`__veil_leader`, from which it puts the state together for a ghost relation, and
-its names of what it makes for the model start with the name of the model.
+`__veil_leader`, from which it puts the state together for a ghost relation. In a
+`transition`, these are `leader`, `leaderconc` and, for the next state, `leader'`
+and `leaderconc'`. And its names of what it makes for the model start with the name of the model.
 -/
 def Data.forModel (data : Data) (mod : Veil.Module) : Data :=
   { data with
     namespaces := data.namespaces.insert mod.name.getRoot
     variables := mod.signature.foldl (init := data.variables) fun variables component =>
       let name := component.name
-      ((variables.insert name).insert (name.appendAfter "_conc")).insert (Veil.mkVeilImplementationDetailName name) }
+      let names := [name, name.appendAfter "_conc", Veil.mkVeilImplementationDetailName name]
+      let ofTransition := if component.mutability matches .immutable then [] else
+        ["conc", "'", "conc'"].map name.appendAfter
+      (names ++ ofTransition).foldl .insert variables }
 
 /-- Whether the constant `constant` is what `meant` is defined as, such as `PUnit.unit` for `Unit.unit`, for which Lean may take it. -/
 def isDefinitionOf (env : Environment) (constant meant : Name) : Bool :=
@@ -198,6 +212,7 @@ def Written.isMisread (env : Environment) (veilModules : Std.HashSet Nat) (model
     (data.meanings.contains name && (applied || (!isType && name.toString.toList.head?.any (·.isUpper)))) ||
       (name.isAtomic && !isType && data.namespaces.contains name) ||
       (ofUser && data.variables.contains name)
+  | .hiding => data.variables.contains name
 
 /-- The identifiers of the current command, as far as it has been elaborated, that Lean read as something else than what Veil means by them. -/
 def misreadHere (mod : Veil.Module) : CommandElabM (Array Written) := do
@@ -215,22 +230,26 @@ state hides, if there is one. In a ghost relation, a ghost function and a
 `transition`, Veil binds the components of the state after the parameters. So a
 parameter that is called like one of them is never seen: with a component
 `leader`, `ghost relation chosen (leader : node) := voted leader` speaks of the
-leader of the state. A `theory` ghost sees the immutable components only.
+leader of the state. A `theory` ghost sees the immutable components only, and a
+`transition` also those of the next state, such as `leader'`.
 -/
 def hiddenParameter? (mod : Veil.Module) (stx : Syntax) : Option Name := do
   let kinds := [``Veil.ghostRelationDefinition, ``Veil.ghostFunctionDefinition, ``Veil.transitionDefinition]
   let command ← stx.find? fun s => kinds.any s.isOfKind
-  let ofTheory := !command.isOfKind ``Veil.transitionDefinition && !command[0].isNone
-  let components := mod.signature.filter fun c => !ofTheory || c.mutability matches .immutable
+  let ofTransition := command.isOfKind ``Veil.transitionDefinition
+  let ofTheory := !ofTransition && !command[0].isNone
+  let hides (name : Name) := mod.signature.any fun c =>
+    if c.mutability matches .immutable then c.name == name
+    else !ofTheory && (c.name == name || (ofTransition && c.name.appendAfter "'" == name))
   command.getArgs.toList.firstM fun argument => do
     guard (argument.isNone == false)
     let binders := if argument.isOfKind nullKind then argument[0] else argument
     guard (binders.isOfKind ``Lean.explicitBinders)
     let binder ← binders.find? fun s =>
-      s.isOfKind ``Lean.binderIdent && s[0].isIdent && components.any (·.name == s[0].getId.eraseMacroScopes)
+      s.isOfKind ``Lean.binderIdent && s[0].isIdent && hides s[0].getId.eraseMacroScopes
     return binder[0].getId.eraseMacroScopes
 
-/-- A name of a Veil model that was read as something else than what Veil means by it, or a parameter that the state hides. -/
+/-- A name of a Veil model that was read as something else than what Veil means by it, or a parameter or a variable that the state hides. -/
 structure Misread where
   /-- The full name of the model. -/
   model : Name
@@ -265,8 +284,8 @@ def misreadName? (mod : Veil.Module) : CommandElabM (Option Name) := do
 -- kukw: implements TRACE_001
 /--
 Reports, after a command inside a Veil model, each name that Veil wrote and that
-Lean read as something else than what Veil means by it, and a parameter that the
-state hides.
+Lean read as something else than what Veil means by it, and a parameter or a
+variable that the state hides.
 -/
 def veilNamesLinter : Linter where
   run stx := do
@@ -276,17 +295,22 @@ def veilNamesLinter : Linter where
     let stop := stx.getTailPos?.getD source.rawEndPos
     let keep (name : Name) : CommandElabM Unit :=
       misreadRef.modify (·.push { model := mod.name, name, stop, source := sourceHash source stop })
+    let hidden (name : Name) (what : String) :=
+      m!"in the model {mod.name}, '{name}' means a component of the state here, which hides the {what} of that name: give the {what} another name"
     if let some name := hiddenParameter? mod stx then
       reported := reported.insert name
       keep name
-      logErrorAt stx m!"the state of the model {mod.name} has a component '{name}', which hides the parameter of that name here, so that '{name}' means the component: give the parameter another name"
+      logErrorAt stx (hidden name "parameter")
     for { name, reading } in ← misreadHere mod do
       if reported.contains name then continue
       reported := reported.insert name
       keep name
+      if reading matches .hiding then
+        logErrorAt stx (hidden name "variable")
+        continue
       let other := match reading with
         | .constant constant => s!"'{privateToUserName constant}'"
-        | .variable .. => "a variable of that name"
+        | _ => "a variable of that name"
       logErrorAt stx m!"Veil writes the name '{name}' into the model {mod.name}, and Lean reads {other} in its place, so that the model says something else than it seems to: give it another name"
 
 initialize addLinter veilNamesLinter

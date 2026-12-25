@@ -42,6 +42,7 @@ def recordedData (model : Name) : CommandElabM (List (Name × List Name) × List
     | .constant constant =>
       if (env.getModuleIdxFor? constant).isSome && name.isSuffixOf constant then
         meant := meant.insert name (((meant.find? name).getD {}).insert constant)
+    | .hiding => pure ()
     | .variable _ _ ofUser =>
       if !ofUser && name.isAtomic && !name.toString.startsWith "zz" then variables := variables.insert name
   let lt (a b : Name) : Bool := a.toString < b.toString
