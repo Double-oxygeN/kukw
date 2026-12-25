@@ -374,15 +374,23 @@ meta def ModelScope.isOfVeil (scope : ModelScope) (name : Name) : Bool :=
   | none => false
 
 /--
+The constant of Veil or of Lean that Veil means by the name `short`, if there is
+one. Veil writes its own constants with their full names, such as
+`Veil.VeilM.assert`, or without `Veil`, such as `VeilM.assume`.
+-/
+meta def ModelScope.meantByVeil? (scope : ModelScope) (short : Name) : Option Name :=
+  [`Veil ++ short, short].find? scope.isOfVeil
+
+/--
 A constant that takes the place of one of Veil's or Lean's in the statement
 `statement` of a Veil model: a constant that the statement uses, directly or
-through the definitions of the model, and that has the full name of one of
-Veil's or Lean's below the name of the model or of a namespace that encloses it,
-or is exported to such a name. The first component is the constant, and the
-second the one that it hides.
+through the definitions of the model, and that has the name by which Veil means
+another one, as `meantByVeil?` finds it, on its own, below the name of the model
+or of a namespace that encloses it, or through `export`. The first component is
+the constant, and the second the one that it hides.
 
-Veil keeps its statements as text, with the full names of its own definitions
-and of Lean's, and reads them in the namespace of the model. A declaration such
+Veil keeps its statements and what it makes of the actions as text, and reads
+them in the namespace of the model. A declaration such
 as `M.True` would so change what a statement of the model `M` says. A name of
 the project itself, such as `State` for a definition of its own, is not one that
 Veil means.
@@ -398,8 +406,10 @@ meta def ModelScope.hiddenConstant? (scope : ModelScope) (statement : Expr) : Op
     let written := privateToUserName name
     let below := scope.namespaces.filterMap fun ns =>
       if ns.isPrefixOf written && ns != written then some (written.replacePrefix ns .anonymous) else none
-    for short in below ++ (scope.exported.find? name).getD [] do
-      if short != name && scope.isOfVeil short then return some (name, short)
+    let own := if scope.isOfVeil name then [] else [written]
+    for short in own ++ below ++ (scope.exported.find? name).getD [] do
+      if let some meant := scope.meantByVeil? short then
+        if meant != name then return some (name, meant)
     if scope.model.isPrefixOf written then
       if let some info := scope.env.find? name then
         pending := pending ++ info.type.getUsedConstants

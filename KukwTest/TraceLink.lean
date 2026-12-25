@@ -729,6 +729,58 @@ end TrustingTest
 #guard_msgs in
 prove_progress_by trivial
 
+-- Veil writes some of its names without `Veil`, such as `VeilM.assume` for
+-- `assume` in an action. Here, a definition of that name makes the action
+-- `set_flag` impossible, so that the wrong invariant is proved.
+veil module AssumingTest
+
+individual flag : Bool
+
+#gen_state
+
+@[reducible, wpSimp, actSimp, nextSimp] def VeilM.assume {m : Mode} {ρ σ : Type} (_ : Prop) :
+  _root_.Veil.VeilM m ρ σ PUnit := _root_.Veil.VeilM.assume False
+
+after_init {
+  flag := false
+}
+
+action rest {
+  flag := flag
+}
+
+action set_flag {
+  assume flag = false
+  flag := true
+}
+
+invariant [wrong] flag = false
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [never_set] □ ⌜ flag = false ⌝
+prove_temporal_by [never_set]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.rest, ?_⟩
+  simp only [NextTr, rest.ext.tr]
+  exact ⟨_, rfl⟩
+
+-- kukw: tests TRACE_001.names_not_hidden
+/-- error: 'AssumingTest.VeilM.assume' hides 'Veil.VeilM.assume' in the Veil model AssumingTest, and so changes what the statements of the model say: give it another name -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = false ⌝ with never_set
+
+end AssumingTest
+
 -- A namespace that encloses the model hides names in the same way.
 veil module HidingOuter.Inner
 
