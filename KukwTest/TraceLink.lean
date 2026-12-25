@@ -748,7 +748,7 @@ action set_other (b : Bool) {
 }
 end Inner
 
--- kukw: tests TRACE_001.no_lost_action
+-- kukw: tests TRACE_001.no_lost_declaration
 /-- error: Veil has left 'LostActionTest.Inner.set_other', 'LostActionTest.set_all', 'LostActionTest.set_flag' out of the model LostActionTest, because the scope in which it is declared has ended: declare it directly in the model, not below `set_option … in` or `open … in`, or in a `section` or a `namespace` -/
 #guard_msgs in
 #gen_spec
@@ -769,12 +769,12 @@ prove_progress_by
   simp only [NextTr, rest.ext.tr]
   exact ⟨_, rfl⟩
 
--- kukw: tests TRACE_001.no_lost_action
+-- kukw: tests TRACE_001.no_lost_declaration
 /-- error: Veil has left 'LostActionTest.Inner.set_other', 'LostActionTest.set_all', 'LostActionTest.set_flag' out of the model LostActionTest, because the scope in which it is declared has ended: declare it directly in the model, not below `set_option … in` or `open … in`, or in a `section` or a `namespace` -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 
--- kukw: tests TRACE_001.no_lost_action
+-- kukw: tests TRACE_001.no_lost_declaration
 /-- error: Veil has left 'LostActionTest.Inner.set_other', 'LostActionTest.set_all', 'LostActionTest.set_flag' out of the model LostActionTest, because the scope in which it is declared has ended: declare it directly in the model, not below `set_option … in` or `open … in`, or in a `section` or a `namespace` -/
 #guard_msgs in
 formalizes LINK_001.one_leader with never
@@ -835,12 +835,101 @@ prove_progress_by
   simp only [NextTr, rest.ext.tr]
   exact ⟨_, rfl⟩
 
--- kukw: tests TRACE_001.no_lost_action
-/-- error: the Veil model RejectedActionTest does not have the action 'set_flag' that the source declares in it, because Veil reports an error for this declaration: correct it or remove it -/
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: the Veil model RejectedActionTest does not have the action 'set_flag' as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 
 end RejectedActionTest
+
+-- So is any other declaration that says what the model does, also a second one.
+veil module SecondInitTest
+
+relation flag (b : Bool)
+
+#gen_state
+
+after_init {
+  flag B := false
+}
+
+action rest {
+  flag B := flag B
+}
+
+#guard_msgs (drop error) in
+after_init {
+  flag B := *
+}
+
+invariant [never] ¬ flag true
+
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: the Veil model SecondInitTest does not have the `after_init` as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
+#guard_msgs in
+formalizes LINK_001.one_leader with never
+
+end SecondInitTest
+
+veil module SecondGhostTest
+
+relation flag (b : Bool)
+
+#gen_state
+
+after_init {
+  flag B := false
+}
+
+action rest {
+  flag B := flag B
+}
+
+ghost relation low := ¬ flag true
+
+#guard_msgs (drop error) in
+ghost relation low := True
+
+invariant [never] ¬ flag true
+
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: the Veil model SecondGhostTest does not have the ghost definition 'low' as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
+#guard_msgs in
+formalizes LINK_001.one_leader with never
+
+end SecondGhostTest
+
+veil module ActionAsProcedureTest
+
+relation flag (b : Bool)
+
+#gen_state
+
+after_init {
+  flag B := false
+}
+
+action rest {
+  flag B := flag B
+}
+
+#guard_msgs (drop error) in
+action set_flag (b : Bool) {
+  flag b := nothing
+}
+
+procedure set_flag (b : Bool) {
+  flag b := true
+}
+
+invariant [never] ¬ flag true
+
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: the Veil model ActionAsProcedureTest does not have the action 'set_flag' as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
+#guard_msgs in
+formalizes LINK_001.one_leader with never
+
+end ActionAsProcedureTest
 
 -- The actions of a model whose name is below that of another one are not lost ones of it.
 veil module NamedModelTest.Small

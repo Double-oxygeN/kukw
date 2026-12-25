@@ -68,9 +68,9 @@ requirement TRACE_001 where
     criterion names_not_hidden tested
       if "Lean reads a name that Veil writes into a definition or a statement of a Veil model as another declaration than the one of Veil or of Lean that Veil means, or as another variable, or a component of the state, or in a `transition` its next value, hides a parameter of a ghost relation, a ghost function or a `transition` of a Veil model, a variable that a formula quantifies, or another component or a parameter of the model, or a link states the formula of a {temporal_property} of a Veil model that has a parameter with the name of a definition of the model that Veil names where the parameter is seen"
       shall "report an error"
-    /-- Veil proves nothing about an action that is not in the model: one that it rejects, or one declared in a scope that has ended, which it leaves out without an error. A link to such a model is an error. -/
-    criterion no_lost_action tested
-      if "a link names a declaration of a Veil model that does not have an action or a `transition` that the source declares in it, because Veil has rejected it, also when `#guard_msgs` drops the error, or because it is declared in a scope that has ended, such as below `set_option … in`, or in a `section` or a `namespace` opened inside the model"
+    /-- Veil proves nothing about a declaration that is not in the model: one that it rejects, or an action declared in a scope that has ended, which it leaves out without an error. A link to such a model is an error. -/
+    criterion no_lost_declaration tested
+      if "a link names a declaration of a Veil model in which Veil has rejected a type, a parameter, a component of the state, a ghost relation or function, an `after_init`, a `procedure`, an action or a `transition` that the source does not correct, also when `#guard_msgs` drops the error, or of which Veil has left out an action or a `transition`, because it is declared in a scope that has ended, such as below `set_option … in`, or in a `section` or a `namespace` opened inside the model"
       shall "report an error"
     /-- `prove_progress_by`, inside a Veil model, proves that every state that satisfies the invariants has a next one. -/
     criterion accepts_progress tested

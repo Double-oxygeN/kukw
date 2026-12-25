@@ -380,17 +380,51 @@ def lostActions (env : Environment) (mod : Veil.Module) : Array Name :=
 def lostActionsMessage (mod : Veil.Module) (lost : Array Name) : MessageData :=
   m!"Veil has left {", ".intercalate (lost.map (s!"'{·}'")).toList} out of the model {mod.name}, because the scope in which it is declared has ended: declare it directly in the model, not below `set_option … in` or `open … in`, or in a `section` or a `namespace`"
 
+/-- A declaration of the source that Veil has rejected. -/
+structure Rejected where
+  /-- What it declares, as the source calls it, such as `action`. -/
+  what : String
+  /-- Whether the model had a declaration of the same name before it. -/
+  isSecond : Bool
+
+/-- Whether `kind`, as Veil records a declaration of a model, is that of a declaration that the source calls `what`. -/
+def isKindOf (what : String) (kind : Veil.DeclarationKind) : Bool :=
+  match kind with
+  | .procedure info => match info with
+    | .initializer => what == "after_init"
+    | .action .. => what == "action" || what == "transition"
+    | .procedure .. => what == "procedure"
+  | .derivedDefinition .. => what == "ghost definition"
+  | .stateComponent .. => what == "component of the state"
+  | .moduleParameter => what == "type" || what == "parameter"
+  | _ => false
+
 /--
-The action or `transition` that the command `stx` declares, when the Veil model
-`mod` does not have it after the command, such as when Veil rejects it.
-`#guard_msgs` can drop the error of Veil.
+What the command `stx` declares in a Veil model and its name, for a declaration that
+says what the model does. Without an assumption or an invariant, less is taken as
+given, so that no proof gets easier.
 -/
-def rejectedAction? (mod : Veil.Module) (stx : Syntax) : Option Name := do
-  let command ← stx.find? fun s => s.isOfKind ``Veil.transitionDefinition ||
-    ((s.isOfKind ``Veil.procedureDefinition || s.isOfKind ``Veil.procedureDefinitionWithSpec) && s[0].isOfKind ``Veil.actionKind)
-  let name := command[1].getId
-  guard !(mod.procedures.any fun p => p.name == name && p.userSyntax.getPos? == command.getPos?)
-  return name
+def declared? (stx : Syntax) : Option (String × Name × Syntax) :=
+  let whats : List (SyntaxNodeKind × String) := [(``Veil.transitionDefinition, "transition"),
+    (``Veil.initializerDefinition, "after_init"), (``Veil.ghostRelationDefinition, "ghost definition"),
+    (``Veil.ghostFunctionDefinition, "ghost definition"), (``Veil.stateComponentDeclaration, "component of the state"),
+    (``Veil.typeDeclaration, "type"), (``Veil.enumDeclaration, "type"), (``Veil.parameterDeclaration, "parameter"),
+    (``Veil.procedureDefinition, "procedure"), (``Veil.procedureDefinitionWithSpec, "procedure")]
+  whats.firstM fun (kind, what) => do
+    let command ← stx.find? (·.isOfKind kind)
+    let what := if what == "procedure" && command[0].isOfKind ``Veil.actionKind then "action" else what
+    let name := if what == "after_init" then `initializer else ((command.find? (·.isIdent)).map (·.getId)).getD .anonymous
+    return (what, name, command)
+
+/--
+The declaration of the command `stx` that Veil has rejected, and its name, where
+`mod` is the Veil model after the command. `#guard_msgs` can drop the error of Veil.
+-/
+def rejected? (mod : Veil.Module) (stx : Syntax) : CommandElabM (Option (Name × Rejected)) := do
+  let some (what, name, command) := declared? stx | return none
+  let isTaken := mod.procedures.any fun p => p.name == name && p.userSyntax.getPos? == command.getPos?
+  if isTaken || !((← get).messages.hasErrors || what matches "action" | "transition") then return none
+  return some (name, { what, isSecond := mod._declarations.contains name })
 
 /-- A name of a Veil model that was read as something else than what Veil means by it, or a parameter or a variable that the state hides. -/
 structure Misread where
@@ -402,8 +436,8 @@ structure Misread where
   stop : String.Pos.Raw
   /-- The hash of the source up to there. The editor reads a file again when it changes, and what was found in another version of the source does not count. -/
   source : UInt64
-  /-- Whether it is the name of an action that Veil has not taken into the model, as `rejectedAction?` finds it. -/
-  isRejected : Bool := false
+  /-- Set when it is the name of a declaration that Veil has rejected, as `rejected?` finds it. -/
+  rejected : Option Rejected := none
   deriving Inhabited
 
 /-- The hash of the source `source` up to `stop`. -/
@@ -425,26 +459,28 @@ def misreadName? (mod : Veil.Module) : CommandElabM (Option Name) := do
   if let some (_, name) := clash? mod then return some name
   let source := (← getFileMap).source
   return ((← misreadRef.get).find? fun found =>
-    !found.isRejected && found.model == mod.name && found.source == sourceHash source found.stop).map (·.name)
+    found.rejected.isNone && found.model == mod.name && found.source == sourceHash source found.stop).map (·.name)
 
 /--
-An action that Veil has not taken into the model `mod`, as `veilNamesLinter` has
-found it in the source that is being elaborated, unless the source declares one of
-the same name after it.
+A declaration that Veil has rejected in the model `mod`, as `veilNamesLinter` has
+found it in the source that is being elaborated, and its name, unless the source
+corrects it: the model has one of this name and kind only since then.
 -/
-def rejectedActionName? (mod : Veil.Module) : CommandElabM (Option Name) := do
+def rejectedDeclaration? (mod : Veil.Module) : CommandElabM (Option (String × Name)) := do
   let source := (← getFileMap).source
-  return ((← misreadRef.get).find? fun found =>
-    found.isRejected && found.model == mod.name && found.source == sourceHash source found.stop &&
-      !(mod.procedures.any fun p => p.name == found.name && p.userSyntax.getPos?.any (found.stop ≤ ·))).map (·.name)
+  return (← misreadRef.get).findSome? fun found => do
+    let rejected ← found.rejected
+    guard (found.model == mod.name && found.source == sourceHash source found.stop)
+    guard (rejected.isSecond || !mod._declarations[found.name]?.any (isKindOf rejected.what))
+    return (rejected.what, found.name)
 
 -- kukw: implements TRACE_001
 /--
 Reports, after a command inside a Veil model, each name that Veil wrote and that
 Lean read as something else than what Veil means by it, a parameter or a variable
 that the state hides, and, at `#gen_spec`, names of the model that clash and the
-actions that it has lost. It also keeps the actions that Veil has rejected, for
-`formalizes`, because Veil reports these itself.
+actions that it has lost. It also keeps the declarations that Veil has rejected,
+for `formalizes`, because Veil reports these itself.
 -/
 def veilNamesLinter : Linter where
   run stx := do
@@ -458,8 +494,8 @@ def veilNamesLinter : Linter where
       let isOfState := mod.signature.any fun c => c.name == name || c.name.appendAfter "'" == name
       let meant := if isOfState then "a component of the state" else "a variable that Veil binds"
       m!"in the model {mod.name}, '{name}' means {meant} here, which hides the {what} of that name: give the {what} another name"
-    if let some name := rejectedAction? mod stx then
-      misreadRef.modify (·.push { model := mod.name, name, stop, source := sourceHash source stop, isRejected := true })
+    if let some (name, rejected) ← rejected? mod stx then
+      misreadRef.modify (·.push { model := mod.name, name, stop, source := sourceHash source stop, rejected })
     if let some name := hiddenParameter? mod stx then
       reported := reported.insert name
       keep name
