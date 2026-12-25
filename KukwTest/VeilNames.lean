@@ -201,6 +201,8 @@ run_cmd do
       ("a parameter of the model called like the next state", ["chosen'"], zzModel "param chosen' : Bool\nindividual chosen : Bool" "" set
         (after := "transition choose {\n  flag' = flag ∧ chosen' = true\n}")),
       ("a component called like a variable for another", ["__veil_chosen"], zzModel "immutable individual chosen : Bool\nindividual __veil_chosen : Bool" "" set),
+      ("a component called like a variable for another, without `#gen_state`", ["__veil_chosen"],
+        (zzModel "immutable individual chosen : Bool\nindividual __veil_chosen : Bool" "" set).replace "#gen_state\n" ""),
       ("a variable called like the model", ["ZzTaken"], zzModel "" "" set
         (last := "temporal (only := verify) [always] □ (∀ ZzTaken : ZzStand, ⌜ flag true ⌝)")),
       ("`by exact`", ["Veil"], zzModel "" "ghost relation seen (u : ZzStand) := (by exact (letI Veil : ZzStand := u; veil_let y := flag true; y = false))" set),

@@ -740,7 +740,7 @@ prove_progress_by
   exact ⟨_, rfl⟩
 
 -- kukw: tests TRACE_001.names_not_hidden
-/-- error: in a command of the Veil model DroppedErrorTest, the name 'Option' means something else than it seems to, as an error of that command says: use another name there -/
+/-- error: in the Veil model DroppedErrorTest, the name 'Option' means something else than it seems to, as an error of a command of the model says: use another name there -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 

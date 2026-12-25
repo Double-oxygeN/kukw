@@ -343,12 +343,16 @@ def hiddenParameter? (mod : Veil.Module) (stx : Syntax) : Option Name := do
 A component of the state and another component or a parameter of the model that has
 one of its `namesFor`, if there are such. Veil binds this name, and the other one is
 not seen where it does: with a component `leader` that can change, a `transition`
-gives a ghost relation the next leader for a component `leader'`.
+gives a ghost relation the next leader for a component `leader'`. This looks at the
+model only, because no command has to be there: Veil makes the state without
+`#gen_state` too.
 -/
-def clash? (mod : Veil.Module) (inTransition : Bool) : Option (Name × Name) :=
+def clash? (mod : Veil.Module) : Option (Name × Name) :=
   let names := mod.signature.map (·.name) ++ mod.parameters.map (·.name)
+  let hasTransition := mod.procedures.any (·.info matches .action _ (definedViaTransition := true))
   mod.signature.findSome? fun component =>
-    ((namesFor component inTransition).find? names.contains).map (component.name, ·)
+    let bound := namesFor component false ++ if hasTransition then namesFor component true else []
+    (bound.find? names.contains).map (component.name, ·)
 
 /-- A name of a Veil model that was read as something else than what Veil means by it, or a parameter or a variable that the state hides. -/
 structure Misread where
@@ -374,10 +378,11 @@ A name of the Veil model `mod` that `veilNamesLinter` has found in the source
 that is being elaborated. Linters run beside the commands that follow, so one may
 still be missing here, but then its error is reported: `#guard_msgs`, which can
 drop it, waits for the linters of its command. What the current command has read
-itself counts too.
+itself and what `clash?` finds count too.
 -/
 def misreadName? (mod : Veil.Module) : CommandElabM (Option Name) := do
   if let some written := (← misreadHere mod)[0]? then return some written.name
+  if let some (_, name) := clash? mod then return some name
   let source := (← getFileMap).source
   return ((← misreadRef.get).find? fun found =>
     found.model == mod.name && found.source == sourceHash source found.stop).map (·.name)
@@ -386,7 +391,7 @@ def misreadName? (mod : Veil.Module) : CommandElabM (Option Name) := do
 /--
 Reports, after a command inside a Veil model, each name that Veil wrote and that
 Lean read as something else than what Veil means by it, a parameter or a variable
-that the state hides, and names of the model that clash.
+that the state hides, and, at `#gen_spec`, names of the model that clash.
 -/
 def veilNamesLinter : Linter where
   run stx := do
@@ -404,12 +409,10 @@ def veilNamesLinter : Linter where
       reported := reported.insert name
       keep name
       logErrorAt stx (hidden name "parameter")
-    let inTransition := (stx.find? (·.isOfKind ``Veil.transitionDefinition)).isSome
-    if inTransition || (stx.find? (·.isOfKind ``Veil.genState)).isSome then
-      if let some (component, name) := clash? mod inTransition then
+    if (stx.find? (·.isOfKind ``Veil.genSpec)).isSome then
+      if let some (component, name) := clash? mod then
         reported := reported.insert name
-        keep name
-        logErrorAt stx m!"in the model {mod.name}, Veil binds '{name}' for the component '{component}' of the state here, so that the component or the parameter '{name}' of the model is not seen: give one of the two another name"
+        logErrorAt stx m!"in the model {mod.name}, Veil binds '{name}' for the component '{component}' of the state, so that the component or the parameter '{name}' of the model is not always seen: give one of the two another name"
     for { name, reading } in ← misreadHere mod do
       if reported.contains name then continue
       reported := reported.insert name
