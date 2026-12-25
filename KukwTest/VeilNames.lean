@@ -4,6 +4,7 @@ public import Veil
 public import Kukw.TraceLink
 public import Kukw.VeilNames
 public import KukwTest.Requirement
+public import KukwTest.VeilNames.Linked
 public import KukwTest.VeilNames.Record
 public import KukwTest.VeilNames.Stand
 meta import Kukw.VeilNames
@@ -140,7 +141,8 @@ meta def misreadNames (source : String) (withEnd := true) : CommandElabM (List S
       for message in (← Tactic.GuardMsgs.runAndCollectMessages command).toList do
         let text ← message.data.toString
         for (start, stop) in [("Veil writes the name '", "' into"), ("in the model ZzTaken, '", "' means "), ("in the model ZzTaken, Veil binds '", "' for"),
-            ("the Veil model ZzTaken does not have the action '", "' as"), ("the action '", "' is declared in the Veil model ZzTaken after")] do
+            ("the Veil model ZzTaken does not have the action '", "' as"), ("the action '", "' is declared in the Veil model Zz"),
+            ("there is a Veil model ", " already")] do
           let [_, rest] := text.splitOn start | continue
           found := ((rest.splitOn stop).head!.splitOn ".").head! :: found
       if Parser.isTerminalCommand command then break
@@ -226,7 +228,8 @@ run_cmd do
   for (what, expected, source) in [
       ("no link", ([] : List String), model wrong),
       ("a link", ["choose"], model (link ++ wrong)),
-      ("a model that is opened again", ["choose"], model link ++ "veil module ZzTaken\nrelation flag (b : Bool)\n#guard_msgs (drop all) in\n#gen_state\naction choose (b : Bool) {\n  flag b := true\n}\nend ZzTaken\n"),
+      ("a model that is opened again", ["choose", "ZzTaken"], model link ++ "veil module ZzTaken\nrelation flag (b : Bool)\n#guard_msgs (drop all) in\n#gen_state\naction choose (b : Bool) {\n  flag b := true\n}\nend ZzTaken\n"),
+      ("a model of another file that is opened again", ["choose", "ZzLinked"], "veil module ZzLinked\nindividual flag : Bool\n#guard_msgs (drop all) in\n#gen_state\naction choose {\n  flag := true\n}\nend ZzLinked\n"),
       ("a model without an end", ["choose"], (model (link ++ wrong)).replace "end ZzTaken\n" "")] do
     let found ← misreadNames source
     unless found == expected do

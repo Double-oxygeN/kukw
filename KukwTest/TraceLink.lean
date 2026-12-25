@@ -1010,6 +1010,46 @@ formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 
 end FailedSpecTest
 
+-- Veil does not go on with a model that is opened again. The first property makes the
+-- state here, and the old one stays, with `low` and `high` the other way round.
+veil module OpenedAgainTest
+
+immutable individual low : Bool
+immutable individual high : Bool
+individual flag : Bool
+
+#gen_state
+
+end OpenedAgainTest
+
+veil module OpenedAgainTest
+
+immutable individual high : Bool
+immutable individual low : Bool
+individual flag : Bool
+
+#guard_msgs (drop all) in
+invariant [never] low = low
+
+after_init {
+  flag := false
+}
+
+action rest {
+  flag := flag
+}
+
+#gen_spec
+
+temporal (only := verify) [low_is_low] □ ⌜ low = low ⌝
+
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: there is a Veil model OpenedAgainTest already, and Veil does not go on with it here, but mixes the two: write the whole model in one `veil module`, or give this one another name -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ low = low ⌝ with low_is_low
+
+end OpenedAgainTest
+
 -- The actions of a model whose name is below that of another one are not lost ones of it.
 veil module NamedModelTest.Small
 

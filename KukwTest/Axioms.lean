@@ -35,6 +35,7 @@ import all KukwTest.TraceCommentCheck
 import all KukwTest.TraceLink
 import all KukwTest.TraceLink.Imported
 import all KukwTest.VeilNames
+import all KukwTest.VeilNames.Linked
 import all KukwTest.VeilNames.Record
 import all KukwTest.VeilNames.Stand
 import all KukwTest.Version

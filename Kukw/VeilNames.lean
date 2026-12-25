@@ -384,7 +384,7 @@ def lostActionsMessage (mod : Veil.Module) (lost : Array Name) : MessageData :=
 
 /-- A declaration of the source for which Veil reports an error, or that comes after a link. -/
 structure Rejected where
-  /-- What it declares, as the source calls it, such as `action`, or the command itself for `#gen_state` and `#gen_spec`. -/
+  /-- What it declares, as the source calls it, such as `action`, or the command itself for `veil module`, `#gen_state` and `#gen_spec`. -/
   what : String
   /-- Whether the model has a declaration of the same name right after it, so that a later one cannot correct it. -/
   isSecond : Bool
@@ -425,20 +425,37 @@ The declaration of the command `stx` for which Veil reports an error, and its na
 where `mod` is the Veil model after the command. `#guard_msgs` can drop this error.
 After a link with a formula, any declaration counts, because nothing is proved about
 it. `#gen_state` and `#gen_spec` count as well: Veil takes them as done, also when it
-reports an error for them.
+reports an error for them. So does a property that Veil takes in spite of an error,
+because this can be one of the state, which the first property makes when there is no
+`#gen_state`.
+
+A `veil module` with the name of a model that has a state already counts too. Veil does
+not go on with that model: it starts another one, whose definitions cannot replace
+those of the first one.
 -/
 def rejected? (mod : Veil.Module) (stx : Syntax) : CommandElabM (Option (Name × Rejected)) := do
+  let env ← getEnv
   let hasErrors := (← get).messages.hasErrors
-  let isLinked := (traceLinkExt.getEntries (← getEnv)).any fun link =>
+  let isLinked (_ : Unit) := (traceLinks env).any fun link =>
     (link.temporalProof.getD #[]).contains (mod.name ++ progressTheoremName)
+  let has (kind : SyntaxNodeKind) := (stx.find? (·.isOfKind kind)).isSome
+  if has ``Veil.moduleDeclaration then
+    let isAgain := env.contains (mod.name ++ Veil.stateName) || env.contains (mod.name ++ Veil.theoryName)
+    return if isAgain then some (`«veil module», { what := "veil module", isSecond := true, isLinked := isLinked () }) else none
   for (kind, what, isDone) in [(``Veil.genState, "#gen_state", mod._stateDefined), (``Veil.genSpec, "#gen_spec", mod._specFinalizedAt.isSome)] do
-    if (stx.find? (·.isOfKind kind)).isSome then
-      return if hasErrors then some (.mkSimple what, { what, isSecond := isDone, isLinked }) else none
+    if has kind then
+      return if hasErrors then some (.mkSimple what, { what, isSecond := isDone, isLinked := isLinked () }) else none
+  if hasErrors then
+    let taken := mod.assertions.map (fun a => (a.name, a.userSyntax)) ++ mod.temporalProperties.map (fun p => (p.name, p.userSyntax))
+    let isHere (declaration : Syntax) := declaration.getPos?.any fun pos =>
+      stx.getPos?.any (· ≤ pos) && stx.getTailPos?.any (pos < ·)
+    if let some (name, _) := taken.find? (isHere ·.2) then
+      return some (name, { what := "property", isSecond := true, isLinked := isLinked () })
   let some (what, name, command) := declared? stx | return none
   let isLost := what matches "action" | "transition" &&
     !mod.procedures.any fun p => p.name == name && p.userSyntax.getPos? == command.getPos?
-  unless hasErrors || isLinked || isLost do return none
-  return some (name, { what, isSecond := mod._declarations.contains name, isLinked })
+  unless hasErrors || isLost || isLinked () do return none
+  return some (name, { what, isSecond := mod._declarations.contains name, isLinked := isLinked () })
 
 /-- How a message calls the declaration `name`, which the source calls `what`. -/
 def Rejected.describe (rejected : Rejected) (name : Name) : String :=
@@ -446,7 +463,10 @@ def Rejected.describe (rejected : Rejected) (name : Name) : String :=
 
 /-- What is wrong with the model `model`, which does not have its declaration `name` as the source has it, and what to do. -/
 def rejectedMessage (model : Name) (rejected : Rejected) (name : Name) : MessageData :=
-  m!"the Veil model {model} does not have the {rejected.describe name} as the source declares it, because Veil reports an error for this declaration: correct it or remove it"
+  if rejected.what == "veil module" then
+    m!"there is a Veil model {model} already, and Veil does not go on with it here, but mixes the two: write the whole model in one `veil module`, or give this one another name"
+  else
+    m!"the Veil model {model} does not have the {rejected.describe name} as the source declares it, because Veil reports an error for this declaration: correct it or remove it"
 
 /-- A name of a Veil model that was read as something else than what Veil means by it, or a parameter or a variable that the state hides. -/
 structure Misread where
@@ -513,8 +533,9 @@ def reportDeclarationsAfterLinks : CommandElabM Unit := do
   for { model, name, stop, source := hash, rejected } in ← misreadRef.get do
     let some rejected := rejected | continue
     if rejected.isLinked && hash == sourceHash source stop then
-      logErrorAt (.atom (.synthetic stop stop) "")
-        m!"the {rejected.describe name} is declared in the Veil model {model} after a link with a formula, so nothing is proved about it: declare it before the `#gen_spec` of the model, or remove it"
+      logErrorAt (.atom (.synthetic stop stop) "") <|
+        if rejected.what == "veil module" then rejectedMessage model rejected name
+        else m!"the {rejected.describe name} is declared in the Veil model {model} after a link with a formula, so nothing is proved about it: declare it before the `#gen_spec` of the model, or remove it"
 
 -- kukw: implements TRACE_001
 /--
