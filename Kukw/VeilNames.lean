@@ -382,14 +382,16 @@ def lostActions (env : Environment) (mod : Veil.Module) : Array Name :=
 def lostActionsMessage (mod : Veil.Module) (lost : Array Name) : MessageData :=
   m!"Veil has left {", ".intercalate (lost.map (s!"'{·}'")).toList} out of the model {mod.name}, because the scope in which it is declared has ended: declare it directly in the model, not below `set_option … in` or `open … in`, or in a `section` or a `namespace`"
 
-/-- A declaration of the source for which Veil reports an error, or that comes after a link. -/
+/-- A declaration of the source for which Veil reports an error, that comes after a link, or that is a command of Veil's `program`. -/
 structure Rejected where
-  /-- What it declares, as the source calls it, such as `action`, or the command itself for `veil module`, `#gen_state` and `#gen_spec`. -/
+  /-- What it declares, as the source calls it, such as `action`, or the command itself for `veil module`, `#gen_state`, `#gen_spec` and those of a `program`. -/
   what : String
   /-- Whether the model has a declaration of the same name right after it, so that a later one cannot correct it. -/
   isSecond : Bool
   /-- Whether a link before it states the formula of a property of the model. Such a link comes after `#gen_spec`, after which Veil takes no declaration, so the source cannot correct it. -/
   isLinked : Bool
+  /-- Whether it is a command of Veil's `program`, which counts without an error too. -/
+  isOfProgram : Bool := false
 
 /-- Whether `kind`, as Veil records a declaration of a model, is that of a declaration that the source calls `what`. -/
 def isKindOf (what : String) (kind : Veil.DeclarationKind) : Bool :=
@@ -421,6 +423,19 @@ def declared? (stx : Syntax) : Option (String × Name × Syntax) :=
     return (what, name, command)
 
 /--
+The first keyword of a command of Veil's `program` in `stx`, if there is one: of
+`network`, `message`, `var` or `program`. From these commands, Veil writes the plain
+ones that make the model, such as `ghost relation halted (n : node)`, in the scope of
+the model, with names and declarations that are not in the source. So a component `n`
+of the state changes what `halted` means. `#desugar_program` prints the plain
+commands. When they are in the source instead, everything here looks at them.
+-/
+def programCommand? (stx : Syntax) : Option String := do
+  let command ← stx.find? fun s => s.isOfKind ``Veil.networkDeclaration || s.isOfKind ``Veil.Distributed.messageDeclaration ||
+    s.isOfKind ``Veil.Distributed.varDeclaration || s.isOfKind ``Veil.Distributed.programDeclaration
+  return command[0].getAtomVal.trimAscii.toString
+
+/--
 The declaration of the command `stx` for which Veil reports an error, and its name,
 where `mod` is the Veil model after the command. `#guard_msgs` can drop this error.
 After a link with a formula, any declaration counts, because nothing is proved about
@@ -431,7 +446,8 @@ because this can be one of the state, which the first property makes when there 
 
 A `veil module` with the name of a model that has a state already counts too. Veil does
 not go on with that model: it starts another one, whose definitions cannot replace
-those of the first one.
+those of the first one. So does each command of Veil's `program`, as `programCommand?`
+finds it, with or without an error.
 -/
 def rejected? (mod : Veil.Module) (stx : Syntax) : CommandElabM (Option (Name × Rejected)) := do
   let env ← getEnv
@@ -442,6 +458,8 @@ def rejected? (mod : Veil.Module) (stx : Syntax) : CommandElabM (Option (Name ×
   if has ``Veil.moduleDeclaration then
     let isAgain := env.contains (mod.name ++ Veil.stateName) || env.contains (mod.name ++ Veil.theoryName)
     return if isAgain then some (`«veil module», { what := "veil module", isSecond := true, isLinked := isLinked () }) else none
+  if let some what := programCommand? stx then
+    return some (.mkSimple what, { what, isSecond := true, isLinked := isLinked (), isOfProgram := true })
   for (kind, what, isDone) in [(``Veil.genState, "#gen_state", mod._stateDefined), (``Veil.genSpec, "#gen_spec", mod._specFinalizedAt.isSome)] do
     if has kind then
       return if hasErrors then some (.mkSimple what, { what, isSecond := isDone, isLinked := isLinked () }) else none
@@ -465,6 +483,8 @@ def Rejected.describe (rejected : Rejected) (name : Name) : String :=
 def rejectedMessage (model : Name) (rejected : Rejected) (name : Name) : MessageData :=
   if rejected.what == "veil module" then
     m!"there is a Veil model {model} already, and Veil does not go on with it here, but mixes the two: write the whole model in one `veil module`, or give this one another name"
+  else if rejected.isOfProgram then
+    m!"the Veil model {model} has a `{rejected.what}`, and Veil writes declarations for its `program` that the source does not have, so that the model may say something else than it seems to: put `#desugar_program` after the `program`, and replace its `network`, `message`, `var` and `program` by the plain commands that Veil prints"
   else
     m!"the Veil model {model} does not have the {rejected.describe name} as the source declares it, because Veil reports an error for this declaration: correct it or remove it"
 
@@ -490,6 +510,23 @@ def sourceHash (source : String) (stop : String.Pos.Raw) : UInt64 :=
 initialize misreadRef : IO.Ref (Array Misread) ← IO.mkRef #[]
 
 /--
+Waits for the linters of the commands before the current one, which run beside the
+commands that follow. Lean keeps what they find for its log as tasks, which are done
+when the linters are.
+-/
+def waitForLinters : CommandElabM Unit := do
+  for task in (← get).codeQualityEntryTasks do discard <| IO.wait task
+
+/--
+What `veilNamesLinter` has found until now, in the order of the source, for the
+commands before the current one and maybe for others. Linters of several commands can
+run at the same time, and keep it in any order.
+-/
+def misreadUntilNow : CommandElabM (Array Misread) := do
+  waitForLinters
+  return (← misreadRef.get).insertionSort (·.stop < ·.stop)
+
+/--
 What `veilNamesLinter` has found in the model `mod` before the command that is being
 elaborated. When the editor reads a file again, what it has found after this command
 is still there, and does not count yet.
@@ -497,15 +534,13 @@ is still there, and does not count yet.
 def misreadBefore (mod : Veil.Module) : CommandElabM (Array Misread) := do
   let source := (← getFileMap).source
   let start := (← getRef).getPos?.getD source.rawEndPos
-  return (← misreadRef.get).filter fun found =>
+  return (← misreadUntilNow).filter fun found =>
     found.model == mod.name && found.stop ≤ start && found.source == sourceHash source found.stop
 
 /--
 A name of the Veil model `mod` that `veilNamesLinter` has found in the source
-that is being elaborated. Linters run beside the commands that follow, so one may
-still be missing here, but then its error is reported: `#guard_msgs`, which can
-drop it, waits for the linters of its command. What the current command has read
-itself and what `clash?` finds count too.
+that is being elaborated. What the current command has read itself and what `clash?`
+finds count too.
 -/
 def misreadName? (mod : Veil.Module) : CommandElabM (Option Name) := do
   if let some written := (← misreadHere mod)[0]? then return some written.name
@@ -530,11 +565,11 @@ file.
 -/
 def reportDeclarationsAfterLinks : CommandElabM Unit := do
   let source := (← getFileMap).source
-  for { model, name, stop, source := hash, rejected } in ← misreadRef.get do
+  for { model, name, stop, source := hash, rejected } in ← misreadUntilNow do
     let some rejected := rejected | continue
     if rejected.isLinked && hash == sourceHash source stop then
       logErrorAt (.atom (.synthetic stop stop) "") <|
-        if rejected.what == "veil module" then rejectedMessage model rejected name
+        if rejected.what == "veil module" || rejected.isOfProgram then rejectedMessage model rejected name
         else m!"the {rejected.describe name} is declared in the Veil model {model} after a link with a formula, so nothing is proved about it: declare it before the `#gen_spec` of the model, or remove it"
 
 -- kukw: implements TRACE_001

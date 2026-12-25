@@ -72,6 +72,10 @@ requirement TRACE_001 where
     criterion no_lost_declaration tested
       if "a link states the formula of a {temporal_property} of a Veil model in which Veil has reported an error for a type, a parameter, a component of the state, a ghost relation or function, an `after_init`, a `procedure`, an action, a `transition`, `#gen_state`, `#gen_spec` or a property that Veil takes in spite of the error, that the source does not correct, also when `#guard_msgs` drops the error, or to which the source adds such a declaration after the link, or which the source opens again after it has a state, or of which Veil has left out an action or a `transition`, because it is declared in a scope that has ended, such as below `set_option … in`, or in a `section` or a `namespace` opened inside the model, or whose `#gen_spec` is in a `section` opened inside the model, after which Veil takes further declarations"
       shall "report an error"
+    /-- For a `program`, Veil writes the declarations of the model itself, and they can say something else than the source seems to say, or be left out with an error of the `program`. A link to such a model is an error. The plain commands that `#desugar_program` prints take its place. -/
+    criterion no_program tested
+      if "a link states the formula of a {temporal_property} of a Veil model for which the source has, before or after the link, one of the commands `network`, `message`, `var` and `program`, with which Veil describes a system by the program that its nodes run"
+      shall "report an error"
     /-- `prove_progress_by`, inside a Veil model, proves that every state that satisfies the invariants has a next one. -/
     criterion accepts_progress tested
       shall "accept inside a Veil model, after `#gen_spec`, `prove_progress_by` followed by a proof that every state of the model that satisfies its assumptions and its invariants has a next state, as Veil defines them"

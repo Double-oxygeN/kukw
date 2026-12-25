@@ -142,7 +142,7 @@ meta def misreadNames (source : String) (withEnd := true) : CommandElabM (List S
         let text ← message.data.toString
         for (start, stop) in [("Veil writes the name '", "' into"), ("in the model ZzTaken, '", "' means "), ("in the model ZzTaken, Veil binds '", "' for"),
             ("the Veil model ZzTaken does not have the action '", "' as"), ("the action '", "' is declared in the Veil model Zz"),
-            ("there is a Veil model ", " already")] do
+            ("there is a Veil model ", " already"), ("the Veil model ZzTaken has a `", "`, and")] do
           let [_, rest] := text.splitOn start | continue
           found := ((rest.splitOn stop).head!.splitOn ".").head! :: found
       if Parser.isTerminalCommand command then break
@@ -219,7 +219,7 @@ run_cmd do
 
 -- A link with a formula does not see a declaration after it, whether Veil rejects it or
 -- not, so the end of the file reports it.
--- kukw: tests TRACE_001.no_lost_declaration
+-- kukw: tests TRACE_001.no_lost_declaration, TRACE_001.no_program
 run_cmd do
   -- What a link does here: `#gen_theorems` does not run in a source that a test elaborates.
   let link := "run_cmd do\n  let some mod := (Veil.localEnv.getState (← Lean.getEnv)).currentModule | return\n  if let some (rejected, name) ← Kukw.VeilNames.rejectedDeclaration? mod then\n    Lean.throwError (Kukw.VeilNames.rejectedMessage mod.name rejected name)\n  Lean.modifyEnv (Kukw.traceLinkExt.addEntry · { requirementId := .anonymous, criterion := .anonymous, decl := `ZzTaken.ok, temporalProof := some #[`ZzTaken.progress._proof] })\n"
@@ -230,6 +230,8 @@ run_cmd do
       ("a link", ["choose"], model (link ++ wrong)),
       ("a model that is opened again", ["choose", "ZzTaken"], model link ++ "veil module ZzTaken\nrelation flag (b : Bool)\n#guard_msgs (drop all) in\n#gen_state\naction choose (b : Bool) {\n  flag b := true\n}\nend ZzTaken\n"),
       ("a model of another file that is opened again", ["choose", "ZzLinked"], "veil module ZzLinked\nindividual flag : Bool\n#guard_msgs (drop all) in\n#gen_state\naction choose {\n  flag := true\n}\nend ZzLinked\n"),
+      ("a `network` before the link", ["network"], (model link).replace "relation flag" "network\nrelation flag"),
+      ("a `network` after the link", ["network"], model (link ++ "network\n")),
       ("a model without an end", ["choose"], (model (link ++ wrong)).replace "end ZzTaken\n" "")] do
     let found ← misreadNames source
     unless found == expected do

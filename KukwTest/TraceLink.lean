@@ -1084,6 +1084,94 @@ formalizes LINK_002.greater as □ ⌜ low = low ⌝ with low_is_low
 
 end OwnTheoryTest
 
+-- Veil writes `ghost relation halted (n : node)` for a `program`, and the component `n`
+-- of the state takes the place of this parameter. No command of the source shows it.
+veil module ProgramTest
+
+type node
+immutable individual n : node
+
+network (synchrony := async)
+message ping (x : node)
+var got : Bool := false
+
+program (self : node) {
+  if self = n then
+    recv (ping y)
+    got := true
+  else
+    got := true
+}
+
+action rest {
+  got N := got N
+}
+
+invariant [waits] pc n ≠ pc_done
+invariant [silent] ∀ s d x : node, ping_net s d x = false
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [nobody_halts] □ ⌜ ∀ a : node, ¬ halted a ⌝
+prove_temporal_by [nobody_halts]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.rest, ?_⟩
+  simp only [NextTr, rest.ext.tr]
+  exact ⟨_, rfl⟩
+
+-- kukw: tests TRACE_001.no_program
+/-- error: the Veil model ProgramTest has a `network`, and Veil writes declarations for its `program` that the source does not have, so that the model may say something else than it seems to: put `#desugar_program` after the `program`, and replace its `network`, `message`, `var` and `program` by the plain commands that Veil prints -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ ∀ a : node, ¬ halted a ⌝ with nobody_halts
+
+-- Below `proved`, such a model is linked.
+-- kukw: tests TRACE_001.accepts_link
+formalizes LINK_001.one_leader with silent
+
+end ProgramTest
+
+-- Veil can also reject the `program`, and leave its actions out.
+veil module RejectedProgramTest
+
+type node
+
+network (synchrony := async)
+message ping (x : node)
+var got : Bool := false
+
+#guard_msgs (drop all) in
+program (self : node) {
+  broadcast (ping self)
+  recv (ping y)
+  got := nothing
+}
+
+action rest {
+  got N := got N
+}
+
+invariant [never] ∀ a : node, got a = false
+
+#gen_spec
+
+temporal (only := verify) [never_got] □ ⌜ ∀ a : node, got a = false ⌝
+
+-- kukw: tests TRACE_001.no_program
+/-- error: the Veil model RejectedProgramTest has a `network`, and Veil writes declarations for its `program` that the source does not have, so that the model may say something else than it seems to: put `#desugar_program` after the `program`, and replace its `network`, `message`, `var` and `program` by the plain commands that Veil prints -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ ∀ a : node, got a = false ⌝ with never_got
+
+end RejectedProgramTest
+
 -- The actions of a model whose name is below that of another one are not lost ones of it.
 veil module NamedModelTest.Small
 
