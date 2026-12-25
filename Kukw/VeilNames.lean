@@ -39,7 +39,7 @@ open Lean Elab Command
 inductive Reading where
   /-- A constant. -/
   | constant (name : Name)
-  /-- A variable: whether it is applied to arguments, whether it is a type, and whether the user has named it where the command binds it. -/
+  /-- A variable: whether it is applied to arguments, whether it is a type, and whether it is one of the user. -/
   | variable (applied isType ofUser : Bool)
   /-- A variable that Veil binds, for an identifier of the source, where a variable that the user has named so is hidden by it. -/
   | hiding
@@ -59,46 +59,72 @@ def appliesTo (stx : Syntax) (name : Name) : Bool :=
     let head := if stx[0].isOfKind ``Parser.Term.explicit then stx[0][1] else stx[0]
     head.isIdent && head.getId == name
 
-/-- The variables that a command binds, as far as the information of Lean has their binders. -/
+/-- What the information of Lean tells of the variables that a command binds. -/
 structure Binders where
-  /-- Those whose binder is in the source. -/
+  /-- The variables whose binder is in the source. -/
   ofUser : FVarIdSet := {}
-  /-- Those whose binder the command wrote. -/
-  written : FVarIdSet := {}
+  /-- The variables whose binder Veil wrote. It has no position at all, unlike the one that Lean writes when it binds a variable again, for a `match` for example. -/
+  ofVeil : FVarIdSet := {}
+  /-- The names for which Veil binds a variable where one of the user has the same name, and hides it. -/
+  hidden : NameSet := {}
+  /-- The names that the source has for variables. -/
+  named : NameSet := {}
+  /-- The variables that Lean binds again in a `match`: their binder has a position, but not one of the source. -/
+  again : FVarIdSet := {}
+  /-- The names of the parameters of the model, which are bound before the command. -/
+  parameters : NameSet := {}
+  /-- The names of the variables that Veil names after the components of the state, as `componentNames` gives them. -/
+  components : NameSet := {}
 
-/-- The variables that are bound in `tree`, added to `found`. -/
+/-- What `tree` tells of the variables that are bound in it, added to `found`. -/
 partial def bindersOf (tree : InfoTree) (found : Binders := {}) : Binders :=
   match tree with
   | .context _ tree => bindersOf tree found
   | .hole _ => found
   | .node info children =>
     let found := match info with
-      | .ofTermInfo { stx := .ident source .., expr := .fvar id, isBinder := true, .. } =>
-        if source matches .original .. then { found with ofUser := found.ofUser.insert id }
-        else { found with written := found.written.insert id }
+      | .ofTermInfo { stx := .ident source _ name _, expr := .fvar id, isBinder := true, lctx, .. } =>
+        match source with
+        | .original .. => { found with ofUser := found.ofUser.insert id, named := found.named.insert name }
+        | .none =>
+          let hides := lctx.any fun other => other.fvarId != id && other.userName == name && found.ofUser.contains other.fvarId
+          { found with ofVeil := found.ofVeil.insert id, hidden := if hides then found.hidden.insert name else found.hidden }
+        | .synthetic .. => { found with again := found.again.insert id }
+      | .ofTermInfo { stx := .ident (.original ..) _ name _, expr := .fvar _, .. } => { found with named := found.named.insert name }
       | _ => found
     children.foldl (fun found tree => bindersOf tree found) found
 
-/-- Whether the user has bound another variable than `id` with the name `name` in `lctx`. -/
-def Binders.hasOther (binders : Binders) (lctx : LocalContext) (id : FVarId) (name : Name) : Bool :=
-  lctx.any fun other => other.fvarId != id && other.userName == name && binders.ofUser.contains other.fvarId
-
 /--
-Whether the variable `id` with the name `name` is one that the user has bound. Lean
-binds a `let mut` variable again, without a binder, after an `if` or a loop that
-changes it, and it is still the one of the user.
+Whether the variable `id`, as which `ident` was read, is one of the user, as far as
+it is known. When Lean binds a variable again, the information has no binder of the
+source for it: after an `if` that changes a `let mut` variable, in a `match`, or in a
+tactic such as `induction`. Such a variable is one of the user when another one of
+the user with its name is still there. It also is when the source has its name and
+Veil wrote `ident` itself, not as a copy of what the source has, if a `match` binds
+it or if the name is one of the model, because the information has the binder that
+Veil writes for such a name. Only a parameter of the model has none, which comes
+before all that the command binds, and a component of the state in an action, which
+Lean knows as an implementation detail.
 -/
-def Binders.isOfUser (binders : Binders) (lctx : LocalContext) (id : FVarId) (name : Name) : Bool :=
-  binders.ofUser.contains id || (!binders.written.contains id && binders.hasOther lctx id name)
+def Binders.isOfUser (binders : Binders) (lctx : LocalContext) (id : FVarId) (ident : Syntax) : Bool :=
+  let name := ident.getId
+  let isOther (other : LocalDecl) := other.fvarId != id && other.userName == name && binders.ofUser.contains other.fvarId
+  let isParameter (variable_ : LocalDecl) := binders.parameters.contains name && !lctx.any fun other =>
+    other.index < variable_.index && (binders.ofUser.contains other.fvarId || binders.ofVeil.contains other.fvarId)
+  let isDetail (variable_ : LocalDecl) := variable_.isImplementationDetail && !name.isImplementationDetail
+  let isOfModel := binders.parameters.contains name || binders.components.contains name
+  binders.ofUser.contains id || (!binders.ofVeil.contains id && (lctx.any isOther ||
+    (ident.getHeadInfo matches .none && binders.named.contains name && (isOfModel || binders.again.contains id) &&
+      (lctx.find? id).any fun variable_ => !isParameter variable_ && !isDetail variable_)))
 
 /--
 The identifiers in `tree` that no position in the source has, so that a command
-wrote them, and those of the source that were read as a variable of Veil although
-the user has bound one of the same name. An identifier with macro scopes cannot be read as something of the
-user, and one that declares something is not read. `parent` is the enclosing term,
-`binders` are those of `bindersOf`. An identifier that was read as a
-constant for which `isHarmless` holds, and whose name ends in it, is left out. `mctx` gives the types that
-Lean has found for them.
+wrote them, and those of the source that mean a variable of Veil although the user
+has bound one of the same name. An identifier with macro scopes cannot be read as
+something of the user, and one that declares something is not read. `parent` is the
+enclosing term, and `binders` is what `bindersOf` tells. An identifier that was read as
+a constant for which `isHarmless` holds, and whose name ends in it, is left out.
+`mctx` gives the types that Lean has found for them.
 -/
 partial def writtenIdentifiers (tree : InfoTree) (binders : Binders) (isHarmless : Name → Bool)
     (found : Array Written := #[])
@@ -116,8 +142,7 @@ partial def writtenIdentifiers (tree : InfoTree) (binders : Binders) (isHarmless
           else if source matches .original .. then
             match expr with
             | .fvar id =>
-              let hides := !binders.ofUser.contains id && binders.written.contains id && binders.hasOther lctx id name
-              (if hides then found.push { name, reading := .hiding } else found, stx)
+              (if binders.hidden.contains name && !binders.ofUser.contains id then found.push { name, reading := .hiding } else found, stx)
             | _ => (found, stx)
           else match expr.getAppFn.consumeMData with
             | .const constant _ =>
@@ -126,7 +151,7 @@ partial def writtenIdentifiers (tree : InfoTree) (binders : Binders) (isHarmless
             | .fvar id =>
               let isType := (lctx.find? id).any fun variable_ =>
                 (instantiateMVarsCore mctx variable_.type).1.cleanupAnnotations.isSort
-              (found.push { name, reading := .variable (appliesTo parent name) isType (binders.isOfUser lctx id name) }, stx)
+              (found.push { name, reading := .variable (appliesTo parent name) isType (binders.isOfUser lctx id stx) }, stx)
             | _ => (found, stx)
         | _ => (found, stx)
       | _ => (found, parent)
@@ -151,21 +176,27 @@ def Data.of (names : List (Name × List Name)) (variables : List Name) : Data wh
 def data : Data := .of veilNames veilVariables
 
 /--
-The data `data` with the names that depend on the Veil model `mod`. Veil binds a
-variable for each component of the state, such as `leader`, `leader_conc` and
-`__veil_leader`, from which it puts the state together for a ghost relation. In a
-`transition`, these are `leader`, `leaderconc` and, for the next state, `leader'`
-and `leaderconc'`. And its names of what it makes for the model start with the name of the model.
+The names of the variables that Veil binds for the components of the state of
+`mod`. They are such as `leader`, `leader_conc` and `__veil_leader`, from which it
+puts the state together for a ghost relation, and in a `transition` `leader`,
+`leaderconc` and, for the next state, `leader'` and `leaderconc'`.
+-/
+def componentNames (mod : Veil.Module) : NameSet :=
+  mod.signature.foldl (init := {}) fun names component =>
+    let name := component.name
+    let ofTransition := if component.mutability matches .immutable then [] else
+      ["conc", "'", "conc'"].map name.appendAfter
+    (name :: name.appendAfter "_conc" :: Veil.mkVeilImplementationDetailName name :: ofTransition).foldl .insert names
+
+/--
+The data `data` with the names that depend on the Veil model `mod`: those of
+`componentNames`, the parameters of the model, which Veil passes on by their names,
+and the name of the model, with which the names of what Veil makes for it start.
 -/
 def Data.forModel (data : Data) (mod : Veil.Module) : Data :=
   { data with
     namespaces := data.namespaces.insert mod.name.getRoot
-    variables := mod.signature.foldl (init := data.variables) fun variables component =>
-      let name := component.name
-      let names := [name, name.appendAfter "_conc", Veil.mkVeilImplementationDetailName name]
-      let ofTransition := if component.mutability matches .immutable then [] else
-        ["conc", "'", "conc'"].map name.appendAfter
-      (names ++ ofTransition).foldl .insert variables }
+    variables := mod.parameters.foldl (·.insert ·.name) ((componentNames mod).foldl .insert data.variables) }
 
 /-- Whether the constant `constant` is what `meant` is defined as, such as `PUnit.unit` for `Unit.unit`, for which Lean may take it. -/
 def isDefinitionOf (env : Environment) (constant meant : Name) : Bool :=
@@ -214,7 +245,7 @@ function only where it is applied. It takes the place of a type or a proposition
 such as `False`, whose name starts with a capital letter, and of the first
 component of a longer name, such as `Option` of `Option.some`, anywhere, unless it
 is a type itself. And it takes the place of a variable that Veil binds, such as
-`st` or one for a component of the state, when the user has named it.
+`st` or one for a component of the state, when it is one of the user.
 -/
 def Written.isMisread (env : Environment) (veilModules : Std.HashSet Nat) (model : Name) (written : Written)
     (data : Data) : Bool :=
@@ -238,7 +269,8 @@ def Written.isMisread (env : Environment) (veilModules : Std.HashSet Nat) (model
 def misreadHere (mod : Veil.Module) : CommandElabM (Array Written) := do
   let env ← getEnv
   let trees ← getInfoTrees
-  let binders := trees.foldl (fun found tree => bindersOf tree found) {}
+  let binders := trees.foldl (fun found tree => bindersOf tree found) {
+    parameters := .ofList (mod.parameters.map (·.name)).toList, components := componentNames mod }
   let modules ← veilModules env
   let isOfVeil (constant : Name) := (env.getModuleIdxFor? constant).any (modules.contains ·.toNat)
   let written := trees.foldl (fun found tree => writtenIdentifiers tree binders isOfVeil found) #[]

@@ -181,6 +181,15 @@ run_cmd do
         "ghost relation isChosen (b : Bool) := b = chosen\nghost relation all := ∀ chosen : Bool, isChosen chosen" set),
       ("a local called like the state that Lean binds again", ["chosen"], zzModel "immutable individual chosen : Bool"
         "ghost relation isChosen (b : Bool) := b = chosen\nghost relation seen := Id.run (do\n  let mut chosen := chosen\n  if flag true then chosen := true\n  return isChosen chosen)" set),
+      ("a variable called like the state that a `match` binds again", ["size"], zzModel "immutable individual size : Nat"
+        "ghost relation small (n : Nat) := n < size\nghost relation fits (n : Nat) := ∀ size : Fin n, (match n with | 0 => True | m + 1 => small size.val)" set),
+      ("a variable called like the state that a tactic binds again", ["chosen"], zzModel "immutable individual chosen : Bool"
+        "ghost relation isChosen (b : Bool) := b = chosen" set
+        (last := "temporal (only := verify) [always] □ (∀ chosen : Bool, ⌜ by { induction (0 : Nat) generalizing chosen with | zero => exact isChosen chosen | succ k ih => exact isChosen chosen } ⌝)")),
+      ("a quantifier called like a parameter of the model", ["size"], zzModel "param size : Nat"
+        "ghost relation small (n : Nat) := n < size\nghost relation all := ∀ size : Nat, small size" set),
+      ("a variable called like a parameter of the model that a `match` binds again", ["size"], zzModel "param size : Nat"
+        "ghost relation small (n : Nat) := n < size\nghost relation fits (n : Nat) := ∀ size : Fin n, (match n with | 0 => True | m + 1 => small size.val)" set),
       ("a variable called like the model", ["ZzTaken"], zzModel "" "" set
         (last := "temporal (only := verify) [always] □ (∀ ZzTaken : ZzStand, ⌜ flag true ⌝)")),
       ("`by exact`", ["Veil"], zzModel "" "ghost relation seen (u : ZzStand) := (by exact (letI Veil : ZzStand := u; veil_let y := flag true; y = false))" set),
@@ -208,6 +217,11 @@ run_cmd do
     let found ← misreadNames (zzModel "individual chosen : Bool" ""
       s!"let mut {name} := b\n  if flag b then\n    {name} := true\n  flag {name} := true")
     unless found.isEmpty do throwError "unexpected reports for the local {name}: {found}"
+  -- Neither does one that a `match` binds again, or a parameter of the model.
+  let found ← misreadNames (zzModel "param size : Nat"
+    "ghost relation low (n : Nat) (x : Fin n) := let y := x.val; match n with | 0 => x.elim0 | m + 1 => x.val < y + size\nghost relation all := ∀ n : Nat, ∀ x : Fin n, low n x"
+    "flag b := true")
+  unless found.isEmpty do throwError "unexpected reports for a `match`: {found}"
   -- Neither does one that is a type.
   let source := (zzModel "" "" "flag b := true").replace "relation flag" "type Format\nrelation known (f : Format)\nrelation flag"
   let found ← misreadNames (source.replace "after_init {" "after_init {\n  known F := false")
