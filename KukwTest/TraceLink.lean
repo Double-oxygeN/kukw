@@ -961,6 +961,43 @@ formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with fla
 
 end CapturingParameterTest
 
+-- Veil writes `id` around a transition, so a declaration of the model hides it.
+veil module HidingIdTest
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+def id {α : Sort u} (a : α) : α := a
+
+transition set_flag {
+  flag' = true
+}
+
+invariant [boolean] flag = true ∨ flag = false
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
+prove_temporal_by [flag_always]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+-- kukw: tests TRACE_001.names_not_hidden
+/-- error: 'HidingIdTest.id' hides 'id' in the Veil model HidingIdTest, and so changes what the statements of the model say: give it another name -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+end HidingIdTest
+
 -- The formula of a property is read in the same way.
 veil module CapturingFormulaTest
 
@@ -1121,7 +1158,8 @@ transition stay {
 -- Veil writes no name of an action where a local variable is seen.
 action toggle {
   let set_flag := !flag
-  flag := set_flag
+  let cond := set_flag
+  flag := cond
 }
 
 action set_flag {
