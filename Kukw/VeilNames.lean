@@ -209,17 +209,22 @@ def Data.of (names : List (Name × List Name)) (variables : List Name) : Data wh
 def data : Data := .of veilNames veilVariables
 
 /--
-The names of the variables that Veil binds for the components of the state of
-`mod`. They are such as `leader`, `leader_conc` and `__veil_leader`, from which it
-puts the state together for a ghost relation, and in a `transition` `leader`,
-`leaderconc` and, for the next state, `leader'` and `leaderconc'`.
+The names of the variables that Veil binds for the component `component` of the
+state, besides its own. For `leader`, they are `__veil_leader` and `leader_conc`,
+from which it puts the state together for a ghost relation, and in a `transition`
+`leaderconc` and, for the next state, `leader'` and `leaderconc'`. All but the first
+are for a component that can change.
 -/
+def namesFor (component : Veil.StateComponent) (inTransition : Bool) : List Name :=
+  let mutable (suffixes : List String) :=
+    if component.mutability matches .immutable then [] else suffixes.map component.name.appendAfter
+  if inTransition then mutable ["conc", "'", "conc'"]
+  else Veil.mkVeilImplementationDetailName component.name :: mutable ["_conc"]
+
+/-- The names of the variables that Veil binds for the components of the state of `mod`. -/
 def componentNames (mod : Veil.Module) : NameSet :=
-  mod.signature.foldl (init := {}) fun names component =>
-    let name := component.name
-    let ofTransition := if component.mutability matches .immutable then [] else
-      ["conc", "'", "conc'"].map name.appendAfter
-    (name :: name.appendAfter "_conc" :: Veil.mkVeilImplementationDetailName name :: ofTransition).foldl .insert names
+  .ofList <| mod.signature.toList.flatMap fun component =>
+    component.name :: namesFor component false ++ namesFor component true
 
 /--
 The data `data` with the names that depend on the Veil model `mod`: those of
@@ -334,6 +339,17 @@ def hiddenParameter? (mod : Veil.Module) (stx : Syntax) : Option Name := do
       s.isOfKind ``Lean.binderIdent && s[0].isIdent && hides s[0].getId.eraseMacroScopes
     return binder[0].getId.eraseMacroScopes
 
+/--
+A component of the state and another component or a parameter of the model that has
+one of its `namesFor`, if there are such. Veil binds this name, and the other one is
+not seen where it does: with a component `leader` that can change, a `transition`
+gives a ghost relation the next leader for a component `leader'`.
+-/
+def clash? (mod : Veil.Module) (inTransition : Bool) : Option (Name × Name) :=
+  let names := mod.signature.map (·.name) ++ mod.parameters.map (·.name)
+  mod.signature.findSome? fun component =>
+    ((namesFor component inTransition).find? names.contains).map (component.name, ·)
+
 /-- A name of a Veil model that was read as something else than what Veil means by it, or a parameter or a variable that the state hides. -/
 structure Misread where
   /-- The full name of the model. -/
@@ -369,8 +385,8 @@ def misreadName? (mod : Veil.Module) : CommandElabM (Option Name) := do
 -- kukw: implements TRACE_001
 /--
 Reports, after a command inside a Veil model, each name that Veil wrote and that
-Lean read as something else than what Veil means by it, and a parameter or a
-variable that the state hides.
+Lean read as something else than what Veil means by it, a parameter or a variable
+that the state hides, and names of the model that clash.
 -/
 def veilNamesLinter : Linter where
   run stx := do
@@ -388,6 +404,12 @@ def veilNamesLinter : Linter where
       reported := reported.insert name
       keep name
       logErrorAt stx (hidden name "parameter")
+    let inTransition := (stx.find? (·.isOfKind ``Veil.transitionDefinition)).isSome
+    if inTransition || (stx.find? (·.isOfKind ``Veil.genState)).isSome then
+      if let some (component, name) := clash? mod inTransition then
+        reported := reported.insert name
+        keep name
+        logErrorAt stx m!"in the model {mod.name}, Veil binds '{name}' for the component '{component}' of the state here, so that the component or the parameter '{name}' of the model is not seen: give one of the two another name"
     for { name, reading } in ← misreadHere mod do
       if reported.contains name then continue
       reported := reported.insert name

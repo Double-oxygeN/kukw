@@ -139,7 +139,7 @@ meta def misreadNames (source : String) : CommandElabM (List String) := do
       if Parser.isTerminalCommand command then break
       for message in (← Tactic.GuardMsgs.runAndCollectMessages command).toList do
         let text ← message.data.toString
-        for (start, stop) in [("Veil writes the name '", "' into"), ("in the model ZzTaken, '", "' means ")] do
+        for (start, stop) in [("Veil writes the name '", "' into"), ("in the model ZzTaken, '", "' means "), ("in the model ZzTaken, Veil binds '", "' for")] do
           let [_, rest] := text.splitOn start | continue
           found := ((rest.splitOn stop).head!.splitOn ".").head! :: found
     return found
@@ -196,6 +196,11 @@ run_cmd do
         "ghost relation isChosen (b : Bool) := b = chosen\nghost relation all := ∀ field : Unit → χ State.Label.chosen, (let chosen := (χ_rep State.Label.chosen).get (field ()); isChosen chosen)" set),
       ("a variable called like the state of an action", ["__veil_state"], zzModel "individual chosen : Bool"
         "ghost relation isChosen (b : Bool) := b = chosen\nghost relation all := ∀ field : χ State.Label.chosen, (let __veil_state : State χ := ⟨flag_conc, field⟩; isChosen true)" set),
+      ("a component called like the next state", ["chosen'"], zzModel "individual chosen : Bool\nimmutable individual chosen' : Bool" "" set
+        (after := "transition choose {\n  flag' = flag ∧ chosen' = true\n}")),
+      ("a parameter of the model called like the next state", ["chosen'"], zzModel "param chosen' : Bool\nindividual chosen : Bool" "" set
+        (after := "transition choose {\n  flag' = flag ∧ chosen' = true\n}")),
+      ("a component called like a variable for another", ["__veil_chosen"], zzModel "immutable individual chosen : Bool\nindividual __veil_chosen : Bool" "" set),
       ("a variable called like the model", ["ZzTaken"], zzModel "" "" set
         (last := "temporal (only := verify) [always] □ (∀ ZzTaken : ZzStand, ⌜ flag true ⌝)")),
       ("`by exact`", ["Veil"], zzModel "" "ghost relation seen (u : ZzStand) := (by exact (letI Veil : ZzStand := u; veil_let y := flag true; y = false))" set),
@@ -223,6 +228,12 @@ run_cmd do
     let found ← misreadNames (zzModel "individual chosen : Bool" ""
       s!"let mut {name} := b\n  if flag b then\n    {name} := true\n  flag {name} := true")
     unless found.isEmpty do throwError "unexpected reports for the local {name}: {found}"
+  -- Neither does a component called like the next state without a `transition`, or where that state cannot change.
+  let found ← misreadNames (zzModel "individual chosen : Bool\nimmutable individual chosen' : Bool" "" "flag b := chosen'")
+  unless found.isEmpty do throwError "unexpected reports without a transition: {found}"
+  let found ← misreadNames (zzModel "immutable individual fixed : Bool\nimmutable individual fixed' : Bool" "" "flag b := true"
+    (after := "transition choose {\n  flag' = flag ∧ fixed = fixed'\n}"))
+  unless found.isEmpty do throwError "unexpected reports for a fixed component: {found}"
   -- Neither does the state in a formula, outside a quantifier of the same name, or a `let` with another value.
   let found ← misreadNames (zzModel "individual chosen : Bool"
     "ghost relation isChosen (b : Bool) := b = chosen\nghost relation all := (let chosen := !chosen; isChosen chosen)" "flag b := true"
