@@ -201,6 +201,7 @@ Write the formula from the criterion, not from the proof that exists. These form
   - a parameter of a ghost relation, a ghost function or a `transition` that is called like a component, or in a `transition` like its next value, such as `leader'`;
   - a variable that a formula quantifies outside `⌜ … ⌝` and uses inside it, such as `□ (∀ leader : node, ⌜ voted leader ⌝)` with a component `leader` that can change;
   - in a model with a `transition`, another component or a parameter of the model that is called like the next value of a component, such as `leader'`.
+- An action or a `transition` is declared directly in the model. Below `set_option … in` or `open … in`, or in a `section` or a `namespace` opened inside the model, Veil leaves it out of the model without an error, and proves the properties as if it were not there. Kukw reports it as an error at `#gen_spec` and at a link. Write `set_option` without `in` before the model instead.
 - What the machine does not check, review does. Review checks that:
   - an action that a formula names can happen, as for a model check;
   - the spec does not change the syntax that it is written in, such as with a macro that gives `formalizes` or `temporal` another meaning;

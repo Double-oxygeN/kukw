@@ -68,6 +68,10 @@ requirement TRACE_001 where
     criterion names_not_hidden tested
       if "Lean reads a name that Veil writes into a definition or a statement of a Veil model as another declaration than the one of Veil or of Lean that Veil means, or as another variable, or a component of the state, or in a `transition` its next value, hides a parameter of a ghost relation, a ghost function or a `transition` of a Veil model, a variable that a formula quantifies, or another component or a parameter of the model, or a link states the formula of a {temporal_property} of a Veil model that has a parameter with the name of a definition of the model that Veil names where the parameter is seen"
       shall "report an error"
+    /-- Veil leaves an action out of a model without an error when the scope in which it is declared ends, so nothing is checked for it; such a model is an error. -/
+    criterion no_lost_action tested
+      if "a link names a declaration of a Veil model of which Veil has left out an action or a `transition`, because it is declared in a scope that has ended, such as below `set_option … in`, or in a `section` or a `namespace` opened inside the model"
+      shall "report an error"
     /-- `prove_progress_by`, inside a Veil model, proves that every state that satisfies the invariants has a next one. -/
     criterion accepts_progress tested
       shall "accept inside a Veil model, after `#gen_spec`, `prove_progress_by` followed by a proof that every state of the model that satisfies its assumptions and its invariants has a next state, as Veil defines them"

@@ -354,6 +354,31 @@ def clash? (mod : Veil.Module) : Option (Name × Name) :=
     let bound := namesFor component false ++ if hasTransition then namesFor component true else []
     (bound.find? names.contains).map (component.name, ·)
 
+-- kukw: implements TRACE_001
+/--
+The actions and transitions that the source declares in the Veil model `mod`, but
+that the model does not have. Veil keeps the model in the scope of the command, so
+one below `set_option … in`, or in a `section` or a `namespace`, is lost when this
+scope ends, without an error. Its definitions stay. `<action>.do` and `<action>.ext`
+are those that Veil makes for each action, and not for a `procedure`, which works
+when it is lost.
+-/
+def lostActions (env : Environment) (mod : Veil.Module) : Array Name :=
+  let defined := env.constants.map₂.foldl (init := ({} : NameSet)) fun names name _ => names.insert (privateToUserName name)
+  let known := mod.procedures.map (mod.name ++ ·.name)
+  let lost := defined.foldl (init := #[]) fun lost name =>
+    match name with
+    | .str declared "do" =>
+      if mod.name.isPrefixOf declared && defined.contains (.str declared "ext") && !known.contains declared then
+        lost.push declared
+      else lost
+    | _ => lost
+  lost.qsort (·.toString < ·.toString)
+
+/-- What is wrong with the model `mod` that has lost the actions `lost`, and what to write instead. -/
+def lostActionsMessage (mod : Veil.Module) (lost : Array Name) : MessageData :=
+  m!"Veil has left {", ".intercalate (lost.map (s!"'{·}'")).toList} out of the model {mod.name}, because the scope in which it is declared has ended: declare it directly in the model, not below `set_option … in` or `open … in`, or in a `section` or a `namespace`"
+
 /-- A name of a Veil model that was read as something else than what Veil means by it, or a parameter or a variable that the state hides. -/
 structure Misread where
   /-- The full name of the model. -/
@@ -391,7 +416,8 @@ def misreadName? (mod : Veil.Module) : CommandElabM (Option Name) := do
 /--
 Reports, after a command inside a Veil model, each name that Veil wrote and that
 Lean read as something else than what Veil means by it, a parameter or a variable
-that the state hides, and, at `#gen_spec`, names of the model that clash.
+that the state hides, and, at `#gen_spec`, names of the model that clash and the
+actions that it has lost.
 -/
 def veilNamesLinter : Linter where
   run stx := do
@@ -410,6 +436,8 @@ def veilNamesLinter : Linter where
       keep name
       logErrorAt stx (hidden name "parameter")
     if (stx.find? (·.isOfKind ``Veil.genSpec)).isSome then
+      let lost := lostActions (← getEnv) mod
+      unless lost.isEmpty do logErrorAt stx (lostActionsMessage mod lost)
       if let some (component, name) := clash? mod then
         reported := reported.insert name
         logErrorAt stx m!"in the model {mod.name}, Veil binds '{name}' for the component '{component}' of the state, so that the component or the parameter '{name}' of the model is not always seen: give one of the two another name"

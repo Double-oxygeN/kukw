@@ -345,6 +345,11 @@ meta def ambiguousParameter? (mod : Veil.Module) : Option Name :=
   (ofModel.find? definitions.contains) <|> mod.procedures.findSome? fun procedure =>
     (procedure.params.map (·.name)).find? fun name => name == procedure.name || written.contains name
 
+/-- Fails when the Veil model `mod`, one of whose properties is linked at `ref`, has lost an action. -/
+meta def requireActions (mod : Veil.Module) (ref : Syntax) : CommandElabM Unit := do
+  let lost := VeilNames.lostActions (← getEnv) mod
+  unless lost.isEmpty do throwErrorAt ref (VeilNames.lostActionsMessage mod lost)
+
 /-- Whether `thm` is a theorem that states what `statement` elaborates to, which has no holes, unfolding only reducible definitions. -/
 meta def theoremStates (thm : Name) (statement : TermElabM Expr) : CommandElabM Bool := do
   unless (← getEnv).contains thm && (← isTheorem thm) do return false
@@ -417,6 +422,7 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
   let some (mod, property) ← veilTemporalProperty? decl
     | throwErrorAt declStx "'{name}' is not a temporal property of the Veil model in which it is linked: a formula after `as` is that of a property declared with `temporal`"
   requireModelNamespace mod declStx "a link with a formula"
+  requireActions mod declStx
   unless mod.trustedInvariants.isEmpty do
     let trusted := ", ".intercalate (mod.trustedInvariants.map (toString ·.name)).toList
     throwErrorAt declStx "Veil assumes the trusted invariant {trusted} of the model without a proof, so '{name}' is not proved: declare it with `invariant`"
@@ -535,6 +541,8 @@ meta def elabFormalizes : CommandElab := fun stx => do
         if let some model := (veilPropertyModel? env decl) <|> (veilTemporalModel? env decl) then
           throwErrorAt declStx "'{privateToUserName decl}' is declared in Veil model {privateToUserName model}: link it to a criterion inside the model"
         throwErrorAt declStx "'{privateToUserName decl}' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and a definition to a term of the glossary, `formalizes <term> with {privateToUserName decl}`"
+      if let some mod := (Veil.localEnv.getState (← getEnv)).currentModule then
+        requireActions mod declStx
       let text ← if modelProof.isSome then veilPropertyText? decl else veilDeclarationText? decl
       modifyEnv (traceLinkExt.addEntry · { link with decl, modelProof, text })
 

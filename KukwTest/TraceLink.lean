@@ -701,6 +701,86 @@ formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with fla
 
 end CapturingParameterTest
 
+-- Veil forgets an action when the scope in which it is declared ends, and proves the
+-- invariants without it. A `procedure` that is lost still works.
+veil module LostActionTest
+
+relation flag (b : Bool)
+
+#gen_state
+
+after_init {
+  flag B := false
+}
+
+action rest {
+  flag B := flag B
+}
+
+set_option maxHeartbeats 400000 in
+procedure clear (b : Bool) {
+  flag b := false
+}
+
+action reset (b : Bool) {
+  clear b
+}
+
+invariant [never] ¬ flag true
+
+-- kukw: tests TRACE_001.accepts_link
+formalizes LINK_001.one_leader with never
+
+set_option maxHeartbeats 400000 in
+action set_flag (b : Bool) {
+  flag b := true
+}
+
+section
+transition set_all {
+  ∀ b, flag' b
+}
+end
+
+namespace Inner
+action set_other (b : Bool) {
+  flag b := true
+}
+end Inner
+
+-- kukw: tests TRACE_001.no_lost_action
+/-- error: Veil has left 'LostActionTest.Inner.set_other', 'LostActionTest.set_all', 'LostActionTest.set_flag' out of the model LostActionTest, because the scope in which it is declared has ended: declare it directly in the model, not below `set_option … in` or `open … in`, or in a `section` or a `namespace` -/
+#guard_msgs in
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
+prove_temporal_by [never_set]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.rest, ?_⟩
+  simp only [NextTr, rest.ext.tr]
+  exact ⟨_, rfl⟩
+
+-- kukw: tests TRACE_001.no_lost_action
+/-- error: Veil has left 'LostActionTest.Inner.set_other', 'LostActionTest.set_all', 'LostActionTest.set_flag' out of the model LostActionTest, because the scope in which it is declared has ended: declare it directly in the model, not below `set_option … in` or `open … in`, or in a `section` or a `namespace` -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
+
+-- kukw: tests TRACE_001.no_lost_action
+/-- error: Veil has left 'LostActionTest.Inner.set_other', 'LostActionTest.set_all', 'LostActionTest.set_flag' out of the model LostActionTest, because the scope in which it is declared has ended: declare it directly in the model, not below `set_option … in` or `open … in`, or in a `section` or a `namespace` -/
+#guard_msgs in
+formalizes LINK_001.one_leader with never
+
+end LostActionTest
+
 -- Dropping the error of a name that Lean reads as something else does not help: the
 -- link is an error too. Here, the variable `Option` makes `set_flag` write elsewhere.
 veil module DroppedErrorTest
