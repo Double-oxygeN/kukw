@@ -818,6 +818,77 @@ formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with fla
 
 end CapturingTest
 
+-- The same for `Option`, which Veil writes for the arguments of a field.
+veil module CapturingOptionTest
+
+individual flag : Bool
+individual Option : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  flag := true
+}
+
+invariant [boolean] flag = true ∨ flag = false
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
+prove_temporal_by [flag_always]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+-- kukw: tests TRACE_001.names_not_hidden
+/-- error: the Veil model CapturingOptionTest calls a variable 'Option', with which Veil begins names of its own, and so may change what the statements of the model say: give it another name -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+end CapturingOptionTest
+
+-- A variable of `letI` leaves no bound variable, but the action keeps its syntax.
+veil module CapturingLetTest
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  flag := (letI VeilM := true; VeilM)
+}
+
+invariant [boolean] flag = true ∨ flag = false
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
+prove_temporal_by [flag_always]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+-- kukw: tests TRACE_001.names_not_hidden
+/-- error: the Veil model CapturingLetTest calls a variable 'VeilM', with which Veil begins names of its own, and so may change what the statements of the model say: give it another name -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+end CapturingLetTest
+
 veil module CapturingGhostTest
 
 individual flag : Bool

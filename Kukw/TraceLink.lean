@@ -328,6 +328,28 @@ meta def abortOnError (x : CommandElabM α) : CommandElabM α := do
   finally
     modify fun s => { s with messages := before ++ s.messages }
 
+/--
+The names with which Veil begins names that it writes into the definitions of a
+model, such as `VeilM` of `VeilM.assume` and `Option` of `Option.some`. Lean reads
+such a name as a field of a variable, if there is one that is called `VeilM`.
+-/
+meta def capturedNames : List Name :=
+  [`Veil, `VeilM, `MonadNonDet, `Option, `Unit, `PUnit, `True, `List, `Lentil, `LivenessMC, `Classical]
+
+/--
+One of `capturedNames` that `letI`, `let` or `have` gives to a variable in the
+actions, the procedures or the assertions of the Veil model `mod`. Lean puts the
+value of a variable of `letI` in its place, so that no bound variable is left of
+it. Veil keeps no syntax of a ghost relation, so one there is not found.
+-/
+meta def capturingLet? (mod : Veil.Module) : Option Name :=
+  (mod.procedures.map (·.userSyntax) ++ mod.assertions.map (·.userSyntax)).findSome? fun stx =>
+    let binds : Syntax → Option Name := fun s =>
+      if s.isOfKind ``Parser.Term.letId then
+        (s.find? (·.isIdent)).map (·.getId.eraseMacroScopes)
+      else none
+    (stx.find? fun s => (binds s).any capturedNames.contains).bind binds
+
 /-- What `ModelScope.problem?` needs to know of an environment and a Veil model in it. -/
 structure ModelScope where
   /-- The environment. -/
@@ -340,9 +362,12 @@ structure ModelScope where
   veilModules : Std.HashSet Name
   /-- The names below one of `namespaces`, without it, to which `export` gives each constant. -/
   exported : NameMap (List Name)
+  /-- One of `capturedNames` that `letI` gives to a variable of the model, if there is one. -/
+  capturingLet : Option Name
 
-/-- The scope in which Veil reads the statements of the Veil model `model` of `env`. -/
-meta def ModelScope.of (env : Environment) (model : Name) : ModelScope := Id.run do
+/-- The scope in which Veil reads the statements of the Veil model `mod` of `env`. -/
+meta def ModelScope.of (env : Environment) (mod : Veil.Module) : ModelScope := Id.run do
+  let model := mod.name
   let env := env.setExporting false
   let mut namespaces := []
   let mut ns := model
@@ -365,7 +390,7 @@ meta def ModelScope.of (env : Environment) (model : Name) : ModelScope := Id.run
       if ns.isPrefixOf short && ns != short then
         constants.foldl (fun map c => map.insert c (short.replacePrefix ns .anonymous :: (map.find? c).getD [])) map
       else map
-  return { env, model, namespaces, veilModules, exported }
+  return { env, model, namespaces, veilModules, exported, capturingLet := capturingLet? mod }
 
 /-- Whether `name` is the full name of a constant of Veil, or of a module that Veil imports, such as one of Lean. -/
 meta def ModelScope.isOfVeil (scope : ModelScope) (name : Name) : Bool :=
@@ -383,13 +408,6 @@ meta def ModelScope.meantByVeil? (scope : ModelScope) (short : Name) : Option Na
   if scope.isOfVeil short then some short
   else if short.getRoot == `VeilM && scope.isOfVeil (`Veil ++ short) then some (`Veil ++ short)
   else none
-
-/--
-The names with which Veil begins names that it writes into the definitions of a
-model, such as `VeilM` of `VeilM.assume`. Lean reads such a name as a field of a
-variable, if there is one that is called `VeilM`.
--/
-meta def capturedNames : List Name := [`Veil, `VeilM, `MonadNonDet]
 
 /-- One of `capturedNames` that `e` gives to a variable that it binds: a parameter, a field of the state or a local variable. -/
 meta def capturingVariable? (e : Expr) : Option Name :=
@@ -416,7 +434,7 @@ Veil means.
 meta def ModelScope.problem? (scope : ModelScope) (statement : Expr) : Option String := Id.run do
   let captured (name : Name) : String :=
     s!"the Veil model {scope.model} calls a variable '{name}', with which Veil begins names of its own, and so may change what the statements of the model say: give it another name"
-  if let some bound := capturingVariable? statement then return some (captured bound)
+  if let some bound := scope.capturingLet <|> capturingVariable? statement then return some (captured bound)
   let mut seen : NameSet := {}
   let mut pending := statement.getUsedConstants
   while !pending.isEmpty do
@@ -517,7 +535,7 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
     throwErrorAt declStx "Veil assumes the trusted invariant {trusted} of the model without a proof, so '{name}' is not proved: declare it with `invariant`"
   unless ← isFormulaOf mod decl formula do
     throwErrorAt formula "the formula is not that of the temporal property '{name}': write it as the property states it"
-  let scope := ModelScope.of (← getEnv) mod.name
+  let scope := ModelScope.of (← getEnv) mod
   let proof := decl ++ `_proof
   let stated ← temporalStatement (mkIdentFrom declStx property.name)
   unless ← theoremStates scope proof (Term.elabType stated) do
