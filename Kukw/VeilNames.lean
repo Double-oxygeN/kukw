@@ -94,6 +94,34 @@ partial def bindersOf (tree : InfoTree) (found : Binders := {}) : Binders :=
       | _ => found
     children.foldl (fun found tree => bindersOf tree found) found
 
+/-- Whether another variable than `id` with the name `name` is in `lctx` whose binder is in the source. -/
+def Binders.hasOther (binders : Binders) (lctx : LocalContext) (id : FVarId) (name : Name) : Bool :=
+  lctx.any fun other => other.fvarId != id && other.userName == name && binders.ofUser.contains other.fvarId
+
+/--
+Whether an identifier of the source with the name `name` means a variable `id` of
+Veil that hides one of the user. `id` can also be a component of the state that Lean
+has bound again, for which there is no binder.
+-/
+def Binders.hides (binders : Binders) (lctx : LocalContext) (id : FVarId) (name : Name) : Bool :=
+  !binders.ofUser.contains id && binders.hasOther lctx id name &&
+    (binders.ofVeil.contains id || (binders.components.contains name && binders.hidden.contains name))
+
+/--
+The components of the state for which `veil_exact_state` takes the field of the
+state from a variable that Veil has not bound, where `lctx` is what it sees. Outside
+an action, it looks for a variable with the name of the component, and when the
+value of this variable is `FieldRepresentation.get c`, it takes `c`.
+-/
+def Binders.takenFields (binders : Binders) (lctx : LocalContext) (mctx : MetavarContext) : List Name :=
+  if lctx.any fun variable_ => variable_.isImplementationDetail && variable_.userName == Veil.currentStateBindingName then []
+  else binders.components.toList.filter fun name =>
+    (lctx.findFromUserName? name).any fun variable_ => !binders.ofVeil.contains variable_.fvarId &&
+      (variable_.value? (allowNondep := true)).any fun value =>
+        let value := (instantiateMVarsCore mctx value).1.cleanupAnnotations
+        let value := if value.isAppOfArity ``id 2 then value.appArg!.cleanupAnnotations else value
+        value.isAppOf ``Veil.FieldRepresentation.get
+
 /--
 Whether the variable `id`, as which `ident` was read, is one of the user, as far as
 it is known. When Lean binds a variable again, the information has no binder of the
@@ -108,19 +136,19 @@ Lean knows as an implementation detail.
 -/
 def Binders.isOfUser (binders : Binders) (lctx : LocalContext) (id : FVarId) (ident : Syntax) : Bool :=
   let name := ident.getId
-  let isOther (other : LocalDecl) := other.fvarId != id && other.userName == name && binders.ofUser.contains other.fvarId
   let isParameter (variable_ : LocalDecl) := binders.parameters.contains name && !lctx.any fun other =>
     other.index < variable_.index && (binders.ofUser.contains other.fvarId || binders.ofVeil.contains other.fvarId)
   let isDetail (variable_ : LocalDecl) := variable_.isImplementationDetail && !name.isImplementationDetail
   let isOfModel := binders.parameters.contains name || binders.components.contains name
-  binders.ofUser.contains id || (!binders.ofVeil.contains id && (lctx.any isOther ||
+  binders.ofUser.contains id || (!binders.ofVeil.contains id && (binders.hasOther lctx id name ||
     (ident.getHeadInfo matches .none && binders.named.contains name && (isOfModel || binders.again.contains id) &&
       (lctx.find? id).any fun variable_ => !isParameter variable_ && !isDetail variable_)))
 
 /--
 The identifiers in `tree` that no position in the source has, so that a command
 wrote them, and those of the source that mean a variable of Veil although the user
-has bound one of the same name. An identifier with macro scopes cannot be read as
+has bound one of the same name. The names of `Binders.takenFields` count as written
+too. An identifier with macro scopes cannot be read as
 something of the user, and one that declares something is not read. `parent` is the
 enclosing term, and `binders` is what `bindersOf` tells. An identifier that was read as
 a constant for which `isHarmless` holds, and whose name ends in it, is left out.
@@ -142,7 +170,7 @@ partial def writtenIdentifiers (tree : InfoTree) (binders : Binders) (isHarmless
           else if source matches .original .. then
             match expr with
             | .fvar id =>
-              (if binders.hidden.contains name && !binders.ofUser.contains id then found.push { name, reading := .hiding } else found, stx)
+              (if binders.hides lctx id name then found.push { name, reading := .hiding } else found, stx)
             | _ => (found, stx)
           else match expr.getAppFn.consumeMData with
             | .const constant _ =>
@@ -154,6 +182,11 @@ partial def writtenIdentifiers (tree : InfoTree) (binders : Binders) (isHarmless
               (found.push { name, reading := .variable (appliesTo parent name) isType (binders.isOfUser lctx id stx) }, stx)
             | _ => (found, stx)
         | _ => (found, stx)
+      | .ofTacticInfo { stx, mctxBefore, goalsBefore := goal :: _, .. } =>
+        if !stx.isOfKind ``Veil.veil_exact_state then (found, parent)
+        else
+          let names := ((mctxBefore.findDecl? goal).map fun goal => binders.takenFields goal.lctx mctxBefore).getD []
+          (found ++ names.toArray.map fun name => { name, reading := .variable false false true }, parent)
       | _ => (found, parent)
     children.foldl (fun found tree => writtenIdentifiers tree binders isHarmless found parent mctx) found
 

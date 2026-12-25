@@ -190,6 +190,12 @@ run_cmd do
         "ghost relation small (n : Nat) := n < size\nghost relation all := ∀ size : Nat, small size" set),
       ("a variable called like a parameter of the model that a `match` binds again", ["size"], zzModel "param size : Nat"
         "ghost relation small (n : Nat) := n < size\nghost relation fits (n : Nat) := ∀ size : Fin n, (match n with | 0 => True | m + 1 => small size.val)" set),
+      ("a `let` from which Veil takes the field of the state", ["chosen"], zzModel "individual chosen : Bool"
+        "ghost relation isChosen (b : Bool) := b = chosen\nghost relation all := ∀ field : χ State.Label.chosen, (let chosen := (χ_rep State.Label.chosen).get field; isChosen chosen)" set),
+      ("a `let` from which Veil takes a term as the field of the state", ["chosen"], zzModel "individual chosen : Bool"
+        "ghost relation isChosen (b : Bool) := b = chosen\nghost relation all := ∀ field : Unit → χ State.Label.chosen, (let chosen := (χ_rep State.Label.chosen).get (field ()); isChosen chosen)" set),
+      ("a variable called like the state of an action", ["__veil_state"], zzModel "individual chosen : Bool"
+        "ghost relation isChosen (b : Bool) := b = chosen\nghost relation all := ∀ field : χ State.Label.chosen, (let __veil_state : State χ := ⟨flag_conc, field⟩; isChosen true)" set),
       ("a variable called like the model", ["ZzTaken"], zzModel "" "" set
         (last := "temporal (only := verify) [always] □ (∀ ZzTaken : ZzStand, ⌜ flag true ⌝)")),
       ("`by exact`", ["Veil"], zzModel "" "ghost relation seen (u : ZzStand) := (by exact (letI Veil : ZzStand := u; veil_let y := flag true; y = false))" set),
@@ -213,10 +219,15 @@ run_cmd do
     (last := "temporal (only := verify) [always] □ ⌜ ∀ chosen : Bool, flag chosen → flag chosen ⌝"))
   unless found.isEmpty do throwError "unexpected reports for the state: {found}"
   -- Neither does a local that Lean binds again, because an `if` changes it.
-  for name in ["x", "chosen"] do
+  for name in ["x", "st", "chosen"] do
     let found ← misreadNames (zzModel "individual chosen : Bool" ""
       s!"let mut {name} := b\n  if flag b then\n    {name} := true\n  flag {name} := true")
     unless found.isEmpty do throwError "unexpected reports for the local {name}: {found}"
+  -- Neither does the state in a formula, outside a quantifier of the same name, or a `let` with another value.
+  let found ← misreadNames (zzModel "individual chosen : Bool"
+    "ghost relation isChosen (b : Bool) := b = chosen\nghost relation all := (let chosen := !chosen; isChosen chosen)" "flag b := true"
+    (last := "temporal (only := verify) [always] □ ((∀ chosen : Bool, (⟨ set_flag chosen ⟩ → ⌜ flag true ⌝)) ∧ ⌜ isChosen chosen ⌝)"))
+  unless found.isEmpty do throwError "unexpected reports outside the quantifier: {found}"
   -- Neither does one that a `match` binds again, or a parameter of the model.
   let found ← misreadNames (zzModel "param size : Nat"
     "ghost relation low (n : Nat) (x : Fin n) := let y := x.val; match n with | 0 => x.elim0 | m + 1 => x.val < y + size\nghost relation all := ∀ n : Nat, ∀ x : Fin n, low n x"
