@@ -197,7 +197,11 @@ Write the formula from the criterion, not from the proof that exists. These form
 - Veil states the theorem of a property for runs in which the invariants of the model hold. `#gen_theorems` proves them, so it is run before the link. A model with a `trusted invariant`, which Veil assumes without a proof, has no link with a formula.
 - A theorem about the runs of a model, such as the one of `prove_temporal_by`, is not linked itself, because the invariants that it assumes would not be checked. `kukw check-links` reports it, as `TRACE_003` states.
 - The `invariant` and `safety` properties of the model support the proofs, and `#model_check` checks them.
-- The machine does not check that an action that a formula names can happen. Review checks it, as for a model check.
+- Kukw rejects a link when a declaration or a variable of the model takes the place of a name that Veil writes into the model, such as `VeilM.assume` or `Option.some`, as `TRACE_001` states, because the model would then say something else than it seems to.
+- What the machine does not check, review does. Review checks that:
+  - an action that a formula names can happen, as for a model check;
+  - no `ghost relation` binds, with `letI` or `haveI`, a variable with a name with which Veil begins such names: `Veil`, `VeilM`, `MonadNonDet`, `Option`, `Unit`, `PUnit`, `True`, `List`, `Lentil`, `LivenessMC` or `Classical`. Veil keeps no syntax of a ghost relation, and Lean leaves no trace of such a variable, so Kukw does not find it;
+  - the spec does not change the syntax that it is written in, such as with a macro that gives `formalizes` or `temporal` another meaning.
 
 <a id="glossary"></a>
 
