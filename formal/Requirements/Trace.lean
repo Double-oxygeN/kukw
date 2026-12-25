@@ -70,7 +70,7 @@ requirement TRACE_001 where
       shall "report an error"
     /-- Veil proves nothing about a declaration that is not in the model: one that it rejects, or an action declared in a scope that has ended, which it leaves out without an error. A link to such a model is an error. -/
     criterion no_lost_declaration tested
-      if "a link names a declaration of a Veil model in which Veil has rejected a type, a parameter, a component of the state, a ghost relation or function, an `after_init`, a `procedure`, an action or a `transition` that the source does not correct, also when `#guard_msgs` drops the error, or of which Veil has left out an action or a `transition`, because it is declared in a scope that has ended, such as below `set_option … in`, or in a `section` or a `namespace` opened inside the model"
+      if "a link states the formula of a {temporal_property} of a Veil model in which Veil has rejected a type, a parameter, a component of the state, a ghost relation or function, an `after_init`, a `procedure`, an action or a `transition` that the source does not correct, also when `#guard_msgs` drops the error, or of which Veil has left out an action or a `transition`, because it is declared in a scope that has ended, such as below `set_option … in`, or in a `section` or a `namespace` opened inside the model"
       shall "report an error"
     /-- `prove_progress_by`, inside a Veil model, proves that every state that satisfies the invariants has a next one. -/
     criterion accepts_progress tested

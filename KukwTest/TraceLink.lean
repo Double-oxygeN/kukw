@@ -774,11 +774,6 @@ prove_progress_by
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 
--- kukw: tests TRACE_001.no_lost_declaration
-/-- error: Veil has left 'LostActionTest.Inner.set_other', 'LostActionTest.set_all', 'LostActionTest.set_flag' out of the model LostActionTest, because the scope in which it is declared has ended: declare it directly in the model, not below `set_option … in` or `open … in`, or in a `section` or a `namespace` -/
-#guard_msgs in
-formalizes LINK_001.one_leader with never
-
 end LostActionTest
 
 -- An action that Veil rejects is not in the model either, and `#guard_msgs` can drop
@@ -817,10 +812,6 @@ action set_flag (b : Bool) {
   flag b := nothing
 }
 
--- The link above cannot know of `set_flag` yet, so `#gen_spec` reports it.
--- kukw: tests TRACE_001.no_lost_declaration
-/-- error: the Veil model RejectedActionTest does not have the action 'set_flag' as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
-#guard_msgs in
 #gen_spec
 
 #gen_theorems
@@ -868,10 +859,14 @@ after_init {
 
 invariant [never] ¬ flag true
 
+#gen_spec
+
+temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
+
 -- kukw: tests TRACE_001.no_lost_declaration
 /-- error: the Veil model SecondInitTest does not have the `after_init` as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
 #guard_msgs in
-formalizes LINK_001.one_leader with never
+formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 
 end SecondInitTest
 
@@ -896,10 +891,14 @@ ghost relation low := True
 
 invariant [never] ¬ flag true
 
+#gen_spec
+
+temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
+
 -- kukw: tests TRACE_001.no_lost_declaration
 /-- error: the Veil model SecondGhostTest does not have the ghost definition 'low' as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
 #guard_msgs in
-formalizes LINK_001.one_leader with never
+formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 
 end SecondGhostTest
 
@@ -928,10 +927,14 @@ procedure set_flag (b : Bool) {
 
 invariant [never] ¬ flag true
 
+#gen_spec
+
+temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
+
 -- kukw: tests TRACE_001.no_lost_declaration
 /-- error: the Veil model ActionAsProcedureTest does not have the action 'set_flag' as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
 #guard_msgs in
-formalizes LINK_001.one_leader with never
+formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 
 end ActionAsProcedureTest
 

@@ -123,8 +123,8 @@ record_veil_names end ZzModel
 /-- A definition that a model exports to a name that Veil writes. -/
 @[expose] public def ZzOther.Option.some (_ : Bool) : _root_.Option Bool := _root_.Option.some false
 
-/-- The first components of the names for which the errors of the commands of `source` say that they mean something else, each once. What the commands change is undone. -/
-meta def misreadNames (source : String) : CommandElabM (List String) := do
+/-- The first components of the names for which the errors of the commands of `source` say that they mean something else, each once. What the commands change is undone. `withEnd` is whether the end of the source counts too. -/
+meta def misreadNames (source : String) (withEnd := true) : CommandElabM (List String) := do
   let saved ← get
   let context := Parser.mkInputContext source "<test>"
   let found ← withReader ({ · with fileMap := context.fileMap }) do
@@ -136,6 +136,7 @@ meta def misreadNames (source : String) : CommandElabM (List String) := do
         { env := (← getEnv), options := scope.opts, currNamespace := scope.currNamespace, openDecls := scope.openDecls }
         parser {}
       parser := next
+      if !withEnd && Parser.isTerminalCommand command then break
       for message in (← Tactic.GuardMsgs.runAndCollectMessages command).toList do
         let text ← message.data.toString
         for (start, stop) in [("Veil writes the name '", "' into"), ("in the model ZzTaken, '", "' means "), ("in the model ZzTaken, Veil binds '", "' for"),
@@ -214,23 +215,24 @@ run_cmd do
     unless found == expected do
       throwError "with {what}, {found} is reported, not {expected}"
 
--- A link does not see a declaration that Veil rejects after it, so `#gen_spec` and the
--- end of the file report it, unless the source corrects it.
+-- A link with a formula does not see a declaration that Veil rejects after it, so the
+-- end of the file reports it.
 -- kukw: tests TRACE_001.no_lost_declaration
 run_cmd do
-  let link := "formalizes TEST_007.in_german with ok\n"
+  -- What a link does here: `#gen_theorems` does not run in a source that a test elaborates.
+  let link := "run_cmd do\n  let some mod := (Veil.localEnv.getState (← Lean.getEnv)).currentModule | return\n  if let some (rejected, name) ← Kukw.VeilNames.rejectedDeclaration? mod then\n    Lean.throwError (Kukw.VeilNames.rejectedMessage mod.name rejected.what name)\n  Lean.modifyEnv (Kukw.traceLinkExt.addEntry · { requirementId := .anonymous, criterion := .anonymous, decl := `ZzTaken.ok, temporalProof := some #[] })\n"
   let wrong := "#guard_msgs (drop all) in\naction choose (b : Bool) {\n  flag b := nothing\n}\n"
-  let right := "action choose (b : Bool) {\n  flag b := true\n}\n"
-  let model (inside last : String) := (zzModel "" "" "flag b := true" (last := last)).replace "#gen_spec" (inside ++ "#gen_spec")
+  let model (last : String) := zzModel "" "" "flag b := true" (last := last)
   for (what, expected, source) in [
-      ("no link", ([] : List String), model wrong wrong),
-      ("a link before `#gen_spec`", ["choose"], model (link ++ wrong) ""),
-      ("a declaration that the source corrects", [], model (link ++ wrong ++ right) ""),
-      ("a link after `#gen_spec`", ["choose"], model "" (link ++ wrong)),
-      ("a model without an end", ["choose"], (model "" (link ++ wrong)).replace "end ZzTaken\n" "")] do
+      ("no link", ([] : List String), model wrong),
+      ("a link", ["choose"], model (link ++ wrong)),
+      ("a model without an end", ["choose"], (model (link ++ wrong)).replace "end ZzTaken\n" "")] do
     let found ← misreadNames source
     unless found == expected do
       throwError "with {what}, {found} is reported, not {expected}"
+  -- When the editor reads the file again, the link itself is still right.
+  let found ← misreadNames (model (link ++ wrong)) (withEnd := false)
+  unless found.isEmpty do throwError "unexpected reports before the end of the file: {found}"
 
 -- A variable that Veil passes on as an argument takes the place of no function.
 -- kukw: tests TRACE_001.names_not_hidden

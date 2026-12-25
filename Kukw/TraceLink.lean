@@ -345,7 +345,7 @@ meta def ambiguousParameter? (mod : Veil.Module) : Option Name :=
   (ofModel.find? definitions.contains) <|> mod.procedures.findSome? fun procedure =>
     (procedure.params.map (·.name)).find? fun name => name == procedure.name || written.contains name
 
-/-- Fails when the Veil model `mod`, one of whose declarations is linked at `ref`, does not have what the source declares in it. -/
+/-- Fails when the Veil model `mod`, one of whose properties is linked with its formula at `ref`, does not have what the source declares in it. -/
 meta def requireDeclarations (mod : Veil.Module) (ref : Syntax) : CommandElabM Unit := do
   let lost := VeilNames.lostActions (← getEnv) mod
   unless lost.isEmpty do throwErrorAt ref (VeilNames.lostActionsMessage mod lost)
@@ -543,8 +543,6 @@ meta def elabFormalizes : CommandElab := fun stx => do
         if let some model := (veilPropertyModel? env decl) <|> (veilTemporalModel? env decl) then
           throwErrorAt declStx "'{privateToUserName decl}' is declared in Veil model {privateToUserName model}: link it to a criterion inside the model"
         throwErrorAt declStx "'{privateToUserName decl}' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and a definition to a term of the glossary, `formalizes <term> with {privateToUserName decl}`"
-      if let some mod := (Veil.localEnv.getState (← getEnv)).currentModule then
-        requireDeclarations mod declStx
       let text ← if modelProof.isSome then veilPropertyText? decl else veilDeclarationText? decl
       modifyEnv (traceLinkExt.addEntry · { link with decl, modelProof, text })
 
