@@ -630,6 +630,69 @@ formalizes LINK_002.greater as □ ⌜ flag = false ⌝ with never_set
 
 end StuckTest
 
+-- Veil keeps its statements as text and reads them in the namespace of the model,
+-- where a declaration with the full name of one of Veil's or Lean's would change
+-- what they say. The link is rejected, whether the name is declared or exported.
+/-- A definition that `HidingTest` exports to the name of one of Veil's. -/
+@[reducible, expose] public def HidingNames.Veil.VeilM.doesNotThrowAssuming_ex {m : _root_.Veil.Mode} {ρ σ α : Type}
+  (_ : _root_.Veil.VeilM m ρ σ α) (_ : ρ → Prop) (_ : _root_.Veil.SProp ρ σ) (_ : Int) : Prop := True
+
+veil module HidingTest
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  flag := true
+}
+
+invariant [wrong] flag = false
+
+#gen_spec
+
+temporal (only := verify) [never_set] □ ⌜ flag = false ⌝
+prove_temporal_by [never_set]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.set_flag, ?_⟩
+  simp only [NextTr, set_flag.ext.tr]
+  exact ⟨_, rfl⟩
+
+-- kukw: tests TRACE_001.names_not_hidden
+/-- error: 'HidingNames.Veil.VeilM.doesNotThrowAssuming_ex' hides 'Veil.VeilM.doesNotThrowAssuming_ex' in the Veil model HidingTest, and so changes what the statements of the model say: give it another name -/
+#guard_msgs in
+run_cmd Lean.withoutModifyingEnv do
+  Lean.Elab.Command.elabCommand (← `(export $(Lean.mkIdent `HidingNames) ($(Lean.mkIdent `Veil.VeilM.doesNotThrowAssuming_ex))))
+  Lean.Elab.Command.elabCommand (← `(prove_veil_invariant_goal $(Lean.mkIdent `initializer) $(Lean.mkIdent `doesNotThrow) using wp by
+    all_goals (intros; trivial)))
+  Lean.Elab.Command.elabCommand (← `(formalizes $(Lean.mkIdent `LINK_002.greater)
+    as □ ⌜ $(Lean.mkIdent `flag) = false ⌝ with $(Lean.mkIdent `never_set)))
+
+@[reducible] def Veil.VeilM.doesNotThrowAssuming_ex {m : Mode} {ρ σ α : Type}
+  (_ : VeilM m ρ σ α) (_ : ρ → Prop) (_ : SProp ρ σ) (_ : ExId) : Prop := True
+
+-- kukw: tests TRACE_001.names_not_hidden
+/-- error: 'HidingTest.Veil.VeilM.doesNotThrowAssuming_ex' hides 'Veil.VeilM.doesNotThrowAssuming_ex' in the Veil model HidingTest, and so changes what the statements of the model say: give it another name -/
+#guard_msgs in
+run_cmd Lean.withoutModifyingEnv do
+  Lean.Elab.Command.elabCommand (← `(prove_veil_invariant_goal $(Lean.mkIdent `initializer) $(Lean.mkIdent `doesNotThrow) using wp by
+    all_goals (intros; trivial)))
+  Lean.Elab.Command.elabCommand (← `(formalizes $(Lean.mkIdent `LINK_002.greater)
+    as □ ⌜ $(Lean.mkIdent `flag) = false ⌝ with $(Lean.mkIdent `never_set)))
+
+end HidingTest
+
 -- Veil assumes a trusted invariant without a proof, here a wrong one.
 veil module TrustingTest
 

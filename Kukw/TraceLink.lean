@@ -328,13 +328,50 @@ meta def abortOnError (x : CommandElabM α) : CommandElabM α := do
   finally
     modify fun s => { s with messages := before ++ s.messages }
 
-/-- Whether `thm` is a theorem that states what `statement` elaborates to, which has no holes, unfolding only reducible definitions. -/
-meta def theoremStates (thm : Name) (statement : TermElabM Expr) : CommandElabM Bool := do
+/--
+A declaration in the namespace of the Veil model `model` that hides another one
+from the statement `statement`: a constant that the statement uses, directly or
+through the definitions of the model, and that has the full name of another
+constant below the name of the model, or is exported to such a name. The first
+component is the constant, and the second the one that it hides.
+
+Veil keeps its statements as text, with the full names of its own definitions
+and of Lean's, and reads them in the namespace of the model. A declaration such
+as `M.True` would so change what a statement of the model `M` says.
+-/
+meta def hiddenConstant? (env : Environment) (model : Name) (statement : Expr) : Option (Name × Name) := Id.run do
+  let env := env.setExporting false
+  -- The names below the name of the model to which `export` gives another constant.
+  let exported : NameMap Name := (aliasExtension.getState env).fold (init := {}) fun map short constants =>
+    if model.isPrefixOf short then constants.foldl (·.insert · (short.replacePrefix model .anonymous)) map else map
+  let mut seen : NameSet := {}
+  let mut pending := statement.getUsedConstants
+  while !pending.isEmpty do
+    let name := pending.back!
+    pending := pending.pop
+    if seen.contains name then continue
+    seen := seen.insert name
+    if let some short := exported.find? name then
+      if short != name && env.contains short then return some (name, short)
+    let written := privateToUserName name
+    unless model.isPrefixOf written && written != model do continue
+    let short := written.replacePrefix model .anonymous
+    if env.contains short then return some (name, short)
+    if let some info := env.find? name then
+      pending := pending ++ info.type.getUsedConstants
+      if let some value := info.value? then
+        pending := pending ++ value.getUsedConstants
+  return none
+
+/-- Whether `thm` is a theorem that states what `statement` elaborates to, for the Veil model `model`, which has no holes, unfolding only reducible definitions. Fails when a declaration of the model changes what `statement` says. -/
+meta def theoremStates (model thm : Name) (statement : TermElabM Expr) : CommandElabM Bool := do
   unless (← getEnv).contains thm && (← isTheorem thm) do return false
   liftTermElabM do
     let expected ← Term.withSynthesize statement
     let expected ← instantiateMVars expected
     if expected.hasExprMVar || expected.hasSorry then return false
+    if let some (name, hidden) := hiddenConstant? (← getEnv) model expected then
+      throwError "'{privateToUserName name}' hides '{hidden}' in the Veil model {model}, and so changes what the statements of the model say: give it another name"
     let type ← Meta.inferType (← Meta.mkConstWithFreshMVarLevels thm)
     Meta.withReducible (Meta.isDefEq type expected)
 
@@ -350,7 +387,7 @@ meta def unprovedConditions (mod : Veil.Module) : CommandElabM (Array Name) := d
   for vcId in mgr.vcIdsInDependencyOrder fun _ => true do
     let some vc := mgr.nodes[vcId]? | continue
     let name := mod.name ++ vc.name
-    if names.contains name && !(← theoremStates name vc.toVCStatement.type) then
+    if names.contains name && !(← theoremStates mod.name name vc.toVCStatement.type) then
       unproved := unproved.push name
   return unproved
 
@@ -407,12 +444,12 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
     throwErrorAt formula "the formula is not that of the temporal property '{name}': write it as the property states it"
   let proof := decl ++ `_proof
   let stated ← temporalStatement (mkIdentFrom declStx property.name)
-  unless ← theoremStates proof (Term.elabType stated) do
+  unless ← theoremStates mod.name proof (Term.elabType stated) do
     throwErrorAt declStx "'{name}' is not proved: prove it with `prove_temporal_by [{property.name}]` before the link"
   let progress := mod.name ++ progressTheoremName
   let (binders, conclusion) ← progressStatement mod
   let everyState ← `(∀ $binders*, $conclusion)
-  unless ← theoremStates progress (Term.elabType everyState) do
+  unless ← theoremStates mod.name progress (Term.elabType everyState) do
     throwErrorAt declStx "a formula speaks of infinite runs only, and nothing proves that every state of the model has a next one: prove it with `prove_progress_by` before the link"
   let conditions ← veilConditionTheorems mod
   let missing ← unprovedConditions mod
