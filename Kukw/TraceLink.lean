@@ -345,10 +345,12 @@ meta def ambiguousParameter? (mod : Veil.Module) : Option Name :=
   (ofModel.find? definitions.contains) <|> mod.procedures.findSome? fun procedure =>
     (procedure.params.map (·.name)).find? fun name => name == procedure.name || written.contains name
 
-/-- Fails when the Veil model `mod`, one of whose properties is linked at `ref`, has lost an action. -/
+/-- Fails when the Veil model `mod`, one of whose declarations is linked at `ref`, does not have an action that the source declares in it. -/
 meta def requireActions (mod : Veil.Module) (ref : Syntax) : CommandElabM Unit := do
   let lost := VeilNames.lostActions (← getEnv) mod
   unless lost.isEmpty do throwErrorAt ref (VeilNames.lostActionsMessage mod lost)
+  if let some name := ← VeilNames.rejectedActionName? mod then
+    throwErrorAt ref "the Veil model {mod.name} does not have the action '{name}' that the source declares in it, because Veil reports an error for this declaration: correct it or remove it"
 
 /-- Whether `thm` is a theorem that states what `statement` elaborates to, which has no holes, unfolding only reducible definitions. -/
 meta def theoremStates (thm : Name) (statement : TermElabM Expr) : CommandElabM Bool := do
