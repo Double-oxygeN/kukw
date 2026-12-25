@@ -817,6 +817,10 @@ action set_flag (b : Bool) {
   flag b := nothing
 }
 
+-- The link above cannot know of `set_flag` yet, so `#gen_spec` reports it.
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: the Veil model RejectedActionTest does not have the action 'set_flag' as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
+#guard_msgs in
 #gen_spec
 
 #gen_theorems

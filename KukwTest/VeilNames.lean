@@ -136,12 +136,13 @@ meta def misreadNames (source : String) : CommandElabM (List String) := do
         { env := (← getEnv), options := scope.opts, currNamespace := scope.currNamespace, openDecls := scope.openDecls }
         parser {}
       parser := next
-      if Parser.isTerminalCommand command then break
       for message in (← Tactic.GuardMsgs.runAndCollectMessages command).toList do
         let text ← message.data.toString
-        for (start, stop) in [("Veil writes the name '", "' into"), ("in the model ZzTaken, '", "' means "), ("in the model ZzTaken, Veil binds '", "' for")] do
+        for (start, stop) in [("Veil writes the name '", "' into"), ("in the model ZzTaken, '", "' means "), ("in the model ZzTaken, Veil binds '", "' for"),
+            ("the Veil model ZzTaken does not have the action '", "' as")] do
           let [_, rest] := text.splitOn start | continue
           found := ((rest.splitOn stop).head!.splitOn ".").head! :: found
+      if Parser.isTerminalCommand command then break
     return found
   set saved
   return found.eraseDups
@@ -209,6 +210,24 @@ run_cmd do
       ("a variable that Veil binds", ["χ_rep"], zzModel "" "" s!"let χ_rep := fun f => χ_rep f\n  {set}"),
       ("a declaration of what Veil makes for the model", ["ZzTaken"], zzModel "" "@[reducible] def ZzTaken.State.casesOn {α : Sort _} (_ : α) : Prop := True\nghost relation seen := flag true" set),
       ("an exported declaration", ["Option"], zzModel "" "export ZzOther (Option.some)" set)] do
+    let found ← misreadNames source
+    unless found == expected do
+      throwError "with {what}, {found} is reported, not {expected}"
+
+-- A link does not see a declaration that Veil rejects after it, so `#gen_spec` and the
+-- end of the file report it, unless the source corrects it.
+-- kukw: tests TRACE_001.no_lost_declaration
+run_cmd do
+  let link := "formalizes TEST_007.in_german with ok\n"
+  let wrong := "#guard_msgs (drop all) in\naction choose (b : Bool) {\n  flag b := nothing\n}\n"
+  let right := "action choose (b : Bool) {\n  flag b := true\n}\n"
+  let model (inside last : String) := (zzModel "" "" "flag b := true" (last := last)).replace "#gen_spec" (inside ++ "#gen_spec")
+  for (what, expected, source) in [
+      ("no link", ([] : List String), model wrong wrong),
+      ("a link before `#gen_spec`", ["choose"], model (link ++ wrong) ""),
+      ("a declaration that the source corrects", [], model (link ++ wrong ++ right) ""),
+      ("a link after `#gen_spec`", ["choose"], model "" (link ++ wrong)),
+      ("a model without an end", ["choose"], (model "" (link ++ wrong)).replace "end ZzTaken\n" "")] do
     let found ← misreadNames source
     unless found == expected do
       throwError "with {what}, {found} is reported, not {expected}"

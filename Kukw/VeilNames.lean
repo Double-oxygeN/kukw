@@ -1,7 +1,9 @@
 module
 
 public import Lean
+public import Kukw.TraceLink.Basic
 public import Kukw.VeilNames.Data
+public meta import Kukw.TraceLink.Basic
 public meta import Kukw.VeilNames.Data
 public meta import Veil
 
@@ -386,6 +388,10 @@ structure Rejected where
   what : String
   /-- Whether the model had a declaration of the same name before it. -/
   isSecond : Bool
+  /-- Whether a link before it names a declaration of the model. -/
+  isLinked : Bool
+  /-- Whether `#gen_spec` has run before it, after which Veil takes no declaration, so that the source cannot correct it. -/
+  isFinal : Bool
 
 /-- Whether `kind`, as Veil records a declaration of a model, is that of a declaration that the source calls `what`. -/
 def isKindOf (what : String) (kind : Veil.DeclarationKind) : Bool :=
@@ -424,7 +430,15 @@ def rejected? (mod : Veil.Module) (stx : Syntax) : CommandElabM (Option (Name ×
   let some (what, name, command) := declared? stx | return none
   let isTaken := mod.procedures.any fun p => p.name == name && p.userSyntax.getPos? == command.getPos?
   if isTaken || !((← get).messages.hasErrors || what matches "action" | "transition") then return none
-  return some (name, { what, isSecond := mod._declarations.contains name })
+  return some (name, {
+    what, isSecond := mod._declarations.contains name
+    isLinked := (traceLinkExt.getEntries (← getEnv)).any (mod.name.isPrefixOf ·.decl)
+    isFinal := mod._specFinalizedAt.isSome })
+
+/-- What is wrong with the model `model` in which Veil has rejected the declaration `name`, which the source calls `what`, and what to do. -/
+def rejectedMessage (model : Name) (what : String) (name : Name) : MessageData :=
+  let declared := if what == "after_init" then "`after_init`" else s!"{what} '{name}'"
+  m!"the Veil model {model} does not have the {declared} as the source declares it, because Veil reports an error for this declaration: correct it or remove it"
 
 /-- A name of a Veil model that was read as something else than what Veil means by it, or a parameter or a variable that the state hides. -/
 structure Misread where
@@ -448,6 +462,17 @@ def sourceHash (source : String) (stop : String.Pos.Raw) : UInt64 :=
 initialize misreadRef : IO.Ref (Array Misread) ← IO.mkRef #[]
 
 /--
+What `veilNamesLinter` has found in the model `mod` before the command that is being
+elaborated. When the editor reads a file again, what it has found after this command
+is still there, and does not count yet.
+-/
+def misreadBefore (mod : Veil.Module) : CommandElabM (Array Misread) := do
+  let source := (← getFileMap).source
+  let start := (← getRef).getPos?.getD source.rawEndPos
+  return (← misreadRef.get).filter fun found =>
+    found.model == mod.name && found.stop ≤ start && found.source == sourceHash source found.stop
+
+/--
 A name of the Veil model `mod` that `veilNamesLinter` has found in the source
 that is being elaborated. Linters run beside the commands that follow, so one may
 still be missing here, but then its error is reported: `#guard_msgs`, which can
@@ -457,22 +482,30 @@ itself and what `clash?` finds count too.
 def misreadName? (mod : Veil.Module) : CommandElabM (Option Name) := do
   if let some written := (← misreadHere mod)[0]? then return some written.name
   if let some (_, name) := clash? mod then return some name
-  let source := (← getFileMap).source
-  return ((← misreadRef.get).find? fun found =>
-    found.rejected.isNone && found.model == mod.name && found.source == sourceHash source found.stop).map (·.name)
+  return ((← misreadBefore mod).find? (·.rejected.isNone)).map (·.name)
 
 /--
 A declaration that Veil has rejected in the model `mod`, as `veilNamesLinter` has
 found it in the source that is being elaborated, and its name, unless the source
 corrects it: the model has one of this name and kind only since then.
 -/
-def rejectedDeclaration? (mod : Veil.Module) : CommandElabM (Option (String × Name)) := do
-  let source := (← getFileMap).source
-  return (← misreadRef.get).findSome? fun found => do
+def rejectedDeclaration? (mod : Veil.Module) : CommandElabM (Option (Rejected × Name)) := do
+  return (← misreadBefore mod).findSome? fun found => do
     let rejected ← found.rejected
-    guard (found.model == mod.name && found.source == sourceHash source found.stop)
     guard (rejected.isSecond || !mod._declarations[found.name]?.any (isKindOf rejected.what))
-    return (rejected.what, found.name)
+    return (rejected, found.name)
+
+/--
+Reports, at the end of the file, each declaration that Veil has rejected in a model
+after `#gen_spec` and a link, which could not find it. No `#guard_msgs` can be in
+front of the end of the file.
+-/
+def reportRejectedAfterLinks : CommandElabM Unit := do
+  let source := (← getFileMap).source
+  for { model, name, stop, source := hash, rejected } in ← misreadRef.get do
+    let some { what, isLinked := true, isFinal := true, .. } := rejected | continue
+    if hash == sourceHash source stop then
+      logErrorAt (.atom (.synthetic stop stop) "") (rejectedMessage model what name)
 
 -- kukw: implements TRACE_001
 /--
@@ -480,10 +513,12 @@ Reports, after a command inside a Veil model, each name that Veil wrote and that
 Lean read as something else than what Veil means by it, a parameter or a variable
 that the state hides, and, at `#gen_spec`, names of the model that clash and the
 actions that it has lost. It also keeps the declarations that Veil has rejected,
-for `formalizes`, because Veil reports these itself.
+for `formalizes`, because Veil reports these itself, and reports one that comes
+after a link, which `formalizes` cannot find: at `#gen_spec` or at the end of the file.
 -/
 def veilNamesLinter : Linter where
   run stx := do
+    if Parser.isTerminalCommand stx then reportRejectedAfterLinks
     let some mod := (Veil.localEnv.getState (← getEnv)).currentModule | return
     let mut reported : NameSet := {}
     let source := (← getFileMap).source
@@ -502,7 +537,9 @@ def veilNamesLinter : Linter where
       logErrorAt stx (hidden name "parameter")
     if (stx.find? (·.isOfKind ``Veil.genSpec)).isSome then
       let lost := lostActions (← getEnv) mod
-      unless lost.isEmpty do logErrorAt stx (lostActionsMessage mod lost)
+      if !lost.isEmpty then logErrorAt stx (lostActionsMessage mod lost)
+      else if let some ({ what, isLinked := true, .. }, name) := ← withRef stx (rejectedDeclaration? mod) then
+        logErrorAt stx (rejectedMessage mod.name what name)
       if let some (component, name) := clash? mod then
         reported := reported.insert name
         logErrorAt stx m!"in the model {mod.name}, Veil binds '{name}' for the component '{component}' of the state, so that the component or the parameter '{name}' of the model is not always seen: give one of the two another name"

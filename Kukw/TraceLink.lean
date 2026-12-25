@@ -349,9 +349,8 @@ meta def ambiguousParameter? (mod : Veil.Module) : Option Name :=
 meta def requireDeclarations (mod : Veil.Module) (ref : Syntax) : CommandElabM Unit := do
   let lost := VeilNames.lostActions (← getEnv) mod
   unless lost.isEmpty do throwErrorAt ref (VeilNames.lostActionsMessage mod lost)
-  if let some (what, name) := ← VeilNames.rejectedDeclaration? mod then
-    let declared := if what == "after_init" then "`after_init`" else s!"{what} '{name}'"
-    throwErrorAt ref "the Veil model {mod.name} does not have the {declared} as the source declares it, because Veil reports an error for this declaration: correct it or remove it"
+  if let some (rejected, name) := ← VeilNames.rejectedDeclaration? mod then
+    throwErrorAt ref (VeilNames.rejectedMessage mod.name rejected.what name)
 
 /-- Whether `thm` is a theorem that states what `statement` elaborates to, which has no holes, unfolding only reducible definitions. -/
 meta def theoremStates (thm : Name) (statement : TermElabM Expr) : CommandElabM Bool := do
