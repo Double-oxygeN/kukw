@@ -972,6 +972,44 @@ action set_flag (b : Bool) {
 
 end ForgottenSpecTest
 
+-- A `#gen_spec` for which Veil reports an error does not make the definitions of the
+-- model again, which then speak of the model without `set_flag`.
+veil module FailedSpecTest
+
+relation flag (b : Bool)
+
+#gen_state
+
+after_init {
+  flag B := false
+}
+
+action rest {
+  flag B := flag B
+}
+
+invariant [never] ¬ flag true
+
+section
+#gen_spec
+end
+
+action set_flag (b : Bool) {
+  flag b := true
+}
+
+#guard_msgs (drop all) in
+#gen_spec
+
+temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
+
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: the Veil model FailedSpecTest does not have the `#gen_spec` as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
+
+end FailedSpecTest
+
 -- The actions of a model whose name is below that of another one are not lost ones of it.
 veil module NamedModelTest.Small
 

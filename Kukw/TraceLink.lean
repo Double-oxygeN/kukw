@@ -347,7 +347,7 @@ meta def requireDeclarations (mod : Veil.Module) (ref : Syntax) : CommandElabM U
   let lost := VeilNames.lostActions (← getEnv) mod
   unless lost.isEmpty do throwErrorAt ref (VeilNames.lostActionsMessage mod lost)
   if let some (rejected, name) := ← VeilNames.rejectedDeclaration? mod then
-    throwErrorAt ref (VeilNames.rejectedMessage mod.name rejected.what name)
+    throwErrorAt ref (VeilNames.rejectedMessage mod.name rejected name)
 
 /--
 Fails unless `#gen_spec` holds for the rest of the Veil model `mod`, one of whose

@@ -140,7 +140,7 @@ meta def misreadNames (source : String) (withEnd := true) : CommandElabM (List S
       for message in (← Tactic.GuardMsgs.runAndCollectMessages command).toList do
         let text ← message.data.toString
         for (start, stop) in [("Veil writes the name '", "' into"), ("in the model ZzTaken, '", "' means "), ("in the model ZzTaken, Veil binds '", "' for"),
-            ("the Veil model ZzTaken does not have the action '", "' as")] do
+            ("the Veil model ZzTaken does not have the action '", "' as"), ("the action '", "' is declared in the Veil model ZzTaken after")] do
           let [_, rest] := text.splitOn start | continue
           found := ((rest.splitOn stop).head!.splitOn ".").head! :: found
       if Parser.isTerminalCommand command then break
@@ -215,17 +215,18 @@ run_cmd do
     unless found == expected do
       throwError "with {what}, {found} is reported, not {expected}"
 
--- A link with a formula does not see a declaration that Veil rejects after it, so the
--- end of the file reports it.
+-- A link with a formula does not see a declaration after it, whether Veil rejects it or
+-- not, so the end of the file reports it.
 -- kukw: tests TRACE_001.no_lost_declaration
 run_cmd do
   -- What a link does here: `#gen_theorems` does not run in a source that a test elaborates.
-  let link := "run_cmd do\n  let some mod := (Veil.localEnv.getState (← Lean.getEnv)).currentModule | return\n  if let some (rejected, name) ← Kukw.VeilNames.rejectedDeclaration? mod then\n    Lean.throwError (Kukw.VeilNames.rejectedMessage mod.name rejected.what name)\n  Lean.modifyEnv (Kukw.traceLinkExt.addEntry · { requirementId := .anonymous, criterion := .anonymous, decl := `ZzTaken.ok, temporalProof := some #[`ZzTaken.progress._proof] })\n"
+  let link := "run_cmd do\n  let some mod := (Veil.localEnv.getState (← Lean.getEnv)).currentModule | return\n  if let some (rejected, name) ← Kukw.VeilNames.rejectedDeclaration? mod then\n    Lean.throwError (Kukw.VeilNames.rejectedMessage mod.name rejected name)\n  Lean.modifyEnv (Kukw.traceLinkExt.addEntry · { requirementId := .anonymous, criterion := .anonymous, decl := `ZzTaken.ok, temporalProof := some #[`ZzTaken.progress._proof] })\n"
   let wrong := "#guard_msgs (drop all) in\naction choose (b : Bool) {\n  flag b := nothing\n}\n"
   let model (last : String) := zzModel "" "" "flag b := true" (last := last)
   for (what, expected, source) in [
       ("no link", ([] : List String), model wrong),
       ("a link", ["choose"], model (link ++ wrong)),
+      ("a model that is opened again", ["choose"], model link ++ "veil module ZzTaken\nrelation flag (b : Bool)\n#guard_msgs (drop all) in\n#gen_state\naction choose (b : Bool) {\n  flag b := true\n}\nend ZzTaken\n"),
       ("a model without an end", ["choose"], (model (link ++ wrong)).replace "end ZzTaken\n" "")] do
     let found ← misreadNames source
     unless found == expected do
