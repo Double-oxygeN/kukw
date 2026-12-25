@@ -296,11 +296,21 @@ meta def progressStatement (mod : Veil.Module) :
     ← `(Parser.Term.bracketedBinderF| ($(mkIdent `hinv) : $(← apply Veil.assembledInvariantsName #[th, st])))]
   return (binders, ← `(∃ $st':ident, $(← apply Veil.assembledNextStepName #[th, st, st'])))
 
+/--
+Fails unless the current namespace is that of the Veil model `mod`. Veil finds
+the definitions of a model by their short names, so a namespace opened inside the
+model could have others of the same names.
+-/
+meta def requireModelNamespace (mod : Veil.Module) (ref : Syntax) (what : String) : CommandElabM Unit := do
+  unless (← getCurrNamespace) == mod.name do
+    throwErrorAt ref "{what} is written directly in the Veil model {mod.name}, not in a namespace opened inside it"
+
 -- kukw: implements TRACE_001
 @[command_elab proveProgressBy, inherit_doc proveProgressBy]
 meta def elabProveProgressBy : CommandElab := fun stx => do
   let some mod := (Veil.localEnv.getState (← getEnv)).currentModule
     | throwError "`prove_progress_by` is written inside a Veil model"
+  requireModelNamespace mod stx[0] "`prove_progress_by`"
   let mod ← mod.ensureVerificationSpec stx
   let (binders, conclusion) ← progressStatement mod
   let tactics : TSyntax ``Parser.Tactic.tacticSeq := ⟨stx[1]⟩
@@ -318,13 +328,31 @@ meta def abortOnError (x : CommandElabM α) : CommandElabM α := do
   finally
     modify fun s => { s with messages := before ++ s.messages }
 
-/-- Whether the theorem `thm` exists and states `statement`, unfolding only reducible definitions. -/
-meta def theoremStates (thm : Name) (statement : Term) : CommandElabM Bool := do
-  let some info := (← getEnv).find? thm | return false
+/-- Whether `thm` is a theorem that states what `statement` elaborates to, which has no holes, unfolding only reducible definitions. -/
+meta def theoremStates (thm : Name) (statement : TermElabM Expr) : CommandElabM Bool := do
+  unless (← getEnv).contains thm && (← isTheorem thm) do return false
   liftTermElabM do
-    let expected ← Term.elabType statement
-    Term.synthesizeSyntheticMVarsNoPostponing
-    Meta.withReducible (Meta.isDefEq info.type (← instantiateMVars expected))
+    let expected ← Term.withSynthesize statement
+    let expected ← instantiateMVars expected
+    if expected.hasExprMVar || expected.hasSorry then return false
+    let type ← Meta.inferType (← Meta.mkConstWithFreshMVarLevels thm)
+    Meta.withReducible (Meta.isDefEq type expected)
+
+/--
+The verification conditions of the Veil model `mod`, as `veilConditionTheorems`
+gives them, that no theorem proves: there is none of the name, or it does not
+state what Veil states for the condition.
+-/
+meta def unprovedConditions (mod : Veil.Module) : CommandElabM (Array Name) := do
+  let names ← veilConditionTheorems mod
+  let mgr ← Veil.Verifier.readVCManager
+  let mut unproved := #[]
+  for vcId in mgr.vcIdsInDependencyOrder fun _ => true do
+    let some vc := mgr.nodes[vcId]? | continue
+    let name := mod.name ++ vc.name
+    if names.contains name && !(← theoremStates name vc.toVCStatement.type) then
+      unproved := unproved.push name
+  return unproved
 
 open scoped Veil in
 /-- The statement that `prove_temporal_by` proves for the temporal property `property`, as Veil gives it. -/
@@ -349,7 +377,8 @@ meta def isFormulaOf (mod : Veil.Module) (property : Name) (formula : TSyntax `t
       let target := mkIdent `verify
       let name := mkIdent formulaName
       withRef formula <| elabCommand (← `(command| temporal (only := $target) [$name:ident] $formula))
-    let some written := (← getEnv).find? (mod.name ++ formulaName) | throwAbortCommand
+    let some written := (← getEnv).find? (mod.name ++ formulaName)
+      | throwErrorAt formula "Veil gives this formula no definition"
     let some own := (← getEnv).find? property | return false
     let (some written, some own) := (written.value?, own.value?) | return false
     liftTermElabM <| Meta.withReducible <| Meta.isDefEq own written
@@ -370,24 +399,26 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
   let name := privateToUserName decl
   let some (mod, property) ← veilTemporalProperty? decl
     | throwErrorAt declStx "'{name}' is not a temporal property of the Veil model in which it is linked: a formula after `as` is that of a property declared with `temporal`"
+  requireModelNamespace mod declStx "a link with a formula"
   unless mod.trustedInvariants.isEmpty do
     let trusted := ", ".intercalate (mod.trustedInvariants.map (toString ·.name)).toList
     throwErrorAt declStx "Veil assumes the trusted invariant {trusted} of the model without a proof, so '{name}' is not proved: declare it with `invariant`"
   unless ← isFormulaOf mod decl formula do
     throwErrorAt formula "the formula is not that of the temporal property '{name}': write it as the property states it"
   let proof := decl ++ `_proof
-  unless ← theoremStates proof (← temporalStatement (mkIdentFrom declStx property.name)) do
+  let stated ← temporalStatement (mkIdentFrom declStx property.name)
+  unless ← theoremStates proof (Term.elabType stated) do
     throwErrorAt declStx "'{name}' is not proved: prove it with `prove_temporal_by [{property.name}]` before the link"
   let progress := mod.name ++ progressTheoremName
   let (binders, conclusion) ← progressStatement mod
-  unless ← theoremStates progress (← `(∀ $binders*, $conclusion)) do
+  let everyState ← `(∀ $binders*, $conclusion)
+  unless ← theoremStates progress (Term.elabType everyState) do
     throwErrorAt declStx "a formula speaks of infinite runs only, and nothing proves that every state of the model has a next one: prove it with `prove_progress_by` before the link"
   let conditions ← veilConditionTheorems mod
-  let env ← getEnv
-  let missing := conditions.filter (!env.contains ·)
+  let missing ← unprovedConditions mod
   if conditions.isEmpty || !missing.isEmpty then
     let names := ", ".intercalate (missing.map (toString ∘ privateToUserName)).toList
-    throwErrorAt declStx "the invariants of the model are not proved{if missing.isEmpty then "" else s!": the theorems {names} do not exist"}: run `#gen_theorems` before the link"
+    throwErrorAt declStx "the invariants of the model are not proved{if missing.isEmpty then "" else s!": nothing proves the verification conditions {names}"}: run `#gen_theorems` before the link"
   modifyEnv (traceLinkExt.addEntry · { link with
     decl, hasProposition := true, modelProof := some conditions
     temporalProof := some #[proof, progress], text := ← writtenText formula })

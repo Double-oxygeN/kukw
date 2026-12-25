@@ -32,9 +32,9 @@ requirement TRACE_001 where
     criterion links tested
       when "a spec declares `formalizes <ID>.<name> with <decl>, ...`"
       shall "link the declarations to the criterion `<ID>.<name>`"
-    /-- A link that names a requirement instead of one of its criteria, names several declarations after `as`, or has another form is an error. -/
+    /-- A link that names a requirement instead of one of its criteria, names several declarations after `as`, states a formula in a namespace opened inside the model, or has another form is an error. -/
     criterion rejects_other_link tested
-      if "a link names a requirement instead of one of its criteria, names more than one declaration after `as`, or has another form"
+      if "a link names a requirement instead of one of its criteria, names more than one declaration after `as`, states a formula of Veil's linear temporal logic in a namespace opened inside the Veil model, or has another form"
       shall "report an error"
     /-- A link to a criterion or a declaration that does not exist, or to a criterion of a withdrawn requirement, is an error. -/
     criterion unresolved tested
@@ -60,9 +60,9 @@ requirement TRACE_001 where
     criterion formula_needed tested
       if "a link to a criterion whose decided verification level is `proved` names a {veil_property} or a {temporal_property} without `as`, or a link to a criterion whose decided verification level is below `proved` states a formula after `as`"
       shall "report an error"
-    /-- A temporal property is linked with its formula only when its proof exists: the theorem that Veil states for it, and one for each verification condition of its model. -/
+    /-- A temporal property is linked with its formula only when its proof exists: the theorem that Veil states for it, and those that it states for the verification conditions of its model. -/
     criterion formula_proved tested
-      if "a link states the formula of a {temporal_property} for which `prove_temporal_by` has added no theorem with the statement that Veil gives it, or a theorem that `#gen_theorems` adds for a verification condition of its model does not exist"
+      if "a link states the formula of a {temporal_property} for which `prove_temporal_by` has added no theorem with the statement that Veil gives it, or a verification condition of its model for which there is no theorem with the statement that Veil gives it, such as when `#gen_theorems` has not run"
       shall "report an error"
     /-- `prove_progress_by`, inside a Veil model, proves that every state that satisfies the invariants has a next one. -/
     criterion accepts_progress tested

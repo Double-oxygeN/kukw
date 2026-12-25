@@ -159,6 +159,9 @@ A criterion at `modelChecked`, or at `proved` and formalized in a Veil model, ma
   - each criterion is stated by a linked property, and does not hold only because of a guard of an action;
   - a ghost flag that a property states is never set would be set by a reachable step if the model broke the criterion, such as with a guard removed.
 
+  A mutation tried by hand, such as removing a guard and seeing the model check fail, shows the last two. Kukw does not record or repeat mutations.
+- A criterion that is formalized in Lean without Veil, with no transition system, is decided at `proved`.
+
 <a id="temporal-propositions"></a>
 
 ### Propositions in Veil's temporal logic
@@ -195,9 +198,6 @@ Write the formula from the criterion, not from the proof that exists. These form
 - A theorem about the runs of a model, such as the one of `prove_temporal_by`, is not linked itself, because the invariants that it assumes would not be checked. `kukw check-links` reports it, as `TRACE_003` states.
 - The `invariant` and `safety` properties of the model support the proofs, and `#model_check` checks them.
 - The machine does not check that an action that a formula names can happen. Review checks it, as for a model check.
-
-  A mutation tried by hand, such as removing a guard and seeing the model check fail, shows the last two. Kukw does not record or repeat mutations.
-- A criterion that is formalized in Lean without Veil, with no transition system, is decided at `proved`.
 
 <a id="glossary"></a>
 

@@ -104,7 +104,7 @@ are Veil's, and are written here so that this module does not import Veil; the
 tests check that they agree.
 -/
 def isModelAssembly (env : Environment) (decl : Name) : Bool :=
-  let names := #[veilInvariantsName, `Init, `NextAct, `Next, `NextTr, `NextStep, `relationalTransitionSystem]
+  let names := #[veilInvariantsName, `Safeties, `Init, `NextAct, `Next, `NextTr, `NextStep, `relationalTransitionSystem]
   names.any (·.isSuffixOf decl) && decl.getPrefix != .anonymous &&
     #[veilInvariantsName, `Init, `NextStep].all fun part => env.contains (decl.getPrefix ++ part)
 

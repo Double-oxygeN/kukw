@@ -480,9 +480,19 @@ prove_progress_by
 
 -- Veil's theorem assumes the invariants, which the verification conditions prove.
 -- kukw: tests TRACE_001.formula_proved
-/-- error: the invariants of the model are not proved: the theorems FormulaTest.initializer_doesNotThrow, FormulaTest.set_flag_doesNotThrow, FormulaTest.initializer_flag_bool, FormulaTest.set_flag_flag_bool do not exist: run `#gen_theorems` before the link -/
+/-- error: the invariants of the model are not proved: nothing proves the verification conditions FormulaTest.initializer_doesNotThrow, FormulaTest.set_flag_doesNotThrow, FormulaTest.initializer_flag_bool, FormulaTest.set_flag_flag_bool: run `#gen_theorems` before the link -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+-- Theorems of the right names that state something else prove no condition.
+-- kukw: tests TRACE_001.formula_proved
+/-- error: the invariants of the model are not proved: nothing proves the verification conditions FormulaTest.initializer_doesNotThrow, FormulaTest.set_flag_doesNotThrow, FormulaTest.initializer_flag_bool, FormulaTest.set_flag_flag_bool: run `#gen_theorems` before the link -/
+#guard_msgs in
+run_cmd Lean.withoutModifyingEnv do
+  for name in [`initializer_doesNotThrow, `set_flag_doesNotThrow, `initializer_flag_bool, `set_flag_flag_bool] do
+    Lean.Elab.Command.elabCommand (← `(theorem $(Lean.mkIdent name) : True := trivial))
+  Lean.Elab.Command.elabCommand (← `(formalizes $(Lean.mkIdent `LINK_002.greater)
+    as □ ⌜ $(Lean.mkIdent `flag) = true ∨ $(Lean.mkIdent `flag) = false ⌝ with $(Lean.mkIdent `flag_always)))
 
 #gen_theorems
 
@@ -508,6 +518,18 @@ formalizes LINK_002.greater as ◇ ⌜ flag = true ∨ flag = false ⌝ with fla
 /-- error: Unbound uncapitalized variable: no_such_field -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ no_such_field = false ⌝ with flag_always
+
+-- Veil finds the definitions of the model by their short names, so a formula is
+-- not read in a namespace in which they may be others.
+namespace Nested
+-- kukw: tests TRACE_001.rejects_other_link
+/-- error: a link with a formula is written directly in the Veil model FormulaTest, not in a namespace opened inside it -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = false ⌝ with flag_always
+/-- error: `prove_progress_by` is written directly in the Veil model FormulaTest, not in a namespace opened inside it -/
+#guard_msgs in
+prove_progress_by trivial
+end Nested
 
 -- Only a temporal property has a formula.
 -- kukw: tests TRACE_001.formula_checked

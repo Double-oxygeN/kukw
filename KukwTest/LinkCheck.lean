@@ -93,11 +93,11 @@ end CoverTest
 /-! ## Theorems about a Veil model -/
 
 -- The names of what Veil assembles for a model are Veil's.
-#guard #[Veil.assembledInvariantsName, Veil.assembledInitName, Veil.assembledNextActName,
+#guard #[Veil.assembledInvariantsName, Veil.assembledSafetiesName, Veil.assembledInitName, Veil.assembledNextActName,
     Veil.assembledNextName, Veil.assembledNextTrName, Veil.assembledNextStepName, Veil.assembledRTSName] ==
-  #[`Invariants, `Init, `NextAct, `Next, `NextTr, `NextStep, `relationalTransitionSystem]
+  #[`Invariants, `Safeties, `Init, `NextAct, `Next, `NextTr, `NextStep, `relationalTransitionSystem]
 
--- In this model, the invariant `wrong` does not hold: `#gen_theorems` is not run,
+-- In this model, the property `wrong` does not hold: `#gen_theorems` is not run,
 -- and a theorem about the runs of the model can rest on it.
 veil module WrongTest
 
@@ -113,7 +113,7 @@ action set_flag {
   flag := true
 }
 
-invariant [wrong] flag = false
+safety [wrong] flag = false
 invariant [boolean] flag = true ∨ flag = false
 
 #gen_spec
@@ -133,6 +133,9 @@ inductive Wrapped : Prop
 
 theorem hidden : Hidden := never_set._proof
 theorem wrapped : Wrapped := .intro hidden
+/-- A statement that uses only the `safety` properties of the model, as Veil assembles them. -/
+def HiddenSafeties : Prop := ∀ x, x = @Safeties → True
+theorem safeties : HiddenSafeties := fun _ _ => trivial
 /-- A theorem in the namespace of the model that is not about its runs. -/
 theorem plain (b : Bool) : b = true ∨ b = false := by cases b <;> simp
 
@@ -145,7 +148,7 @@ run_cmd do
   let env ← Lean.getEnv
   let link (decl : Lean.Name) : TraceLink :=
     { requirementId := `COVER_001, criterion := `COVER_001.first, decl, hasProposition := true }
-  let about := #[`WrongTest.never_set._proof, `WrongTest.hidden, `WrongTest.wrapped]
+  let about := #[`WrongTest.never_set._proof, `WrongTest.hidden, `WrongTest.wrapped, `WrongTest.safeties]
   let links := (#[`WrongTest.plain, `cover_first] ++ about ++ #[`WrongTest.plain]).map link
   let found := modelTheorems env links
   unless about.all found.contains && !found.contains `WrongTest.plain && !found.contains `cover_first do
