@@ -4,6 +4,7 @@ public import Veil
 public import Kukw.TraceLink
 public import KukwTest.Requirement
 public import KukwTest.TraceLink.Imported
+public import KukwTest.VeilNames.Stand
 meta import Kukw.TraceLink
 
 /-!
@@ -630,71 +631,6 @@ formalizes LINK_002.greater as □ ⌜ flag = false ⌝ with never_set
 
 end StuckTest
 
--- Veil keeps its statements as text and reads them in the namespace of the model,
--- where a declaration with the full name of one of Veil's or Lean's would change
--- what they say. The link is rejected, whether the name is declared or exported.
-/-- A definition that `HidingTest` exports to the name of one of Veil's. -/
-@[reducible, expose] public def HidingNames.Veil.VeilM.doesNotThrowAssuming_ex {m : _root_.Veil.Mode} {ρ σ α : Type}
-  (_ : _root_.Veil.VeilM m ρ σ α) (_ : ρ → Prop) (_ : _root_.Veil.SProp ρ σ) (_ : Int) : Prop := True
-
-veil module HidingTest
-
-individual flag : Bool
-
-#gen_state
-
-after_init {
-  flag := false
-}
-
-action set_flag {
-  flag := true
-}
-
-invariant [wrong] flag = false
-
-#gen_spec
-
-temporal (only := verify) [never_set] □ ⌜ flag = false ⌝
-prove_temporal_by [never_set]
-  tclear hInit hNext
-  tmonotone
-  unveil_temporal
-  grind
-
-prove_progress_by
-  unfold NextStep
-  rw [exists_comm]
-  refine ⟨Label.set_flag, ?_⟩
-  simp only [NextTr, set_flag.ext.tr]
-  exact ⟨_, rfl⟩
-
--- kukw: tests TRACE_001.names_not_hidden
-/-- error: 'HidingNames.Veil.VeilM.doesNotThrowAssuming_ex' hides 'Veil.VeilM.doesNotThrowAssuming_ex' in the Veil model HidingTest, and so changes what the statements of the model say: give it another name -/
-#guard_msgs in
-run_cmd Lean.withoutModifyingEnv do
-  Lean.Elab.Command.elabCommand (← `(export $(Lean.mkIdent `HidingNames) ($(Lean.mkIdent `Veil.VeilM.doesNotThrowAssuming_ex))))
-  -- A second name of the same constant does not keep the first from being found.
-  Lean.Elab.Command.elabCommand (← `(export $(Lean.mkIdent `HidingNames.Veil.VeilM) ($(Lean.mkIdent `doesNotThrowAssuming_ex))))
-  Lean.Elab.Command.elabCommand (← `(prove_veil_invariant_goal $(Lean.mkIdent `initializer) $(Lean.mkIdent `doesNotThrow) using wp by
-    all_goals (intros; trivial)))
-  Lean.Elab.Command.elabCommand (← `(formalizes $(Lean.mkIdent `LINK_002.greater)
-    as □ ⌜ $(Lean.mkIdent `flag) = false ⌝ with $(Lean.mkIdent `never_set)))
-
-@[reducible] def Veil.VeilM.doesNotThrowAssuming_ex {m : Mode} {ρ σ α : Type}
-  (_ : VeilM m ρ σ α) (_ : ρ → Prop) (_ : SProp ρ σ) (_ : ExId) : Prop := True
-
--- kukw: tests TRACE_001.names_not_hidden
-/-- error: 'HidingTest.Veil.VeilM.doesNotThrowAssuming_ex' hides 'Veil.VeilM.doesNotThrowAssuming_ex' in the Veil model HidingTest, and so changes what the statements of the model say: give it another name -/
-#guard_msgs in
-run_cmd Lean.withoutModifyingEnv do
-  Lean.Elab.Command.elabCommand (← `(prove_veil_invariant_goal $(Lean.mkIdent `initializer) $(Lean.mkIdent `doesNotThrow) using wp by
-    all_goals (intros; trivial)))
-  Lean.Elab.Command.elabCommand (← `(formalizes $(Lean.mkIdent `LINK_002.greater)
-    as □ ⌜ $(Lean.mkIdent `flag) = false ⌝ with $(Lean.mkIdent `never_set)))
-
-end HidingTest
-
 -- Veil assumes a trusted invariant without a proof, here a wrong one.
 veil module TrustingTest
 
@@ -729,202 +665,6 @@ end TrustingTest
 #guard_msgs in
 prove_progress_by trivial
 
--- Veil writes some of its names without `Veil`, such as `VeilM.assume` for
--- `assume` in an action. Here, a definition of that name makes the action
--- `set_flag` impossible, so that the wrong invariant is proved.
-veil module AssumingTest
-
-individual flag : Bool
-
-#gen_state
-
-@[reducible, wpSimp, actSimp, nextSimp] def VeilM.assume {m : Mode} {ρ σ : Type} (_ : Prop) :
-  _root_.Veil.VeilM m ρ σ PUnit := _root_.Veil.VeilM.assume False
-
-after_init {
-  flag := false
-}
-
-action rest {
-  flag := flag
-}
-
-action set_flag {
-  assume flag = false
-  flag := true
-}
-
-invariant [wrong] flag = false
-
-#gen_spec
-
-#gen_theorems
-
-temporal (only := verify) [never_set] □ ⌜ flag = false ⌝
-prove_temporal_by [never_set]
-  tclear hInit hNext
-  tmonotone
-  unveil_temporal
-  grind
-
-prove_progress_by
-  unfold NextStep
-  rw [exists_comm]
-  refine ⟨Label.rest, ?_⟩
-  simp only [NextTr, rest.ext.tr]
-  exact ⟨_, rfl⟩
-
--- kukw: tests TRACE_001.names_not_hidden
-/-- error: 'AssumingTest.VeilM.assume' hides 'Veil.VeilM.assume' in the Veil model AssumingTest, and so changes what the statements of the model say: give it another name -/
-#guard_msgs in
-formalizes LINK_002.greater as □ ⌜ flag = false ⌝ with never_set
-
-end AssumingTest
-
--- A variable called `VeilM` would be read in `VeilM.assume`: a state component, or
--- a parameter of a ghost relation that the model uses.
-veil module CapturingTest
-
-individual flag : Bool
-individual VeilM : Bool
-
-#gen_state
-
-after_init {
-  flag := false
-}
-
-action set_flag {
-  flag := true
-}
-
-invariant [boolean] flag = true ∨ flag = false
-
-#gen_spec
-
-#gen_theorems
-
-temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
-prove_temporal_by [flag_always]
-  tclear hInit hNext
-  tmonotone
-  unveil_temporal
-  grind
-
--- kukw: tests TRACE_001.names_not_hidden
-/-- error: the Veil model CapturingTest calls a variable 'VeilM', which is also a name that Veil writes into the model, and so may change what the statements of the model say: give it another name -/
-#guard_msgs in
-formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
-
-end CapturingTest
-
--- The same for `Option`, which Veil writes for the arguments of a field.
-veil module CapturingOptionTest
-
-individual flag : Bool
-individual Option : Bool
-
-#gen_state
-
-after_init {
-  flag := false
-}
-
-action set_flag {
-  flag := true
-}
-
-invariant [boolean] flag = true ∨ flag = false
-
-#gen_spec
-
-#gen_theorems
-
-temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
-prove_temporal_by [flag_always]
-  tclear hInit hNext
-  tmonotone
-  unveil_temporal
-  grind
-
--- kukw: tests TRACE_001.names_not_hidden
-/-- error: the Veil model CapturingOptionTest calls a variable 'Option', which is also a name that Veil writes into the model, and so may change what the statements of the model say: give it another name -/
-#guard_msgs in
-formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
-
-end CapturingOptionTest
-
--- A variable of `letI` leaves no bound variable, but the action keeps its syntax.
-veil module CapturingLetTest
-
-individual flag : Bool
-
-#gen_state
-
-after_init {
-  flag := false
-}
-
-action set_flag {
-  flag := (letI VeilM := true; VeilM)
-}
-
-invariant [boolean] flag = true ∨ flag = false
-
-#gen_spec
-
-#gen_theorems
-
-temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
-prove_temporal_by [flag_always]
-  tclear hInit hNext
-  tmonotone
-  unveil_temporal
-  grind
-
--- kukw: tests TRACE_001.names_not_hidden
-/-- error: the Veil model CapturingLetTest calls a variable 'VeilM', which is also a name that Veil writes into the model, and so may change what the statements of the model say: give it another name -/
-#guard_msgs in
-formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
-
-end CapturingLetTest
-
--- The same for a definition of the model, here `Invariants`.
-veil module CapturingOwnTest
-
-individual flag : Bool
-
-#gen_state
-
-after_init {
-  flag := false
-}
-
-action set_flag {
-  let Invariants := true
-  flag := Invariants
-}
-
-invariant [boolean] flag = true ∨ flag = false
-
-#gen_spec
-
-#gen_theorems
-
-temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
-prove_temporal_by [flag_always]
-  tclear hInit hNext
-  tmonotone
-  unveil_temporal
-  grind
-
--- kukw: tests TRACE_001.names_not_hidden
-/-- error: the Veil model CapturingOwnTest calls a variable 'Invariants', which is also a name that Veil writes into the model, and so may change what the statements of the model say: give it another name -/
-#guard_msgs in
-formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
-
-end CapturingOwnTest
-
 -- A parameter of an action is a variable where Veil writes the names of the
 -- properties, here `boolean`.
 veil module CapturingParameterTest
@@ -955,143 +695,38 @@ prove_temporal_by [flag_always]
   grind
 
 -- kukw: tests TRACE_001.names_not_hidden
-/-- error: the Veil model CapturingParameterTest calls a variable 'boolean', which is also a name that Veil writes into the model, and so may change what the statements of the model say: give it another name -/
+/-- error: the Veil model CapturingParameterTest has a parameter 'boolean' and a definition of the same name, so that a statement of the model may say something else than it seems to: give one of them another name -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
 
 end CapturingParameterTest
 
--- Veil writes `id` around a transition, so a declaration of the model hides it.
-veil module HidingIdTest
+-- Dropping the error of a name that Lean reads as something else does not help: the
+-- link is an error too. Here, the variable `Option` makes `set_flag` write elsewhere.
+veil module DroppedErrorTest
 
-individual flag : Bool
+relation flag (b : Bool)
 
 #gen_state
 
 after_init {
-  flag := false
+  flag B := false
 }
 
-def id {α : Sort u} (a : α) : α := a
-
-transition set_flag {
-  flag' = true
+#guard_msgs (drop error) in
+action set_flag (b : Bool) {
+  let Option : ZzStand := default
+  flag b := true
 }
 
-invariant [boolean] flag = true ∨ flag = false
+invariant [wrong] ¬ flag true
 
 #gen_spec
 
 #gen_theorems
 
-temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
-prove_temporal_by [flag_always]
-  tclear hInit hNext
-  tmonotone
-  unveil_temporal
-  grind
-
--- kukw: tests TRACE_001.names_not_hidden
-/-- error: 'HidingIdTest.id' hides 'id' in the Veil model HidingIdTest, and so changes what the statements of the model say: give it another name -/
-#guard_msgs in
-formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
-
-end HidingIdTest
-
--- The formula of a property is read in the same way.
-veil module CapturingFormulaTest
-
-individual flag : Bool
-
-#gen_state
-
-after_init {
-  flag := false
-}
-
-action set_flag {
-  flag := true
-}
-
-invariant [boolean] flag = true ∨ flag = false
-
-#gen_spec
-
-#gen_theorems
-
-temporal (only := verify) [flag_always] □ ⌜ letI VeilM := flag; VeilM = true ∨ VeilM = false ⌝
-prove_temporal_by [flag_always]
-  tclear hInit hNext
-  tmonotone
-  unveil_temporal
-  grind
-
--- kukw: tests TRACE_001.names_not_hidden
-/-- error: the Veil model CapturingFormulaTest calls a variable 'VeilM', which is also a name that Veil writes into the model, and so may change what the statements of the model say: give it another name -/
-#guard_msgs in
-formalizes LINK_002.greater as □ ⌜ letI VeilM := flag; VeilM = true ∨ VeilM = false ⌝ with flag_always
-
-end CapturingFormulaTest
-
-veil module CapturingGhostTest
-
-individual flag : Bool
-
-#gen_state
-
-ghost relation is_flag (Veil : Bool) := flag = Veil
-
-after_init {
-  flag := false
-}
-
-action set_flag {
-  flag := true
-}
-
-invariant [boolean] is_flag true ∨ is_flag false
-
-#gen_spec
-
-#gen_theorems
-
-temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
-prove_temporal_by [flag_always]
-  tclear hInit hNext
-  tmonotone
-  unveil_temporal
-  grind
-
--- kukw: tests TRACE_001.names_not_hidden
-/-- error: the Veil model CapturingGhostTest calls a variable 'Veil', which is also a name that Veil writes into the model, and so may change what the statements of the model say: give it another name -/
-#guard_msgs in
-formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
-
-end CapturingGhostTest
-
--- A namespace that encloses the model hides names in the same way.
-veil module HidingOuter.Inner
-
-individual flag : Bool
-
-#gen_state
-
-after_init {
-  flag := false
-}
-
-action set_flag {
-  flag := true
-}
-
-invariant [boolean] flag = true ∨ flag = false
-
-#gen_spec
-
-#gen_theorems
-
-temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
-prove_temporal_by [flag_always]
+temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
+prove_temporal_by [never_set]
   tclear hInit hNext
   tmonotone
   unveil_temporal
@@ -1100,27 +735,20 @@ prove_temporal_by [flag_always]
 prove_progress_by
   unfold NextStep
   rw [exists_comm]
-  refine ⟨Label.set_flag, ?_⟩
+  refine ⟨Label.set_flag default, ?_⟩
   simp only [NextTr, set_flag.ext.tr]
   exact ⟨_, rfl⟩
 
--- kukw: tests TRACE_001.accepts_link, TRACE_001.names_not_hidden
-formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
-
 -- kukw: tests TRACE_001.names_not_hidden
-/-- error: 'HidingNames.Veil.VeilM.doesNotThrowAssuming_ex' hides 'Veil.VeilM.doesNotThrowAssuming_ex' in the Veil model HidingOuter.Inner, and so changes what the statements of the model say: give it another name -/
+/-- error: in a command of the Veil model DroppedErrorTest, Lean reads something else in place of the name 'Option' that Veil writes, so that the model says something else than it seems to: give it another name -/
 #guard_msgs in
-run_cmd Lean.withoutModifyingEnv do
-  Lean.modifyEnv (Lean.addAlias · `HidingOuter.Veil.VeilM.doesNotThrowAssuming_ex
-    ``HidingNames.Veil.VeilM.doesNotThrowAssuming_ex)
-  Lean.Elab.Command.elabCommand (← `(formalizes $(Lean.mkIdent `LINK_002.greater)
-    as □ ⌜ $(Lean.mkIdent `flag) = true ∨ $(Lean.mkIdent `flag) = false ⌝ with $(Lean.mkIdent `flag_always)))
+formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 
-end HidingOuter.Inner
+end DroppedErrorTest
 
--- A name of the project hides nothing when it is one that Veil also gives to a
--- definition of every model, here `State`, or that Veil has too, but writes in
--- full, here `Mode` for `Veil.Mode`. Neither does a type of the model.
+-- Many names of a model may be those of Lean's or Veil's constants, since only what
+-- Veil itself writes is looked at: `State`, `Mode`, `Inv`, `Max` and `cond`, and
+-- the variables `id` and `hash`, which Veil passes on as arguments.
 /-- The modes of the project. -/
 public inductive OwnNames.Mode where
   | on
@@ -1147,7 +775,6 @@ after_init {
   flag := false
 }
 
--- `exception` is the name of a constant of Veil too, which it writes in full.
 ghost relation exception := flag
 ghost relation Max (b : Bool) := b = flag
 
@@ -1155,7 +782,10 @@ transition stay {
   flag' = flag ∧ mode' = mode ∧ own_mode' = own_mode
 }
 
--- Veil writes no name of an action where a local variable is seen.
+action pass (id hash : Bool) {
+  flag := id && hash
+}
+
 action toggle {
   let set_flag := !flag
   let cond := set_flag
@@ -1167,8 +797,6 @@ action set_flag {
 }
 
 invariant [boolean] flag = true ∨ flag = false
--- `Inv` and `Max` are Lean's, but Veil does not write them into a model, and it
--- writes `id` only into a transition.
 invariant [Inv] ∀ id : Bool, Max id ∨ ¬ Max id
 
 #gen_spec

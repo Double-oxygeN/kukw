@@ -324,7 +324,7 @@ The maintainer decides the cause, reopens the requirement Issue if it was closed
 ## Coding conventions
 
 - Lean 4 code follows the naming conventions of the Lean 4 core library and Mathlib.
-- The Lean toolchain in `lean-toolchain` matches the `lean-toolchain` of the pinned Veil revision, a tag or a commit and never a moving branch, and Lean and Veil are upgraded together, in one pull request. `scripts/test-toolchain.py` checks this after `lake build`, with the checkout of Veil in `.lake/packages/`.
+- The Lean toolchain in `lean-toolchain` matches the `lean-toolchain` of the pinned Veil revision, a tag or a commit and never a moving branch, and Lean and Veil are upgraded together, in one pull request. `scripts/test-toolchain.py` checks this after `lake build`, with the checkout of Veil in `.lake/packages/`. The names that Veil writes into a model, in `Kukw/VeilNames/Data.lean`, may change with it: `lake test` fails when they do, and prints the list to write there.
 - Public definitions have doc comments.
 - Comments in source code, scripts and workflows explain the code. They do not refer to decision records or repeat what those records decide.
 

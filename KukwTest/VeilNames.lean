@@ -1,0 +1,174 @@
+module
+
+public import Veil
+public import Kukw.TraceLink
+public import Kukw.VeilNames
+public import KukwTest.Requirement
+public import KukwTest.VeilNames.Record
+public import KukwTest.VeilNames.Stand
+meta import Kukw.VeilNames
+meta import KukwTest.VeilNames.Record
+
+/-!
+Tests for `Kukw.VeilNames`, and the model from which its data is recorded.
+
+The model uses each kind of declaration and statement of Veil whose names a model
+can take the place of. Every name of its own starts with `zz`, so that none is one
+that Veil writes.
+-/
+
+set_option veil.smt.trust false
+set_option linter.unusedVariables false
+
+open Lean Elab Command Kukw.VeilNames
+
+/-- A class for the parameters of the model. -/
+public class ZzClass (α : Type) where
+  zz_top : α
+
+record_veil_names veil module ZzModel
+
+record_veil_names type zz_node
+record_veil_names enum zz_kind = { zz_a, zz_b }
+record_veil_names instantiate zz_class : ZzClass zz_node
+record_veil_names immutable relation zz_edge : zz_node → zz_node → Bool
+record_veil_names immutable individual zz_root : zz_node
+record_veil_names relation zz_used : zz_node → Bool
+record_veil_names individual zz_flag : Bool
+record_veil_names individual zz_current : zz_kind
+record_veil_names function zz_count : zz_node → Nat
+
+record_veil_names #gen_state
+
+record_veil_names assumption [zz_refl] ∀ zz_x, zz_edge zz_x zz_x
+record_veil_names theory ghost relation zz_loop (zz_x : zz_node) := zz_edge zz_x zz_x
+record_veil_names ghost relation zz_seen (zz_x : zz_node) := veil_let zz_y := zz_used zz_x; zz_y = true
+record_veil_names ghost function zz_same : Bool := zz_flag
+
+record_veil_names after_init {
+  zz_used N := false
+  zz_flag := false
+  zz_current := zz_a
+  zz_count N := 0
+}
+
+record_veil_names procedure zz_mark (zz_x : zz_node) {
+  zz_used zz_x := true
+  return zz_x
+}
+
+record_veil_names action zz_rest {
+  zz_flag := zz_flag
+}
+
+record_veil_names action zz_step (zz_x : zz_node) {
+  require zz_used zz_x
+  assume zz_flag = false
+  let zz_y ← pick zz_node
+  let zz_z :| zz_used zz_z
+  if zz_flag then
+    zz_used zz_y := true
+  else
+    zz_count zz_x := zz_count zz_x + 1
+  if zz_v :| zz_used zz_v then
+    zz_used zz_v := false
+  let zz_w ← zz_mark zz_x
+  zz_used N := zz_used N
+  zz_used zz_x := *
+  zz_current := zz_b
+  assert zz_flag = zz_flag
+}
+
+record_veil_names transition zz_move (zz_x : zz_node) {
+  zz_used' = zz_used ∧ zz_flag' = zz_flag ∧ zz_current' = zz_current ∧ zz_count' = zz_count
+}
+
+record_veil_names invariant [zz_ok] zz_flag = zz_flag
+record_veil_names safety [zz_safe] zz_used N → zz_used N
+
+record_veil_names #gen_spec
+
+record_veil_names temporal (only := verify) [zz_always] □ (∀ zz_x, (⟨ zz_step zz_x ⟩ → ⌜ zz_seen zz_x ∨ ¬ zz_seen zz_x ⌝))
+record_veil_names temporal (only := verify) [zz_fair] (∀ zz_x, 𝒲ℱ (zz_step zz_x)) → □ ◇ ⌜ zz_flag = zz_flag ⌝
+
+record_veil_names #gen_theorems
+
+record_veil_names prove_temporal_by [zz_always]
+  tclear hInit hNext hInv
+  tmonotone
+  unveil_temporal
+  grind
+
+record_veil_names prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.zz_rest, ?_⟩
+  simp only [NextTr, zz_rest.ext.tr]
+  exact ⟨_, rfl⟩
+
+record_veil_names formalizes TEST_001.it_is_done
+  as □ (∀ zz_x, (⟨ zz_step zz_x ⟩ → ⌜ zz_seen zz_x ∨ ¬ zz_seen zz_x ⌝)) with zz_always
+
+-- The data of `Kukw.VeilNames.Data` is what this model gives. When it is not, the
+-- error has the list to write there.
+-- kukw: tests TRACE_001.names_not_hidden
+run_cmd do
+  unless (← recordedData) == veilNames do
+    throwError "Kukw/VeilNames/Data.lean is out of date. The list is:\n{← recordedList}"
+
+record_veil_names end ZzModel
+
+/-! ## Names that take the place of those that Veil writes -/
+
+/-- A definition that a model exports to a name that Veil writes. -/
+@[expose] public def ZzOther.Option.some (_ : Bool) : _root_.Option Bool := _root_.Option.some false
+
+/-- The first components of the names for which the errors of the commands of `source` say that Lean read something else, each once. What the commands change is undone. -/
+meta def misreadNames (source : String) : CommandElabM (List String) := do
+  let saved ← get
+  let context := Parser.mkInputContext source "<test>"
+  let found ← withReader ({ · with fileMap := context.fileMap }) do
+    let mut parser : Parser.ModuleParserState := {}
+    let mut found := []
+    repeat
+      let scope := (← get).scopes.head!
+      let (command, next, _) := Parser.parseCommand context
+        { env := (← getEnv), options := scope.opts, currNamespace := scope.currNamespace, openDecls := scope.openDecls }
+        parser {}
+      parser := next
+      if Parser.isTerminalCommand command then break
+      for message in (← Tactic.GuardMsgs.runAndCollectMessages command).toList do
+        let text ← message.data.toString
+        if let [_, rest] := text.splitOn "Veil writes the name '" then
+          found := ((rest.splitOn "'").head!.splitOn ".").head! :: found
+    return found
+  set saved
+  return found.eraseDups
+
+/-- A model with the declarations `state` of its state, the commands `commands` after `#gen_state`, and an action with the body `body`. -/
+meta def zzModel (state commands body : String) (parameters := "") : String :=
+  s!"veil module ZzTaken\nrelation flag (b : Bool)\n{state}\n#gen_state\n{commands}\nafter_init \{\n  flag B := false\n}\naction set_flag (b : Bool) {parameters} \{\n  {body}\n}\ninvariant [ok] flag true ∨ ¬ flag true\n#gen_spec\nend ZzTaken\n"
+
+-- Whatever brings the other declaration or variable there, the name is reported.
+-- kukw: tests TRACE_001.names_not_hidden
+run_cmd do
+  let set := "flag b := true"
+  for (what, expected, source) in [
+      ("nothing", ([] : List String), zzModel "" "" set),
+      ("a state component", ["Option"], zzModel "individual Option : ZzStand" "" set),
+      ("a parameter of an action", ["Option"], zzModel "" "" set (parameters := "(Option : Bool)")),
+      ("`let`", ["Option"], zzModel "" "" s!"let Option : ZzStand := default\n  {set}"),
+      ("a pattern", ["Option"], zzModel "" "" s!"let (Option, other) := ((default : ZzStand), true)\n  {set}"),
+      ("`letI` in a ghost relation", ["Veil"], zzModel "" "ghost relation seen (u : ZzStand) := (letI Veil : ZzStand := u; veil_let y := flag true; y = false)" set),
+      ("`letI` in a ghost function", ["Veil"], zzModel "" "ghost function seen (u : ZzStand) : Prop := (letI Veil : ZzStand := u; veil_let y := flag true; y = false)" set),
+      ("a declaration of the model", ["Option"], zzModel "" "@[reducible] def Option.some (_ : Bool) : _root_.Option Bool := _root_.Option.some false" set),
+      ("an exported declaration", ["Option"], zzModel "" "export ZzOther (Option.some)" set)] do
+    let found ← misreadNames source
+    unless found == expected do
+      throwError "with {what}, {found} is reported, not {expected}"
+
+-- A variable that Veil passes on as an argument takes the place of no function.
+-- kukw: tests TRACE_001.names_not_hidden
+run_cmd do
+  let found ← misreadNames (zzModel "relation id (b : Bool)\nindividual compare : Bool" "" "id b := compare" (parameters := "(hash : Bool)"))
+  unless found.isEmpty do throwError "unexpected reports: {found}"

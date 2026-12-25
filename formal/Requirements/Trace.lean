@@ -64,9 +64,9 @@ requirement TRACE_001 where
     criterion formula_proved tested
       if "a link states the formula of a {temporal_property} for which `prove_temporal_by` has added no theorem with the statement that Veil gives it, or a verification condition of its model for which there is no theorem with the statement that Veil gives it, such as when `#gen_theorems` has not run"
       shall "report an error"
-    /-- Veil reads its statements in the namespace of the model, so no declaration there may take the place of one of Veil's or Lean's that they name. -/
+    /-- Veil writes names into a model as text, so a declaration or a variable of the model could take the place of what Veil means; a model in which one does is an error. -/
     criterion names_not_hidden tested
-      if "a link states the formula of a {temporal_property} of a Veil model, and a declaration that has the full name of one of Veil's or Lean's that Veil names in the model, or that of one of Veil's constants for actions without `Veil`, such as `VeilM.assume`, on its own, below the name of the model or of a namespace that encloses it, or through `export`, takes its place in a statement that Veil gives for the proof of the property, directly or through the definitions of the model, or a variable that is not a type, in such a statement or in a definition of the model that it uses, such as a state component or a parameter, has the name of a declaration that Veil names where the variable is seen, or the first component of its name, such as `And`, `Invariants`, or `VeilM` for `VeilM.assume`"
+      if "Lean reads a name that Veil writes into a definition or a statement of a Veil model as another declaration than the one of Veil or of Lean that Veil means, or as a variable, or the model has a parameter with the name of a definition of the model that Veil names where the parameter is seen"
       shall "report an error"
     /-- `prove_progress_by`, inside a Veil model, proves that every state that satisfies the invariants has a next one. -/
     criterion accepts_progress tested
