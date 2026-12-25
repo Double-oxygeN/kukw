@@ -781,7 +781,8 @@ formalizes LINK_002.greater as □ ⌜ flag = false ⌝ with never_set
 
 end AssumingTest
 
--- A state component called `VeilM` would be read in `VeilM.assume`.
+-- A variable called `VeilM` would be read in `VeilM.assume`: a state component, or
+-- a parameter of a ghost relation that the model uses.
 veil module CapturingTest
 
 individual flag : Bool
@@ -801,14 +802,57 @@ invariant [boolean] flag = true ∨ flag = false
 
 #gen_spec
 
+#gen_theorems
+
 temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
+prove_temporal_by [flag_always]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
 
 -- kukw: tests TRACE_001.names_not_hidden
-/-- error: the Veil model CapturingTest uses the name 'VeilM', with which Veil begins names of its own in the actions, and so may change what they say: use another name -/
+/-- error: the Veil model CapturingTest calls a variable 'VeilM', with which Veil begins names of its own, and so may change what the statements of the model say: give it another name -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
 
 end CapturingTest
+
+veil module CapturingGhostTest
+
+individual flag : Bool
+
+#gen_state
+
+ghost relation is_flag (Veil : Bool) := flag = Veil
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  flag := true
+}
+
+invariant [boolean] is_flag true ∨ is_flag false
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
+prove_temporal_by [flag_always]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+-- kukw: tests TRACE_001.names_not_hidden
+/-- error: the Veil model CapturingGhostTest calls a variable 'Veil', with which Veil begins names of its own, and so may change what the statements of the model say: give it another name -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+end CapturingGhostTest
 
 -- A namespace that encloses the model hides names in the same way.
 veil module HidingOuter.Inner

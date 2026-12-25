@@ -328,7 +328,7 @@ meta def abortOnError (x : CommandElabM α) : CommandElabM α := do
   finally
     modify fun s => { s with messages := before ++ s.messages }
 
-/-- What `hiddenConstant?` needs to know of an environment and a Veil model in it. -/
+/-- What `ModelScope.problem?` needs to know of an environment and a Veil model in it. -/
 structure ModelScope where
   /-- The environment. -/
   env : Environment
@@ -385,25 +385,27 @@ meta def ModelScope.meantByVeil? (scope : ModelScope) (short : Name) : Option Na
   else none
 
 /--
-A name that the state, an action or an assertion of the Veil model `mod` uses on
-its own and with which Veil begins names that it writes into the actions, such as
-`VeilM` of `VeilM.assume`. Lean reads such a name as a field of a state component
-or of a variable, if there is one that is called `VeilM`.
+The names with which Veil begins names that it writes into the definitions of a
+model, such as `VeilM` of `VeilM.assume`. Lean reads such a name as a field of a
+variable, if there is one that is called `VeilM`.
 -/
-meta def capturingName? (mod : Veil.Module) : Option Name :=
-  let declarations := mod.signature.map (·.userSyntax) ++ mod.procedures.map (·.userSyntax) ++
-    mod.assertions.map (·.userSyntax)
-  declarations.findSome? fun stx =>
-    (stx.find? fun s => s.isIdent && [`Veil, `VeilM, `MonadNonDet].contains s.getId.eraseMacroScopes).map
-      (·.getId.eraseMacroScopes)
+meta def capturedNames : List Name := [`Veil, `VeilM, `MonadNonDet]
+
+/-- One of `capturedNames` that `e` gives to a variable that it binds: a parameter, a field of the state or a local variable. -/
+meta def capturingVariable? (e : Expr) : Option Name :=
+  let nameOf : Expr → Option Name
+    | .lam n .. | .forallE n .. | .letE n .. => some n.eraseMacroScopes
+    | _ => none
+  (e.find? fun e => (nameOf e).any capturedNames.contains).bind nameOf
 
 /--
-A constant that takes the place of one of Veil's or Lean's in the statement
-`statement` of a Veil model: a constant that the statement uses, directly or
+What changes the meaning of the statement `statement` of a Veil model, as an
+error says it, if anything does: a constant that takes the place of one of Veil's
+or Lean's, or a variable that does. It is a constant that the statement uses, directly or
 through the definitions of the model, and that has the name by which Veil means
 another one, as `meantByVeil?` finds it, on its own, below the name of the model
-or of a namespace that encloses it, or through `export`. The first component is
-the constant, and the second the one that it hides.
+or of a namespace that encloses it, or through `export`, or a variable with one of
+`capturedNames` in the statement or in a definition of the model that it uses.
 
 Veil keeps its statements and what it makes of the actions as text, and reads
 them in the namespace of the model. A declaration such
@@ -411,7 +413,10 @@ as `M.True` would so change what a statement of the model `M` says. A name of
 the project itself, such as `State` for a definition of its own, is not one that
 Veil means.
 -/
-meta def ModelScope.hiddenConstant? (scope : ModelScope) (statement : Expr) : Option (Name × Name) := Id.run do
+meta def ModelScope.problem? (scope : ModelScope) (statement : Expr) : Option String := Id.run do
+  let captured (name : Name) : String :=
+    s!"the Veil model {scope.model} calls a variable '{name}', with which Veil begins names of its own, and so may change what the statements of the model say: give it another name"
+  if let some bound := capturingVariable? statement then return some (captured bound)
   let mut seen : NameSet := {}
   let mut pending := statement.getUsedConstants
   while !pending.isEmpty do
@@ -425,12 +430,13 @@ meta def ModelScope.hiddenConstant? (scope : ModelScope) (statement : Expr) : Op
     let own := if scope.isOfVeil name then [] else [written]
     for short in own ++ below ++ (scope.exported.find? name).getD [] do
       if let some meant := scope.meantByVeil? short then
-        if meant != name then return some (name, meant)
+        if meant != name then
+          return some s!"'{written}' hides '{meant}' in the Veil model {scope.model}, and so changes what the statements of the model say: give it another name"
     if scope.model.isPrefixOf written then
       if let some info := scope.env.find? name then
-        pending := pending ++ info.type.getUsedConstants
-        if let some value := info.value? then
-          pending := pending ++ value.getUsedConstants
+        for e in #[info.type] ++ info.value?.toArray do
+          if let some bound := capturingVariable? e then return some (captured bound)
+          pending := pending ++ e.getUsedConstants
   return none
 
 /-- Whether `thm` is a theorem that states what `statement` elaborates to, in the scope `scope` of a Veil model, which has no holes, unfolding only reducible definitions. Fails when a declaration changes what `statement` says. -/
@@ -440,8 +446,7 @@ meta def theoremStates (scope : ModelScope) (thm : Name) (statement : TermElabM 
     let expected ← Term.withSynthesize statement
     let expected ← instantiateMVars expected
     if expected.hasExprMVar || expected.hasSorry then return false
-    if let some (name, hidden) := scope.hiddenConstant? expected then
-      throwError "'{privateToUserName name}' hides '{hidden}' in the Veil model {scope.model}, and so changes what the statements of the model say: give it another name"
+    if let some problem := scope.problem? expected then throwError problem
     let type ← Meta.inferType (← Meta.mkConstWithFreshMVarLevels thm)
     Meta.withReducible (Meta.isDefEq type expected)
 
@@ -512,8 +517,6 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
     throwErrorAt declStx "Veil assumes the trusted invariant {trusted} of the model without a proof, so '{name}' is not proved: declare it with `invariant`"
   unless ← isFormulaOf mod decl formula do
     throwErrorAt formula "the formula is not that of the temporal property '{name}': write it as the property states it"
-  if let some captured := capturingName? mod then
-    throwErrorAt declStx "the Veil model {mod.name} uses the name '{captured}', with which Veil begins names of its own in the actions, and so may change what they say: use another name"
   let scope := ModelScope.of (← getEnv) mod.name
   let proof := decl ++ `_proof
   let stated ← temporalStatement (mkIdentFrom declStx property.name)
