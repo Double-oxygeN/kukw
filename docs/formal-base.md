@@ -200,7 +200,8 @@ Write the formula from the criterion, not from the proof that exists. These form
 - Veil writes names such as `And` or `VeilM.assume` into a model as text. When a declaration or a variable of the model takes the place of what Veil means, the model says something else than it seems to. Kukw reports it as an error in every module that imports `Kukw.TraceLink`, as `TRACE_001` states, and the model needs another name there.
 - What the machine does not check, review does. Review checks that:
   - an action that a formula names can happen, as for a model check;
-  - the spec does not change the syntax that it is written in, such as with a macro that gives `formalizes` or `temporal` another meaning.
+  - the spec does not change the syntax that it is written in, such as with a macro that gives `formalizes` or `temporal` another meaning;
+  - no declaration of a model quotes `#guard_msgs`, as in `` `(command| #guard_msgs in …) ``. Lean runs no linter for a command that contains it, so Kukw does not look at the names in that declaration. A `#guard_msgs` in front of a command is no problem.
 
 <a id="glossary"></a>
 

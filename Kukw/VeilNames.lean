@@ -19,7 +19,8 @@ Veil model, `veilNamesLinter` looks at every identifier that Veil wrote, and
 reports one that was read as something else than what Veil means by it. How the
 other declaration or variable got there makes no difference. An error can be
 dropped, with `#guard_msgs`, so what was found is also kept for `formalizes`, which
-links no formula of such a model.
+links no formula of such a model. Lean runs no linter for a command that quotes
+`#guard_msgs` inside it, so the names in such a command are left to review.
 
 What Veil means by a name of one component, such as `And`, and the variables that it
 binds itself, are the data of `Kukw.VeilNames.Data`. It is recorded from a model
