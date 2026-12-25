@@ -113,8 +113,8 @@ record_veil_names formalizes TEST_001.it_is_done
 -- error has the list to write there.
 -- kukw: tests TRACE_001.names_not_hidden
 run_cmd do
-  unless (← recordedData) == veilNames do
-    throwError "Kukw/VeilNames/Data.lean is out of date. The list is:\n{← recordedList}"
+  unless (← recordedData `ZzModel) == (veilNames, veilVariables) do
+    throwError "Kukw/VeilNames/Data.lean is out of date. The lists are:\n{← recordedLists `ZzModel}"
 
 record_veil_names end ZzModel
 
@@ -162,6 +162,11 @@ run_cmd do
       ("`letI` in a ghost relation", ["Veil"], zzModel "" "ghost relation seen (u : ZzStand) := (letI Veil : ZzStand := u; veil_let y := flag true; y = false)" set),
       ("`letI` in a ghost function", ["Veil"], zzModel "" "ghost function seen (u : ZzStand) : Prop := (letI Veil : ZzStand := u; veil_let y := flag true; y = false)" set),
       ("a declaration of the model", ["Option"], zzModel "" "@[reducible] def Option.some (_ : Bool) : _root_.Option Bool := _root_.Option.some false" set),
+      ("a declaration that the data does not name", ["Veil"], zzModel "" "@[reducible] def Veil.eqWithoutSubst {α : Type} (_ _ : α) : Prop := False" s!"veil_let y := true\n  {set}"),
+      ("a declaration outside the model", ["VeilM"], "@[expose, reducible, wpSimp, actSimp, nextSimp] public def VeilM.assume {m : _root_.Veil.Mode} {ρ σ : Type} (_ : Prop) : _root_.Veil.VeilM m ρ σ PUnit := _root_.Veil.VeilM.assume False\n" ++ zzModel "" "" s!"assume flag true = false\n  {set}"),
+      ("`by exact`", ["Veil"], zzModel "" "ghost relation seen (u : ZzStand) := (by exact (letI Veil : ZzStand := u; veil_let y := flag true; y = false))" set),
+      ("a variable that Veil binds", ["χ_rep"], zzModel "" "" s!"let χ_rep := fun f => χ_rep f\n  {set}"),
+      ("a declaration of what Veil makes for the model", ["ZzTaken"], zzModel "" "@[reducible] def ZzTaken.State.casesOn {α : Sort _} (_ : α) : Prop := True\nghost relation seen := flag true" set),
       ("an exported declaration", ["Option"], zzModel "" "export ZzOther (Option.some)" set)] do
     let found ← misreadNames source
     unless found == expected do
@@ -172,3 +177,7 @@ run_cmd do
 run_cmd do
   let found ← misreadNames (zzModel "relation id (b : Bool)\nindividual compare : Bool" "" "id b := compare" (parameters := "(hash : Bool)"))
   unless found.isEmpty do throwError "unexpected reports: {found}"
+  -- Neither does one that is a type.
+  let source := (zzModel "" "" "flag b := true").replace "relation flag" "type Format\nrelation known (f : Format)\nrelation flag"
+  let found ← misreadNames (source.replace "after_init {" "after_init {\n  known F := false")
+  unless found.isEmpty do throwError "unexpected reports for a type: {found}"

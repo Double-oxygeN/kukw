@@ -21,9 +21,11 @@ other declaration or variable got there makes no difference. An error can be
 dropped, with `#guard_msgs`, so what was found is also kept for `formalizes`, which
 links no formula of such a model.
 
-What Veil means by each name is the data of `Kukw.VeilNames.Data`. It is recorded
-from a model that uses no such name itself, in `KukwTest.VeilNames`, which checks
-that the data is up to date, such as after an upgrade of Veil.
+What Veil means by a name of one component, such as `And`, and the variables that it
+binds itself, are the data of `Kukw.VeilNames.Data`. It is recorded from a model
+that uses no such name itself, in `KukwTest.VeilNames`, which checks that the data
+is up to date, such as after an upgrade of Veil. A name of several components says
+itself what Veil means by it.
 -/
 
 public meta section
@@ -36,8 +38,8 @@ open Lean Elab Command
 inductive Reading where
   /-- A constant. -/
   | constant (name : Name)
-  /-- A variable, and whether it is applied to arguments. -/
-  | variable (applied : Bool)
+  /-- A variable: whether it is applied to arguments, whether it is a type, and whether the user has named it where the command binds it. -/
+  | variable (applied isType ofUser : Bool)
   deriving BEq, Inhabited
 
 /-- An identifier that a command wrote. -/
@@ -54,67 +56,144 @@ def appliesTo (stx : Syntax) (name : Name) : Bool :=
     let head := if stx[0].isOfKind ``Parser.Term.explicit then stx[0][1] else stx[0]
     head.isIdent && head.getId == name
 
+/-- The variables in `tree` that are bound where the source names them. -/
+partial def variablesOfUser (tree : InfoTree) (found : FVarIdSet := {}) : FVarIdSet :=
+  match tree with
+  | .context _ tree => variablesOfUser tree found
+  | .hole _ => found
+  | .node info children =>
+    let found := match info with
+      | .ofTermInfo { stx := .ident (.original ..) .., expr := .fvar id, isBinder := true, .. } => found.insert id
+      | _ => found
+    children.foldl (fun found tree => variablesOfUser tree found) found
+
 /--
 The identifiers in `tree` that no position in the source has, so that a command
 wrote them. An identifier with macro scopes cannot be read as something of the
-user, and one that declares something is not read. What tactics elaborate is left out: it is part of a proof, which Lean
-checks, and not of a statement. `parent` is the
-enclosing term.
+user, and one that declares something is not read. `parent` is the enclosing term,
+`ofUser` are the variables of `variablesOfUser`. An identifier that was read as a
+constant for which `isHarmless` holds, and whose name ends in it, is left out. `mctx` gives the types that
+Lean has found for them.
 -/
-partial def writtenIdentifiers (tree : InfoTree) (found : Array Written := #[])
-    (parent : Syntax := .missing) : Array Written :=
+partial def writtenIdentifiers (tree : InfoTree) (ofUser : FVarIdSet) (isHarmless : Name → Bool)
+    (found : Array Written := #[])
+    (parent : Syntax := .missing) (mctx : MetavarContext := {}) : Array Written :=
   match tree with
-  | .context _ tree => writtenIdentifiers tree found parent
+  | .context (.commandCtx { mctx, .. }) tree => writtenIdentifiers tree ofUser isHarmless found parent mctx
+  | .context _ tree => writtenIdentifiers tree ofUser isHarmless found parent mctx
   | .hole _ => found
-  | .node (.ofTacticInfo _) _ => found
   | .node info children =>
     let (found, parent) := match info with
-      | .ofTermInfo { stx, expr, isBinder, .. } =>
+      | .ofTermInfo { stx, expr, isBinder, lctx, .. } =>
         match stx with
         | .ident source _ name _ =>
           if isBinder || source matches .original .. || name.hasMacroScopes then (found, stx)
           else match expr.getAppFn.consumeMData with
-            | .const constant _ => (found.push { name, reading := .constant constant }, stx)
-            | .fvar _ => (found.push { name, reading := .variable (appliesTo parent name) }, stx)
+            | .const constant _ =>
+              if name.isSuffixOf constant && isHarmless constant then (found, stx)
+              else (found.push { name, reading := .constant constant }, stx)
+            | .fvar id =>
+              let isType := (lctx.find? id).any fun variable_ =>
+                (instantiateMVarsCore mctx variable_.type).1.cleanupAnnotations.isSort
+              (found.push { name, reading := .variable (appliesTo parent name) isType (ofUser.contains id) }, stx)
             | _ => (found, stx)
         | _ => (found, stx)
       | _ => (found, parent)
-    children.foldl (fun found tree => writtenIdentifiers tree found parent) found
+    children.foldl (fun found tree => writtenIdentifiers tree ofUser isHarmless found parent mctx) found
 
-/-- What Veil means by each name, from `veilNames`. -/
-def meanings : NameMap (List Name) := .ofList veilNames _
+/-- What is known of the names that Veil writes. -/
+structure Data where
+  /-- What Veil means by each name. -/
+  meanings : NameMap (List Name)
+  /-- The first components of the names that have several. -/
+  namespaces : NameSet
+  /-- The names of the variables that Veil binds. -/
+  variables : NameSet
 
-/-- The first components of the names of `veilNames` that have several. -/
-def namespaces : NameSet :=
-  veilNames.foldl (fun set (name, _) => if name.isAtomic then set else set.insert name.getRoot) {}
+/-- The data of the lists `names` and `variables`. -/
+def Data.of (names : List (Name × List Name)) (variables : List Name) : Data where
+  meanings := .ofList names _
+  namespaces := names.foldl (fun set (name, _) => if name.isAtomic then set else set.insert name.getRoot) {}
+  variables := .ofList variables
+
+/-- The data of `Kukw.VeilNames.Data`. -/
+def data : Data := .of veilNames veilVariables
 
 /-- Whether the constant `constant` is what `meant` is defined as, such as `PUnit.unit` for `Unit.unit`, for which Lean may take it. -/
 def isDefinitionOf (env : Environment) (constant meant : Name) : Bool :=
   ((env.find? meant).bind (·.value?)).any (·.getLambdaBody.getAppFn.isConstOf constant)
 
-/--
-Whether Lean read an identifier as something else than what Veil means by it.
+/-- The indices of the modules of Veil in `env`, and of those that they import, such as Lean's. -/
+def computeVeilModules (env : Environment) : Std.HashSet Nat := Id.run do
+  let mut found : Std.HashSet Nat := {}
+  let mut pending := (env.header.moduleNames.filter (·.getRoot == `Veil)).filterMap env.getModuleIdx?
+  while !pending.isEmpty do
+    let idx := pending.back!
+    pending := pending.pop
+    if found.contains idx.toNat then continue
+    found := found.insert idx.toNat
+    if let some data := env.header.moduleData[idx.toNat]? then
+      pending := pending ++ data.imports.filterMap fun imported => env.getModuleIdx? imported.module
+  return found
 
-Veil also writes the names of the user's own variables, such as a parameter `id`
-of an action, which it passes on as an argument. So a variable takes the place of
-a function only where it is applied. It takes the place of a type or a proposition,
+/-- What `veilModules` has computed, with the names of the modules that it was computed for. -/
+initialize veilModulesRef : IO.Ref (Option (UInt64 × Std.HashSet Nat)) ← IO.mkRef none
+
+/-- The result of `computeVeilModules`, which is computed once for the imports of a file. -/
+def veilModules (env : Environment) : BaseIO (Std.HashSet Nat) := do
+  let key := hash env.header.moduleNames
+  if let some (known, modules) := ← veilModulesRef.get then
+    if known == key then return modules
+  let modules := computeVeilModules env
+  veilModulesRef.set (some (key, modules))
+  return modules
+
+/--
+Whether Lean read an identifier of the Veil model `model` as something else than
+what Veil means by it.
+
+What Veil means by a name of several components follows from the name: the constant
+of this name, below `Veil` or not, or the one of the model that has it as its full
+name. For a name of one component, the data tells it, because Veil writes the
+names that the user has chosen in the same way.
+
+A constant of Veil or of Lean whose name ends in what Veil wrote is never one of the
+user: it is what a tactic means by the name of one of its options, for example.
+
+Such a name can be the one of a variable of the user, such as a parameter `id` of
+an action, which Veil passes on as an argument. So a variable takes the place of a
+function only where it is applied. It takes the place of a type or a proposition,
 such as `False`, whose name starts with a capital letter, and of the first
-component of a longer name, such as `Option` of `Option.some`, anywhere.
+component of a longer name, such as `Option` of `Option.some`, anywhere, unless it
+is a type itself. And it takes the place of a variable that Veil binds, such as
+`st`, when the user has named it.
 -/
-def Written.isMisread (env : Environment) (written : Written) (meanings : NameMap (List Name)) (namespaces : NameSet) : Bool :=
+def Written.isMisread (env : Environment) (veilModules : Std.HashSet Nat) (model : Name) (written : Written)
+    (data : Data) : Bool :=
+  let isOfVeil (constant : Name) := (env.getModuleIdxFor? constant).any (veilModules.contains ·.toNat)
   let { name, reading, .. } := written
   match reading with
   | .constant constant =>
-    (meanings.find? name).any fun meant => !meant.contains constant && !meant.any (isDefinitionOf env constant)
-  | .variable applied =>
-    (meanings.contains name && (applied || (name.toString.toList.head?.any (·.isUpper)))) ||
-      (name.isAtomic && namespaces.contains name)
+    let meant := (data.meanings.find? name).getD []
+    if meant.contains constant || meant.any (isDefinitionOf env constant) then false
+    else if name.isSuffixOf constant && isOfVeil constant then false
+    else if name.isAtomic then !meant.isEmpty
+    else if model.isPrefixOf name && env.contains name then constant != name
+    else !meant.isEmpty || isOfVeil name || isOfVeil (`Veil ++ name)
+  | .variable applied isType ofUser =>
+    (data.meanings.contains name && (applied || (!isType && name.toString.toList.head?.any (·.isUpper)))) ||
+      (name.isAtomic && !isType && data.namespaces.contains name) ||
+      (ofUser && data.variables.contains name)
 
 /-- The identifiers of the current command, as far as it has been elaborated, that Lean read as something else than what Veil means by them. -/
-def misreadHere : CommandElabM (Array Written) := do
+def misreadHere (model : Name) : CommandElabM (Array Written) := do
   let env ← getEnv
-  return (← getInfoTrees).foldl (init := #[]) fun found tree =>
-    found ++ (writtenIdentifiers tree).filter (·.isMisread env meanings namespaces)
+  let trees ← getInfoTrees
+  let ofUser := trees.foldl (fun found tree => variablesOfUser tree found) {}
+  let modules ← veilModules env
+  let isOfVeil (constant : Name) := (env.getModuleIdxFor? constant).any (modules.contains ·.toNat)
+  let written := trees.foldl (fun found tree => writtenIdentifiers tree ofUser isOfVeil found) #[]
+  return written.filter (·.isMisread env modules model data)
 
 /-- A name of a Veil model that was read as something else than what Veil means by it. -/
 structure Misread where
@@ -143,7 +222,7 @@ drop it, waits for the linters of its command. What the current command has read
 itself counts too.
 -/
 def misreadName? (model : Name) : CommandElabM (Option Name) := do
-  if let some written := (← misreadHere)[0]? then return some written.name
+  if let some written := (← misreadHere model)[0]? then return some written.name
   let source := (← getFileMap).source
   return ((← misreadRef.get).find? fun found =>
     found.model == model && found.source == sourceHash source found.stop).map (·.name)
@@ -159,13 +238,13 @@ def veilNamesLinter : Linter where
     let mut reported : NameSet := {}
     let source := (← getFileMap).source
     let stop := stx.getTailPos?.getD source.rawEndPos
-    for { name, reading } in ← misreadHere do
+    for { name, reading } in ← misreadHere mod.name do
       if reported.contains name then continue
       reported := reported.insert name
       misreadRef.modify (·.push { model := mod.name, name, stop, source := sourceHash source stop })
       let other := match reading with
         | .constant constant => s!"'{privateToUserName constant}'"
-        | .variable _ => "a variable of that name"
+        | .variable .. => "a variable of that name"
       logErrorAt stx m!"Veil writes the name '{name}' into the model {mod.name}, and Lean reads {other} in its place, so that the model says something else than it seems to: give it another name"
 
 initialize addLinter veilNamesLinter
