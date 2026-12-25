@@ -200,7 +200,7 @@ Write the formula from the criterion, not from the proof that exists. These form
 - Kukw rejects a link when a declaration or a variable of the model takes the place of a name that Veil writes into the model, such as `VeilM.assume` or `Option.some`, as `TRACE_001` states, because the model would then say something else than it seems to.
 - What the machine does not check, review does. Review checks that:
   - an action that a formula names can happen, as for a model check;
-  - no `ghost relation` binds, with `letI` or `haveI`, a variable with a name with which Veil begins such names: `Veil`, `VeilM`, `MonadNonDet`, `Option`, `Unit`, `PUnit`, `True`, `List`, `Lentil`, `LivenessMC` or `Classical`. Veil keeps no syntax of a ghost relation, and Lean leaves no trace of such a variable, so Kukw does not find it;
+  - no `ghost relation` or `ghost function` binds, with `letI` or `haveI`, a variable that is called like a name of Veil or Lean, such as `Veil`, `VeilM`, `Option` or `And`, or like a definition of the model. Veil keeps no syntax of them, and Lean leaves no trace of such a variable, so Kukw does not find it, as it does elsewhere;
   - the spec does not change the syntax that it is written in, such as with a macro that gives `formalizes` or `temporal` another meaning.
 
 <a id="glossary"></a>

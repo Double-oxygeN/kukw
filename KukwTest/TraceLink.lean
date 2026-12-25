@@ -812,7 +812,7 @@ prove_temporal_by [flag_always]
   grind
 
 -- kukw: tests TRACE_001.names_not_hidden
-/-- error: the Veil model CapturingTest calls a variable 'VeilM', with which Veil begins names of its own, and so may change what the statements of the model say: give it another name -/
+/-- error: the Veil model CapturingTest calls a variable 'VeilM', which is also a name that Veil writes into the model, and so may change what the statements of the model say: give it another name -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
 
@@ -848,7 +848,7 @@ prove_temporal_by [flag_always]
   grind
 
 -- kukw: tests TRACE_001.names_not_hidden
-/-- error: the Veil model CapturingOptionTest calls a variable 'Option', with which Veil begins names of its own, and so may change what the statements of the model say: give it another name -/
+/-- error: the Veil model CapturingOptionTest calls a variable 'Option', which is also a name that Veil writes into the model, and so may change what the statements of the model say: give it another name -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
 
@@ -883,11 +883,118 @@ prove_temporal_by [flag_always]
   grind
 
 -- kukw: tests TRACE_001.names_not_hidden
-/-- error: the Veil model CapturingLetTest calls a variable 'VeilM', with which Veil begins names of its own, and so may change what the statements of the model say: give it another name -/
+/-- error: the Veil model CapturingLetTest calls a variable 'VeilM', which is also a name that Veil writes into the model, and so may change what the statements of the model say: give it another name -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
 
 end CapturingLetTest
+
+-- The same for a definition of the model, here `Invariants`.
+veil module CapturingOwnTest
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  let Invariants := true
+  flag := Invariants
+}
+
+invariant [boolean] flag = true ∨ flag = false
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
+prove_temporal_by [flag_always]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+-- kukw: tests TRACE_001.names_not_hidden
+/-- error: the Veil model CapturingOwnTest calls a variable 'Invariants', which is also a name that Veil writes into the model, and so may change what the statements of the model say: give it another name -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+end CapturingOwnTest
+
+-- A parameter of an action is a variable where Veil writes the names of the
+-- properties, here `boolean`.
+veil module CapturingParameterTest
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag (boolean : Bool) {
+  flag := boolean
+}
+
+invariant [boolean] flag = true ∨ flag = false
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
+prove_temporal_by [flag_always]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+-- kukw: tests TRACE_001.names_not_hidden
+/-- error: the Veil model CapturingParameterTest calls a variable 'boolean', which is also a name that Veil writes into the model, and so may change what the statements of the model say: give it another name -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+end CapturingParameterTest
+
+-- The formula of a property is read in the same way.
+veil module CapturingFormulaTest
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  flag := true
+}
+
+invariant [boolean] flag = true ∨ flag = false
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [flag_always] □ ⌜ letI VeilM := flag; VeilM = true ∨ VeilM = false ⌝
+prove_temporal_by [flag_always]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+-- kukw: tests TRACE_001.names_not_hidden
+/-- error: the Veil model CapturingFormulaTest calls a variable 'VeilM', which is also a name that Veil writes into the model, and so may change what the statements of the model say: give it another name -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ letI VeilM := flag; VeilM = true ∨ VeilM = false ⌝ with flag_always
+
+end CapturingFormulaTest
 
 veil module CapturingGhostTest
 
@@ -919,7 +1026,7 @@ prove_temporal_by [flag_always]
   grind
 
 -- kukw: tests TRACE_001.names_not_hidden
-/-- error: the Veil model CapturingGhostTest calls a variable 'Veil', with which Veil begins names of its own, and so may change what the statements of the model say: give it another name -/
+/-- error: the Veil model CapturingGhostTest calls a variable 'Veil', which is also a name that Veil writes into the model, and so may change what the statements of the model say: give it another name -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
 
@@ -976,7 +1083,7 @@ end HidingOuter.Inner
 
 -- A name of the project hides nothing when it is one that Veil also gives to a
 -- definition of every model, here `State`, or that Veil has too, but writes in
--- full, here `Mode` for `Veil.Mode`.
+-- full, here `Mode` for `Veil.Mode`. Neither does a type of the model.
 /-- The modes of the project. -/
 public inductive OwnNames.Mode where
   | on
@@ -990,18 +1097,27 @@ public structure State where
 
 veil module OwnStateTest
 
+enum Mode = { on, off }
+individual own_mode : Mode
 individual mode : OwnNames.Mode
 individual flag : Bool
 
 #gen_state
 
 after_init {
+  own_mode := on
   mode := OwnNames.Mode.on
   flag := false
 }
 
 -- `exception` is the name of a constant of Veil too, which it writes in full.
 ghost relation exception := flag
+
+-- Veil writes no name of an action where a local variable is seen.
+action toggle {
+  let set_flag := !flag
+  flag := set_flag
+}
 
 action set_flag {
   flag := true
