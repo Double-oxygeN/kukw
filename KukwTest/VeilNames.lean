@@ -123,7 +123,7 @@ record_veil_names end ZzModel
 /-- A definition that a model exports to a name that Veil writes. -/
 @[expose] public def ZzOther.Option.some (_ : Bool) : _root_.Option Bool := _root_.Option.some false
 
-/-- The first components of the names for which the errors of the commands of `source` say that Lean read something else, each once. What the commands change is undone. -/
+/-- The first components of the names for which the errors of the commands of `source` say that they mean something else, each once. What the commands change is undone. -/
 meta def misreadNames (source : String) : CommandElabM (List String) := do
   let saved ← get
   let context := Parser.mkInputContext source "<test>"
@@ -139,15 +139,16 @@ meta def misreadNames (source : String) : CommandElabM (List String) := do
       if Parser.isTerminalCommand command then break
       for message in (← Tactic.GuardMsgs.runAndCollectMessages command).toList do
         let text ← message.data.toString
-        if let [_, rest] := text.splitOn "Veil writes the name '" then
+        for start in ["Veil writes the name '", "has a component '"] do
+          let [_, rest] := text.splitOn start | continue
           found := ((rest.splitOn "'").head!.splitOn ".").head! :: found
     return found
   set saved
   return found.eraseDups
 
-/-- A model with the declarations `state` of its state, the commands `commands` after `#gen_state`, and an action with the body `body`. -/
-meta def zzModel (state commands body : String) (parameters := "") : String :=
-  s!"veil module ZzTaken\nrelation flag (b : Bool)\n{state}\n#gen_state\n{commands}\nafter_init \{\n  flag B := false\n}\naction set_flag (b : Bool) {parameters} \{\n  {body}\n}\ninvariant [ok] flag true ∨ ¬ flag true\n#gen_spec\nend ZzTaken\n"
+/-- A model with the declarations `state` of its state, the commands `commands` after `#gen_state`, an action with the body `body`, the commands `after`, and the commands `last` after `#gen_spec`. -/
+meta def zzModel (state commands body : String) (parameters after last := "") : String :=
+  s!"veil module ZzTaken\nrelation flag (b : Bool)\n{state}\n#gen_state\n{commands}\nafter_init \{\n  flag B := false\n}\naction set_flag (b : Bool) {parameters} \{\n  {body}\n}\n{after}\ninvariant [ok] flag true ∨ ¬ flag true\n#gen_spec\n{last}\nend ZzTaken\n"
 
 -- Whatever brings the other declaration or variable there, the name is reported.
 -- kukw: tests TRACE_001.names_not_hidden
@@ -164,6 +165,16 @@ run_cmd do
       ("a declaration of the model", ["Option"], zzModel "" "@[reducible] def Option.some (_ : Bool) : _root_.Option Bool := _root_.Option.some false" set),
       ("a declaration that the data does not name", ["Veil"], zzModel "" "@[reducible] def Veil.eqWithoutSubst {α : Type} (_ _ : α) : Prop := False" s!"veil_let y := true\n  {set}"),
       ("a declaration outside the model", ["VeilM"], "@[expose, reducible, wpSimp, actSimp, nextSimp] public def VeilM.assume {m : _root_.Veil.Mode} {ρ σ : Type} (_ : Prop) : _root_.Veil.VeilM m ρ σ PUnit := _root_.Veil.VeilM.assume False\n" ++ zzModel "" "" s!"assume flag true = false\n  {set}"),
+      ("a parameter of a ghost relation called like the state", ["chosen"], zzModel "individual chosen : Bool"
+        "ghost relation seen (chosen : Bool) := flag chosen" set),
+      ("a parameter of a ghost function called like the state", ["chosen"], zzModel "individual chosen : Bool"
+        "ghost function seen (chosen : Bool) : Bool := chosen" set),
+      ("a parameter of a transition called like the state", ["chosen"], zzModel "individual chosen : Bool" "" set
+        (after := "transition choose (chosen : Bool) {\n  flag' = flag ∧ chosen' = chosen\n}")),
+      ("a quantifier called like the state", ["chosen"], zzModel "immutable individual chosen : Bool"
+        "ghost relation isChosen (b : Bool) := b = chosen\nghost relation all := ∀ chosen : Bool, isChosen chosen" set),
+      ("a variable called like the model", ["ZzTaken"], zzModel "" "" set
+        (last := "temporal (only := verify) [always] □ (∀ ZzTaken : ZzStand, ⌜ flag true ⌝)")),
       ("`by exact`", ["Veil"], zzModel "" "ghost relation seen (u : ZzStand) := (by exact (letI Veil : ZzStand := u; veil_let y := flag true; y = false))" set),
       ("a variable that Veil binds", ["χ_rep"], zzModel "" "" s!"let χ_rep := fun f => χ_rep f\n  {set}"),
       ("a declaration of what Veil makes for the model", ["ZzTaken"], zzModel "" "@[reducible] def ZzTaken.State.casesOn {α : Sort _} (_ : α) : Prop := True\nghost relation seen := flag true" set),
@@ -177,6 +188,11 @@ run_cmd do
 run_cmd do
   let found ← misreadNames (zzModel "relation id (b : Bool)\nindividual compare : Bool" "" "id b := compare" (parameters := "(hash : Bool)"))
   unless found.isEmpty do throwError "unexpected reports: {found}"
+  -- Neither does one that is called like the state, where Veil does not write that name.
+  let found ← misreadNames (zzModel "individual chosen : Bool\nimmutable individual fixed : Bool"
+    "theory ghost relation same (chosen : Bool) := chosen = fixed\nghost relation all := ∀ chosen : Bool, flag chosen"
+    "flag chosen := true" (parameters := "(chosen : Bool)"))
+  unless found.isEmpty do throwError "unexpected reports for the state: {found}"
   -- Neither does one that is a type.
   let source := (zzModel "" "" "flag b := true").replace "relation flag" "type Format\nrelation known (f : Format)\nrelation flag"
   let found ← misreadNames (source.replace "after_init {" "after_init {\n  known F := false")
