@@ -1112,6 +1112,11 @@ after_init {
 
 -- `exception` is the name of a constant of Veil too, which it writes in full.
 ghost relation exception := flag
+ghost relation Max (b : Bool) := b = flag
+
+transition stay {
+  flag' = flag ∧ mode' = mode ∧ own_mode' = own_mode
+}
 
 -- Veil writes no name of an action where a local variable is seen.
 action toggle {
@@ -1124,6 +1129,9 @@ action set_flag {
 }
 
 invariant [boolean] flag = true ∨ flag = false
+-- `Inv` and `Max` are Lean's, but Veil does not write them into a model, and it
+-- writes `id` only into a transition.
+invariant [Inv] ∀ id : Bool, Max id ∨ ¬ Max id
 
 #gen_spec
 

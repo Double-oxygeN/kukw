@@ -329,36 +329,43 @@ meta def abortOnError (x : CommandElabM α) : CommandElabM α := do
     modify fun s => { s with messages := before ++ s.messages }
 
 /--
-The names of Veil's and Lean's constants, and the first components of such names,
-that Veil writes as plain identifiers into the definitions and the statements of
-a model, such as `And`, `VeilM` of `VeilM.assume` and `Option` of `Option.some`.
-Lean reads such a name as a variable, if there is one that is called so. `id`,
-which Veil writes only for a `transition`, is not among them.
+The first components of the names that Veil writes as plain identifiers into the
+definitions and the statements of a model: of its own constants and Lean's, such
+as `Veil`, `VeilM` of `VeilM.assume`, `And` and `Option` of `Option.some`, and of
+what it assembles for the model. Lean reads such a name as a variable, if there is
+one that is called so, and as a declaration of the model, if there is one of the
+whole name. `id`, which Veil writes only into a `transition`, is not among them.
 -/
 meta def capturedNames : List Name :=
-  [`Veil, `VeilM, `MonadNonDet, `Option, `Unit, `PUnit, `True, `List, `Lentil, `LivenessMC, `Classical,
-    `And, `Int, `Mode, `Inhabited, `Enumeration, `Transition, `VeilSpecM, `VeilMultiExecM, `SProp, `LogSwitch,
-    `getFrom, `readFrom, `wp, `triple, `default, `decide, `modify,
+  [`Veil, `VeilM, `MonadNonDet, `Loom, `Lentil, `Lasso, `Lean, `Std, `Classical,
+    `And, `Not, `True, `False, `Array, `BEq, `Bool, `Decidable, `DecidableEq, `Fin, `Function, `Hashable,
+    `Inhabited, `Int, `List, `Option, `Ord, `PUnit, `Repr, `Unit, `cond, `congrArg, `modify,
+    `IsSubReaderOf, `IsSubStateOf, `wp, `triple,
     -- What Veil assembles for the model.
     `State, `Theory, `Label, `Assumptions, veilInvariantsName, `Safeties, `Init, `NextAct, `Next, `NextTr,
     `NextStep, `relationalTransitionSystem, `FieldConcreteType, `FieldAbstractType]
 
+/-- The full names of the transitions of the Veil model `mod` that are declared with `transition`. -/
+meta def transitionNames (mod : Veil.Module) : Array Name :=
+  (mod.procedures.filter (·.userSyntax.isOfKind ``Veil.transitionDefinition)).map (mod.name ++ ·.name)
+
 /--
-A name for which `captures` holds and that `letI`, `let` or `have` gives to a
+A name for which `captures` holds, in the declaration of the given name, and that `letI`, `let` or `have` gives to a
 variable in the actions, the procedures, the assertions or the temporal
 properties of the Veil model `mod`. Lean puts the value of a variable of `letI`
 in its place, so that no bound variable is left of it. Veil keeps no syntax of a
 ghost relation or a ghost function, so one there is not found.
 -/
-meta def capturingLet? (mod : Veil.Module) (captures : Name → Bool) : Option Name :=
-  let declarations := mod.procedures.map (·.userSyntax) ++ mod.assertions.map (·.userSyntax) ++
-    mod.temporalProperties.map (·.userSyntax)
-  declarations.findSome? fun stx =>
+meta def capturingLet? (mod : Veil.Module) (captures : Name → Name → Bool) : Option Name :=
+  let declarations := mod.procedures.map (fun p => (p.name, p.userSyntax)) ++
+    mod.assertions.map (fun a => (a.name, a.userSyntax)) ++
+    mod.temporalProperties.map (fun p => (p.name, p.userSyntax))
+  declarations.findSome? fun (name, stx) =>
     let binds : Syntax → Option Name := fun s =>
       if s.isOfKind ``Parser.Term.letId then
         (s.find? (·.isIdent)).map (·.getId.eraseMacroScopes)
       else none
-    (stx.find? fun s => (binds s).any captures).bind binds
+    (stx.find? fun s => (binds s).any (captures (mod.name ++ name))).bind binds
 
 /-- What `ModelScope.problem?` needs to know of an environment and a Veil model in it. -/
 structure ModelScope where
@@ -372,8 +379,8 @@ structure ModelScope where
   veilModules : Std.HashSet Name
   /-- The names below one of `namespaces`, without it, to which `export` gives each constant. -/
   exported : NameMap (List Name)
-  /-- Whether the model has a `transition`. -/
-  hasTransition : Bool
+  /-- The full names of the transitions of the model, as `transitionNames` gives them. -/
+  transitions : Array Name
 
 /-- The scope in which Veil reads the statements of the Veil model `mod` of `env`. -/
 meta def ModelScope.of (env : Environment) (mod : Veil.Module) : ModelScope := Id.run do
@@ -400,8 +407,7 @@ meta def ModelScope.of (env : Environment) (mod : Veil.Module) : ModelScope := I
       if ns.isPrefixOf short && ns != short then
         constants.foldl (fun map c => map.insert c (short.replacePrefix ns .anonymous :: (map.find? c).getD [])) map
       else map
-  let hasTransition := mod.procedures.any (·.userSyntax.isOfKind ``Veil.transitionDefinition)
-  return { env, model, namespaces, veilModules, exported, hasTransition }
+  return { env, model, namespaces, veilModules, exported, transitions := transitionNames mod }
 
 /-- Whether `name` is the full name of a constant of Veil, or of a module that Veil imports, such as one of Lean. -/
 meta def ModelScope.isOfVeil (scope : ModelScope) (name : Name) : Bool :=
@@ -416,34 +422,38 @@ one. Veil writes its own constants with their full names, such as
 `VeilM.assume`.
 -/
 meta def ModelScope.meantByVeil? (scope : ModelScope) (short : Name) : Option Name :=
-  if scope.isOfVeil short then some short
+  if capturedNames.contains short.getRoot && scope.isOfVeil short then some short
   else if short.getRoot == `VeilM && scope.isOfVeil (`Veil ++ short) then some (`Veil ++ short)
   else none
 
-/-- Whether a variable called `name` takes the place of a constant that Veil writes as a plain identifier into the definitions and the statements of the model. -/
-meta def ModelScope.captures (scope : ModelScope) (name : Name) : Bool :=
-  capturedNames.contains name || (scope.hasTransition && name == `id)
+/--
+Whether a variable called `name` takes the place of a constant that Veil writes
+as a plain identifier into the definition or the statement `definition`.
+-/
+meta def ModelScope.captures (scope : ModelScope) (definition name : Name) : Bool :=
+  capturedNames.contains name || (name == `id && scope.transitions.any (·.isPrefixOf definition))
 
 /--
 The name of a parameter of the Veil model `mod`, or of one of its actions, that
-is also the name of a declaration of the model, such as a property. Veil writes
+is also the name of an action or of an assertion of the model, such as a property. Veil writes
 the names of the actions and the properties where these parameters are variables:
 in the statements of the verification conditions and in the transitions.
 -/
-meta def ModelScope.capturingParameter? (scope : ModelScope) (mod : Veil.Module) : Option Name :=
+meta def capturingParameter? (mod : Veil.Module) : Option Name :=
   let parameters := mod.parameters.filter (fun p => !(p.kind matches .sort _)) ++
     mod.procedures.flatMap (·.params)
-  (parameters.find? fun p => scope.env.contains (scope.model ++ p.name)).map (·.name)
+  let declared := mod.procedures.map (·.name) ++ mod.assertions.map (·.name)
+  (parameters.find? fun p => declared.contains p.name).map (·.name)
 
 /--
-A name that `e` gives to a variable that it binds, and that takes the place of a
+A name that `e`, of the definition or the statement `definition`, gives to a variable that it binds, and that takes the place of a
 constant: of a parameter, a field of the state or a local variable. A variable
 that is a type, such as one of the types of the model, takes no place, because it
 is not a function and has no fields. Neither does the variable that Veil itself
 makes for each action in the definition of a temporal property, whose value is
 the transition of the action.
 -/
-meta def ModelScope.capturingVariable? (scope : ModelScope) (e : Expr) : Option Name :=
+meta def ModelScope.capturingVariable? (scope : ModelScope) (definition : Name) (e : Expr) : Option Name :=
   let nameOf : Expr → Option Name
     | .lam n type .. | .forallE n type .. => if type.cleanupAnnotations.isSort then none else some n.eraseMacroScopes
     | .letE n type value .. =>
@@ -451,7 +461,7 @@ meta def ModelScope.capturingVariable? (scope : ModelScope) (e : Expr) : Option 
       let isTransition := value.getLambdaBody.getAppFn.isConstOf (scope.model ++ name ++ `ext ++ `tr)
       if type.cleanupAnnotations.isSort || isTransition then none else some name
     | _ => none
-  (e.find? fun e => (nameOf e).any scope.captures).bind nameOf
+  (e.find? fun e => (nameOf e).any (scope.captures definition)).bind nameOf
 
 /-- The error for a variable called `name` that takes the place of a constant. -/
 meta def ModelScope.captured (scope : ModelScope) (name : Name) : String :=
@@ -474,7 +484,7 @@ the project itself, such as `State` for a definition of its own, is not one that
 Veil means.
 -/
 meta def ModelScope.problem? (scope : ModelScope) (statement : Expr) : Option String := Id.run do
-  if let some bound := scope.capturingVariable? statement then return some (scope.captured bound)
+  if let some bound := scope.capturingVariable? .anonymous statement then return some (scope.captured bound)
   let mut seen : NameSet := {}
   let mut pending := statement.getUsedConstants
   while !pending.isEmpty do
@@ -495,10 +505,10 @@ meta def ModelScope.problem? (scope : ModelScope) (statement : Expr) : Option St
         -- Lean names the arguments of what it derives from an inductive type, such
         -- as `Label.casesOn`, after its constructors; Veil writes nothing there.
         let isDerived := !info.isDefinition || isAuxRecursor scope.env name || isNoConfusion scope.env name ||
-          name matches .str _ "noConfusionType"
+          (name matches .str _ "noConfusionType" && (scope.env.find? name.getPrefix).any (·.isInductive))
         for e in #[info.type] ++ info.value?.toArray do
           if !isDerived then
-            if let some bound := scope.capturingVariable? e then return some (scope.captured bound)
+            if let some bound := scope.capturingVariable? written e then return some (scope.captured bound)
           pending := pending ++ e.getUsedConstants
   return none
 
@@ -581,7 +591,7 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
   unless ← isFormulaOf mod decl formula do
     throwErrorAt formula "the formula is not that of the temporal property '{name}': write it as the property states it"
   let scope := ModelScope.of (← getEnv) mod
-  if let some captured := capturingLet? mod scope.captures <|> scope.capturingParameter? mod then
+  if let some captured := capturingLet? mod scope.captures <|> capturingParameter? mod then
     throwErrorAt declStx (scope.captured captured)
   let proof := decl ++ `_proof
   let stated ← temporalStatement (mkIdentFrom declStx property.name)
