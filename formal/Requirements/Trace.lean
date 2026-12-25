@@ -64,9 +64,9 @@ requirement TRACE_001 where
     criterion formula_proved tested
       if "a link states the formula of a {temporal_property} for which `prove_temporal_by` has added no theorem with the statement that Veil gives it, or a verification condition of its model for which there is no theorem with the statement that Veil gives it, such as when `#gen_theorems` has not run"
       shall "report an error"
-    /-- Veil reads its statements in the namespace of the model, so a declaration of the model must not take the full name of one that they use. -/
+    /-- Veil reads its statements in the namespace of the model, so no declaration there may take the place of one of Veil's or Lean's that they name. -/
     criterion names_not_hidden tested
-      if "a link states the formula of a {temporal_property} of a Veil model in whose namespace a declaration has, below the name of the model, the full name of another declaration, and takes its place in a statement that Veil gives for the proof of the property, directly or through the definitions of the model"
+      if "a link states the formula of a {temporal_property} of a Veil model, and a declaration that has the full name of one of Veil's or Lean's below the name of the model or of a namespace that encloses it, or is exported to such a name, takes its place in a statement that Veil gives for the proof of the property, directly or through the definitions of the model"
       shall "report an error"
     /-- `prove_progress_by`, inside a Veil model, proves that every state that satisfies the invariants has a next one. -/
     criterion accepts_progress tested

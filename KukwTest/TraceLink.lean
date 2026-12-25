@@ -674,6 +674,8 @@ prove_progress_by
 #guard_msgs in
 run_cmd Lean.withoutModifyingEnv do
   Lean.Elab.Command.elabCommand (← `(export $(Lean.mkIdent `HidingNames) ($(Lean.mkIdent `Veil.VeilM.doesNotThrowAssuming_ex))))
+  -- A second name of the same constant does not keep the first from being found.
+  Lean.Elab.Command.elabCommand (← `(export $(Lean.mkIdent `HidingNames.Veil.VeilM) ($(Lean.mkIdent `doesNotThrowAssuming_ex))))
   Lean.Elab.Command.elabCommand (← `(prove_veil_invariant_goal $(Lean.mkIdent `initializer) $(Lean.mkIdent `doesNotThrow) using wp by
     all_goals (intros; trivial)))
   Lean.Elab.Command.elabCommand (← `(formalizes $(Lean.mkIdent `LINK_002.greater)
@@ -726,3 +728,98 @@ end TrustingTest
 /-- error: `prove_progress_by` is written inside a Veil model -/
 #guard_msgs in
 prove_progress_by trivial
+
+-- A namespace that encloses the model hides names in the same way.
+veil module HidingOuter.Inner
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  flag := true
+}
+
+invariant [boolean] flag = true ∨ flag = false
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
+prove_temporal_by [flag_always]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.set_flag, ?_⟩
+  simp only [NextTr, set_flag.ext.tr]
+  exact ⟨_, rfl⟩
+
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.names_not_hidden
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+-- kukw: tests TRACE_001.names_not_hidden
+/-- error: 'HidingNames.Veil.VeilM.doesNotThrowAssuming_ex' hides 'Veil.VeilM.doesNotThrowAssuming_ex' in the Veil model HidingOuter.Inner, and so changes what the statements of the model say: give it another name -/
+#guard_msgs in
+run_cmd Lean.withoutModifyingEnv do
+  Lean.modifyEnv (Lean.addAlias · `HidingOuter.Veil.VeilM.doesNotThrowAssuming_ex
+    ``HidingNames.Veil.VeilM.doesNotThrowAssuming_ex)
+  Lean.Elab.Command.elabCommand (← `(formalizes $(Lean.mkIdent `LINK_002.greater)
+    as □ ⌜ $(Lean.mkIdent `flag) = true ∨ $(Lean.mkIdent `flag) = false ⌝ with $(Lean.mkIdent `flag_always)))
+
+end HidingOuter.Inner
+
+-- A name of the project that Veil also gives to a definition of every model, here
+-- `State`, hides nothing.
+/-- A structure of the project. -/
+public structure State where
+  /-- A field. -/
+  value : Nat
+
+veil module OwnStateTest
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  flag := true
+}
+
+invariant [boolean] flag = true ∨ flag = false
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
+prove_temporal_by [flag_always]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.set_flag, ?_⟩
+  simp only [NextTr, set_flag.ext.tr]
+  exact ⟨_, rfl⟩
+
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.names_not_hidden
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+end OwnStateTest

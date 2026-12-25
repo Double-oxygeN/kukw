@@ -328,22 +328,66 @@ meta def abortOnError (x : CommandElabM α) : CommandElabM α := do
   finally
     modify fun s => { s with messages := before ++ s.messages }
 
+/-- What `hiddenConstant?` needs to know of an environment and a Veil model in it. -/
+structure ModelScope where
+  /-- The environment. -/
+  env : Environment
+  /-- The name of the model. -/
+  model : Name
+  /-- The namespaces in which Veil reads the statements of the model: its own and those that enclose it. -/
+  namespaces : List Name
+  /-- The modules of Veil and those that they import. -/
+  veilModules : Std.HashSet Name
+  /-- The names below one of `namespaces`, without it, to which `export` gives each constant. -/
+  exported : NameMap (List Name)
+
+/-- The scope in which Veil reads the statements of the Veil model `model` of `env`. -/
+meta def ModelScope.of (env : Environment) (model : Name) : ModelScope := Id.run do
+  let env := env.setExporting false
+  let mut namespaces := []
+  let mut ns := model
+  while !ns.isAnonymous do
+    namespaces := ns :: namespaces
+    ns := ns.getPrefix
+  let modules := env.header.moduleNames
+  let mut veilModules : Std.HashSet Name := {}
+  let mut pending := modules.filter (·.getRoot == `Veil)
+  while !pending.isEmpty do
+    let name := pending.back!
+    pending := pending.pop
+    if veilModules.contains name then continue
+    veilModules := veilModules.insert name
+    if let some idx := env.getModuleIdx? name then
+      if let some data := env.header.moduleData[idx.toNat]? then
+        pending := pending ++ data.imports.map (·.module)
+  let exported := (aliasExtension.getState env).fold (init := {}) fun map short constants =>
+    namespaces.foldl (init := map) fun map ns =>
+      if ns.isPrefixOf short && ns != short then
+        constants.foldl (fun map c => map.insert c (short.replacePrefix ns .anonymous :: (map.find? c).getD [])) map
+      else map
+  return { env, model, namespaces, veilModules, exported }
+
+/-- Whether `name` is the full name of a constant of Veil, or of a module that Veil imports, such as one of Lean. -/
+meta def ModelScope.isOfVeil (scope : ModelScope) (name : Name) : Bool :=
+  match scope.env.getModuleIdxFor? name with
+  | some idx => scope.env.header.moduleNames[idx.toNat]?.any scope.veilModules.contains
+  | none => false
+
 /--
-A declaration in the namespace of the Veil model `model` that hides another one
-from the statement `statement`: a constant that the statement uses, directly or
-through the definitions of the model, and that has the full name of another
-constant below the name of the model, or is exported to such a name. The first
-component is the constant, and the second the one that it hides.
+A constant that takes the place of one of Veil's or Lean's in the statement
+`statement` of a Veil model: a constant that the statement uses, directly or
+through the definitions of the model, and that has the full name of one of
+Veil's or Lean's below the name of the model or of a namespace that encloses it,
+or is exported to such a name. The first component is the constant, and the
+second the one that it hides.
 
 Veil keeps its statements as text, with the full names of its own definitions
 and of Lean's, and reads them in the namespace of the model. A declaration such
-as `M.True` would so change what a statement of the model `M` says.
+as `M.True` would so change what a statement of the model `M` says. A name of
+the project itself, such as `State` for a definition of its own, is not one that
+Veil means.
 -/
-meta def hiddenConstant? (env : Environment) (model : Name) (statement : Expr) : Option (Name × Name) := Id.run do
-  let env := env.setExporting false
-  -- The names below the name of the model to which `export` gives another constant.
-  let exported : NameMap Name := (aliasExtension.getState env).fold (init := {}) fun map short constants =>
-    if model.isPrefixOf short then constants.foldl (·.insert · (short.replacePrefix model .anonymous)) map else map
+meta def ModelScope.hiddenConstant? (scope : ModelScope) (statement : Expr) : Option (Name × Name) := Id.run do
   let mut seen : NameSet := {}
   let mut pending := statement.getUsedConstants
   while !pending.isEmpty do
@@ -351,27 +395,27 @@ meta def hiddenConstant? (env : Environment) (model : Name) (statement : Expr) :
     pending := pending.pop
     if seen.contains name then continue
     seen := seen.insert name
-    if let some short := exported.find? name then
-      if short != name && env.contains short then return some (name, short)
     let written := privateToUserName name
-    unless model.isPrefixOf written && written != model do continue
-    let short := written.replacePrefix model .anonymous
-    if env.contains short then return some (name, short)
-    if let some info := env.find? name then
-      pending := pending ++ info.type.getUsedConstants
-      if let some value := info.value? then
-        pending := pending ++ value.getUsedConstants
+    let below := scope.namespaces.filterMap fun ns =>
+      if ns.isPrefixOf written && ns != written then some (written.replacePrefix ns .anonymous) else none
+    for short in below ++ (scope.exported.find? name).getD [] do
+      if short != name && scope.isOfVeil short then return some (name, short)
+    if scope.model.isPrefixOf written then
+      if let some info := scope.env.find? name then
+        pending := pending ++ info.type.getUsedConstants
+        if let some value := info.value? then
+          pending := pending ++ value.getUsedConstants
   return none
 
-/-- Whether `thm` is a theorem that states what `statement` elaborates to, for the Veil model `model`, which has no holes, unfolding only reducible definitions. Fails when a declaration of the model changes what `statement` says. -/
-meta def theoremStates (model thm : Name) (statement : TermElabM Expr) : CommandElabM Bool := do
+/-- Whether `thm` is a theorem that states what `statement` elaborates to, in the scope `scope` of a Veil model, which has no holes, unfolding only reducible definitions. Fails when a declaration changes what `statement` says. -/
+meta def theoremStates (scope : ModelScope) (thm : Name) (statement : TermElabM Expr) : CommandElabM Bool := do
   unless (← getEnv).contains thm && (← isTheorem thm) do return false
   liftTermElabM do
     let expected ← Term.withSynthesize statement
     let expected ← instantiateMVars expected
     if expected.hasExprMVar || expected.hasSorry then return false
-    if let some (name, hidden) := hiddenConstant? (← getEnv) model expected then
-      throwError "'{privateToUserName name}' hides '{hidden}' in the Veil model {model}, and so changes what the statements of the model say: give it another name"
+    if let some (name, hidden) := scope.hiddenConstant? expected then
+      throwError "'{privateToUserName name}' hides '{hidden}' in the Veil model {scope.model}, and so changes what the statements of the model say: give it another name"
     let type ← Meta.inferType (← Meta.mkConstWithFreshMVarLevels thm)
     Meta.withReducible (Meta.isDefEq type expected)
 
@@ -380,14 +424,14 @@ The verification conditions of the Veil model `mod`, as `veilConditionTheorems`
 gives them, that no theorem proves: there is none of the name, or it does not
 state what Veil states for the condition.
 -/
-meta def unprovedConditions (mod : Veil.Module) : CommandElabM (Array Name) := do
+meta def unprovedConditions (scope : ModelScope) (mod : Veil.Module) : CommandElabM (Array Name) := do
   let names ← veilConditionTheorems mod
   let mgr ← Veil.Verifier.readVCManager
   let mut unproved := #[]
   for vcId in mgr.vcIdsInDependencyOrder fun _ => true do
     let some vc := mgr.nodes[vcId]? | continue
     let name := mod.name ++ vc.name
-    if names.contains name && !(← theoremStates mod.name name vc.toVCStatement.type) then
+    if names.contains name && !(← theoremStates scope name vc.toVCStatement.type) then
       unproved := unproved.push name
   return unproved
 
@@ -442,17 +486,18 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
     throwErrorAt declStx "Veil assumes the trusted invariant {trusted} of the model without a proof, so '{name}' is not proved: declare it with `invariant`"
   unless ← isFormulaOf mod decl formula do
     throwErrorAt formula "the formula is not that of the temporal property '{name}': write it as the property states it"
+  let scope := ModelScope.of (← getEnv) mod.name
   let proof := decl ++ `_proof
   let stated ← temporalStatement (mkIdentFrom declStx property.name)
-  unless ← theoremStates mod.name proof (Term.elabType stated) do
+  unless ← theoremStates scope proof (Term.elabType stated) do
     throwErrorAt declStx "'{name}' is not proved: prove it with `prove_temporal_by [{property.name}]` before the link"
   let progress := mod.name ++ progressTheoremName
   let (binders, conclusion) ← progressStatement mod
   let everyState ← `(∀ $binders*, $conclusion)
-  unless ← theoremStates mod.name progress (Term.elabType everyState) do
+  unless ← theoremStates scope progress (Term.elabType everyState) do
     throwErrorAt declStx "a formula speaks of infinite runs only, and nothing proves that every state of the model has a next one: prove it with `prove_progress_by` before the link"
   let conditions ← veilConditionTheorems mod
-  let missing ← unprovedConditions mod
+  let missing ← unprovedConditions scope mod
   if conditions.isEmpty || !missing.isEmpty then
     let names := ", ".intercalate (missing.map (toString ∘ privateToUserName)).toList
     throwErrorAt declStx "the invariants of the model are not proved{if missing.isEmpty then "" else s!": nothing proves the verification conditions {names}"}: run `#gen_theorems` before the link"
