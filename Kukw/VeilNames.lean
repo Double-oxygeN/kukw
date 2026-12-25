@@ -59,32 +59,53 @@ def appliesTo (stx : Syntax) (name : Name) : Bool :=
     let head := if stx[0].isOfKind ``Parser.Term.explicit then stx[0][1] else stx[0]
     head.isIdent && head.getId == name
 
-/-- The variables in `tree` that are bound where the source names them. -/
-partial def variablesOfUser (tree : InfoTree) (found : FVarIdSet := {}) : FVarIdSet :=
+/-- The variables that a command binds, as far as the information of Lean has their binders. -/
+structure Binders where
+  /-- Those whose binder is in the source. -/
+  ofUser : FVarIdSet := {}
+  /-- Those whose binder the command wrote. -/
+  written : FVarIdSet := {}
+
+/-- The variables that are bound in `tree`, added to `found`. -/
+partial def bindersOf (tree : InfoTree) (found : Binders := {}) : Binders :=
   match tree with
-  | .context _ tree => variablesOfUser tree found
+  | .context _ tree => bindersOf tree found
   | .hole _ => found
   | .node info children =>
     let found := match info with
-      | .ofTermInfo { stx := .ident (.original ..) .., expr := .fvar id, isBinder := true, .. } => found.insert id
+      | .ofTermInfo { stx := .ident source .., expr := .fvar id, isBinder := true, .. } =>
+        if source matches .original .. then { found with ofUser := found.ofUser.insert id }
+        else { found with written := found.written.insert id }
       | _ => found
-    children.foldl (fun found tree => variablesOfUser tree found) found
+    children.foldl (fun found tree => bindersOf tree found) found
+
+/-- Whether the user has bound another variable than `id` with the name `name` in `lctx`. -/
+def Binders.hasOther (binders : Binders) (lctx : LocalContext) (id : FVarId) (name : Name) : Bool :=
+  lctx.any fun other => other.fvarId != id && other.userName == name && binders.ofUser.contains other.fvarId
+
+/--
+Whether the variable `id` with the name `name` is one that the user has bound. Lean
+binds a `let mut` variable again, without a binder, after an `if` or a loop that
+changes it, and it is still the one of the user.
+-/
+def Binders.isOfUser (binders : Binders) (lctx : LocalContext) (id : FVarId) (name : Name) : Bool :=
+  binders.ofUser.contains id || (!binders.written.contains id && binders.hasOther lctx id name)
 
 /--
 The identifiers in `tree` that no position in the source has, so that a command
 wrote them, and those of the source that were read as a variable of Veil although
 the user has bound one of the same name. An identifier with macro scopes cannot be read as something of the
 user, and one that declares something is not read. `parent` is the enclosing term,
-`variables` are those of `variablesOfUser`. An identifier that was read as a
+`binders` are those of `bindersOf`. An identifier that was read as a
 constant for which `isHarmless` holds, and whose name ends in it, is left out. `mctx` gives the types that
 Lean has found for them.
 -/
-partial def writtenIdentifiers (tree : InfoTree) (variables : FVarIdSet) (isHarmless : Name → Bool)
+partial def writtenIdentifiers (tree : InfoTree) (binders : Binders) (isHarmless : Name → Bool)
     (found : Array Written := #[])
     (parent : Syntax := .missing) (mctx : MetavarContext := {}) : Array Written :=
   match tree with
-  | .context (.commandCtx { mctx, .. }) tree => writtenIdentifiers tree variables isHarmless found parent mctx
-  | .context _ tree => writtenIdentifiers tree variables isHarmless found parent mctx
+  | .context (.commandCtx { mctx, .. }) tree => writtenIdentifiers tree binders isHarmless found parent mctx
+  | .context _ tree => writtenIdentifiers tree binders isHarmless found parent mctx
   | .hole _ => found
   | .node info children =>
     let (found, parent) := match info with
@@ -95,8 +116,7 @@ partial def writtenIdentifiers (tree : InfoTree) (variables : FVarIdSet) (isHarm
           else if source matches .original .. then
             match expr with
             | .fvar id =>
-              let hides := !variables.contains id &&
-                lctx.any fun other => other.userName == name && variables.contains other.fvarId
+              let hides := !binders.ofUser.contains id && binders.written.contains id && binders.hasOther lctx id name
               (if hides then found.push { name, reading := .hiding } else found, stx)
             | _ => (found, stx)
           else match expr.getAppFn.consumeMData with
@@ -106,11 +126,11 @@ partial def writtenIdentifiers (tree : InfoTree) (variables : FVarIdSet) (isHarm
             | .fvar id =>
               let isType := (lctx.find? id).any fun variable_ =>
                 (instantiateMVarsCore mctx variable_.type).1.cleanupAnnotations.isSort
-              (found.push { name, reading := .variable (appliesTo parent name) isType (variables.contains id) }, stx)
+              (found.push { name, reading := .variable (appliesTo parent name) isType (binders.isOfUser lctx id name) }, stx)
             | _ => (found, stx)
         | _ => (found, stx)
       | _ => (found, parent)
-    children.foldl (fun found tree => writtenIdentifiers tree variables isHarmless found parent mctx) found
+    children.foldl (fun found tree => writtenIdentifiers tree binders isHarmless found parent mctx) found
 
 /-- What is known of the names that Veil writes. -/
 structure Data where
@@ -218,10 +238,10 @@ def Written.isMisread (env : Environment) (veilModules : Std.HashSet Nat) (model
 def misreadHere (mod : Veil.Module) : CommandElabM (Array Written) := do
   let env ← getEnv
   let trees ← getInfoTrees
-  let variables := trees.foldl (fun found tree => variablesOfUser tree found) {}
+  let binders := trees.foldl (fun found tree => bindersOf tree found) {}
   let modules ← veilModules env
   let isOfVeil (constant : Name) := (env.getModuleIdxFor? constant).any (modules.contains ·.toNat)
-  let written := trees.foldl (fun found tree => writtenIdentifiers tree variables isOfVeil found) #[]
+  let written := trees.foldl (fun found tree => writtenIdentifiers tree binders isOfVeil found) #[]
   return written.filter (·.isMisread env modules mod.name (data.forModel mod))
 
 /--
@@ -296,7 +316,9 @@ def veilNamesLinter : Linter where
     let keep (name : Name) : CommandElabM Unit :=
       misreadRef.modify (·.push { model := mod.name, name, stop, source := sourceHash source stop })
     let hidden (name : Name) (what : String) :=
-      m!"in the model {mod.name}, '{name}' means a component of the state here, which hides the {what} of that name: give the {what} another name"
+      let isOfState := mod.signature.any fun c => c.name == name || c.name.appendAfter "'" == name
+      let meant := if isOfState then "a component of the state" else "a variable that Veil binds"
+      m!"in the model {mod.name}, '{name}' means {meant} here, which hides the {what} of that name: give the {what} another name"
     if let some name := hiddenParameter? mod stx then
       reported := reported.insert name
       keep name

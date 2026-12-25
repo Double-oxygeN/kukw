@@ -23,8 +23,8 @@ initialize recordedExt : EnvExtension (Array Written) ← registerEnvExtension (
 elab "record_veil_names " command:command : command => do
   elabCommand command
   let trees ← getInfoTrees
-  let ofUser := trees.foldl (fun found tree => variablesOfUser tree found) {}
-  let found := trees.foldl (fun found tree => writtenIdentifiers tree ofUser (fun _ => false) found) #[]
+  let binders := trees.foldl (fun found tree => bindersOf tree found) {}
+  let found := trees.foldl (fun found tree => writtenIdentifiers tree binders (fun _ => false) found) #[]
   modifyEnv (recordedExt.modifyState · (· ++ found))
 
 /--

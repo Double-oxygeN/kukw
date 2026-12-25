@@ -139,7 +139,7 @@ meta def misreadNames (source : String) : CommandElabM (List String) := do
       if Parser.isTerminalCommand command then break
       for message in (← Tactic.GuardMsgs.runAndCollectMessages command).toList do
         let text ← message.data.toString
-        for (start, stop) in [("Veil writes the name '", "' into"), ("in the model ZzTaken, '", "' means a component")] do
+        for (start, stop) in [("Veil writes the name '", "' into"), ("in the model ZzTaken, '", "' means ")] do
           let [_, rest] := text.splitOn start | continue
           found := ((rest.splitOn stop).head!.splitOn ".").head! :: found
     return found
@@ -179,6 +179,8 @@ run_cmd do
         (last := "temporal (only := verify) [always] □ (∀ chosen : Bool, ⌜ flag chosen ⌝)")),
       ("a quantifier called like the state", ["chosen"], zzModel "immutable individual chosen : Bool"
         "ghost relation isChosen (b : Bool) := b = chosen\nghost relation all := ∀ chosen : Bool, isChosen chosen" set),
+      ("a local called like the state that Lean binds again", ["chosen"], zzModel "immutable individual chosen : Bool"
+        "ghost relation isChosen (b : Bool) := b = chosen\nghost relation seen := Id.run (do\n  let mut chosen := chosen\n  if flag true then chosen := true\n  return isChosen chosen)" set),
       ("a variable called like the model", ["ZzTaken"], zzModel "" "" set
         (last := "temporal (only := verify) [always] □ (∀ ZzTaken : ZzStand, ⌜ flag true ⌝)")),
       ("`by exact`", ["Veil"], zzModel "" "ghost relation seen (u : ZzStand) := (by exact (letI Veil : ZzStand := u; veil_let y := flag true; y = false))" set),
@@ -201,6 +203,11 @@ run_cmd do
     (after := "transition choose (fixed' : Bool) {\n  flag' = flag ∧ chosen' = fixed'\n}")
     (last := "temporal (only := verify) [always] □ ⌜ ∀ chosen : Bool, flag chosen → flag chosen ⌝"))
   unless found.isEmpty do throwError "unexpected reports for the state: {found}"
+  -- Neither does a local that Lean binds again, because an `if` changes it.
+  for name in ["x", "chosen"] do
+    let found ← misreadNames (zzModel "individual chosen : Bool" ""
+      s!"let mut {name} := b\n  if flag b then\n    {name} := true\n  flag {name} := true")
+    unless found.isEmpty do throwError "unexpected reports for the local {name}: {found}"
   -- Neither does one that is a type.
   let source := (zzModel "" "" "flag b := true").replace "relation flag" "type Format\nrelation known (f : Format)\nrelation flag"
   let found ← misreadNames (source.replace "after_init {" "after_init {\n  known F := false")
