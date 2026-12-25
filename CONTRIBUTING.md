@@ -254,13 +254,10 @@ Specs also link to the terms of the glossary whose meaning they carry, and the i
 A requirement does not link to its artifacts.
 
 - **Specs** link the declarations that formalize an acceptance criterion with the `formalizes` command of `Kukw.TraceLink`, written after the declarations it names. It names a criterion or a term, never the requirement alone. Lean checks the criterion or the term, and the declarations, when `formal/` is built.
-  - A property of a Veil model is linked inside the model, after `#gen_spec` and `#gen_theorems`. Its proof is every theorem that `#gen_theorems` adds for the verification conditions of the model, which `formalizes` records, so model checks and proofs are linked through the properties they check.
+  - A property of a Veil model is linked inside the model. To a criterion at `modelChecked`, a `safety` or `invariant` property is linked by its name, so a model check is linked through the properties it checks. To a criterion at `proved`, a `temporal` property is linked with its formula, written from the criterion, after `#gen_theorems`, its proof and `prove_progress_by` ([docs/formal-base.md](docs/formal-base.md#temporal-propositions)):
 
     ```lean
-    safety [single_leader] leader N ∧ leader M → N = M
-    #gen_spec
-    #gen_theorems
-    formalizes CORE_001.one_leader with single_leader
+    formalizes CORE_001.one_leader as □ ⌜ leader N ∧ leader M → N = M ⌝ with one_leader
     ```
 
   - A theorem proved by hand, such as one about the Lean definitions of a spec, is linked with the proposition that it proves, which Lean checks against the theorem, unfolding only reducible definitions: write the proposition as the theorem states it, not as it computes. One link names one theorem.
@@ -285,7 +282,7 @@ A requirement does not link to its artifacts.
 - **Never weaken a spec to make a check pass.** If a counterexample, a failed proof or a failing test suggests that the requirement or the spec is wrong, go back to clarification. If the implementation is wrong, fix the implementation.
 - **No `axiom`, and no `sorry` or `admit` in the implementation or the tests.** Assumptions, such as assumptions about the environment, are stated explicitly in the spec, so that they stay linked to the requirement. No declaration of `Kukw/` or `KukwTest/` depends on an axiom other than Lean's standard ones, except the declarations listed in `KukwTest/Axioms.lean`, which depend on `sorryAx` to test its check; `lake test` checks this. `Main.lean` only runs `Kukw.Cli.main`, and is not checked. `kukw check-axioms` checks `formal/` (`CHECK_001`).
 - **A proof is checked by Lean.** A criterion reaches the verification level `proved` only when its proofs are complete without trusting an SMT solver and without any axiom other than Lean's standard ones (`propext`, `Classical.choice`, `Quot.sound`). The library `Specs` in `formal/` sets `veil.smt.trust` to `false` and `veil.violationIsError` to `true`; a spec does not change either option. A goal that Veil cannot reconstruct is proved by hand, or, in the proofs of a criterion below `proved`, left as `sorry`.
-- **Proofs of a criterion to be proved are complete when they are linked.** A spec links to it only properties of Veil models, inside their models after `#gen_theorems`, and theorems with their propositions (`TRACE_003`), and is merged with its complete proofs (`TRACE_002`). `kukw check-links` and `kukw check-axioms` check this.
+- **Proofs of a criterion to be proved are complete when they are linked.** A spec links to it only temporal properties of Veil models with their formulas, inside their models, and theorems with their propositions (`TRACE_001`, `TRACE_003`), and is merged with its complete proofs (`TRACE_002`). `kukw check-links` and `kukw check-axioms` check this.
 - **Every criterion is verified at its decided level.** `kukw check-links` checks that a spec links to every criterion at `proved`, that a property of a Veil model is linked inside its model to every criterion at `modelChecked`, and that a test links to every criterion at `tested`.
 - Specs, proofs, implementations and tests link to the requirement they serve (see [Writing trace links](#writing-trace-links)).
 
@@ -327,7 +324,7 @@ The maintainer decides the cause, reopens the requirement Issue if it was closed
 ## Coding conventions
 
 - Lean 4 code follows the naming conventions of the Lean 4 core library and Mathlib.
-- The Lean toolchain in `lean-toolchain` matches the `lean-toolchain` of the pinned Veil revision, a tag or a commit and never a moving branch, and Lean and Veil are upgraded together, in one pull request. `scripts/test-toolchain.py` checks this after `lake build`, with the checkout of Veil in `.lake/packages/`.
+- The Lean toolchain in `lean-toolchain` matches the `lean-toolchain` of the pinned Veil revision, a tag or a commit and never a moving branch, and Lean and Veil are upgraded together, in one pull request. `scripts/test-toolchain.py` checks this after `lake build`, with the checkout of Veil in `.lake/packages/`. The names that Veil writes into a model, in `Kukw/VeilNames/Data.lean`, may change with it: `lake test` records them from the model in `KukwTest/VeilNames.lean`, fails when they differ, and prints the lists to write there. When a new version of Veil adds a feature, that model uses it too, since a name that only this feature writes is not found otherwise. The other checks in `Kukw/VeilNames.lean` make up for what Veil does without an error, such as reading a parameter as a component of the state of the same name, or leaving an action out of a model. When Veil changes this, a check that stays can reject a right model, so each of them is looked at again in the pull request that upgrades Veil. When Veil adds another command that writes declarations of a model, as `program` does, `programCommand?` in that file finds it too.
 - Public definitions have doc comments.
 - Comments in source code, scripts and workflows explain the code. They do not refer to decision records or repeat what those records decide.
 

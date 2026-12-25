@@ -160,6 +160,8 @@ public import Kukw.TraceLink
 public import Requirements.Fix
 public import Requirements.Alt
 
+set_option veil.smt.trust false
+
 veil module Leader
 
 type node
@@ -176,11 +178,29 @@ action elect (n : node) {
   leader n := true
 }
 
+action rest {
+  pure ()
+}
+
 safety [single_leader] leader N ∧ leader M → N = M -- a comment that is not shown
 
 #gen_spec
 
-formalizes FIX_001.first with single_leader
+#gen_theorems
+
+temporal (only := verify) [elected_once] □ (∀ n, (⟨ elect n ⟩ → ⌜ ¬ leader n ⌝))
+prove_temporal_by [elected_once]
+  tclear hInit hNext hInv
+  tmonotone
+  unveil_temporal
+  grind
+
+prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  exact ⟨Label.rest, by simp only [NextTr, rest.ext.tr]; exact ⟨_, rfl⟩⟩
+
+formalizes FIX_001.first as □ (∀ n, (⟨ elect n ⟩ → ⌜ ¬ leader n ⌝)) with elected_once
 formalizes ALT_001.checked with single_leader, elect
 formalizes a_model with elect
 
@@ -338,8 +358,8 @@ FIX_001: Two things
       first_holds, in Specs.Fix
         The first thing holds for every number.
         ∀ n : Nat, n + 0 = n
-      Leader.single_leader, in Specs.Leader
-        leader N ∧ leader M → N = M
+      Leader.elected_once, in Specs.Leader
+        □ (∀ n, (⟨ elect n ⟩ → ⌜ ¬ leader n ⌝))
 
   FIX_001.second: tested
     The second thing is done.

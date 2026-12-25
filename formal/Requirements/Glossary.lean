@@ -36,6 +36,14 @@ glossary_term veil_property where
   display := "property of a Veil model"
   definition := "an `invariant` or a `safety` property of a Veil model"
 
+glossary_term temporal_property where
+  display := "temporal property of a Veil model"
+  definition := "a property of the runs of a Veil model, declared with `temporal` and written as a formula of Veil's linear temporal logic"
+
+glossary_term linked_temporal_property where
+  display := "linked temporal property"
+  definition := "said of an acceptance criterion: a {temporal_property} that a spec links to the criterion with `formalizes` and its formula, inside the Veil model"
+
 glossary_term linked_property where
   display := "linked property"
   definition := "said of an acceptance criterion: a {veil_property} that a spec links to the criterion with `formalizes`, inside the Veil model"

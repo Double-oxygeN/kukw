@@ -145,6 +145,47 @@ formalizes FIX_002.untested_one with set_flag
 end Fix
 """
 
+# A model whose invariant nothing proves, and a theorem about its runs that rests
+# on it. The statement of the theorem is a definition whose value the module does
+# not export, so that a module that links the theorem does not see what it is about.
+HIDDEN = """\
+module
+
+public import Veil
+public section
+
+veil module Wrong
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  flag := true
+}
+
+invariant [wrong] flag = false
+invariant [boolean] flag = true ∨ flag = false
+
+#gen_spec
+
+temporal (only := verify) [never_set] □ ⌜ flag = false ⌝
+prove_temporal_by [never_set]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+def Hidden : Prop := temporal_theorem_body_of% never_set
+theorem hidden : Hidden := never_set._proof
+
+end Wrong
+"""
+
 # A link of a definition to a criterion, which does not build, and to a term,
 # which `kukw check-links` does not report.
 DEFINITION = "\npublic def fixDefinition : Nat := 0\n"
@@ -302,10 +343,32 @@ class CheckLinksTest(unittest.TestCase):
             [
                 "error: FIX_002.checked is at modelChecked, but no property of a Veil model is linked to it inside its model",
                 "error: FIX_002.checked is at modelChecked, but it links first_holds, which is not a declaration of a Veil model linked inside that model",
-                "error: FIX_002.proved_too is at proved, but it links Fix.set_flag, which is neither a theorem nor a property of a Veil model linked inside its model",
+                "error: FIX_002.proved_too is at proved, but it links Fix.set_flag, which is neither a theorem nor a temporal property of a Veil model linked inside its model with its formula",
             ],
         )
         self.assertIn("Checked the links to 3 criteria at proved and 1 criterion at modelChecked.", result.stdout)
+
+    # A theorem about the runs of a Veil model is not a proof of a criterion at
+    # `proved`, because nothing checks the invariants that it assumes. It is found
+    # also when its module does not export what it states.
+    # kukw: tests TRACE_003.model_theorem, TRACE_003.exit_status; checks CriterionLinks.mem_disallowed, CriterionLinks.not_allows_proved_modelTheorem
+    def test_reports_a_theorem_about_a_model(self) -> None:
+        (self.package / "Specs" / "Wrong.lean").write_text(HIDDEN, encoding="utf-8")
+        spec = self.package / "Specs" / "Fix.lean"
+        source = spec.read_text(encoding="utf-8").replace("public import Kukw", "public import Specs.Wrong\npublic import Kukw")
+        spec.write_text(
+            source + "\nformalizes FIX_001.third as Wrong.Hidden with Wrong.hidden\n", encoding="utf-8"
+        )
+        self.build()
+        result = self.check_links()
+        self.assertEqual((result.returncode, result.stderr), (1, ""), result.stdout)
+        errors = [line for line in result.stdout.splitlines() if line.startswith("error: ")]
+        self.assertEqual(
+            errors,
+            [
+                "error: FIX_001.third is at proved, but it links Wrong.hidden, a theorem about a Veil model, whose proof may rest on invariants that nothing proves: link a temporal property of the model with its formula, inside the model"
+            ],
+        )
 
     # A definition is linked to a term of the glossary, and the link is not
     # counted as one to a criterion. Linked to a criterion, it does not build.

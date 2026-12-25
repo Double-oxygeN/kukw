@@ -150,8 +150,8 @@ meta def at_ (line : Nat) : Location := { file := "a.lean", line }
 /-- A theorem of this module. An imported theorem whose proof is not exported is seen as an axiom here, but not in an environment that `kukw` imports. -/
 public theorem localTheorem : True := trivial
 
--- A theorem, a property and a trusted invariant of a Veil model of an imported
--- module, which are not told apart, an action of the model and a definition.
+-- A theorem, a property, a trusted invariant and a temporal property of a Veil
+-- model of an imported module, of which the last three are not told apart, an action of the model and a definition.
 -- kukw: tests TRACE_005.checks_proposition
 run_cmd do
   let env := (← getEnv).setExporting false
@@ -159,7 +159,7 @@ run_cmd do
     let some info := env.find? name | throwError "{name} is not declared"
     return declarationKind env name info
   for (name, expected) in [(`localTheorem, DeclarationKind.theorem), (`LinkTest.single_leader, .property),
-      (`TextTest.kept, .property),
+      (`TextTest.kept, .property), (`FormulaTest.flag_always, .property),
       (`LinkTest.elect, .other), (`Kukw.traceLinks, .other)] do
     unless (← kind name) == expected do
       throwError "{name} is seen as {repr (← kind name)}, not {repr expected}"

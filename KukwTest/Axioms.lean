@@ -17,6 +17,8 @@ import all Kukw.TraceCommentCheck
 import all Kukw.TraceLink
 import all Kukw.TraceLink.Basic
 import all Kukw.VeilCheck
+import all Kukw.VeilNames
+import all Kukw.VeilNames.Data
 import all Kukw.Version
 import all KukwTest.AxiomCheck
 import all KukwTest.CodeFiles
@@ -32,6 +34,10 @@ import all KukwTest.TraceComment
 import all KukwTest.TraceCommentCheck
 import all KukwTest.TraceLink
 import all KukwTest.TraceLink.Imported
+import all KukwTest.VeilNames
+import all KukwTest.VeilNames.Linked
+import all KukwTest.VeilNames.Record
+import all KukwTest.VeilNames.Stand
 import all KukwTest.Version
 meta import Lean
 meta import Kukw.AxiomCheck
@@ -64,7 +70,8 @@ meta def standardAxioms : List Name := [``propext, ``Classical.choice, ``Quot.so
 
 /-- The declarations of the tests that depend on `sorryAx` on purpose. -/
 meta def expectedWithSorry : List Name :=
-  [`TrustedTest.initializer_r_excluded, `TrustedTest.keep_r_excluded]
+  [`TrustedTest.initializer_r_excluded, `TrustedTest.keep_r_excluded,
+    `TrustedTest.always._proof, `TrustedTest.progress._proof]
 
 /-- Whether the module `mod` belongs to the implementation: `Kukw`, or a module below it. -/
 meta def isImplementation (mod : Name) : Bool :=

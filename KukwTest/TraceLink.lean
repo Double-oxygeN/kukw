@@ -4,6 +4,7 @@ public import Veil
 public import Kukw.TraceLink
 public import KukwTest.Requirement
 public import KukwTest.TraceLink.Imported
+public import KukwTest.VeilNames.Stand
 meta import Kukw.TraceLink
 
 /-!
@@ -69,7 +70,7 @@ formalizes LINK_001.elect_without_leader with elect
 formalizes LINK_001.elect_without_leader with has_leader
 -- A criterion of a requirement declared in an imported module is linked in the same way.
 -- kukw: tests TRACE_001.accepts_link, TRACE_001.links
-formalizes TEST_001.it_is_done with single_leader
+formalizes TEST_001.it_is_done with elect
 
 end LinkTest
 
@@ -158,7 +159,7 @@ run_cmd do
   let actionLink : TraceLink ← find `LINK_001.elect_without_leader `LinkTest.elect
   unless actionLink.modelProof.isNone && !actionLink.hasProposition do
     Lean.throwError m!"a link to an action records a proof: {repr actionLink}"
-  let imported : TraceLink ← find `TEST_001.it_is_done `LinkTest.single_leader
+  let imported : TraceLink ← find `TEST_001.it_is_done `LinkTest.elect
   unless imported.requirementId == `TEST_001 do
     Lean.throwError m!"the link to an imported criterion is not recorded: {repr imported}"
   let theorem_ : TraceLink ← find `LINK_002.greater `lt_succ'
@@ -217,12 +218,12 @@ formalizes LINK_001.one_leader with LinkTest.no_such_property
 formalizes LINK_001 with LinkTest.single_leader
 
 -- `TEST_005` is withdrawn in `KukwTest.Requirement`.
--- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.unresolved; checks RequirementIds.link_declared
+-- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.unresolved; checks RequirementIds.links_not_withdrawn
 /-- error: requirement 'TEST_005' is withdrawn: a spec does not link to it -/
 #guard_msgs in
 formalizes TEST_005 with LinkTest.single_leader
 
--- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.unresolved; checks RequirementIds.link_declared
+-- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.unresolved; checks RequirementIds.links_not_withdrawn
 /-- error: requirement 'TEST_005' is withdrawn: a spec does not link to it -/
 #guard_msgs in
 formalizes TEST_005.it_is_done with LinkTest.single_leader
@@ -262,7 +263,7 @@ formalizes LINK_002.greater as ∀ n : Nat, n < _ with lt_succ'
 formalizes LINK_002.greater as ∀ n : Nat, n < n + 1 with lt_succ', lt_succ'
 
 -- kukw: tests TRACE_001.proposition_needed
-/-- error: 'LinkTest.single_leader' is not a theorem: `as` states the proposition that a theorem proves -/
+/-- error: 'LinkTest.single_leader' is a property of a Veil model: `as` states the formula of a temporal property, such as `□ ⌜ … ⌝`, in a link to a criterion to be proved -/
 #guard_msgs in
 formalizes LINK_002.greater as True with LinkTest.single_leader
 
@@ -405,3 +406,949 @@ formalizes test_flag with importedLtSucc
 /-- error: 'LinkTest.single_leader' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what carries its meaning, such as a definition -/
 #guard_msgs in
 formalizes test_flag with LinkTest.single_leader
+
+/-! ## The formulas of temporal properties -/
+
+set_option veil.smt.trust false
+
+veil module FormulaTest
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  flag := true
+}
+
+ghost relation is_set := flag
+
+safety [flag_bool] flag = true ∨ flag = false
+
+#gen_spec
+
+temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
+
+-- A property without a proof is not linked to a criterion to be proved.
+-- kukw: tests TRACE_001.formula_proved
+/-- error: 'FormulaTest.flag_always' is not proved: prove it with `prove_temporal_by [flag_always]` before the link -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+-- A theorem of the right name that states something else is not the proof.
+-- kukw: tests TRACE_001.formula_proved
+/-- error: 'FormulaTest.flag_always' is not proved: prove it with `prove_temporal_by [flag_always]` before the link -/
+#guard_msgs in
+run_cmd Lean.withoutModifyingEnv do
+  Lean.Elab.Command.elabCommand (← `(theorem $(Lean.mkIdent `flag_always._proof) : True := trivial))
+  Lean.Elab.Command.elabCommand (← `(formalizes $(Lean.mkIdent `LINK_002.greater)
+    as □ ⌜ $(Lean.mkIdent `flag) = true ∨ $(Lean.mkIdent `flag) = false ⌝ with $(Lean.mkIdent `flag_always)))
+
+prove_temporal_by [flag_always]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+-- Without a proof that every state has a next one, a formula may leave out states.
+-- kukw: tests TRACE_001.progress_needed
+/-- error: a formula speaks of infinite runs only, and nothing proves that every state of the model has a next one: prove it with `prove_progress_by` before the link -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+-- kukw: tests TRACE_001.progress_needed
+/-- error: a formula speaks of infinite runs only, and nothing proves that every state of the model has a next one: prove it with `prove_progress_by` before the link -/
+#guard_msgs in
+run_cmd Lean.withoutModifyingEnv do
+  Lean.Elab.Command.elabCommand (← `(theorem $(Lean.mkIdent `progress._proof) : True := trivial))
+  Lean.Elab.Command.elabCommand (← `(formalizes $(Lean.mkIdent `LINK_002.greater)
+    as □ ⌜ $(Lean.mkIdent `flag) = true ∨ $(Lean.mkIdent `flag) = false ⌝ with $(Lean.mkIdent `flag_always)))
+
+-- The hypotheses of the proof are the assumptions and the invariants of the model.
+-- kukw: tests TRACE_001.accepts_progress
+prove_progress_by
+  have _ := hass
+  have _ := hinv
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.set_flag, ?_⟩
+  simp only [NextTr, set_flag.ext.tr]
+  exact ⟨_, rfl⟩
+
+-- Veil's theorem assumes the invariants, which the verification conditions prove.
+-- kukw: tests TRACE_001.formula_proved
+/-- error: the invariants of the model are not proved: nothing proves the verification conditions FormulaTest.initializer_doesNotThrow, FormulaTest.set_flag_doesNotThrow, FormulaTest.initializer_flag_bool, FormulaTest.set_flag_flag_bool: run `#gen_theorems` before the link -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+-- Theorems of the right names that state something else prove no condition.
+-- kukw: tests TRACE_001.formula_proved
+/-- error: the invariants of the model are not proved: nothing proves the verification conditions FormulaTest.initializer_doesNotThrow, FormulaTest.set_flag_doesNotThrow, FormulaTest.initializer_flag_bool, FormulaTest.set_flag_flag_bool: run `#gen_theorems` before the link -/
+#guard_msgs in
+run_cmd Lean.withoutModifyingEnv do
+  for name in [`initializer_doesNotThrow, `set_flag_doesNotThrow, `initializer_flag_bool, `set_flag_flag_bool] do
+    Lean.Elab.Command.elabCommand (← `(theorem $(Lean.mkIdent name) : True := trivial))
+  Lean.Elab.Command.elabCommand (← `(formalizes $(Lean.mkIdent `LINK_002.greater)
+    as □ ⌜ $(Lean.mkIdent `flag) = true ∨ $(Lean.mkIdent `flag) = false ⌝ with $(Lean.mkIdent `flag_always)))
+
+#gen_theorems
+
+-- The formula is compared as Veil reads it, so the names of bound variables and
+-- parentheses do not matter.
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.links, TRACE_001.formula_checked
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.formula_checked
+formalizes LINK_002.greater as (□ (⌜ (flag = true) ∨ flag = false ⌝)) with flag_always
+
+-- Another formula is an error, also one that means the same.
+-- kukw: tests TRACE_001.formula_checked
+/-- error: the formula is not that of the temporal property 'FormulaTest.flag_always': write it as the property states it -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = false ∨ flag = true ⌝ with flag_always
+-- kukw: tests TRACE_001.formula_checked
+/-- error: the formula is not that of the temporal property 'FormulaTest.flag_always': write it as the property states it -/
+#guard_msgs in
+formalizes LINK_002.greater as ◇ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+-- A formula that Veil cannot read is reported once, and nothing is linked.
+-- kukw: tests TRACE_001.formula_checked
+/-- error: Unbound uncapitalized variable: no_such_field -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ no_such_field = false ⌝ with flag_always
+
+-- Veil finds the definitions of the model by their short names, so a formula is
+-- not read in a namespace in which they may be others.
+namespace Nested
+-- kukw: tests TRACE_001.rejects_other_link
+/-- error: a link with a formula is written directly in the Veil model FormulaTest, not in a namespace opened inside it -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = false ⌝ with flag_always
+/-- error: `prove_progress_by` is written directly in the Veil model FormulaTest, not in a namespace opened inside it -/
+#guard_msgs in
+prove_progress_by trivial
+end Nested
+
+-- Only a temporal property has a formula.
+-- kukw: tests TRACE_001.formula_checked
+/-- error: 'FormulaTest.flag_bool' is not a temporal property of the Veil model in which it is linked: a formula after `as` is that of a property declared with `temporal` -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_bool
+
+-- At `proved`, a property needs its formula, and below it has none.
+-- kukw: tests TRACE_001.formula_needed
+/-- error: 'LINK_002.greater' is to be proved: link a temporal property of the model with its formula, `formalizes LINK_002.greater as <formula> with <property>`, not 'FormulaTest.flag_bool' alone -/
+#guard_msgs in
+formalizes LINK_002.greater with flag_bool
+-- kukw: tests TRACE_001.formula_needed
+/-- error: 'LINK_002.greater' is to be proved: link a temporal property of the model with its formula, `formalizes LINK_002.greater as <formula> with <property>`, not 'FormulaTest.flag_always' alone -/
+#guard_msgs in
+formalizes LINK_002.greater with flag_always
+-- kukw: tests TRACE_001.formula_needed
+/-- error: 'LINK_001.one_leader' is not to be proved, so a link to it states no formula: write `formalizes LINK_001.one_leader with <declaration>` -/
+#guard_msgs in
+formalizes LINK_001.one_leader as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+-- kukw: tests TRACE_001.rejects_other_link
+/-- error: a link with `as` names one temporal property, whose formula it states: write one link for each -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always, flag_always
+
+-- A temporal property states a claim, so it is not linked to a term.
+-- kukw: tests TRACE_006.rejects_claim
+/-- error: 'FormulaTest.flag_always' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what carries its meaning, such as a definition -/
+#guard_msgs in
+formalizes test_flag with flag_always
+-- kukw: tests TRACE_006.rejects_other_link
+/-- error: a link to a term has no `as`: a term states no proposition, so write `formalizes test_flag with <declaration>` -/
+#guard_msgs in
+formalizes test_flag as □ ⌜ flag = true ⌝ with is_set
+
+end FormulaTest
+
+-- A temporal property is linked only inside its model.
+-- kukw: tests TRACE_001.rejects_definition
+/-- error: 'FormulaTest.flag_always' is declared in Veil model FormulaTest: link it to a criterion inside the model -/
+#guard_msgs in
+formalizes LINK_001.one_leader with FormulaTest.flag_always
+-- kukw: tests TRACE_006.rejects_claim
+/-- error: 'FormulaTest.flag_always' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what carries its meaning, such as a definition -/
+#guard_msgs in
+formalizes test_flag with FormulaTest.flag_always
+
+-- The link records the formula as written and the theorems of the proof, and
+-- leaves nothing of the comparison behind.
+-- kukw: tests VIEW_001.formal_definitions, TRACE_001.links, TRACE_002.veil_proof
+run_cmd do
+  let env ← Lean.getEnv
+  let links := (traceLinks env).filter (·.decl == `FormulaTest.flag_always)
+  unless links.map (·.text) == #[some "□ ⌜ flag = true ∨ flag = false ⌝", some "(□ (⌜ (flag = true) ∨ flag = false ⌝))"] do
+    Lean.throwError m!"unexpected links: {repr links}"
+  unless links.all fun l => l.criterion == `LINK_002.greater && l.hasProposition &&
+      l.temporalProof == some #[`FormulaTest.flag_always._proof, `FormulaTest.progress._proof] &&
+      (l.modelProof.getD #[]).size == 4 do
+    Lean.throwError m!"unexpected proofs: {repr links}"
+  if env.contains (`FormulaTest ++ formulaName) then
+    Lean.throwError "the definition of the formula after `as` is left behind"
+
+-- In a model that gets stuck, a formula holds although a reachable state violates
+-- it: here, `flag` becomes `true`. Its property cannot be linked.
+veil module StuckTest
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  require flag = false
+  flag := true
+}
+
+invariant [boolean] flag = true ∨ flag = false
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [never_set] □ ⌜ flag = false ⌝
+prove_temporal_by [never_set]
+  tclear hInit hInv
+  tmonotone
+  unveil_temporal
+  grind
+
+-- kukw: tests TRACE_001.progress_needed
+/-- error: a formula speaks of infinite runs only, and nothing proves that every state of the model has a next one: prove it with `prove_progress_by` before the link -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = false ⌝ with never_set
+
+end StuckTest
+
+-- Veil assumes a trusted invariant without a proof, here a wrong one.
+veil module TrustingTest
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  flag := true
+}
+
+trusted invariant [wrong] flag = false
+invariant [boolean] flag = true ∨ flag = false
+
+#guard_msgs (drop warning) in
+#gen_spec
+
+temporal (only := verify) [never_set] □ ⌜ flag = false ⌝
+
+-- kukw: tests TRACE_001.no_trusted_invariant
+/-- error: Veil assumes the trusted invariant wrong of the model without a proof, so 'TrustingTest.never_set' is not proved: declare it with `invariant` -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = false ⌝ with never_set
+
+end TrustingTest
+
+/-- error: `prove_progress_by` is written inside a Veil model -/
+#guard_msgs in
+prove_progress_by trivial
+
+-- A parameter of an action is a variable where Veil writes the names of the
+-- properties, here `boolean`.
+veil module CapturingParameterTest
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag (boolean : Bool) {
+  flag := boolean
+}
+
+invariant [boolean] flag = true ∨ flag = false
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
+prove_temporal_by [flag_always]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+-- kukw: tests TRACE_001.names_not_hidden
+/-- error: the Veil model CapturingParameterTest has a parameter 'boolean' and a definition of the same name, so that a statement of the model may say something else than it seems to: give one of them another name -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+end CapturingParameterTest
+
+-- Veil forgets an action when the scope in which it is declared ends, and proves the
+-- invariants without it. A `procedure` that is lost still works.
+veil module LostActionTest
+
+relation flag (b : Bool)
+
+#gen_state
+
+after_init {
+  flag B := false
+}
+
+action rest {
+  flag B := flag B
+}
+
+set_option maxHeartbeats 400000 in
+procedure clear (b : Bool) {
+  flag b := false
+}
+
+action reset (b : Bool) {
+  clear b
+}
+
+invariant [never] ¬ flag true
+
+-- kukw: tests TRACE_001.accepts_link
+formalizes LINK_001.one_leader with never
+
+set_option maxHeartbeats 400000 in
+action set_flag (b : Bool) {
+  flag b := true
+}
+
+section
+transition set_all {
+  ∀ b, flag' b
+}
+end
+
+namespace Inner
+action set_other (b : Bool) {
+  flag b := true
+}
+end Inner
+
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: Veil has left 'LostActionTest.Inner.set_other', 'LostActionTest.set_all', 'LostActionTest.set_flag' out of the model LostActionTest, because the scope in which it is declared has ended: declare it directly in the model, not below `set_option … in` or `open … in`, or in a `section` or a `namespace` -/
+#guard_msgs in
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
+prove_temporal_by [never_set]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.rest, ?_⟩
+  simp only [NextTr, rest.ext.tr]
+  exact ⟨_, rfl⟩
+
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: Veil has left 'LostActionTest.Inner.set_other', 'LostActionTest.set_all', 'LostActionTest.set_flag' out of the model LostActionTest, because the scope in which it is declared has ended: declare it directly in the model, not below `set_option … in` or `open … in`, or in a `section` or a `namespace` -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
+
+end LostActionTest
+
+-- An action that Veil rejects is not in the model either, and `#guard_msgs` can drop
+-- the error. One that the source corrects after it is.
+veil module RejectedActionTest
+
+relation flag (b : Bool)
+
+#gen_state
+
+after_init {
+  flag B := false
+}
+
+action rest {
+  flag B := flag B
+}
+
+#guard_msgs (drop error) in
+action corrected (b : Bool) {
+  flag b := nothing
+}
+
+action corrected (b : Bool) {
+  flag b := false
+}
+
+invariant [never] ¬ flag true
+
+-- kukw: tests TRACE_001.accepts_link
+formalizes LINK_001.one_leader with never
+
+#guard_msgs (drop error) in
+action set_flag (b : Bool) {
+  flag b := true
+  flag b := nothing
+}
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
+prove_temporal_by [never_set]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.rest, ?_⟩
+  simp only [NextTr, rest.ext.tr]
+  exact ⟨_, rfl⟩
+
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: the Veil model RejectedActionTest does not have the action 'set_flag' as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
+
+end RejectedActionTest
+
+-- So is any other declaration that says what the model does, also a second one.
+veil module SecondInitTest
+
+relation flag (b : Bool)
+
+#gen_state
+
+after_init {
+  flag B := false
+}
+
+action rest {
+  flag B := flag B
+}
+
+#guard_msgs (drop error) in
+after_init {
+  flag B := *
+}
+
+invariant [never] ¬ flag true
+
+#gen_spec
+
+temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
+
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: the Veil model SecondInitTest does not have the `after_init` as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
+
+end SecondInitTest
+
+veil module SecondGhostTest
+
+relation flag (b : Bool)
+
+#gen_state
+
+after_init {
+  flag B := false
+}
+
+action rest {
+  flag B := flag B
+}
+
+ghost relation low := ¬ flag true
+
+#guard_msgs (drop error) in
+ghost relation low := True
+
+invariant [never] ¬ flag true
+
+#gen_spec
+
+temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
+
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: the Veil model SecondGhostTest does not have the ghost definition 'low' as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
+
+end SecondGhostTest
+
+veil module ActionAsProcedureTest
+
+relation flag (b : Bool)
+
+#gen_state
+
+after_init {
+  flag B := false
+}
+
+action rest {
+  flag B := flag B
+}
+
+#guard_msgs (drop error) in
+action set_flag (b : Bool) {
+  flag b := nothing
+}
+
+procedure set_flag (b : Bool) {
+  flag b := true
+}
+
+invariant [never] ¬ flag true
+
+#gen_spec
+
+temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
+
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: the Veil model ActionAsProcedureTest does not have the action 'set_flag' as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
+
+end ActionAsProcedureTest
+
+-- Veil forgets a `#gen_spec` in a `section` after it, and takes further actions then.
+veil module ForgottenSpecTest
+
+relation flag (b : Bool)
+
+#gen_state
+
+after_init {
+  flag B := false
+}
+
+action rest {
+  flag B := flag B
+}
+
+invariant [never] ¬ flag true
+
+section
+#gen_spec
+
+temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
+
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: Veil forgets the `#gen_spec` of the model ForgottenSpecTest when the scope in which it is written ends, and takes further declarations then: write `#gen_spec` directly in the model, not in a `section` opened inside it -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
+end
+
+action set_flag (b : Bool) {
+  flag b := true
+}
+
+end ForgottenSpecTest
+
+-- A `#gen_spec` for which Veil reports an error does not make the definitions of the
+-- model again, which then speak of the model without `set_flag`.
+veil module FailedSpecTest
+
+relation flag (b : Bool)
+
+#gen_state
+
+after_init {
+  flag B := false
+}
+
+action rest {
+  flag B := flag B
+}
+
+invariant [never] ¬ flag true
+
+section
+#gen_spec
+end
+
+action set_flag (b : Bool) {
+  flag b := true
+}
+
+#guard_msgs (drop all) in
+#gen_spec
+
+temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
+
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: the Veil model FailedSpecTest does not have the `#gen_spec` as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
+
+end FailedSpecTest
+
+-- Veil does not go on with a model that is opened again. The first property makes the
+-- state here, and the old one stays, with `low` and `high` the other way round.
+veil module OpenedAgainTest
+
+immutable individual low : Bool
+immutable individual high : Bool
+individual flag : Bool
+
+#gen_state
+
+end OpenedAgainTest
+
+veil module OpenedAgainTest
+
+immutable individual high : Bool
+immutable individual low : Bool
+individual flag : Bool
+
+#guard_msgs (drop all) in
+invariant [never] low = low
+
+after_init {
+  flag := false
+}
+
+action rest {
+  flag := flag
+}
+
+#gen_spec
+
+temporal (only := verify) [low_is_low] □ ⌜ low = low ⌝
+
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: there is a Veil model OpenedAgainTest already, and Veil does not go on with it here, but mixes the two: write the whole model in one `veil module`, or give this one another name -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ low = low ⌝ with low_is_low
+
+end OpenedAgainTest
+
+-- Veil takes the property, although it cannot make the state for it: the source has a
+-- `Theory` of its own, with the components in another order.
+veil module OwnTheoryTest
+
+immutable individual low : Bool
+immutable individual high : Bool
+individual flag : Bool
+
+structure Theory where
+  high : Bool
+  low : Bool
+
+#guard_msgs (drop all) in
+invariant [never] low = low
+
+after_init {
+  flag := false
+}
+
+action rest {
+  flag := flag
+}
+
+#gen_spec
+
+temporal (only := verify) [low_is_low] □ ⌜ low = low ⌝
+
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: the Veil model OwnTheoryTest does not have the property 'never' as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ low = low ⌝ with low_is_low
+
+end OwnTheoryTest
+
+-- Veil writes `ghost relation halted (n : node)` for a `program`, and the component `n`
+-- of the state takes the place of this parameter. No command of the source shows it.
+veil module ProgramTest
+
+type node
+immutable individual n : node
+
+network (synchrony := async)
+message ping (x : node)
+var got : Bool := false
+
+program (self : node) {
+  if self = n then
+    recv (ping y)
+    got := true
+  else
+    got := true
+}
+
+action rest {
+  got N := got N
+}
+
+invariant [waits] pc n ≠ pc_done
+invariant [silent] ∀ s d x : node, ping_net s d x = false
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [nobody_halts] □ ⌜ ∀ a : node, ¬ halted a ⌝
+prove_temporal_by [nobody_halts]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.rest, ?_⟩
+  simp only [NextTr, rest.ext.tr]
+  exact ⟨_, rfl⟩
+
+-- kukw: tests TRACE_001.no_program
+/-- error: the Veil model ProgramTest has a `network`, and Veil writes declarations for its `program` that the source does not have, so that the model may say something else than it seems to: put `#desugar_program` after the `program`, and replace its `network`, `message`, `var` and `program` by the plain commands that Veil prints -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ ∀ a : node, ¬ halted a ⌝ with nobody_halts
+
+-- Below `proved`, such a model is linked.
+-- kukw: tests TRACE_001.accepts_link
+formalizes LINK_001.one_leader with silent
+
+end ProgramTest
+
+-- Veil can also reject the `program`, and leave its actions out.
+veil module RejectedProgramTest
+
+type node
+
+network (synchrony := async)
+message ping (x : node)
+var got : Bool := false
+
+#guard_msgs (drop all) in
+program (self : node) {
+  broadcast (ping self)
+  recv (ping y)
+  got := nothing
+}
+
+action rest {
+  got N := got N
+}
+
+invariant [never] ∀ a : node, got a = false
+
+#gen_spec
+
+temporal (only := verify) [never_got] □ ⌜ ∀ a : node, got a = false ⌝
+
+-- kukw: tests TRACE_001.no_program
+/-- error: the Veil model RejectedProgramTest has a `network`, and Veil writes declarations for its `program` that the source does not have, so that the model may say something else than it seems to: put `#desugar_program` after the `program`, and replace its `network`, `message`, `var` and `program` by the plain commands that Veil prints -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ ∀ a : node, got a = false ⌝ with never_got
+
+end RejectedProgramTest
+
+-- The actions of a model whose name is below that of another one are not lost ones of it.
+veil module NamedModelTest.Small
+
+relation flag (b : Bool)
+
+#gen_state
+
+after_init {
+  flag B := false
+}
+
+action rest {
+  flag B := flag B
+}
+
+invariant [never] ¬ flag true
+
+#gen_spec
+
+end NamedModelTest.Small
+
+veil module NamedModelTest
+
+relation flag (b : Bool)
+
+#gen_state
+
+after_init {
+  flag B := false
+}
+
+action rest {
+  flag B := flag B
+}
+
+invariant [never] ¬ flag true
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
+prove_temporal_by [never_set]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.rest, ?_⟩
+  simp only [NextTr, rest.ext.tr]
+  exact ⟨_, rfl⟩
+
+-- kukw: tests TRACE_001.accepts_link
+formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
+
+end NamedModelTest
+
+-- Dropping the error of a name that Lean reads as something else does not help: the
+-- link is an error too. Here, the variable `Option` makes `set_flag` write elsewhere.
+veil module DroppedErrorTest
+
+relation flag (b : Bool)
+
+#gen_state
+
+after_init {
+  flag B := false
+}
+
+#guard_msgs (drop error) in
+action set_flag (b : Bool) {
+  let Option : ZzStand := default
+  flag b := true
+}
+
+invariant [wrong] ¬ flag true
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
+prove_temporal_by [never_set]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.set_flag default, ?_⟩
+  simp only [NextTr, set_flag.ext.tr]
+  exact ⟨_, rfl⟩
+
+-- kukw: tests TRACE_001.names_not_hidden
+/-- error: in the Veil model DroppedErrorTest, the name 'Option' means something else than it seems to, as an error of a command of the model says: use another name there -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
+
+end DroppedErrorTest
+
+-- Many names of a model may be those of Lean's or Veil's constants, since only what
+-- Veil itself writes is looked at: `State`, `Mode`, `Inv`, `Max` and `cond`, and
+-- the variables `id` and `hash`, which Veil passes on as arguments.
+/-- The modes of the project. -/
+public inductive OwnNames.Mode where
+  | on
+  | off
+  deriving DecidableEq, Inhabited
+
+/-- A structure of the project. -/
+public structure State where
+  /-- A field. -/
+  value : Nat
+
+veil module OwnStateTest
+
+enum Mode = { on, off }
+individual own_mode : Mode
+individual mode : OwnNames.Mode
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  own_mode := on
+  mode := OwnNames.Mode.on
+  flag := false
+}
+
+ghost relation exception := flag
+ghost relation Max (b : Bool) := b = flag
+
+transition stay {
+  flag' = flag ∧ mode' = mode ∧ own_mode' = own_mode
+}
+
+action pass (id hash : Bool) {
+  flag := id && hash
+}
+
+action toggle {
+  let set_flag := !flag
+  let cond := set_flag
+  flag := cond
+}
+
+action set_flag {
+  flag := true
+}
+
+invariant [boolean] flag = true ∨ flag = false
+invariant [Inv] ∀ id : Bool, Max id ∨ ¬ Max id
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
+prove_temporal_by [flag_always]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.set_flag, ?_⟩
+  simp only [NextTr, set_flag.ext.tr]
+  exact ⟨_, rfl⟩
+
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.names_not_hidden
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+end OwnStateTest

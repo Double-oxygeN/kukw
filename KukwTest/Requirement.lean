@@ -156,7 +156,7 @@ run_cmd do
 -- kukw: tests REQ_004.rejects_other_id; checks RequirementIdText.readId_eq
 #guard splitRequirementId? "CORE_0001" == none && splitRequirementId? "CORE_01000" == none
 
--- kukw: tests REQ_004.declared_once; checks RequirementIds.area_once
+-- kukw: tests REQ_004.declared_once; checks RequirementIds.area_not_redeclared, RequirementIds.areas_in_one_module
 /-- error: requirement area 'TEST' is already declared -/
 #guard_msgs in
 /-- Declared twice. -/
@@ -227,7 +227,7 @@ requirement TEST_002 where
 requirement Foo.TEST_002 where
   title := "x"
 
--- kukw: tests REQ_004.declared_area; checks RequirementIds.declared_in_area
+-- kukw: tests REQ_004.declared_area; checks RequirementIds.requirements_see_area
 /-- error: requirement area 'NOPE' is not declared: declare it with `requirement_area NOPE` -/
 #guard_msgs in
 /-- Undeclared area. -/
@@ -397,7 +397,7 @@ withdrawn_requirement TEST_005
   TEST_005.reason == "Replaced by TEST_001."
 
 -- The withdrawn ID is registered, and it is not a requirement.
--- kukw: tests REQ_002.accepts_withdrawal, REQ_002.not_declared; checks RequirementIds.declared_or_withdrawn
+-- kukw: tests REQ_002.accepts_withdrawal, REQ_002.not_declared; checks RequirementIds.never_declared_and_withdrawn
 run_cmd do
   let env ← Lean.getEnv
   unless (withdrawnRequirementIds env).contains `TEST_005 do
@@ -418,7 +418,7 @@ requirement TEST_005 where
 /-- Withdrawn twice. -/
 withdrawn_requirement TEST_005
 
--- kukw: tests REQ_002.not_declared; checks RequirementIds.declared_or_withdrawn
+-- kukw: tests REQ_002.not_declared; checks RequirementIds.never_declared_and_withdrawn
 /-- error: requirement 'TEST_001' is declared: replace its declaration with the withdrawal -/
 #guard_msgs in
 /-- Withdrawn while it is still declared. -/

@@ -73,7 +73,7 @@ def read (file lineComment text : String) : Array Comment := Id.run do
 inductive DeclarationKind where
   /-- A theorem. -/
   | theorem
-  /-- A property or a trusted invariant of a Veil model, as `veilPropertyModel?` finds it. The build does not tell them apart, and `checks` accepts both. -/
+  /-- A property, a temporal property or a trusted invariant of a Veil model, as `veilPropertyModel?` and `veilTemporalModel?` find it. `checks` accepts all of them. -/
   | property
   /-- Any other declaration, such as a definition or an action of a Veil model. -/
   | other
@@ -99,12 +99,12 @@ def FormalBase.declares (fb : FormalBase) (criterion : Name) : Bool :=
 -- kukw: implements TRACE_005
 /--
 What the declaration `name` of `env`, whose information is `info`, is: a
-theorem, a property or a trusted invariant of a Veil model, or another
-declaration.
+theorem, a property, a temporal property or a trusted invariant of a Veil
+model, or another declaration.
 -/
 def declarationKind (env : Environment) (name : Name) (info : ConstantInfo) : DeclarationKind :=
   if info.isTheorem then .theorem
-  else if (veilPropertyModel? env name).isSome then .property
+  else if (veilPropertyModel? env name).isSome || (veilTemporalModel? env name).isSome then .property
   else .other
 
 -- kukw: implements TRACE_005

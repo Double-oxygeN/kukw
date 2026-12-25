@@ -114,19 +114,13 @@ action elect (n : node) {
   leader n := true
 }
 
+action rest {
+  pure ()
+}
+
 safety [single_leader] leader N ∧ leader M → N = M
 formalizes AXIOM_002.elect_without_leader with elect, single_leader
 formalizes AXIOM_001.elected_leader with single_leader
-
--- A property linked before `#gen_spec` has no verification conditions, so it is
--- not a proof.
--- kukw: tests TRACE_002.missing_proof; checks RequirementProofs.not_complete_of_proof_nil
-run_cmd withoutModifyingEnv do
-  declareProved "AXIOM_009"
-  elabText "formalizes AXIOM_009.c with single_leader"
-  let result ← checkThisModule
-  unless unprovedNames result == #[(`AXIOM_009.c, #[`AxiomTest.single_leader], #[], #[])] do
-    throwError "unexpected result: {repr result}"
 
 #gen_spec
 
@@ -149,15 +143,30 @@ run_cmd withoutModifyingEnv do
   let env ← getEnv
   let criteria := (Kukw.criteria env).filter (·.fullName == `AXIOM_007.c)
   let lines := (LinkCheck.disallowedLinks criteria (traceLinks env)).map fun (c, l) => LinkCheck.disallowedMessage c l
-  unless lines.contains "error: AXIOM_007.c is at proved, but it links AxiomTest.elect, which is neither a theorem nor a property of a Veil model linked inside its model" &&
+  unless lines.contains "error: AXIOM_007.c is at proved, but it links AxiomTest.elect, which is neither a theorem nor a temporal property of a Veil model linked inside its model with its formula" &&
       lines.size == 2 do
     throwError "unexpected report: {lines}"
   let result ← checkThisModule
   unless result.isOk && !result.proved.any (·.1 == `AXIOM_007.c) do
     throwError "unexpected result: {repr result}"
 
--- A property is linked inside its model, after `#gen_theorems`.
-formalizes AXIOM_001.one_leader with single_leader
+-- A temporal property is linked inside its model with its formula, after its
+-- proof, the proof that every state has a next one, and `#gen_theorems`.
+temporal (only := verify) [one_leader_always] □ ⌜ leader N ∧ leader M → N = M ⌝
+prove_temporal_by [one_leader_always]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.rest, ?_⟩
+  simp only [NextTr, rest.ext.tr]
+  exact ⟨_, rfl⟩
+
+formalizes AXIOM_001.one_leader as □ ⌜ leader N ∧ leader M → N = M ⌝ with one_leader_always
 
 end AxiomTest
 
@@ -184,14 +193,20 @@ invariant [r_excluded] r N ∨ ¬ r N
 #guard_msgs (drop info) in
 #check_invariants
 
--- Without `#gen_theorems`, the theorems of the proof of a property do not exist.
+-- `formalizes` rejects a link to a property whose proof lacks a theorem. The check
+-- of the axioms finds one too, in a link that is recorded without that error.
 -- kukw: tests TRACE_002.missing_proof, TRACE_002.veil_proof; checks RequirementProofs.not_complete_of_missing, RequirementProofs.mem_proof
 run_cmd withoutModifyingEnv do
   declareProved "AXIOM_008"
-  elabText "formalizes AXIOM_008.c with r_excluded"
+  let some mod := (Veil.localEnv.getState (← getEnv)).currentModule | throwError "no model"
+  modifyEnv (traceLinkExt.addEntry · {
+    requirementId := `AXIOM_008, criterion := `AXIOM_008.c, decl := `UnprovenTest.always, hasProposition := true
+    modelProof := some (← veilConditionTheorems mod)
+    temporalProof := some #[`UnprovenTest.always._proof, `UnprovenTest.progress._proof] })
   let result ← checkThisModule
   let missing := userNames #[`UnprovenTest.initializer_doesNotThrow, `UnprovenTest.initializer_r_excluded,
-    `UnprovenTest.keep_doesNotThrow, `UnprovenTest.keep_r_excluded]
+    `UnprovenTest.keep_doesNotThrow, `UnprovenTest.keep_r_excluded,
+    `UnprovenTest.always._proof, `UnprovenTest.progress._proof]
   unless unprovedNames result == #[(`AXIOM_008.c, #[], missing, #[])] do
     throwError "unexpected result: {repr result}"
 
@@ -223,12 +238,21 @@ invariant [r_excluded] r N ∨ ¬ r N
 #guard_msgs (drop warning) in
 #gen_theorems
 
+temporal (only := verify) [always] □ ⌜ r N ∨ ¬ r N ⌝
+/-- warning: declaration uses `sorry` -/
+#guard_msgs in
+prove_temporal_by [always] sorry
+/-- warning: declaration uses `sorry` -/
+#guard_msgs in
+prove_progress_by sorry
+
 -- kukw: tests TRACE_002.sorry_found, TRACE_002.veil_proof; checks RequirementProofs.not_complete_of_sorry, RequirementProofs.mem_proof
 run_cmd withoutModifyingEnv do
   declareProved "AXIOM_010"
-  elabText "formalizes AXIOM_010.c with r_excluded"
+  elabText "formalizes AXIOM_010.c as □ ⌜ r N ∨ ¬ r N ⌝ with always"
   let result ← checkThisModule
-  let withSorry := userNames #[`TrustedTest.initializer_r_excluded, `TrustedTest.keep_r_excluded]
+  let withSorry := userNames #[`TrustedTest.initializer_r_excluded, `TrustedTest.keep_r_excluded,
+    `TrustedTest.always._proof, `TrustedTest.progress._proof]
   unless unprovedNames result == #[(`AXIOM_010.c, #[], #[], withSorry)] do
     throwError "unexpected result: {repr result}"
 
@@ -294,19 +318,19 @@ formalizes AXIOM_004.holds as True with HandProof.holds
 -- do not depend on `sorryAx`. A criterion that no spec links to is not checked,
 -- and a criterion below `proved` is not checked either, also when it is linked
 -- to the same property as one to be proved.
--- kukw: tests TRACE_002.veil_proof, TRACE_002.report; checks RequirementProofs.mem_proof, RequirementProofs.complete_property
+-- kukw: tests TRACE_002.veil_proof, TRACE_002.report; checks RequirementProofs.mem_proof, RequirementProofs.complete_temporal
 run_cmd do
   let result ← checkThisModule
   unless result.isOk do
     throwError "unexpected problems:\n{result.report}"
   let expected := #[
-    (`AXIOM_001.one_leader, #[ProofPart.property `AxiomTest.single_leader 4]),
+    (`AXIOM_001.one_leader, #[ProofPart.property `AxiomTest.one_leader_always 8]),
     (`AXIOM_004.holds, #[ProofPart.theorem `HandProof.holds])
   ]
   unless result.proved == expected do
     throwError "unexpected proved criteria: {repr result.proved}"
   unless (result.report.splitOn "\n").contains
-      "AXIOM_001.one_leader is proved by property AxiomTest.single_leader (4 theorems), without sorryAx." do
+      "AXIOM_001.one_leader is proved by property AxiomTest.one_leader_always (8 theorems), without sorryAx." do
     throwError "unexpected report:\n{result.report}"
 
 -- A linked theorem that depends on `sorryAx`, also through another theorem, makes
@@ -324,10 +348,9 @@ run_cmd withoutModifyingEnv do
       result.disallowedAxioms.isEmpty do
     throwError "unexpected result: {repr result}"
 
--- Every link is checked: a property linked before `#gen_spec`, without
--- verification conditions, fails the check also when the same property is
--- linked again after `#gen_theorems`.
--- kukw: tests TRACE_002.missing_proof; checks RequirementProofs.not_complete_of_proof_nil, RequirementProofs.passes_proved
+-- Every link is checked: a property of a model without verification conditions
+-- fails the check also when the same property is linked again with them.
+-- kukw: tests TRACE_002.missing_proof; checks RequirementProofs.not_complete_of_proved_nil, RequirementProofs.passes_proved
 run_cmd withoutModifyingEnv do
   declareProved "AXIOM_011"
   let some complete := (traceLinks (← getEnv)).find? (·.criterion == `AXIOM_001.one_leader)
@@ -336,7 +359,7 @@ run_cmd withoutModifyingEnv do
   modifyEnv (traceLinkExt.addEntry · { link with modelProof := some #[] })
   modifyEnv (traceLinkExt.addEntry · link)
   let result ← checkThisModule
-  unless unprovedNames result == #[(`AXIOM_011.c, #[`AxiomTest.single_leader], #[], #[])] do
+  unless unprovedNames result == #[(`AXIOM_011.c, #[`AxiomTest.one_leader_always], #[], #[])] do
     throwError "unexpected result: {repr result}"
 
 -- Below the level `proved`, a proof may depend on `sorryAx`.
@@ -367,25 +390,27 @@ formalizes AXIOM_003.it_is_done with UnprovenTest.State
 formalizes AXIOM_003.it_is_done with UnprovenTest.Theory
 
 -- The decision for each criterion, checked with representative values.
--- kukw: tests TRACE_002.veil_proof; checks RequirementProofs.complete_property
-#guard (LinkedDecl.property #[(`a, some false), (`b, some false)]).isCompleteProof
--- kukw: tests TRACE_002.missing_proof; checks RequirementProofs.not_complete_of_proof_nil, RequirementProofs.not_complete_of_missing
-#guard !(LinkedDecl.property #[]).isCompleteProof &&
-  !(LinkedDecl.property #[(`a, some false), (`b, none)]).isCompleteProof
+-- kukw: tests TRACE_002.veil_proof; checks RequirementProofs.complete_temporal
+#guard (LinkedDecl.temporal #[(`p, some false)] #[(`a, some false), (`b, some false)]).isCompleteProof
+-- kukw: tests TRACE_002.missing_proof; checks RequirementProofs.not_complete_of_proved_nil, RequirementProofs.not_complete_of_missing
+#guard !(LinkedDecl.temporal #[(`p, some false)] #[]).isCompleteProof &&
+  !(LinkedDecl.temporal #[(`p, some false)] #[(`a, some false), (`b, none)]).isCompleteProof &&
+  !(LinkedDecl.temporal #[(`p, some false), (`q, none)] #[(`a, some false)]).isCompleteProof
 -- kukw: tests TRACE_002.sorry_found; checks RequirementProofs.not_complete_theorem_sorry, RequirementProofs.not_complete_of_sorry, RequirementProofs.passes_proved
 #guard !(LinkedDecl.theorem true).isCompleteProof &&
-  !(LinkedDecl.property #[(`a, some true)]).isCompleteProof &&
+  !(LinkedDecl.temporal #[(`p, some false)] #[(`a, some true)]).isCompleteProof &&
+  !(LinkedDecl.temporal #[(`p, some true)] #[(`a, some false)]).isCompleteProof &&
   !proofsPass .proved [.theorem false, .theorem true]
--- A declaration that is not a theorem or a property is not part of the proof.
+-- A declaration that is not a theorem or a temporal property is not part of the proof.
 -- kukw: tests TRACE_002.missing_proof, TRACE_002.sorry_found; checks RequirementProofs.passes_proved
 #guard !LinkedDecl.other.isProof && proofsPass .proved [.theorem false, .other] &&
   !proofsPass .proved [.other, .theorem true]
 -- kukw: tests TRACE_002.below_proved; checks RequirementProofs.passes_of_ne_proved
-#guard proofsPass .modelChecked [.other, .theorem true, .property #[]] && proofsPass .tested [.theorem true] &&
-  proofsPass .untested [.property #[]]
+#guard proofsPass .modelChecked [.other, .theorem true, .temporal #[] #[]] && proofsPass .tested [.theorem true] &&
+  proofsPass .untested [.temporal #[] #[]]
 -- A criterion to be proved whose linked theorems and properties are all complete proofs passes.
 -- kukw: tests TRACE_002.missing_proof, TRACE_002.sorry_found; checks RequirementProofs.passes_proved
-#guard proofsPass .proved [] && proofsPass .proved [.theorem false, .property #[(`a, some false)]]
+#guard proofsPass .proved [] && proofsPass .proved [.theorem false, .temporal #[(`p, some false)] #[(`a, some false)]]
 
 -- The modules of the formal base, whose declarations are checked.
 -- kukw: tests CHECK_001.checked_declarations; checks DeclarationAxioms.isChecked_iff

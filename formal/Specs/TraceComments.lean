@@ -17,8 +17,8 @@ error, or a trace link with its references and spec declarations.
 `TraceCommentText` states how the text of a comment is read. Which files and
 lines are read, and how a comment is read, are at the boundary of this spec,
 and so are the report and the exit status. So is what a declaration of the
-formal base is: a theorem, a property of a Veil model, a trusted invariant of a
-Veil model, or another declaration.
+formal base is: a theorem, a property or a temporal property of a Veil model, a
+trusted invariant of a Veil model, or another declaration.
 
 The links at the end of the module state, for each theorem, the proposition
 that formalizes an acceptance criterion of `TRACE_005`.
@@ -41,6 +41,8 @@ inductive Declaration where
   | theorem
   /-- A property of a Veil model. -/
   | property
+  /-- A temporal property of a Veil model. -/
+  | temporal
   /-- A trusted invariant of a Veil model, which `checks` accepts as it does a property. -/
   | trustedInvariant
   /-- Any other declaration, such as a definition or an action of a Veil model. -/
@@ -99,7 +101,7 @@ inductive Problem (Loc : Type) where
   | withdrawnCriterion (loc : Loc) (id name : String)
   /-- A name after `follows` or `checks` that is not a declaration of the formal base. -/
   | unknownDeclaration (loc : Loc) (name : String)
-  /-- A name after `checks` that is a declaration of the formal base, but neither a theorem nor a property or a trusted invariant. -/
+  /-- A name after `checks` that is a declaration of the formal base, but neither a theorem nor a property, a temporal property or a trusted invariant. -/
   | notProposition (loc : Loc) (name : String)
   /-- A criterion at `tested` that no test links to. -/
   | missingTest (criterion : Criterion)
@@ -168,7 +170,7 @@ theorem mem_criterionProblems {fb : FormalBase} {loc : Loc} {r : String × Strin
   unfold criterionProblems
   split_ifs <;> simp_all
 
-/-- A spec declaration is reported when it is not a declaration of the formal base, and, after `checks`, when it is neither a theorem nor a property or a trusted invariant. -/
+/-- A spec declaration is reported when it is not a declaration of the formal base, and, after `checks`, when it is neither a theorem nor a property, a temporal property or a trusted invariant. -/
 theorem mem_declarationProblems {fb : FormalBase} {loc : Loc} {checks : Bool} {name : String}
     {p : Problem Loc} :
     p ∈ declarationProblems fb loc checks name ↔
@@ -307,13 +309,13 @@ theorem unknownDeclaration_mem_problems {fb : FormalBase} {comments : List (Comm
     | implements rs ds => exact ⟨c, hc, .inl ⟨rs, ds, hr, name, hd, ⟨rfl, rfl⟩, hn⟩⟩
     | tests crs ds => exact ⟨c, hc, .inr ⟨crs, ds, hr, name, hd, ⟨rfl, rfl⟩, hn⟩⟩
 
-/-- A name after `checks` is reported as not a proposition exactly when it is a declaration of the formal base that is neither a theorem nor a property or a trusted invariant. -/
+/-- A name after `checks` is reported as not a proposition exactly when it is a declaration of the formal base that is neither a theorem nor a property, a temporal property or a trusted invariant. -/
 theorem notProposition_mem_problems {fb : FormalBase} {comments : List (Comment Loc)} {loc : Loc}
     {name : String} :
     .notProposition loc name ∈ problems fb comments ↔
       ∃ c ∈ comments, c.loc = loc ∧ (∃ crs ds, c.read = some (.ok (.tests crs ds)) ∧ name ∈ ds) ∧
-        ∃ d, fb.declaration name = some d ∧ d ≠ .theorem ∧ d ≠ .property ∧ d ≠ .trustedInvariant := by
-  have other : (∃ d, fb.declaration name = some d ∧ d ≠ .theorem ∧ d ≠ .property ∧ d ≠ .trustedInvariant) ↔
+        ∃ d, fb.declaration name = some d ∧ d ≠ .theorem ∧ d ≠ .property ∧ d ≠ .temporal ∧ d ≠ .trustedInvariant := by
+  have other : (∃ d, fb.declaration name = some d ∧ d ≠ .theorem ∧ d ≠ .property ∧ d ≠ .temporal ∧ d ≠ .trustedInvariant) ↔
       fb.declaration name = some .other := by
     cases fb.declaration name with
     | none => simp
@@ -367,11 +369,12 @@ theorem commentProblems_implements_eq_nil {fb : FormalBase} {c : Comment Loc} {r
     · exact hd d hdi hn
     · cases hf
 
-/-- A comment of `tests` whose references are declared criteria of requirements that are not withdrawn, and whose names after `checks` are theorems, properties or trusted invariants of the formal base, is not reported. -/
+/-- A comment of `tests` whose references are declared criteria of requirements that are not withdrawn, and whose names after `checks` are theorems, properties, temporal properties or trusted invariants of the formal base, is not reported. -/
 theorem commentProblems_tests_eq_nil {fb : FormalBase} {c : Comment Loc} {crs : List (String × String)}
     {ds : List String} (h : c.read = some (.ok (.tests crs ds)))
     (hr : ∀ r ∈ crs, r.1 ∉ fb.withdrawn ∧ fb.declares r.1 r.2)
     (hd : ∀ d ∈ ds, fb.declaration d = some .theorem ∨ fb.declaration d = some .property ∨
+      fb.declaration d = some .temporal ∨
       fb.declaration d = some .trustedInvariant) :
     commentProblems fb c = [] := by
   rw [List.eq_nil_iff_forall_not_mem]
@@ -384,7 +387,7 @@ theorem commentProblems_tests_eq_nil {fb : FormalBase} {c : Comment Loc} {crs : 
     · exact (hr r hi).1 hw
     · exact hq (hr r hi).2
   · rcases mem_declarationProblems.mp hp with ⟨_, hn⟩ | ⟨_, _, hn⟩ <;>
-      rcases hd d hdi with ht | ht | ht <;> simp [ht] at hn
+      rcases hd d hdi with ht | ht | ht | ht <;> simp [ht] at hn
 
 end TraceComments
 
@@ -394,6 +397,7 @@ section
 open TraceComments
 
 formalizes veil_property with Declaration.property
+formalizes temporal_property with Declaration.temporal
 
 formalizes TRACE_005.malformed
   as ∀ (Loc : Type) (fb : FormalBase) (comments : List (Comment Loc)) (loc : Loc) (error : String),
@@ -437,7 +441,7 @@ formalizes TRACE_005.checks_proposition
   as ∀ (Loc : Type) (fb : FormalBase) (comments : List (Comment Loc)) (loc : Loc) (name : String),
     .notProposition loc name ∈ problems fb comments ↔
       ∃ c ∈ comments, c.loc = loc ∧ (∃ crs ds, c.read = some (.ok (.tests crs ds)) ∧ name ∈ ds) ∧
-        ∃ d, fb.declaration name = some d ∧ d ≠ .theorem ∧ d ≠ .property ∧ d ≠ .trustedInvariant
+        ∃ d, fb.declaration name = some d ∧ d ≠ .theorem ∧ d ≠ .property ∧ d ≠ .temporal ∧ d ≠ .trustedInvariant
   with notProposition_mem_problems
 
 formalizes TRACE_005.missing_test
@@ -496,6 +500,7 @@ formalizes TRACE_005.nothing_else
   as ∀ (Loc : Type) (fb : FormalBase) (c : Comment Loc) (crs : List (String × String)) (ds : List String),
     c.read = some (.ok (.tests crs ds)) → (∀ r ∈ crs, r.1 ∉ fb.withdrawn ∧ fb.declares r.1 r.2) →
     (∀ d ∈ ds, fb.declaration d = some .theorem ∨ fb.declaration d = some .property ∨
+      fb.declaration d = some .temporal ∨
       fb.declaration d = some .trustedInvariant) → commentProblems fb c = []
   with commentProblems_tests_eq_nil
 
