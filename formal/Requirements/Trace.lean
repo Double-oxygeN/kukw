@@ -66,7 +66,7 @@ requirement TRACE_001 where
       shall "report an error"
     /-- Veil reads its statements in the namespace of the model, so no declaration there may take the place of one of Veil's or Lean's that they name. -/
     criterion names_not_hidden tested
-      if "a link states the formula of a {temporal_property} of a Veil model, and a declaration that has the full name of one of Veil's or Lean's, or that of one of Veil's without `Veil`, on its own, below the name of the model or of a namespace that encloses it, or through `export`, takes its place in a statement that Veil gives for the proof of the property, directly or through the definitions of the model"
+      if "a link states the formula of a {temporal_property} of a Veil model, and a declaration that has the full name of one of Veil's or Lean's, or that of one of Veil's constants for actions without `Veil`, such as `VeilM.assume`, on its own, below the name of the model or of a namespace that encloses it, or through `export`, takes its place in a statement that Veil gives for the proof of the property, directly or through the definitions of the model, or the model names a state component or a variable `Veil`, `VeilM` or `MonadNonDet`, with which Veil begins such names"
       shall "report an error"
     /-- `prove_progress_by`, inside a Veil model, proves that every state that satisfies the invariants has a next one. -/
     criterion accepts_progress tested

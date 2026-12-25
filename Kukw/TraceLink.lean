@@ -376,10 +376,26 @@ meta def ModelScope.isOfVeil (scope : ModelScope) (name : Name) : Bool :=
 /--
 The constant of Veil or of Lean that Veil means by the name `short`, if there is
 one. Veil writes its own constants with their full names, such as
-`Veil.VeilM.assert`, or without `Veil`, such as `VeilM.assume`.
+`Veil.letEq`, except those of actions, which it writes from `VeilM` on, such as
+`VeilM.assume`.
 -/
 meta def ModelScope.meantByVeil? (scope : ModelScope) (short : Name) : Option Name :=
-  [`Veil ++ short, short].find? scope.isOfVeil
+  if scope.isOfVeil short then some short
+  else if short.getRoot == `VeilM && scope.isOfVeil (`Veil ++ short) then some (`Veil ++ short)
+  else none
+
+/--
+A name that the state, an action or an assertion of the Veil model `mod` uses on
+its own and with which Veil begins names that it writes into the actions, such as
+`VeilM` of `VeilM.assume`. Lean reads such a name as a field of a state component
+or of a variable, if there is one that is called `VeilM`.
+-/
+meta def capturingName? (mod : Veil.Module) : Option Name :=
+  let declarations := mod.signature.map (·.userSyntax) ++ mod.procedures.map (·.userSyntax) ++
+    mod.assertions.map (·.userSyntax)
+  declarations.findSome? fun stx =>
+    (stx.find? fun s => s.isIdent && [`Veil, `VeilM, `MonadNonDet].contains s.getId.eraseMacroScopes).map
+      (·.getId.eraseMacroScopes)
 
 /--
 A constant that takes the place of one of Veil's or Lean's in the statement
@@ -496,6 +512,8 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
     throwErrorAt declStx "Veil assumes the trusted invariant {trusted} of the model without a proof, so '{name}' is not proved: declare it with `invariant`"
   unless ← isFormulaOf mod decl formula do
     throwErrorAt formula "the formula is not that of the temporal property '{name}': write it as the property states it"
+  if let some captured := capturingName? mod then
+    throwErrorAt declStx "the Veil model {mod.name} uses the name '{captured}', with which Veil begins names of its own in the actions, and so may change what they say: use another name"
   let scope := ModelScope.of (← getEnv) mod.name
   let proof := decl ++ `_proof
   let stated ← temporalStatement (mkIdentFrom declStx property.name)

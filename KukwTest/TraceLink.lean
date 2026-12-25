@@ -781,6 +781,35 @@ formalizes LINK_002.greater as □ ⌜ flag = false ⌝ with never_set
 
 end AssumingTest
 
+-- A state component called `VeilM` would be read in `VeilM.assume`.
+veil module CapturingTest
+
+individual flag : Bool
+individual VeilM : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  flag := true
+}
+
+invariant [boolean] flag = true ∨ flag = false
+
+#gen_spec
+
+temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
+
+-- kukw: tests TRACE_001.names_not_hidden
+/-- error: the Veil model CapturingTest uses the name 'VeilM', with which Veil begins names of its own in the actions, and so may change what they say: use another name -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+end CapturingTest
+
 -- A namespace that encloses the model hides names in the same way.
 veil module HidingOuter.Inner
 
@@ -830,8 +859,15 @@ run_cmd Lean.withoutModifyingEnv do
 
 end HidingOuter.Inner
 
--- A name of the project that Veil also gives to a definition of every model, here
--- `State`, hides nothing.
+-- A name of the project hides nothing when it is one that Veil also gives to a
+-- definition of every model, here `State`, or that Veil has too, but writes in
+-- full, here `Mode` for `Veil.Mode`.
+/-- The modes of the project. -/
+public inductive OwnNames.Mode where
+  | on
+  | off
+  deriving DecidableEq, Inhabited
+
 /-- A structure of the project. -/
 public structure State where
   /-- A field. -/
@@ -839,13 +875,18 @@ public structure State where
 
 veil module OwnStateTest
 
+individual mode : OwnNames.Mode
 individual flag : Bool
 
 #gen_state
 
 after_init {
+  mode := OwnNames.Mode.on
   flag := false
 }
+
+-- `exception` is the name of a constant of Veil too, which it writes in full.
+ghost relation exception := flag
 
 action set_flag {
   flag := true
