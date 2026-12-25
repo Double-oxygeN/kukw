@@ -220,7 +220,7 @@ run_cmd do
 -- kukw: tests TRACE_001.no_lost_declaration
 run_cmd do
   -- What a link does here: `#gen_theorems` does not run in a source that a test elaborates.
-  let link := "run_cmd do\n  let some mod := (Veil.localEnv.getState (← Lean.getEnv)).currentModule | return\n  if let some (rejected, name) ← Kukw.VeilNames.rejectedDeclaration? mod then\n    Lean.throwError (Kukw.VeilNames.rejectedMessage mod.name rejected.what name)\n  Lean.modifyEnv (Kukw.traceLinkExt.addEntry · { requirementId := .anonymous, criterion := .anonymous, decl := `ZzTaken.ok, temporalProof := some #[] })\n"
+  let link := "run_cmd do\n  let some mod := (Veil.localEnv.getState (← Lean.getEnv)).currentModule | return\n  if let some (rejected, name) ← Kukw.VeilNames.rejectedDeclaration? mod then\n    Lean.throwError (Kukw.VeilNames.rejectedMessage mod.name rejected.what name)\n  Lean.modifyEnv (Kukw.traceLinkExt.addEntry · { requirementId := .anonymous, criterion := .anonymous, decl := `ZzTaken.ok, temporalProof := some #[`ZzTaken.progress._proof] })\n"
   let wrong := "#guard_msgs (drop all) in\naction choose (b : Bool) {\n  flag b := nothing\n}\n"
   let model (last : String) := zzModel "" "" "flag b := true" (last := last)
   for (what, expected, source) in [

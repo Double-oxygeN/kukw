@@ -938,6 +938,40 @@ formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 
 end ActionAsProcedureTest
 
+-- Veil forgets a `#gen_spec` in a `section` after it, and takes further actions then.
+veil module ForgottenSpecTest
+
+relation flag (b : Bool)
+
+#gen_state
+
+after_init {
+  flag B := false
+}
+
+action rest {
+  flag B := flag B
+}
+
+invariant [never] ¬ flag true
+
+section
+#gen_spec
+
+temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
+
+-- kukw: tests TRACE_001.no_lost_declaration
+/-- error: Veil forgets the `#gen_spec` of the model ForgottenSpecTest when the scope in which it is written ends, and takes further declarations then: write `#gen_spec` directly in the model, not in a `section` opened inside it -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
+end
+
+action set_flag (b : Bool) {
+  flag b := true
+}
+
+end ForgottenSpecTest
+
 -- The actions of a model whose name is below that of another one are not lost ones of it.
 veil module NamedModelTest.Small
 

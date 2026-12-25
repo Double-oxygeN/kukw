@@ -271,9 +271,6 @@ meta def elabTermLink (termStx : Ident) (proposition? : Option Syntax) (declStxs
 
 /-! ## The proof of a temporal property -/
 
-/-- The name of the theorem of `prove_progress_by`, below the name of the model. -/
-meta def progressTheoremName : Name := `progress ++ `_proof
-
 /--
 The binders and the conclusion of the statement that every state of the Veil
 model `mod` has a next one. It is written with the definitions of Veil only: the
@@ -352,6 +349,18 @@ meta def requireDeclarations (mod : Veil.Module) (ref : Syntax) : CommandElabM U
   if let some (rejected, name) := ← VeilNames.rejectedDeclaration? mod then
     throwErrorAt ref (VeilNames.rejectedMessage mod.name rejected.what name)
 
+/--
+Fails unless `#gen_spec` holds for the rest of the Veil model `mod`, one of whose
+properties is linked with its formula at `ref`. Veil keeps the model in the scope of
+the command, so when `#gen_spec` is in a `section`, Veil has forgotten it after this
+section, and takes further actions, about which nothing is proved.
+-/
+meta def requireSpecKept (mod : Veil.Module) (ref : Syntax) : CommandElabM Unit := do
+  let scopes := (Veil.localEnv.ext.getState (← getEnv)).stateStack
+  let models := scopes.filterMap (·.state.currentModule)
+  if models.any fun outer => outer.name == mod.name && outer._specFinalizedAt.isNone then
+    throwErrorAt ref "Veil forgets the `#gen_spec` of the model {mod.name} when the scope in which it is written ends, and takes further declarations then: write `#gen_spec` directly in the model, not in a `section` opened inside it"
+
 /-- Whether `thm` is a theorem that states what `statement` elaborates to, which has no holes, unfolding only reducible definitions. -/
 meta def theoremStates (thm : Name) (statement : TermElabM Expr) : CommandElabM Bool := do
   unless (← getEnv).contains thm && (← isTheorem thm) do return false
@@ -425,6 +434,7 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
     | throwErrorAt declStx "'{name}' is not a temporal property of the Veil model in which it is linked: a formula after `as` is that of a property declared with `temporal`"
   requireModelNamespace mod declStx "a link with a formula"
   requireDeclarations mod declStx
+  requireSpecKept mod declStx
   unless mod.trustedInvariants.isEmpty do
     let trusted := ", ".intercalate (mod.trustedInvariants.map (toString ·.name)).toList
     throwErrorAt declStx "Veil assumes the trusted invariant {trusted} of the model without a proof, so '{name}' is not proved: declare it with `invariant`"

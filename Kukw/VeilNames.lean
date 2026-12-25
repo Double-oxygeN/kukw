@@ -431,7 +431,7 @@ def rejected? (mod : Veil.Module) (stx : Syntax) : CommandElabM (Option (Name ×
   return some (name, {
     what, isSecond := mod._declarations.contains name
     isLinked := (traceLinkExt.getEntries (← getEnv)).any fun link =>
-      link.temporalProof.isSome && mod.name.isPrefixOf link.decl })
+      (link.temporalProof.getD #[]).contains (mod.name ++ progressTheoremName) })
 
 /-- What is wrong with the model `model` in which Veil has rejected the declaration `name`, which the source calls `what`, and what to do. -/
 def rejectedMessage (model : Name) (what : String) (name : Name) : MessageData :=

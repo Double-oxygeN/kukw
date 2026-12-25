@@ -116,6 +116,9 @@ reads an environment does not import Veil; the tests check that they agree.
 -/
 def veilInvariantsName : Name := `Invariants
 
+/-- The name of the theorem of `prove_progress_by`, below the name of the model. -/
+def progressTheoremName : Name := `progress ++ `_proof
+
 -- kukw: implements TRACE_001, TRACE_005, TRACE_006
 /--
 When the declaration `decl` of `env` is a property or a trusted invariant of a
