@@ -18,7 +18,9 @@ criterion requires:
 * a link that the level of its criterion does not allow: to a criterion at
   `modelChecked`, a declaration that is not a declaration of a Veil model
   linked inside that model, and to a criterion at `proved`, a declaration that
-  is neither a theorem nor a property of a Veil model linked inside its model.
+  is neither a theorem nor a temporal property of a Veil model linked inside its
+  model with its formula, or a theorem about the runs of a Veil model, whose
+  proof may rest on invariants that nothing proves.
 
 It also checks the `kukw:` comments of the implementation and the tests with
 `Kukw.TraceCommentCheck.check`, which finds the criteria at `tested` that no
@@ -37,16 +39,27 @@ open Lean
 inductive Linked where
   /-- A theorem, linked with the proposition that it proves. -/
   | theorem
-  /-- A property of a Veil model, linked inside its model. -/
+  /-- A theorem whose proposition is about the initial states, the transitions or the invariants of a Veil model. -/
+  | modelTheorem
+  /-- An `invariant` or a `safety` property of a Veil model, linked inside its model. -/
   | property
+  /-- A temporal property of a Veil model, linked inside its model with its formula. -/
+  | temporal
   /-- Another declaration of a Veil model, linked inside that model, such as an action or a ghost relation. -/
   | modelDeclaration
   deriving Repr, DecidableEq, Inhabited
 
 -- kukw: implements TRACE_003
-/-- What the link `link` links, as `formalizes` recorded it, which accepts only theorems and declarations of a Veil model linked inside that model. -/
-def linkedOf (link : TraceLink) : Linked :=
-  if link.hasProposition then .theorem
+/--
+What the link `link` links, as `formalizes` recorded it, which accepts only
+theorems and declarations of a Veil model linked inside that model.
+`modelTheorems` are the linked theorems about a Veil model, as `modelTheorems`
+finds them.
+-/
+def linkedOf (link : TraceLink) (modelTheorems : NameSet := {}) : Linked :=
+  if link.temporalProof.isSome then .temporal
+  else if link.hasProposition then
+    if modelTheorems.contains link.decl then .modelTheorem else .theorem
   else if link.modelProof.isSome then .property
   else .modelDeclaration
 
@@ -54,7 +67,7 @@ def linkedOf (link : TraceLink) : Linked :=
 /-- Whether a criterion at the level `level` allows a link of what `linked` is. -/
 def allows : VerificationLevel → Linked → Bool
   | .modelChecked, linked => linked == .property || linked == .modelDeclaration
-  | .proved, linked => linked == .theorem || linked == .property
+  | .proved, linked => linked == .theorem || linked == .temporal
   | _, _ => true
 
 -- kukw: implements TRACE_003; follows CriterionLinks.unlinked
@@ -75,11 +88,69 @@ def criteriaWithoutProperty (criteria : Array Criterion) (links : Array TraceLin
 /--
 The links among `links` that the level of their criterion, among `criteria`,
 does not allow, each with its criterion, in the order of `criteria` and then of
-`links`.
+`links`. `modelTheorems` are the linked theorems about a Veil model.
 -/
-def disallowedLinks (criteria : Array Criterion) (links : Array TraceLink) : Array (Criterion × TraceLink) :=
+def disallowedLinks (criteria : Array Criterion) (links : Array TraceLink) (modelTheorems : NameSet := {}) :
+    Array (Criterion × TraceLink) :=
   criteria.flatMap fun c =>
-    (links.filter fun l => l.criterion == c.fullName && !allows c.level (linkedOf l)).map (c, ·)
+    (links.filter fun l => l.criterion == c.fullName && !allows c.level (linkedOf l modelTheorems)).map (c, ·)
+
+/-! ## The theorems about a Veil model -/
+
+/--
+Whether `decl` is what Veil assembles, for a Veil model of `env`, of its initial
+states, its transitions or its invariants. The names below the name of the model
+are Veil's, and are written here so that this module does not import Veil; the
+tests check that they agree.
+-/
+def isModelAssembly (env : Environment) (decl : Name) : Bool :=
+  let names := #[veilInvariantsName, `Init, `NextAct, `Next, `NextTr, `NextStep, `relationalTransitionSystem]
+  names.any (·.isSuffixOf decl) && decl.getPrefix != .anonymous &&
+    #[veilInvariantsName, `Init, `NextStep].all fun part => env.contains (decl.getPrefix ++ part)
+
+/-- The constants that the statement of `info` uses, and those that its meaning rests on: the value of a definition, and the constructors of an inductive type, but not the proof of a theorem. -/
+private def meaningConstants (info : ConstantInfo) : Array Name :=
+  let ofType := info.type.getUsedConstants
+  match info with
+  | .defnInfo d => ofType ++ d.value.getUsedConstants
+  | .opaqueInfo o => ofType ++ o.value.getUsedConstants
+  | .inductInfo i => ofType ++ i.ctors.toArray
+  | _ => ofType
+
+/--
+Whether the statement of `start` is about a Veil model of `env`, directly or
+through the definitions that it uses, however deep. `clean` are the declarations
+that are known not to be.
+-/
+private def isAboutModel (env : Environment) (start : Name) : StateM NameSet Bool := do
+  let clean ← get
+  let mut seen := clean.insert start
+  let mut pending := (env.find? start).elim #[] (·.type.getUsedConstants)
+  while !pending.isEmpty do
+    let name := pending.back!
+    pending := pending.pop
+    if seen.contains name then continue
+    if isModelAssembly env name then return true
+    seen := seen.insert name
+    if let some info := env.find? name then
+      pending := pending ++ meaningConstants info
+  set seen
+  return false
+
+-- kukw: implements TRACE_003
+/--
+The theorems that `links` link whose propositions are about the initial states,
+the transitions or the invariants of a Veil model of `env`, directly or through
+definitions. The environment is read with the values of its definitions, also
+those that their modules do not export.
+-/
+def modelTheorems (env : Environment) (links : Array TraceLink) : NameSet :=
+  let env := env.setExporting false
+  let find : StateM NameSet NameSet := links.foldlM (init := {}) fun found link => do
+    if link.hasProposition && link.temporalProof.isNone && (← isAboutModel env link.decl) then
+      return found.insert link.decl
+    return found
+  find.run' {}
 
 /-- What `check` found. -/
 structure Result where
@@ -115,7 +186,7 @@ def check (env : Environment) (files : Option (Array TraceCommentCheck.CodeFile)
     modelCheckedCount := (all.filter (·.level == .modelChecked)).size
     unlinked := unlinkedCriteria all links
     withoutProperty := criteriaWithoutProperty all links
-    disallowed := disallowedLinks all links
+    disallowed := disallowedLinks all links (modelTheorems env links)
     comments := TraceCommentCheck.check env files }
 
 -- kukw: implements TRACE_003
@@ -126,7 +197,10 @@ def disallowedMessage (c : Criterion) (link : TraceLink) : String :=
   | .modelChecked =>
     s!"error: {c.fullName} is at modelChecked, but it links {decl}, which is not a declaration of a Veil model linked inside that model"
   | _ =>
-    s!"error: {c.fullName} is at proved, but it links {decl}, which is neither a theorem nor a property of a Veil model linked inside its model"
+    if link.hasProposition then
+      s!"error: {c.fullName} is at proved, but it links {decl}, a theorem about a Veil model, whose proof may rest on invariants that nothing proves: link a temporal property of the model with its formula, inside the model"
+    else
+      s!"error: {c.fullName} is at proved, but it links {decl}, which is neither a theorem nor a temporal property of a Veil model linked inside its model with its formula"
 
 /-- `n` criteria, with the noun in the singular when `n` is 1. -/
 private def criteriaCount (n : Nat) : String :=

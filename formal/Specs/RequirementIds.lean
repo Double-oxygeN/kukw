@@ -29,11 +29,9 @@ requires this.
 - `file` is the type of the modules, and `sees x y` says that the module `x` is
   `y` or imports it. The imports are fixed: a module that is added later is in
   the model from the start, empty.
-- `used` is a ghost record of every ID that was ever declared or withdrawn. It
-  is not part of the modules: the properties use it to say that an ID is never
-  declared or shown again. The other ghost fields are flags that an action sets
-  when it does what a requirement forbids, and the properties say that they are
-  never set.
+- The model has no field that only records what happened. The propositions name
+  the actions themselves: `⟨ declare a n f ⟩` says that a step declares the ID
+  `(a, n)` in the module `f`, and `◯` speaks of the state after a step.
 
 Assumptions, which Kukw cannot detect when they are broken:
 
@@ -51,21 +49,22 @@ Assumptions, which Kukw cannot detect when they are broken:
 
 ## Acceptance criteria
 
-The links at the end of the model name, for each acceptance criterion of
-`REQ_001`, `REQ_002` and `REQ_004` that the model formalizes, the properties
-that formalize it;
-`Specs.RequirementIdText` links the theorems on numbers and text. The proof of
-each property is every theorem that `#gen_theorems` adds, since each of them
-assumes all properties and invariants. The invariants `used_recorded` and
-`recorded_used` formalize no criterion: the properties rely on them.
+The links at the end of the model state, for each acceptance criterion of
+`REQ_001`, `REQ_002` and `REQ_004` that the model formalizes, the propositions
+that formalize it, as formulas of Veil's linear temporal logic;
+`Specs.RequirementIdText` links the theorems on numbers and text. A criterion
+that says what a command reports as an error is formalized in one of two ways:
+
+- `□ (⟨ a ⟩ → ⌜ P ⌝)`: whenever the action `a` is accepted, `P` holds before it,
+  so it is not accepted where `P` fails.
+- `□ ⌜ P ⌝`: the modules, which build without errors, never break `P`.
+
+The invariants of the model support the proofs, and are linked to no criterion.
+The formulas speak of the infinite runs of the model. No state is left out,
+because every state has a next one: a link can always be removed.
 
 The ghost relations `declared` and `withdrawn` carry the meaning of the term
-`used_id` together. The ghost record `used` does not: it is about the past, and
-only the two invariants say that it agrees with what the modules declare. The
-actions that set the ghost flags of `never_redeclared`, `next_id_unused` and
-`next_id_is_next` use `used`, so these properties reach the meaning of the term
-through `used_recorded` and `recorded_used`: an ID is in `used` exactly when it
-is `declared` or `withdrawn`.
+`used_id` together: an ID is in use when it is `declared` or `withdrawn`.
 -/
 
 veil module RequirementIds
@@ -92,21 +91,6 @@ relation decl_in : area → num → file → Bool
 relation wd_in : area → num → file → Bool
 -- A spec links to the requirement with the ID with `formalizes`.
 relation linked : area → num → Bool
--- Ghost: the ID was declared or withdrawn at some time.
-relation used : area → num → Bool
--- Ghost: a requirement was declared with an ID that was used before.
-individual redeclared : Bool
--- Ghost: `kukw next-id` showed an ID that was used before.
-individual shown_used : Bool
--- Ghost: `kukw next-id` showed a number that is not the least number greater
--- than every number used in the area.
-individual shown_not_next : Bool
--- Ghost: `kukw next-id` showed an ID of an area that is not declared.
-individual shown_undeclared : Bool
--- Ghost: an ID was withdrawn although it was already withdrawn.
-individual rewithdrawn : Bool
--- Ghost: an ID was withdrawn although its area is not declared.
-individual withdrawn_undeclared : Bool
 
 #gen_state
 
@@ -125,13 +109,6 @@ after_init {
   decl_in A N F := false
   wd_in A N F := false
   linked A N := false
-  used A N := false
-  redeclared := false
-  shown_used := false
-  shown_not_next := false
-  shown_undeclared := false
-  rewithdrawn := false
-  withdrawn_undeclared := false
 }
 
 -- A change to the module `f` is accepted only if every module that imports `f`
@@ -152,10 +129,7 @@ action declare_area (a : area) (f : file) {
 action declare (a : area) (n : num) (f : file) {
   require ∃ g, sees f g ∧ area_in a g
   require ∀ x g, sees x f ∧ sees x g → ¬ decl_in a n g ∧ ¬ wd_in a n g
-  if used a n then
-    redeclared := true
   decl_in a n f := true
-  used a n := true
 }
 
 -- The ID `(a, n)` is withdrawn in the module `f`, where its area is declared:
@@ -169,13 +143,8 @@ action withdraw (a : area) (n : num) (f : file) {
   require area_in a f
   require ∀ x g, sees x f ∧ sees x g → ¬ wd_in a n g
   require ¬ linked a n
-  if withdrawn a n then
-    rewithdrawn := true
-  if ¬ area_declared a then
-    withdrawn_undeclared := true
   decl_in a n G := false
   wd_in a n f := true
-  used a n := true
 }
 
 -- A spec links to the requirement `(a, n)`. `formalizes` accepts only a declared requirement.
@@ -197,43 +166,19 @@ action show_next (a : area) (n : num) {
   require ∃ g, sees root g ∧ area_in a g
   require ∀ m g, sees root g ∧ (decl_in a m g ∨ wd_in a m g) → (le m n ∧ m ≠ n)
   require ∀ k, (∀ m g, sees root g ∧ (decl_in a m g ∨ wd_in a m g) → (le m k ∧ m ≠ k)) → le n k
-  if used a n then
-    shown_used := true
-  if (∃ m, used a m ∧ le n m) ∨
-      (∃ k, (∀ m, used a m → (le m k ∧ m ≠ k)) ∧ le k n ∧ k ≠ n) then
-    shown_not_next := true
-  if ¬ area_declared a then
-    shown_undeclared := true
+  pure ()
 }
 
--- The ID that `kukw next-id` shows was never declared or withdrawn. It follows
--- from `next_id_is_next`.
-safety [next_id_unused] shown_used = false
--- The number that `kukw next-id` shows is the least number greater than every
--- number used in the area, in any module, so gaps are not filled.
-safety [next_id_is_next] shown_not_next = false
--- `kukw next-id` shows no ID for an area that is not declared.
-safety [next_id_in_declared_area] shown_undeclared = false
--- An ID that was declared or withdrawn, in any module, is never declared again.
-safety [never_redeclared] redeclared = false
 -- An ID is not both declared and withdrawn, in the same or in different modules.
-safety [declared_or_withdrawn] ¬ (decl_in A N F ∧ wd_in A N G)
+invariant [declared_or_withdrawn] ¬ (decl_in A N F ∧ wd_in A N G)
 -- A withdrawal is in a module that declares its area.
-safety [withdrawal_in_area_module] wd_in A N F → area_in A F
+invariant [withdrawal_in_area_module] wd_in A N F → area_in A F
 -- An area is declared in at most one module.
-safety [area_once] area_in A F ∧ area_in A G → F = G
+invariant [area_once] area_in A F ∧ area_in A G → F = G
 -- A module that declares a requirement sees the declaration of its area.
-safety [declared_in_area] decl_in A N F → ∃ G, sees F G ∧ area_in A G
--- A link names a requirement that is declared, so not withdrawn.
-safety [link_declared] linked A N → declared A N
--- An ID is withdrawn only once.
-safety [withdrawn_once] rewithdrawn = false
--- An ID is withdrawn only in a declared area.
-safety [withdrawal_area_declared] withdrawn_undeclared = false
--- The IDs that were used are exactly those that are declared or withdrawn:
--- nothing is removed without a trace. The properties above rely on them.
-invariant [used_recorded] used A N → declared A N ∨ withdrawn A N
-invariant [recorded_used] decl_in A N F ∨ wd_in A N F → used A N
+invariant [declared_in_area] decl_in A N F → ∃ G, sees F G ∧ area_in A G
+-- A link names a requirement that is declared.
+invariant [link_declared] linked A N → declared A N
 
 #gen_spec
 
@@ -243,21 +188,245 @@ invariant [recorded_used] decl_in A N F ∨ wd_in A N F → used A N
 
 #gen_theorems
 
+-- Every state has a next one: a link can always be removed, also one that is
+-- not there.
+prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.unlink default default, ?_⟩
+  simp only [NextTr, unlink.ext.tr]
+  exact ⟨_, rfl⟩
+
+-- The propositions that formalize the criteria.
+
+-- The number that `kukw next-id` shows is greater than every number in use in the area.
+temporal (only := verify) [next_id_above_used]
+  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∀ m, (declared a m ∨ withdrawn a m) → ¬ le n m ⌝))
+prove_temporal_by [next_id_above_used]
+  tclear hInit hNext
+  tmonotone
+  -- It says the same as the first condition of `show_next`, which confuses Veil.
+  clear declare_dec_0
+  unveil_temporal
+  have root_sees := hass.2.2
+  have above := h.2.1
+  have least := h.2.2.1
+  have le_antisymm := tot.le_antisymm
+  clear h hInv hass
+  grind
+
+-- It is the least such number, so it is one more than the highest number in use, and gaps are not filled.
+temporal (only := verify) [next_id_least]
+  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∀ k, (∀ m, (declared a m ∨ withdrawn a m) → ¬ le k m) → le n k ⌝))
+prove_temporal_by [next_id_least]
+  tclear hInit hNext
+  tmonotone
+  -- It says the same as the first condition of `show_next`, which confuses Veil.
+  clear declare_dec_0
+  unveil_temporal
+  have root_sees := hass.2.2
+  have above := h.2.1
+  have least := h.2.2.1
+  have le_antisymm := tot.le_antisymm
+  have le_total := tot.le_total
+  clear h hInv hass
+  apply least
+  intro m g _ used
+  grind
+
+-- The ID that `kukw next-id` shows is not in use.
+temporal (only := verify) [next_id_unused]
+  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ¬ (declared a n ∨ withdrawn a n) ⌝))
+prove_temporal_by [next_id_unused]
+  tclear hInit hNext
+  tmonotone
+  -- It says the same as the first condition of `show_next`, which confuses Veil.
+  clear declare_dec_0
+  unveil_temporal
+  have root_sees := hass.2.2
+  have above := h.2.1
+  clear h hInv hass
+  grind
+
+-- `kukw next-id` shows an ID only for an area that is declared.
+temporal (only := verify) [next_id_in_declared_area]
+  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ area_declared a ⌝))
+prove_temporal_by [next_id_in_declared_area]
+  tclear hInit hNext
+  tmonotone
+  clear declare_dec_0
+  unveil_temporal
+  grind
+
+-- A withdrawal is only in a module that declares its area.
+temporal (only := verify) [withdrawals_in_area_module]
+  □ ⌜ wd_in A N F → area_in A F ⌝
+prove_temporal_by [withdrawals_in_area_module]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+-- An ID is never both declared and withdrawn, whether in one module or in two.
+temporal (only := verify) [never_declared_and_withdrawn]
+  □ ⌜ ¬ (decl_in A N F ∧ wd_in A N G) ⌝
+prove_temporal_by [never_declared_and_withdrawn]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+-- A requirement is declared only with an ID that is not in use, in any module.
+temporal (only := verify) [never_redeclared]
+  □ (∀ a, ∀ n, ∀ f, (⟨ declare a n f ⟩ → ⌜ ¬ (declared a n ∨ withdrawn a n) ⌝))
+prove_temporal_by [never_redeclared]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  all_goals
+    have accepted := fun g => h.2.1 th.root g (hass.2.2 _) (hass.2.2 _)
+    clear h
+    grind
+
+-- An ID that is in use stays in use.
+temporal (only := verify) [used_stays_used]
+  ∀ a, ∀ n, □ (⌜ declared a n ∨ withdrawn a n ⌝ → ◯ ⌜ declared a n ∨ withdrawn a n ⌝)
+prove_temporal_by [used_stays_used]
+  tclear hInit hInv
+  tintro a n
+  tmonotone
+  unveil_temporal
+  clear hass
+  rcases hNext with ⟨x, y, h⟩ | ⟨x, y, z, h⟩ | ⟨x, y, z, h⟩ | ⟨x, y, h⟩ | ⟨x, y, h⟩ | ⟨x, y, h⟩
+  · grind
+  · grind
+  · -- `withdraw`: the ID that is no longer declared is withdrawn.
+    have withdrawn_now := h.2.2.2.2.2.1 a n z
+    have decl_after := h.2.2.2.2.1
+    have wd_after := h.2.2.2.2.2.1
+    clear h
+    grind
+  all_goals grind
+
+-- An ID is withdrawn only when it is not withdrawn yet.
+temporal (only := verify) [withdrawn_once]
+  □ (∀ a, ∀ n, ∀ f, (⟨ withdraw a n f ⟩ → ⌜ ¬ withdrawn a n ⌝))
+prove_temporal_by [withdrawn_once]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  all_goals
+    have accepted := fun g => h.2.1 th.root g (hass.2.2 _) (hass.2.2 _)
+    clear h
+    grind
+
+-- An ID is withdrawn only when its area is declared.
+temporal (only := verify) [withdrawal_area_declared]
+  □ (∀ a, ∀ n, ∀ f, (⟨ withdraw a n f ⟩ → ⌜ area_declared a ⌝))
+prove_temporal_by [withdrawal_area_declared]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+-- A link never names a withdrawn requirement.
+temporal (only := verify) [links_not_withdrawn]
+  □ ⌜ linked A N → ¬ withdrawn A N ⌝
+prove_temporal_by [links_not_withdrawn]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+-- A link names a requirement that is declared.
+temporal (only := verify) [links_declared]
+  □ ⌜ linked A N → declared A N ⌝
+prove_temporal_by [links_declared]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+-- An area is declared only when it is not declared yet, in any module.
+temporal (only := verify) [area_not_redeclared]
+  □ (∀ a, ∀ f, (⟨ declare_area a f ⟩ → ⌜ ¬ area_declared a ⌝))
+prove_temporal_by [area_not_redeclared]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  all_goals
+    have accepted := fun g => h.1 th.root g (hass.2.2 _) (hass.2.2 _)
+    clear h
+    grind
+
+-- An area is declared in at most one module.
+temporal (only := verify) [areas_in_one_module]
+  □ ⌜ area_in A F ∧ area_in A G → F = G ⌝
+prove_temporal_by [areas_in_one_module]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+-- A module that declares a requirement sees the declaration of its area.
+temporal (only := verify) [requirements_see_area]
+  □ ⌜ decl_in A N F → ∃ G, sees F G ∧ area_in A G ⌝
+prove_temporal_by [requirements_see_area]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
 -- The definitions that carry the meaning of a term of the glossary.
 formalizes used_id with declared, withdrawn
 
--- The properties that formalize the criteria. Kukw finds their proof: every
--- theorem that `#gen_theorems` adds for the verification conditions of the model.
-formalizes REQ_001.shows_next with next_id_is_next
-formalizes REQ_001.fresh with next_id_unused
-formalizes REQ_001.undeclared_no_id with next_id_in_declared_area
-formalizes REQ_002.in_area_module with withdrawal_in_area_module
-formalizes REQ_002.not_declared with declared_or_withdrawn
-formalizes REQ_002.never_redeclared with never_redeclared
-formalizes REQ_002.withdrawn_once with withdrawn_once
-formalizes REQ_002.declared_area with withdrawal_area_declared
-formalizes REQ_002.no_link_to_withdrawn with link_declared
-formalizes REQ_004.declared_once with area_once
-formalizes REQ_004.declared_area with declared_in_area
+-- The links. Kukw finds the proof of each property: its theorem, the theorem that
+-- every state has a next one, and every theorem that `#gen_theorems` adds for the
+-- verification conditions of the model, which prove its invariants.
+formalizes REQ_001.shows_next
+  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∀ m, (declared a m ∨ withdrawn a m) → ¬ le n m ⌝))
+  with next_id_above_used
+formalizes REQ_001.shows_next
+  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∀ k, (∀ m, (declared a m ∨ withdrawn a m) → ¬ le k m) → le n k ⌝))
+  with next_id_least
+formalizes REQ_001.fresh
+  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ¬ (declared a n ∨ withdrawn a n) ⌝))
+  with next_id_unused
+formalizes REQ_001.undeclared_no_id
+  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ area_declared a ⌝))
+  with next_id_in_declared_area
+formalizes REQ_002.in_area_module
+  as □ ⌜ wd_in A N F → area_in A F ⌝
+  with withdrawals_in_area_module
+formalizes REQ_002.not_declared
+  as □ ⌜ ¬ (decl_in A N F ∧ wd_in A N G) ⌝
+  with never_declared_and_withdrawn
+formalizes REQ_002.never_redeclared
+  as □ (∀ a, ∀ n, ∀ f, (⟨ declare a n f ⟩ → ⌜ ¬ (declared a n ∨ withdrawn a n) ⌝))
+  with never_redeclared
+formalizes REQ_002.never_redeclared
+  as ∀ a, ∀ n, □ (⌜ declared a n ∨ withdrawn a n ⌝ → ◯ ⌜ declared a n ∨ withdrawn a n ⌝)
+  with used_stays_used
+formalizes REQ_002.withdrawn_once
+  as □ (∀ a, ∀ n, ∀ f, (⟨ withdraw a n f ⟩ → ⌜ ¬ withdrawn a n ⌝))
+  with withdrawn_once
+formalizes REQ_002.declared_area
+  as □ (∀ a, ∀ n, ∀ f, (⟨ withdraw a n f ⟩ → ⌜ area_declared a ⌝))
+  with withdrawal_area_declared
+formalizes REQ_002.no_link_to_withdrawn
+  as □ ⌜ linked A N → ¬ withdrawn A N ⌝
+  with links_not_withdrawn
+formalizes REQ_002.no_link_to_withdrawn
+  as □ ⌜ linked A N → declared A N ⌝
+  with links_declared
+formalizes REQ_004.declared_once
+  as □ (∀ a, ∀ f, (⟨ declare_area a f ⟩ → ⌜ ¬ area_declared a ⌝))
+  with area_not_redeclared
+formalizes REQ_004.declared_once
+  as □ ⌜ area_in A F ∧ area_in A G → F = G ⌝
+  with areas_in_one_module
+formalizes REQ_004.declared_area
+  as □ ⌜ decl_in A N F → ∃ G, sees F G ∧ area_in A G ⌝
+  with requirements_see_area
 
 end RequirementIds

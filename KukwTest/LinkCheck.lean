@@ -90,6 +90,73 @@ formalizes COVER_002.it_is_done with turn_on
 
 end CoverTest
 
+/-! ## Theorems about a Veil model -/
+
+-- The names of what Veil assembles for a model are Veil's.
+#guard #[Veil.assembledInvariantsName, Veil.assembledInitName, Veil.assembledNextActName,
+    Veil.assembledNextName, Veil.assembledNextTrName, Veil.assembledNextStepName, Veil.assembledRTSName] ==
+  #[`Invariants, `Init, `NextAct, `Next, `NextTr, `NextStep, `relationalTransitionSystem]
+
+-- In this model, the invariant `wrong` does not hold: `#gen_theorems` is not run,
+-- and a theorem about the runs of the model can rest on it.
+veil module WrongTest
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  flag := true
+}
+
+invariant [wrong] flag = false
+invariant [boolean] flag = true ∨ flag = false
+
+#gen_spec
+
+temporal (only := verify) [never_set] □ ⌜ flag = false ⌝
+prove_temporal_by [never_set]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+/-- The statement of the theorem, hidden in a definition. -/
+def Hidden : Prop := temporal_theorem_body_of% never_set
+/-- The statement of the theorem, hidden in the constructor of an inductive type. -/
+inductive Wrapped : Prop
+  | intro : Hidden → Wrapped
+
+theorem hidden : Hidden := never_set._proof
+theorem wrapped : Wrapped := .intro hidden
+/-- A theorem in the namespace of the model that is not about its runs. -/
+theorem plain (b : Bool) : b = true ∨ b = false := by cases b <;> simp
+
+end WrongTest
+
+-- A theorem about the runs of a model is found, also when its statement is behind
+-- definitions, and is not allowed at `proved`. Another theorem is not found.
+-- kukw: tests TRACE_003.model_theorem; checks CriterionLinks.mem_disallowed, CriterionLinks.not_allows_proved_modelTheorem
+run_cmd do
+  let env ← Lean.getEnv
+  let link (decl : Lean.Name) : TraceLink :=
+    { requirementId := `COVER_001, criterion := `COVER_001.first, decl, hasProposition := true }
+  let about := #[`WrongTest.never_set._proof, `WrongTest.hidden, `WrongTest.wrapped]
+  let links := (#[`WrongTest.plain, `cover_first] ++ about ++ #[`WrongTest.plain]).map link
+  let found := modelTheorems env links
+  unless about.all found.contains && !found.contains `WrongTest.plain && !found.contains `cover_first do
+    Lean.throwError m!"unexpected theorems about a model: {found.toList}"
+  let disallowed := disallowedLinks ((Kukw.criteria env).filter (·.requirementId == `COVER_001)) links found
+  unless disallowed.map (·.2.decl) == about do
+    Lean.throwError m!"unexpected links: {disallowed.map (·.2.decl)}"
+  unless disallowedMessage COVER_001.first (link `WrongTest.hidden) ==
+      "error: COVER_001.first is at proved, but it links WrongTest.hidden, a theorem about a Veil model, whose proof may rest on invariants that nothing proves: link a temporal property of the model with its formula, inside the model" do
+    Lean.throwError "unexpected message"
+
 /-- A file of the tests that links to the criterion at `tested`. -/
 meta def testFile : TraceCommentCheck.CodeFile :=
   { path := "Test.lean", lineComment := "--", text := "-- kukw: tests COVER_001.second\n" }
@@ -136,11 +203,13 @@ run_cmd do
 -- What a level allows, checked with every kind of link.
 -- kukw: tests TRACE_003.outside_model; checks CriterionLinks.allows_modelChecked
 #guard allows .modelChecked .property && allows .modelChecked .modelDeclaration &&
-  !allows .modelChecked .theorem
+  !allows .modelChecked .theorem && !allows .modelChecked .modelTheorem
 -- kukw: tests TRACE_003.not_proof; checks CriterionLinks.allows_proved
-#guard allows .proved .theorem && allows .proved .property &&
+#guard allows .proved .theorem && allows .proved .temporal && !allows .proved .property &&
   !allows .proved .modelDeclaration
-#guard [Linked.theorem, .property, .modelDeclaration].all fun k => allows .tested k && allows .untested k
+-- kukw: tests TRACE_003.model_theorem; checks CriterionLinks.not_allows_proved_modelTheorem
+#guard !allows .proved .modelTheorem
+#guard [Linked.theorem, .modelTheorem, .property, .temporal, .modelDeclaration].all fun k => allows .tested k && allows .untested k
 
 -- The report names each criterion and each link that the check finds, then
 -- the report of the comments follows.
@@ -160,7 +229,7 @@ run_cmd do
     "error: COVER_001.third is at proved, but no spec links to it with `formalizes`",
     "error: COVER_003.only_action is at modelChecked, but no property of a Veil model is linked to it inside its model",
     "error: COVER_003.nothing_linked is at modelChecked, but no property of a Veil model is linked to it inside its model",
-    "error: COVER_001.fourth is at proved, but it links CoverTest.turn_on, which is neither a theorem nor a property of a Veil model linked inside its model",
+    "error: COVER_001.fourth is at proved, but it links CoverTest.turn_on, which is neither a theorem nor a temporal property of a Veil model linked inside its model with its formula",
     "error: COVER_003.with_theorem is at modelChecked, but it links cover_first, which is not a declaration of a Veil model linked inside that model",
     "Checked 1 trace link comment in 1 file, and the tests of 1 criterion at tested."] ++ "\n"
   unless result.report == expected do

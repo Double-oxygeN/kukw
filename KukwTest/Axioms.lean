@@ -64,7 +64,8 @@ meta def standardAxioms : List Name := [``propext, ``Classical.choice, ``Quot.so
 
 /-- The declarations of the tests that depend on `sorryAx` on purpose. -/
 meta def expectedWithSorry : List Name :=
-  [`TrustedTest.initializer_r_excluded, `TrustedTest.keep_r_excluded]
+  [`TrustedTest.initializer_r_excluded, `TrustedTest.keep_r_excluded,
+    `TrustedTest.always._proof, `TrustedTest.progress._proof]
 
 /-- Whether the module `mod` belongs to the implementation: `Kukw`, or a module below it. -/
 meta def isImplementation (mod : Name) : Bool :=

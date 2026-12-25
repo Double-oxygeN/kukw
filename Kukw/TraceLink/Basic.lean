@@ -41,8 +41,8 @@ structure TraceLink where
   /-- The declaration that formalizes the criterion, such as a property of a Veil model or a theorem. -/
   decl : Name
   /--
-  Whether the link states the proposition that the declaration, a theorem,
-  proves, with `as`.
+  Whether the link states, with `as`, what the declaration proves: the
+  proposition of a theorem, or the formula of a temporal property of a Veil model.
   -/
   hasProposition : Bool := false
   /--
@@ -52,8 +52,15 @@ structure TraceLink where
   -/
   modelProof : Option (Array Name) := none
   /--
+  When the link states the formula of a temporal property of a Veil model, the
+  theorem that proves the property and the theorem that every state of the model
+  has a next one, which are its proof together with `modelProof`: Veil states the
+  first for the infinite runs of the model in which its invariants always hold.
+  -/
+  temporalProof : Option (Array Name) := none
+  /--
   The text of what the declaration formalizes, as the spec writes it: the
-  proposition after `as` of a theorem, the expression of a property of a Veil
+  proposition or the formula after `as`, the expression of a property of a Veil
   model, or the declaration of an action, a transition, a procedure, the
   initializer, an assumption or a trusted invariant of a Veil model. It is
   `none` for any other declaration, such as a ghost relation, whose text Veil
@@ -137,6 +144,23 @@ def veilPropertyModel? (env : Environment) (decl : Name) : Option Name := Id.run
       if e.getAppFn.constName? == some decl then return some model
       pending := rest
   return none
+
+-- kukw: implements TRACE_001, TRACE_005, TRACE_006
+/--
+When the declaration `decl` of `env` is a temporal property of a Veil model that
+can be proved, the model. Veil defines such a property as a predicate on the runs
+of the model, a `Lentil.pred`, whose name is written here so that a program that
+reads an environment does not import Veil; the tests check that it is found.
+-/
+def veilTemporalModel? (env : Environment) (decl : Name) : Option Name := Id.run do
+  let model := decl.getPrefix
+  unless env.contains (model ++ veilInvariantsName) do return none
+  let some info := env.find? decl | return none
+  unless info.isDefinition || info matches .axiomInfo _ do return none
+  let mut type := info.type
+  while type.isForall do
+    type := type.bindingBody!
+  return if type.isAppOf `Lentil.pred then some model else none
 
 end Kukw
 

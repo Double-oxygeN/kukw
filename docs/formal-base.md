@@ -129,7 +129,7 @@ The verification level of a criterion is how strongly it is guaranteed. The leve
 | `untested` | Clarified, and not tested. | Theorems and declarations of Veil models, as below, or nothing. |
 | `tested` | Tests check it. | Tests, with `tests` comments ([docs/trace-links.md](trace-links.md)); a spec may link theorems and declarations of Veil models, as below. |
 | `modelChecked` | Properties of a Veil model formalize it, and model checking checks them. | Only declarations of Veil models, each linked inside its model, at least one of them a property. |
-| `proved` | A spec formalizes it, and its proofs are complete. | Theorems with their propositions, and properties of Veil models linked inside their models, whose proofs are complete. |
+| `proved` | A spec formalizes it, and its proofs are complete. | Theorems with their propositions, and temporal properties of Veil models linked inside their models with their formulas ([Propositions in Veil's temporal logic](#temporal-propositions)), whose proofs are complete. |
 
 At every level, a spec links to a criterion only theorems, with their propositions, and declarations of a Veil model inside that model, as `TRACE_001` states. A definition is linked to a term of the [glossary](#glossary) instead.
 
@@ -152,11 +152,49 @@ A criterion at `modelChecked`, or at `proved` and formalized in a Veil model, ma
 | `where` | A `param`, an `immutable` component, an `assumption`, an `instantiate`, or the instance of `#model_check`. |
 
 - Besides the properties, a criterion at `modelChecked` may be linked to the other declarations of its model that `formalizes` can name, such as actions, transitions, ghost relations and assumptions. A property written with ghost flags has the condition of its criterion in the actions that set the flags; linking them lets a review check that the property has the condition that the criterion names. The machine checks the same thing as with the properties alone.
+- For a criterion at `proved`, the property is a formula of Veil's temporal logic, which names the actions and needs no ghost flag ([below](#temporal-propositions)).
 - Which slot a linked declaration formalizes is not checked by the machine. Review checks it.
 - That a model check is not vacuous is not checked by the machine either. Review checks that:
   - the instance of `#model_check` enables every action of the model. Veil shows the actions that it never enables in the action coverage of the model check, in the editor;
   - each criterion is stated by a linked property, and does not hold only because of a guard of an action;
   - a ghost flag that a property states is never set would be set by a reachable step if the model broke the criterion, such as with a guard removed.
+
+<a id="temporal-propositions"></a>
+
+### Propositions in Veil's temporal logic
+
+A link from a criterion at `proved` to a property of a Veil model states the proposition that formalizes the criterion, as a formula of Veil's linear temporal logic, as `TRACE_001` states:
+
+```lean
+temporal (only := verify) [elected_once]
+  □ (∀ n, (⟨ elect n ⟩ → ⌜ ¬ has_leader ⌝))
+prove_temporal_by [elected_once]
+  …
+
+prove_progress_by
+  …
+
+formalizes CORE_001.elected_once
+  as □ (∀ n, (⟨ elect n ⟩ → ⌜ ¬ has_leader ⌝))
+  with elected_once
+```
+
+Write the formula from the criterion, not from the proof that exists. These forms cover most criteria:
+
+| Criterion | Formula |
+| --- | --- |
+| Something never holds, or always holds, in the state of the system. | `□ ⌜ P ⌝` |
+| An action is accepted only when `P` holds, or is an error when `P` fails. | `□ (∀ x, (⟨ a x ⟩ → ⌜ P x ⌝))` |
+| What holds stays as it is. | `∀ x, □ (⌜ P x ⌝ → ◯ ⌜ P x ⌝)` |
+| Something happens eventually. | `◇` and `↝`, under fairness, `𝒲ℱ a` or `𝒮ℱ a` |
+
+- The formula means what Veil says it means. Kukw has Veil read it, and compares it with the property.
+- `⟨ a ⟩` holds of every step with the same effect as the action `a`, also when another action took it.
+- A formula speaks of infinite runs only, so in a model that gets stuck it can hold although a reachable state violates it. `prove_progress_by` therefore proves, once for the model, that every state has a next one: for each `th` and `st` with the assumptions `hass` and the invariants `hinv`, there is a state `st'` with `NextStep th st st'`. A model that ends normally needs an action that does nothing.
+- Veil states the theorem of a property for runs in which the invariants of the model hold. `#gen_theorems` proves them, so it is run before the link. A model with a `trusted invariant`, which Veil assumes without a proof, has no link with a formula.
+- A theorem about the runs of a model, such as the one of `prove_temporal_by`, is not linked itself, because the invariants that it assumes would not be checked. `kukw check-links` reports it, as `TRACE_003` states.
+- The `invariant` and `safety` properties of the model support the proofs, and `#model_check` checks them.
+- The machine does not check that an action that a formula names can happen. Review checks it, as for a model check.
 
   A mutation tried by hand, such as removing a guard and seeing the model check fail, shows the last two. Kukw does not record or repeat mutations.
 - A criterion that is formalized in Lean without Veil, with no transition system, is decided at `proved`.
@@ -189,8 +227,8 @@ A criterion refers to it in a slot, such as `if "the {formal_base} is {not_built
 - The definition is worded as what a user of the system observes. It names no type of a spec and no function of the implementation: these link to the term.
 - A term has no verification level. Behavior that is to be tested or proved is stated in a criterion, which may refer to the term.
 - A criterion refers to a term in the text of its slots, and Lean resolves the reference when the formal base is built. Doc comments and the statement of a requirement hold no references: they name a term in plain words. A term written in plain words, without a reference, is not found by a machine: review checks it.
-- The proposition that formalizes a criterion uses the definitions linked to the terms that the criterion refers to, so that a term means the same in the criterion and in the spec. For a property of a Veil model, the actions that set the state that it speaks of count too: a property that states that a ghost flag is never set uses what the action that sets the flag uses. Review checks it.
-- A spec links to a term the declarations that carry its meaning, with `formalizes <term> with <decl>, …`, as `TRACE_006` states: definitions, types, constructors, and declarations of a Veil model such as actions and ghost relations. A theorem, or a property or a trusted invariant of a Veil model, states a claim, and is linked to a criterion. A `relation` or an `individual` of the state of a Veil model cannot be named: a `ghost relation` that is defined from it can. Not every term has a definition in a spec. `kukw show-requirements` shows the linked declarations under the term, as `VIEW_001` states.
+- The proposition that formalizes a criterion uses the definitions linked to the terms that the criterion refers to, so that a term means the same in the criterion and in the spec. For a property of a Veil model, the actions that set the state that it speaks of count too: a property that states that a ghost flag is never set uses what the action that sets the flag uses. A formula of Veil's temporal logic names them itself. Review checks it.
+- A spec links to a term the declarations that carry its meaning, with `formalizes <term> with <decl>, …`, as `TRACE_006` states: definitions, types, constructors, and declarations of a Veil model such as actions and ghost relations. A theorem, or a property, a temporal property or a trusted invariant of a Veil model, states a claim, and is linked to a criterion. A `relation` or an `individual` of the state of a Veil model cannot be named: a `ghost relation` that is defined from it can. Not every term has a definition in a spec. `kukw show-requirements` shows the linked declarations under the term, as `VIEW_001` states.
 - The implementation names the terms that it carries ([docs/trace-links.md](trace-links.md#what-a-comment-names)). Kukw reports a spec definition linked to a term that no implementation follows, and a criterion that no implementation is linked to. Whether the definitions and the code mean what the term says is judged by a person ([docs/vision.md](vision.md#validation)).
 
 <a id="ids-and-areas"></a>

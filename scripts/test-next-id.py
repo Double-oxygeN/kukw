@@ -223,7 +223,7 @@ class NextIdTest(unittest.TestCase):
                     self.assertIn(name, result.stderr)
                 self.assertIn("must match", result.stderr)
 
-    # kukw: tests REQ_001.prints_id, REQ_001.shows_next, REQ_001.fresh; checks RequirementIds.next_id_is_next, RequirementIds.next_id_unused
+    # kukw: tests REQ_001.prints_id, REQ_001.shows_next, REQ_001.fresh; checks RequirementIds.next_id_above_used, RequirementIds.next_id_least, RequirementIds.next_id_unused
     def test_counts_withdrawn_ids_and_does_not_fill_gaps(self) -> None:
         self.build()
         self.assert_prints("FIX", "FIX_006")
@@ -246,7 +246,7 @@ class NextIdTest(unittest.TestCase):
         self.assertTrue((self.package / ".lake" / "build" / "lib" / "lean" / "Requirements" / "Hidden.olean").exists())
         self.assert_fails(["HIDDEN"], "not declared")
 
-    # kukw: tests PROJ_003.reads_last_build, REQ_001.shows_next; checks RequirementIds.next_id_is_next
+    # kukw: tests PROJ_003.reads_last_build, REQ_001.shows_next; checks RequirementIds.next_id_above_used, RequirementIds.next_id_least
     def test_reads_the_last_build(self) -> None:
         self.build()
         with (self.package / "Requirements" / "Fix.lean").open("a", encoding="utf-8") as file:

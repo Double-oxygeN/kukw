@@ -97,10 +97,10 @@ requirement VIEW_001 where
     criterion malformed_comment proved
       if "`kukw show-requirements` is run at the root of a project with arguments that it accepts and reads a trace link comment into an error"
       shall "not show the comment, and not report it"
-    /-- Each declaration linked to a criterion or a term is shown with its name, doc comment and module, and the proposition, the expression or the declaration as the spec writes it: of a theorem, of a property of a Veil model, or of an action or another declaration of a Veil model whose text Veil keeps. -/
+    /-- Each declaration linked to a criterion or a term is shown with its name, doc comment and module, and, as the spec writes it, the proposition of a theorem, the formula of a temporal property of a Veil model linked with it, the expression of another property, or the declaration of an action or another declaration of a Veil model whose text Veil keeps. -/
     criterion formal_definitions tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each declaration that links with `formalizes` to a criterion or to a term that it shows its name, its doc comment and its module, and, as written in the spec, the proposition after `as` of a theorem, the expression of a {linked_property}, or the text of the declaration of an action, a transition, a procedure, the initializer, an assumption or a trusted invariant of a Veil model linked inside its model, and only its name, its doc comment and its module for any other declaration, such as a definition or a ghost relation of a Veil model"
+      shall "show for each declaration that links with `formalizes` to a criterion or to a term that it shows its name, its doc comment and its module, and, as written in the spec, the proposition after `as` of a theorem, the formula after `as` of a {linked_temporal_property}, the expression of a {linked_property}, or the text of the declaration of an action, a transition, a procedure, the initializer, an assumption or a trusted invariant of a Veil model linked inside its model, and only its name, its doc comment and its module for any other declaration, such as a definition or a ghost relation of a Veil model"
     /-- A withdrawn requirement is shown as withdrawn, with the reason. -/
     criterion withdrawn tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"

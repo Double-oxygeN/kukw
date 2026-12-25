@@ -100,7 +100,7 @@ withdrawn_requirement NEXT_005
 requirement_area EMPTY
 
 -- The next ID counts the withdrawn ID and does not fill the gap.
--- kukw: tests REQ_001.shows_next, REQ_001.fresh; checks RequirementIds.next_id_is_next, RequirementIds.next_id_unused
+-- kukw: tests REQ_001.shows_next, REQ_001.fresh; checks RequirementIds.next_id_above_used, RequirementIds.next_id_least, RequirementIds.next_id_unused
 run_cmd do
   let env ← Lean.getEnv
   match nextId env "NEXT" with

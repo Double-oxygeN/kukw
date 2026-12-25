@@ -13,9 +13,11 @@ what each links. It formalizes `TRACE_003`. The tests of the implementation
 check the claim of each theorem with representative values.
 
 What a link links is at the boundary of the spec: whether a declaration is a
-theorem, a property of a Veil model linked inside its model, or another
-declaration of a Veil model linked inside that model, as `formalizes` records
-it, which accepts nothing else. So are where `kukw check-links` is
+theorem, a property or a temporal property of a Veil model linked inside its
+model, or another declaration of a Veil model linked inside that model, as
+`formalizes` records it, which accepts nothing else, and whether a theorem is
+about a Veil model, as the check finds it from the definitions that its
+proposition uses. So are where `kukw check-links` is
 run, what it reads and its exit status.
 -/
 
@@ -27,8 +29,12 @@ namespace CriterionLinks
 inductive Linked where
   /-- A theorem, linked with the proposition that it proves. -/
   | theorem
-  /-- A property of a Veil model, linked inside its model. -/
+  /-- A theorem whose proposition is about the initial states, the transitions or the invariants of a Veil model. -/
+  | modelTheorem
+  /-- An `invariant` or a `safety` property of a Veil model, linked inside its model. -/
   | property
+  /-- A temporal property of a Veil model, linked inside its model with its formula. -/
+  | temporal
   /-- Another declaration of a Veil model, linked inside that model, such as an action or a ghost relation. -/
   | modelDeclaration
   deriving DecidableEq
@@ -58,12 +64,12 @@ structure Link where
 /--
 Whether a criterion at the level `level` allows a link of what `linked` is: at
 `modelChecked`, only declarations of a Veil model linked inside that model, and
-at `proved`, only theorems and properties of a Veil model linked inside its
-model.
+at `proved`, only theorems that are not about a Veil model, and temporal
+properties of a Veil model linked inside its model with their formulas.
 -/
 @[expose] def allows : Kukw.VerificationLevel → Linked → Bool
   | .modelChecked, linked => linked == .property || linked == .modelDeclaration
-  | .proved, linked => linked == .theorem || linked == .property
+  | .proved, linked => linked == .theorem || linked == .temporal
   | _, _ => true
 
 /-- The links among `links` that the level of their criterion, among `criteria`, does not allow, each with its criterion. -/
@@ -127,10 +133,13 @@ theorem allows_modelChecked {linked : Linked} :
     allows .modelChecked linked = true ↔ linked = .property ∨ linked = .modelDeclaration := by
   cases linked <;> simp [allows]
 
-/-- A criterion at `proved` allows exactly the theorems and the properties of a Veil model linked inside its model. -/
+/-- A criterion at `proved` allows exactly the theorems that are not about a Veil model, and the temporal properties of a Veil model linked inside its model with their formulas. -/
 theorem allows_proved {linked : Linked} :
-    allows .proved linked = true ↔ linked = .theorem ∨ linked = .property := by
+    allows .proved linked = true ↔ linked = .theorem ∨ linked = .temporal := by
   cases linked <;> simp [allows]
+
+/-- A criterion at `proved` does not allow a theorem about a Veil model. -/
+theorem not_allows_proved_modelTheorem : allows .proved .modelTheorem = false := rfl
 
 end CriterionLinks
 
@@ -140,6 +149,7 @@ section
 open CriterionLinks
 
 formalizes linked_property with Linked.property
+formalizes linked_temporal_property with Linked.temporal
 
 formalizes TRACE_003.reported
   as ∀ (criteria : List Criterion) (links : List Link) (c : Criterion),
@@ -179,7 +189,14 @@ formalizes TRACE_003.not_proof
       c ∈ criteria ∧ l ∈ links ∧ l.criterion = c.name ∧ allows c.level l.linked = false
   with mem_disallowed
 formalizes TRACE_003.not_proof
-  as ∀ linked : Linked, allows .proved linked = true ↔ linked = .theorem ∨ linked = .property
+  as ∀ linked : Linked, allows .proved linked = true ↔ linked = .theorem ∨ linked = .temporal
   with allows_proved
+
+formalizes TRACE_003.model_theorem
+  as ∀ (criteria : List Criterion) (links : List Link) (c : Criterion) (l : Link),
+    (c, l) ∈ disallowed criteria links ↔
+      c ∈ criteria ∧ l ∈ links ∧ l.criterion = c.name ∧ allows c.level l.linked = false
+  with mem_disallowed
+formalizes TRACE_003.model_theorem as allows .proved .modelTheorem = false with not_allows_proved_modelTheorem
 
 end

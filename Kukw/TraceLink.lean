@@ -21,10 +21,27 @@ safety [single_leader] leader N ∧ leader M → N = M
 formalizes CORE_001.one_leader with single_leader
 ```
 
-The proof of a property is every theorem that `#gen_theorems` adds for the
-verification conditions of its model, since each of them assumes all the
-properties and invariants of the model. The link records them, so that
-`kukw check-axioms` checks them.
+To a criterion to be proved, a link names a temporal property of the model, and
+states with `as` the formula of Veil's linear temporal logic that formalizes the
+criterion:
+
+```lean
+temporal (only := verify) [elected_once] □ (∀ n, (⟨ elect n ⟩ → ⌜ ¬ has_leader ⌝))
+prove_temporal_by [elected_once] …
+prove_progress_by …
+formalizes CORE_001.elected_once
+  as □ (∀ n, (⟨ elect n ⟩ → ⌜ ¬ has_leader ⌝)) with elected_once
+```
+
+Kukw gives the formula no meaning of its own: Veil reads it, as it reads the one
+of `temporal`, and the two definitions are compared. The proof is the theorem of
+`prove_temporal_by`, whose statement is Veil's. Veil states it for the infinite
+runs of the model in which its invariants always hold. So the proof also needs
+every theorem that `#gen_theorems` adds for the verification conditions of the
+model, which prove the invariants, and the theorem of `prove_progress_by`, that
+every state has a next one, without which a state that is reached but belongs to
+no infinite run is left out. The link records them, so that `kukw check-axioms`
+checks them.
 
 A link to a theorem proved by hand states, with `as`, the proposition that the
 theorem proves, and Lean checks it, unfolding only reducible definitions, such
@@ -61,7 +78,10 @@ open Lean Elab Command
 /--
 Links declarations of a spec to the acceptance criterion `<ID>.<name>` of a
 requirement that they formalize: the properties of a Veil model, inside the
-model, or, with `as` and the proposition that it proves, a theorem. Other
+model, or, with `as` and the proposition that it proves, a theorem. A criterion
+to be proved is linked to a temporal property of the model, with `as` and its
+formula, after its proof with `prove_temporal_by`, that of the model with
+`prove_progress_by`, and `#gen_theorems`. Other
 declarations of a Veil model, such as its actions, may also be linked inside
 the model, as far as the verification level of the criterion allows;
 `kukw check-links` checks it.
@@ -72,33 +92,61 @@ property or trusted invariant of a Veil model.
 
 ```lean
 formalizes CORE_001.one_leader with single_leader, unique_ids
+formalizes CORE_001.elected_once as □ (∀ n, (⟨ elect n ⟩ → ⌜ ¬ has_leader ⌝)) with elected_once
 formalizes CORE_002.next_is_greater as ∀ n, n < next n with lt_next
 formalizes next_number with next
 ```
 -/
-syntax (name := formalizesCmd) "formalizes " ident (&" as " term)? " with " ident,+ : command
+syntax (name := formalizesCmd) (priority := high) "formalizes " ident (&" as " term)? " with " ident,+ : command
 
--- kukw: implements TRACE_002; follows RequirementProofs.proof
+@[inherit_doc formalizesCmd]
+syntax (name := formalizesFormulaCmd) "formalizes " ident &" as " tlfml " with " ident,+ : command
+
 /--
-When `decl` is a property of the Veil model that is being elaborated, the
-theorems of the verification conditions of the model: every verification
-condition that Veil generates, except the alternatives that it does not prove.
-They exist once `#gen_theorems` has run.
+Proves, inside a Veil model after `#gen_spec`, that every state has a next one:
+for every theory `th` that satisfies the assumptions of the model and every state
+`st` that satisfies its invariants, there is a state `st'` with
+`NextStep th st st'`. The hypotheses are `hass` and `hinv`. The theorem is
+`progress._proof`, below the name of the model.
+
+A formula of Veil's temporal logic speaks of infinite runs only, so a link of a
+temporal property to a criterion to be proved needs this proof: with it, every
+state that the model reaches is in such a run. A model that ends needs an action
+that does nothing.
+-/
+syntax (name := proveProgressBy) "prove_progress_by" ppSpace tacticSeq : command
+
+-- kukw: implements TRACE_002; follows RequirementProofs.proved
+/--
+The theorems of the verification conditions of the Veil model `mod`, which is
+being elaborated: every verification condition that Veil generates, except the
+alternatives that it does not prove. They exist once `#gen_theorems` has run.
+-/
+meta def veilConditionTheorems (mod : Veil.Module) : CommandElabM (Array Name) := do
+  let some mgr ← (some <$> Veil.Verifier.readVCManager) <|> pure none
+    | return #[]
+  return (mgr.vcIdsInDependencyOrder fun _ => true).filterMap fun vcId => do
+    let vc ← mgr.nodes[vcId]?
+    let .induction metadata := vc.metadata | none
+    if metadata.kind matches .alternative then none else some (mod.name ++ vc.name)
+
+/--
+When `decl` is an `invariant` or a `safety` property of the Veil model that is
+being elaborated, the theorems of the verification conditions of the model.
 -/
 meta def veilModelProof? (decl : Name) : CommandElabM (Option (Array Name)) := do
   let some mod := (Veil.localEnv.getState (← getEnv)).currentModule
     | return none
   let isProperty := mod.assertions.any fun assertion =>
     (assertion.kind matches .invariant | .safety) && mod.name ++ assertion.name == decl
-  unless isProperty do
-    return none
-  let some mgr ← (some <$> Veil.Verifier.readVCManager) <|> pure none
-    | return some #[]
-  let theorems := (mgr.vcIdsInDependencyOrder fun _ => true).filterMap fun vcId => do
-    let vc ← mgr.nodes[vcId]?
-    let .induction metadata := vc.metadata | none
-    if metadata.kind matches .alternative then none else some (mod.name ++ vc.name)
-  return some theorems
+  if isProperty then some <$> veilConditionTheorems mod else return none
+
+/-- When `decl` is a temporal property of the Veil model that is being elaborated, the model and the property. -/
+meta def veilTemporalProperty? (decl : Name) :
+    CommandElabM (Option (Veil.Module × Veil.TemporalProperty)) := do
+  let some mod := (Veil.localEnv.getState (← getEnv)).currentModule
+    | return none
+  return (mod.temporalProperties.find? (mod.name ++ ·.name == decl)).map (mod, ·)
 
 -- kukw: implements VIEW_001
 /--
@@ -174,15 +222,19 @@ meta def veilDeclarationText? (decl : Name) : CommandElabM (Option String) := do
 
 -- kukw: implements TRACE_006
 /--
-Whether `decl` is a property or a trusted invariant of a Veil model: of the one
-that is being elaborated, or of another one, as `veilPropertyModel?` finds it.
+Whether `decl` is a property, a temporal property or a trusted invariant of a
+Veil model: of the one that is being elaborated, or of another one, as
+`veilPropertyModel?` and `veilTemporalModel?` find it.
 -/
 meta def isVeilClaim (decl : Name) : CommandElabM Bool := do
   if let some mod := (Veil.localEnv.getState (← getEnv)).currentModule then
     if mod.assertions.any fun a =>
         (a.kind matches .invariant | .safety | .trustedInvariant) && mod.name ++ a.name == decl then
       return true
-  return (veilPropertyModel? (← getEnv) decl).isSome
+    if mod.temporalProperties.any (mod.name ++ ·.name == decl) then
+      return true
+  let env ← getEnv
+  return (veilPropertyModel? env decl).isSome || (veilTemporalModel? env decl).isSome
 
 -- kukw: implements TRACE_001, TRACE_006
 /--
@@ -200,7 +252,7 @@ Links the declarations `declStxs` to the term whose reference name is written
 at `termStx`. `proposition?` is the proposition after `as`, which such a link
 does not have.
 -/
-meta def elabTermLink (termStx : Ident) (proposition? : Option Term) (declStxs : Array Ident) :
+meta def elabTermLink (termStx : Ident) (proposition? : Option Syntax) (declStxs : Array Ident) :
     CommandElabM Unit := do
   let term := termStx.getId
   resolveTerm termStx term "; an acceptance criterion is written `<ID>.<name>`"
@@ -215,16 +267,136 @@ meta def elabTermLink (termStx : Ident) (proposition? : Option Term) (declStxs :
       throwErrorAt declStx "'{privateToUserName decl}' is {what}, which states a claim: link it to an acceptance criterion, and to the term '{term}' what carries its meaning, such as a definition"
     modifyEnv (termLinkExt.addEntry · { term, decl, text := ← veilDeclarationText? decl })
 
--- kukw: implements REQ_002, TRACE_001, TRACE_002, TRACE_006, VIEW_001; follows RequirementIds.link
-@[command_elab formalizesCmd, inherit_doc formalizesCmd]
-meta def elabFormalizes : CommandElab := fun stx => do
-  let criterionStx : Ident := ⟨stx[1]⟩
-  let proposition? : Option Term := if stx[2].getNumArgs == 0 then none else some ⟨stx[2][1]⟩
-  let declStxs : Array Ident := stx[4].getSepArgs.map (⟨·⟩)
-  -- One identifier is a term, unless it has the form of the ID of a requirement.
-  if criterionStx.getId.isAtomic && (splitRequirementId? criterionStx.getId.toString).isNone then
-    elabTermLink criterionStx proposition? declStxs
-    return
+/-! ## The proof of a temporal property -/
+
+/-- The name of the theorem of `prove_progress_by`, below the name of the model. -/
+meta def progressTheoremName : Name := `progress ++ `_proof
+
+/--
+The binders and the conclusion of the statement that every state of the Veil
+model `mod` has a next one. It is written with the definitions of Veil only: the
+assumptions, the invariants and the transitions of the model.
+-/
+meta def progressStatement (mod : Veil.Module) :
+    CommandElabM (Array (TSyntax ``Parser.Term.bracketedBinder) × Term) := do
+  mod.throwIfSpecNotFinalized
+  let parts := #[Veil.assembledAssumptionsName, Veil.assembledInvariantsName, Veil.assembledNextStepName]
+  let (params, extraParams) ← mod.mkDerivedDefinitionsParamsMapFn (·.binder)
+    (.derivedDefinition .actionLike (.ofArray parts))
+  let apply (part : Name) (args : Array Ident) : CommandElabM Term := do
+    let some definition := mod._derivedDefinitions[part]?
+      | throwError "the Veil model {mod.name} has no {part}"
+    let ((_, modelArgs), _) ← mod.declarationSplitBindersArgs part definition.declarationKind
+    `(@$(mkIdent part) $modelArgs* $args*)
+  let (th, st, st') := (mkIdent `th, mkIdent `st, mkIdent `st')
+  let binders := params ++ extraParams ++ #[
+    ← `(Parser.Term.bracketedBinderF| ($th : $Veil.environmentTheory)),
+    ← `(Parser.Term.bracketedBinderF| ($st : $Veil.environmentState)),
+    ← `(Parser.Term.bracketedBinderF| ($(mkIdent `hass) : $(← apply Veil.assembledAssumptionsName #[th]))),
+    ← `(Parser.Term.bracketedBinderF| ($(mkIdent `hinv) : $(← apply Veil.assembledInvariantsName #[th, st])))]
+  return (binders, ← `(∃ $st':ident, $(← apply Veil.assembledNextStepName #[th, st, st'])))
+
+-- kukw: implements TRACE_001
+@[command_elab proveProgressBy, inherit_doc proveProgressBy]
+meta def elabProveProgressBy : CommandElab := fun stx => do
+  let some mod := (Veil.localEnv.getState (← getEnv)).currentModule
+    | throwError "`prove_progress_by` is written inside a Veil model"
+  let mod ← mod.ensureVerificationSpec stx
+  let (binders, conclusion) ← progressStatement mod
+  let tactics : TSyntax ``Parser.Tactic.tacticSeq := ⟨stx[1]⟩
+  elabCommand (← `(command|
+    theorem $(mkIdent progressTheoremName) $binders* : $conclusion := by $tactics))
+
+/-- Runs `x`, and fails without a further message when it logged an error. -/
+meta def abortOnError (x : CommandElabM α) : CommandElabM α := do
+  let before := (← get).messages
+  modify ({ · with messages := {} })
+  try
+    let result ← x
+    if (← get).messages.hasErrors then throwAbortCommand
+    return result
+  finally
+    modify fun s => { s with messages := before ++ s.messages }
+
+/-- Whether the theorem `thm` exists and states `statement`, unfolding only reducible definitions. -/
+meta def theoremStates (thm : Name) (statement : Term) : CommandElabM Bool := do
+  let some info := (← getEnv).find? thm | return false
+  liftTermElabM do
+    let expected ← Term.elabType statement
+    Term.synthesizeSyntheticMVarsNoPostponing
+    Meta.withReducible (Meta.isDefEq info.type (← instantiateMVars expected))
+
+open scoped Veil in
+/-- The statement that `prove_temporal_by` proves for the temporal property `property`, as Veil gives it. -/
+meta def temporalStatement (property : Ident) : CommandElabM Term :=
+  `(temporal_theorem_body_of% $property)
+
+/-- The name of the definition that Veil makes of a formula after `as`, below the name of the model. It is removed again. -/
+meta def formulaName : Name := `__kukw_formula
+
+open scoped Veil in
+/--
+Whether the formula `formula` is the one of the temporal property `property` of
+the Veil model `mod`. Veil reads the formula as it reads that of `temporal`: its
+definition is made with that command, and removed again. The two definitions are
+compared, unfolding only reducible definitions.
+-/
+meta def isFormulaOf (mod : Veil.Module) (property : Name) (formula : TSyntax `tlfml) :
+    CommandElabM Bool := do
+  let env ← getEnv
+  try
+    abortOnError do
+      let target := mkIdent `verify
+      let name := mkIdent formulaName
+      withRef formula <| elabCommand (← `(command| temporal (only := $target) [$name:ident] $formula))
+    let some written := (← getEnv).find? (mod.name ++ formulaName) | throwAbortCommand
+    let some own := (← getEnv).find? property | return false
+    let (some written, some own) := (written.value?, own.value?) | return false
+    liftTermElabM <| Meta.withReducible <| Meta.isDefEq own written
+  finally
+    setEnv env
+
+-- kukw: implements TRACE_001, TRACE_002, VIEW_001
+/--
+Links the temporal property written at `declStx`, of the Veil model that is being
+elaborated, to the criterion of `link`, which is to be proved, with its formula
+`formula`. The property is proved with `prove_temporal_by`, and the model has no
+trusted invariant, a proof with `prove_progress_by`, and a theorem for each of
+its verification conditions.
+-/
+meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx : Ident) :
+    CommandElabM Unit := do
+  let decl ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo declStx
+  let name := privateToUserName decl
+  let some (mod, property) ← veilTemporalProperty? decl
+    | throwErrorAt declStx "'{name}' is not a temporal property of the Veil model in which it is linked: a formula after `as` is that of a property declared with `temporal`"
+  unless mod.trustedInvariants.isEmpty do
+    let trusted := ", ".intercalate (mod.trustedInvariants.map (toString ·.name)).toList
+    throwErrorAt declStx "Veil assumes the trusted invariant {trusted} of the model without a proof, so '{name}' is not proved: declare it with `invariant`"
+  unless ← isFormulaOf mod decl formula do
+    throwErrorAt formula "the formula is not that of the temporal property '{name}': write it as the property states it"
+  let proof := decl ++ `_proof
+  unless ← theoremStates proof (← temporalStatement (mkIdentFrom declStx property.name)) do
+    throwErrorAt declStx "'{name}' is not proved: prove it with `prove_temporal_by [{property.name}]` before the link"
+  let progress := mod.name ++ progressTheoremName
+  let (binders, conclusion) ← progressStatement mod
+  unless ← theoremStates progress (← `(∀ $binders*, $conclusion)) do
+    throwErrorAt declStx "a formula speaks of infinite runs only, and nothing proves that every state of the model has a next one: prove it with `prove_progress_by` before the link"
+  let conditions ← veilConditionTheorems mod
+  let env ← getEnv
+  let missing := conditions.filter (!env.contains ·)
+  if conditions.isEmpty || !missing.isEmpty then
+    let names := ", ".intercalate (missing.map (toString ∘ privateToUserName)).toList
+    throwErrorAt declStx "the invariants of the model are not proved{if missing.isEmpty then "" else s!": the theorems {names} do not exist"}: run `#gen_theorems` before the link"
+  modifyEnv (traceLinkExt.addEntry · { link with
+    decl, hasProposition := true, modelProof := some conditions
+    temporalProof := some #[proof, progress], text := ← writtenText formula })
+
+/-! ## The links -/
+
+-- kukw: implements REQ_002, TRACE_001
+/-- The acceptance criterion written at `criterionStx`, which must be declared and not withdrawn. -/
+meta def resolveCriterion (criterionStx : Ident) : CommandElabM Criterion := do
   let withdrawn := withdrawnRequirementIds (← getEnv)
   for name in [criterionStx.getId, criterionStx.getId.getPrefix] do
     if withdrawn.contains name then
@@ -237,6 +409,41 @@ meta def elabFormalizes : CommandElab := fun stx => do
     throwErrorAt criterionStx "'{criterion}' is a requirement: link one of its acceptance criteria, `{criterion}.<name>`"
   let some entry := (criteria env).find? (·.fullName == criterion)
     | throwErrorAt criterionStx "'{criterion}' is not an acceptance criterion: name one as `<ID>.<name>`, declared with `requirement`"
+  return entry
+
+/-- Whether the name written after `formalizes` is that of a term: one identifier, unless it has the form of the ID of a requirement. -/
+meta def namesTerm (stx : Ident) : Bool :=
+  stx.getId.isAtomic && (splitRequirementId? stx.getId.toString).isNone
+
+-- kukw: implements TRACE_001, TRACE_002, TRACE_006, VIEW_001
+@[command_elab formalizesFormulaCmd, inherit_doc formalizesCmd]
+meta def elabFormalizesFormula : CommandElab := fun stx => do
+  let criterionStx : Ident := ⟨stx[1]⟩
+  let formula : TSyntax `tlfml := ⟨stx[3]⟩
+  let declStxs : Array Ident := stx[5].getSepArgs.map (⟨·⟩)
+  if namesTerm criterionStx then
+    elabTermLink criterionStx (some formula) declStxs
+    return
+  let entry ← resolveCriterion criterionStx
+  let criterion := entry.fullName
+  unless entry.level == .proved do
+    throwErrorAt formula "'{criterion}' is not to be proved, so a link to it states no formula: write `formalizes {criterion} with <declaration>`"
+  if h : declStxs.size = 1 then
+    elabFormulaLink { requirementId := entry.requirementId, criterion, decl := .anonymous } formula declStxs[0]
+  else
+    throwErrorAt stx[5] "a link with `as` names one temporal property, whose formula it states: write one link for each"
+
+-- kukw: implements REQ_002, TRACE_001, TRACE_002, TRACE_006, VIEW_001; follows RequirementIds.link
+@[command_elab formalizesCmd, inherit_doc formalizesCmd]
+meta def elabFormalizes : CommandElab := fun stx => do
+  let criterionStx : Ident := ⟨stx[1]⟩
+  let proposition? : Option Term := if stx[2].getNumArgs == 0 then none else some ⟨stx[2][1]⟩
+  let declStxs : Array Ident := stx[4].getSepArgs.map (⟨·⟩)
+  if namesTerm criterionStx then
+    elabTermLink criterionStx (proposition?.map (·.raw)) declStxs
+    return
+  let entry ← resolveCriterion criterionStx
+  let criterion := entry.fullName
   let link : TraceLink := { requirementId := entry.requirementId, criterion, decl := .anonymous }
   match proposition? with
   | some proposition =>
@@ -244,6 +451,8 @@ meta def elabFormalizes : CommandElab := fun stx => do
       let declStx := declStxs[0]
       let decl ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo declStx
       unless ← isTheorem decl do
+        if ← isVeilClaim decl then
+          throwErrorAt declStx "'{privateToUserName decl}' is a property of a Veil model: `as` states the formula of a temporal property, such as `□ ⌜ … ⌝`, in a link to a criterion to be proved"
         throwErrorAt declStx "'{privateToUserName decl}' is not a theorem: `as` states the proposition that a theorem proves"
       liftTermElabM do
         let expected ← Term.elabType proposition
@@ -266,8 +475,11 @@ meta def elabFormalizes : CommandElab := fun stx => do
       if ← isTheorem decl then
         throwErrorAt declStx "state the proposition that theorem '{privateToUserName decl}' proves: `formalizes {criterion} as <proposition> with {privateToUserName decl}`"
       let modelProof ← veilModelProof? decl
+      if entry.level == .proved && (modelProof.isSome || (← veilTemporalProperty? decl).isSome) then
+        throwErrorAt declStx "'{criterion}' is to be proved: link a temporal property of the model with its formula, `formalizes {criterion} as <formula> with <property>`, not '{privateToUserName decl}' alone"
       unless modelProof.isSome || (← isVeilModelDeclaration decl) do
-        if let some model := veilPropertyModel? (← getEnv) decl then
+        let env ← getEnv
+        if let some model := (veilPropertyModel? env decl) <|> (veilTemporalModel? env decl) then
           throwErrorAt declStx "'{privateToUserName decl}' is declared in Veil model {privateToUserName model}: link it to a criterion inside the model"
         throwErrorAt declStx "'{privateToUserName decl}' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and a definition to a term of the glossary, `formalizes <term> with {privateToUserName decl}`"
       let text ← if modelProof.isSome then veilPropertyText? decl else veilDeclarationText? decl

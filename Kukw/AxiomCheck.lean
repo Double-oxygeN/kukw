@@ -19,14 +19,16 @@ base of a project depend on, and finds what the rules for proofs do not allow:
 The proof of a criterion to be proved is found from the declarations linked to
 it:
 
-* A property of a Veil model, linked inside the model, is proved by every
-  theorem of the verification conditions of the model that `formalizes`
-  recorded (see `Kukw.TraceLink`), since each of them assumes all the
-  properties and invariants of the model. Each of them must exist, so
-  `#gen_theorems` runs before the link.
+* A temporal property of a Veil model, linked inside the model with its formula,
+  is proved by the theorem of `prove_temporal_by`, by the theorem of
+  `prove_progress_by`, that every state of the model has a next one, and by every
+  theorem of the verification conditions of the model, all of which `formalizes`
+  recorded (see `Kukw.TraceLink`). The verification conditions prove the
+  invariants of the model, which the theorem of the property assumes. Each of
+  the theorems must exist, so `#gen_theorems` runs before the link.
 * A theorem, linked with the proposition that it proves, is its own proof.
-* Any other declaration of a Veil model, such as an action, is not part of the
-  proof. `kukw check-links` reports such a link (see `Kukw.LinkCheck`).
+* Any other declaration of a Veil model, such as an action or a `safety`
+  property, is not part of the proof. `kukw check-links` reports such a link (see `Kukw.LinkCheck`).
 
 The axioms of a theorem include those of every declaration it depends on, so a
 `sorry` in any part of a proof is found. A criterion that no spec links to yet
@@ -64,26 +66,27 @@ inductive LinkedDecl where
   /-- A theorem, and whether it depends on `sorryAx`. -/
   | theorem (usesSorry : Bool)
   /--
-  A property of a Veil model, with the theorems of the verification conditions
-  of its model: for each, whether it depends on `sorryAx`, or `none` when it
-  does not exist as a theorem.
+  A temporal property of a Veil model, with the theorem that proves it and the
+  theorem that every state of the model has a next one, and with the theorems of
+  the verification conditions of the model: for each, whether it depends on
+  `sorryAx`, or `none` when it does not exist as a theorem.
   -/
-  | property (proof : Array (Name × Option Bool))
+  | temporal (theorems conditions : Array (Name × Option Bool))
   /-- Any other declaration, which is not part of the proof. -/
   | other
   deriving Repr, BEq, Inhabited
 
 -- kukw: implements TRACE_002; follows RequirementProofs.isProof
-/-- Whether a linked declaration is part of the proof of its criterion: a theorem or a property. -/
+/-- Whether a linked declaration is part of the proof of its criterion: a theorem or a temporal property. -/
 def LinkedDecl.isProof : LinkedDecl → Bool
   | .other => false
   | _ => true
 
 -- kukw: implements TRACE_002; follows RequirementProofs.complete
-/-- Whether a linked declaration is a complete proof: it is a theorem, or a property with at least one theorem in its proof, and every theorem exists and none depends on `sorryAx`. -/
+/-- Whether a linked declaration is a complete proof: it is a theorem, or a temporal property whose model has at least one verification condition, and every theorem of its proof exists and none depends on `sorryAx`. -/
 def LinkedDecl.isCompleteProof : LinkedDecl → Bool
   | .theorem usesSorry => !usesSorry
-  | .property proof => !proof.isEmpty && proof.all (·.2 == some false)
+  | .temporal theorems conditions => !conditions.isEmpty && (theorems ++ conditions).all (·.2 == some false)
   | .other => false
 
 -- kukw: implements TRACE_002; follows RequirementProofs.passes
@@ -95,7 +98,7 @@ def proofsPass (level : VerificationLevel) (links : List LinkedDecl) : Bool :=
 structure UnprovedCriterion where
   /-- The full name of the criterion, such as `CORE_001.prints_version`. -/
   criterion : Name
-  /-- The linked properties of a Veil model that have no verification conditions, linked inside the model before `#gen_spec`. -/
+  /-- The linked temporal properties whose model has no verification conditions. -/
   withoutConditions : Array Name := #[]
   /-- The theorems of the proofs of the linked properties that do not exist, because `#gen_theorems` did not run before the link. -/
   missingTheorems : Array Name := #[]
@@ -232,8 +235,10 @@ def check (env : Environment) (isChecked : Name → Bool) : Result := Id.run do
   let isTheorem (decl : Name) : Bool := (env.find? decl).any (·.isTheorem)
   let classify (link : TraceLink) : LinkedDecl :=
     if isTheorem link.decl then .theorem (usesSorry link.decl)
-    else match link.modelProof with
-      | some proof => .property (proof.map fun thm => (thm, if isTheorem thm then some (usesSorry thm) else none))
+    else match link.temporalProof with
+      | some proof =>
+        let statuses := Array.map fun thm => (thm, if isTheorem thm then some (usesSorry thm) else none)
+        .temporal (statuses proof) (statuses (link.modelProof.getD #[]))
       | none => .other
   let mut proved := #[]
   let mut unproved := #[]
@@ -242,8 +247,7 @@ def check (env : Environment) (isChecked : Name → Bool) : Result := Id.run do
     let criterion := c.fullName
     let linked := links.filter (·.criterion == criterion)
     if linked.isEmpty then continue
-    -- Every link is checked, also when a declaration is linked more than once,
-    -- such as a property linked before `#gen_spec` and again after `#gen_theorems`.
+    -- Every link is checked, also when a declaration is linked more than once.
     let decls := linked.map classify
     let mut entry : UnprovedCriterion := { criterion }
     -- The parts of the proof, each declaration once, in the order of its name.
@@ -253,8 +257,9 @@ def check (env : Environment) (isChecked : Name → Bool) : Result := Id.run do
       | .theorem usesSorry =>
         if usesSorry then entry := { entry with withSorry := entry.withSorry.push link.decl }
         parts := parts.insert link.decl (.theorem link.decl)
-      | .property proof =>
-        if proof.isEmpty then entry := { entry with withoutConditions := entry.withoutConditions.push link.decl }
+      | .temporal theorems conditions =>
+        let proof := theorems ++ conditions
+        if conditions.isEmpty then entry := { entry with withoutConditions := entry.withoutConditions.push link.decl }
         for (thm, status) in proof do
           match status with
           | none => entry := { entry with missingTheorems := entry.missingTheorems.push thm }
@@ -317,9 +322,9 @@ def Result.report (result : Result) : String := Id.run do
     lines := lines.push s!"error: {line}; only Lean's standard axioms and sorryAx are allowed"
   for entry in result.unproved do
     for decl in entry.withoutConditions do
-      lines := lines.push s!"error: {entry.criterion} is to be proved, but property {privateToUserName decl} has no verification conditions: link it inside its model, after `#gen_spec` and `#gen_theorems`"
+      lines := lines.push s!"error: {entry.criterion} is to be proved, but the model of property {privateToUserName decl} has no verification conditions: link the property after `#gen_spec` and `#gen_theorems`"
     unless entry.missingTheorems.isEmpty do
-      lines := lines.push s!"error: {entry.criterion} is to be proved, but the theorems {names entry.missingTheorems} of the proofs of its properties do not exist: run `#gen_theorems` before the links"
+      lines := lines.push s!"error: {entry.criterion} is to be proved, but the theorems {names entry.missingTheorems} of the proofs of its properties do not exist: prove them, and run `#gen_theorems`, before the links"
     for thm in entry.withSorry do
       lines := lines.push s!"error: {entry.criterion} is to be proved, but its proof {privateToUserName thm} depends on sorryAx"
   for (criterion, parts) in result.proved do

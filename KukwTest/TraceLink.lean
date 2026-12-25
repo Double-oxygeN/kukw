@@ -69,7 +69,7 @@ formalizes LINK_001.elect_without_leader with elect
 formalizes LINK_001.elect_without_leader with has_leader
 -- A criterion of a requirement declared in an imported module is linked in the same way.
 -- kukw: tests TRACE_001.accepts_link, TRACE_001.links
-formalizes TEST_001.it_is_done with single_leader
+formalizes TEST_001.it_is_done with elect
 
 end LinkTest
 
@@ -158,7 +158,7 @@ run_cmd do
   let actionLink : TraceLink ← find `LINK_001.elect_without_leader `LinkTest.elect
   unless actionLink.modelProof.isNone && !actionLink.hasProposition do
     Lean.throwError m!"a link to an action records a proof: {repr actionLink}"
-  let imported : TraceLink ← find `TEST_001.it_is_done `LinkTest.single_leader
+  let imported : TraceLink ← find `TEST_001.it_is_done `LinkTest.elect
   unless imported.requirementId == `TEST_001 do
     Lean.throwError m!"the link to an imported criterion is not recorded: {repr imported}"
   let theorem_ : TraceLink ← find `LINK_002.greater `lt_succ'
@@ -217,12 +217,12 @@ formalizes LINK_001.one_leader with LinkTest.no_such_property
 formalizes LINK_001 with LinkTest.single_leader
 
 -- `TEST_005` is withdrawn in `KukwTest.Requirement`.
--- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.unresolved; checks RequirementIds.link_declared
+-- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.unresolved; checks RequirementIds.links_not_withdrawn
 /-- error: requirement 'TEST_005' is withdrawn: a spec does not link to it -/
 #guard_msgs in
 formalizes TEST_005 with LinkTest.single_leader
 
--- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.unresolved; checks RequirementIds.link_declared
+-- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.unresolved; checks RequirementIds.links_not_withdrawn
 /-- error: requirement 'TEST_005' is withdrawn: a spec does not link to it -/
 #guard_msgs in
 formalizes TEST_005.it_is_done with LinkTest.single_leader
@@ -262,7 +262,7 @@ formalizes LINK_002.greater as ∀ n : Nat, n < _ with lt_succ'
 formalizes LINK_002.greater as ∀ n : Nat, n < n + 1 with lt_succ', lt_succ'
 
 -- kukw: tests TRACE_001.proposition_needed
-/-- error: 'LinkTest.single_leader' is not a theorem: `as` states the proposition that a theorem proves -/
+/-- error: 'LinkTest.single_leader' is a property of a Veil model: `as` states the formula of a temporal property, such as `□ ⌜ … ⌝`, in a link to a criterion to be proved -/
 #guard_msgs in
 formalizes LINK_002.greater as True with LinkTest.single_leader
 
@@ -405,3 +405,239 @@ formalizes test_flag with importedLtSucc
 /-- error: 'LinkTest.single_leader' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what carries its meaning, such as a definition -/
 #guard_msgs in
 formalizes test_flag with LinkTest.single_leader
+
+/-! ## The formulas of temporal properties -/
+
+set_option veil.smt.trust false
+
+veil module FormulaTest
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  flag := true
+}
+
+ghost relation is_set := flag
+
+safety [flag_bool] flag = true ∨ flag = false
+
+#gen_spec
+
+temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
+
+-- A property without a proof is not linked to a criterion to be proved.
+-- kukw: tests TRACE_001.formula_proved
+/-- error: 'FormulaTest.flag_always' is not proved: prove it with `prove_temporal_by [flag_always]` before the link -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+-- A theorem of the right name that states something else is not the proof.
+-- kukw: tests TRACE_001.formula_proved
+/-- error: 'FormulaTest.flag_always' is not proved: prove it with `prove_temporal_by [flag_always]` before the link -/
+#guard_msgs in
+run_cmd Lean.withoutModifyingEnv do
+  Lean.Elab.Command.elabCommand (← `(theorem $(Lean.mkIdent `flag_always._proof) : True := trivial))
+  Lean.Elab.Command.elabCommand (← `(formalizes $(Lean.mkIdent `LINK_002.greater)
+    as □ ⌜ $(Lean.mkIdent `flag) = true ∨ $(Lean.mkIdent `flag) = false ⌝ with $(Lean.mkIdent `flag_always)))
+
+prove_temporal_by [flag_always]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+-- Without a proof that every state has a next one, a formula may leave out states.
+-- kukw: tests TRACE_001.progress_needed
+/-- error: a formula speaks of infinite runs only, and nothing proves that every state of the model has a next one: prove it with `prove_progress_by` before the link -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+-- kukw: tests TRACE_001.progress_needed
+/-- error: a formula speaks of infinite runs only, and nothing proves that every state of the model has a next one: prove it with `prove_progress_by` before the link -/
+#guard_msgs in
+run_cmd Lean.withoutModifyingEnv do
+  Lean.Elab.Command.elabCommand (← `(theorem $(Lean.mkIdent `progress._proof) : True := trivial))
+  Lean.Elab.Command.elabCommand (← `(formalizes $(Lean.mkIdent `LINK_002.greater)
+    as □ ⌜ $(Lean.mkIdent `flag) = true ∨ $(Lean.mkIdent `flag) = false ⌝ with $(Lean.mkIdent `flag_always)))
+
+-- The hypotheses of the proof are the assumptions and the invariants of the model.
+-- kukw: tests TRACE_001.accepts_progress
+prove_progress_by
+  have _ := hass
+  have _ := hinv
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.set_flag, ?_⟩
+  simp only [NextTr, set_flag.ext.tr]
+  exact ⟨_, rfl⟩
+
+-- Veil's theorem assumes the invariants, which the verification conditions prove.
+-- kukw: tests TRACE_001.formula_proved
+/-- error: the invariants of the model are not proved: the theorems FormulaTest.initializer_doesNotThrow, FormulaTest.set_flag_doesNotThrow, FormulaTest.initializer_flag_bool, FormulaTest.set_flag_flag_bool do not exist: run `#gen_theorems` before the link -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+#gen_theorems
+
+-- The formula is compared as Veil reads it, so the names of bound variables and
+-- parentheses do not matter.
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.links, TRACE_001.formula_checked
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.formula_checked
+formalizes LINK_002.greater as (□ (⌜ (flag = true) ∨ flag = false ⌝)) with flag_always
+
+-- Another formula is an error, also one that means the same.
+-- kukw: tests TRACE_001.formula_checked
+/-- error: the formula is not that of the temporal property 'FormulaTest.flag_always': write it as the property states it -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = false ∨ flag = true ⌝ with flag_always
+-- kukw: tests TRACE_001.formula_checked
+/-- error: the formula is not that of the temporal property 'FormulaTest.flag_always': write it as the property states it -/
+#guard_msgs in
+formalizes LINK_002.greater as ◇ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+-- A formula that Veil cannot read is reported once, and nothing is linked.
+-- kukw: tests TRACE_001.formula_checked
+/-- error: Unbound uncapitalized variable: no_such_field -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ no_such_field = false ⌝ with flag_always
+
+-- Only a temporal property has a formula.
+-- kukw: tests TRACE_001.formula_checked
+/-- error: 'FormulaTest.flag_bool' is not a temporal property of the Veil model in which it is linked: a formula after `as` is that of a property declared with `temporal` -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_bool
+
+-- At `proved`, a property needs its formula, and below it has none.
+-- kukw: tests TRACE_001.formula_needed
+/-- error: 'LINK_002.greater' is to be proved: link a temporal property of the model with its formula, `formalizes LINK_002.greater as <formula> with <property>`, not 'FormulaTest.flag_bool' alone -/
+#guard_msgs in
+formalizes LINK_002.greater with flag_bool
+-- kukw: tests TRACE_001.formula_needed
+/-- error: 'LINK_002.greater' is to be proved: link a temporal property of the model with its formula, `formalizes LINK_002.greater as <formula> with <property>`, not 'FormulaTest.flag_always' alone -/
+#guard_msgs in
+formalizes LINK_002.greater with flag_always
+-- kukw: tests TRACE_001.formula_needed
+/-- error: 'LINK_001.one_leader' is not to be proved, so a link to it states no formula: write `formalizes LINK_001.one_leader with <declaration>` -/
+#guard_msgs in
+formalizes LINK_001.one_leader as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+-- kukw: tests TRACE_001.rejects_other_link
+/-- error: a link with `as` names one temporal property, whose formula it states: write one link for each -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always, flag_always
+
+-- A temporal property states a claim, so it is not linked to a term.
+-- kukw: tests TRACE_006.rejects_claim
+/-- error: 'FormulaTest.flag_always' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what carries its meaning, such as a definition -/
+#guard_msgs in
+formalizes test_flag with flag_always
+-- kukw: tests TRACE_006.rejects_other_link
+/-- error: a link to a term has no `as`: a term states no proposition, so write `formalizes test_flag with <declaration>` -/
+#guard_msgs in
+formalizes test_flag as □ ⌜ flag = true ⌝ with is_set
+
+end FormulaTest
+
+-- A temporal property is linked only inside its model.
+-- kukw: tests TRACE_001.rejects_definition
+/-- error: 'FormulaTest.flag_always' is declared in Veil model FormulaTest: link it to a criterion inside the model -/
+#guard_msgs in
+formalizes LINK_001.one_leader with FormulaTest.flag_always
+-- kukw: tests TRACE_006.rejects_claim
+/-- error: 'FormulaTest.flag_always' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what carries its meaning, such as a definition -/
+#guard_msgs in
+formalizes test_flag with FormulaTest.flag_always
+
+-- The link records the formula as written and the theorems of the proof, and
+-- leaves nothing of the comparison behind.
+-- kukw: tests VIEW_001.formal_definitions, TRACE_001.links, TRACE_002.veil_proof
+run_cmd do
+  let env ← Lean.getEnv
+  let links := (traceLinks env).filter (·.decl == `FormulaTest.flag_always)
+  unless links.map (·.text) == #[some "□ ⌜ flag = true ∨ flag = false ⌝", some "(□ (⌜ (flag = true) ∨ flag = false ⌝))"] do
+    Lean.throwError m!"unexpected links: {repr links}"
+  unless links.all fun l => l.criterion == `LINK_002.greater && l.hasProposition &&
+      l.temporalProof == some #[`FormulaTest.flag_always._proof, `FormulaTest.progress._proof] &&
+      (l.modelProof.getD #[]).size == 4 do
+    Lean.throwError m!"unexpected proofs: {repr links}"
+  if env.contains (`FormulaTest ++ formulaName) then
+    Lean.throwError "the definition of the formula after `as` is left behind"
+
+-- In a model that gets stuck, a formula holds although a reachable state violates
+-- it: here, `flag` becomes `true`. Its property cannot be linked.
+veil module StuckTest
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  require flag = false
+  flag := true
+}
+
+invariant [boolean] flag = true ∨ flag = false
+
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [never_set] □ ⌜ flag = false ⌝
+prove_temporal_by [never_set]
+  tclear hInit hInv
+  tmonotone
+  unveil_temporal
+  grind
+
+-- kukw: tests TRACE_001.progress_needed
+/-- error: a formula speaks of infinite runs only, and nothing proves that every state of the model has a next one: prove it with `prove_progress_by` before the link -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = false ⌝ with never_set
+
+end StuckTest
+
+-- Veil assumes a trusted invariant without a proof, here a wrong one.
+veil module TrustingTest
+
+individual flag : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+}
+
+action set_flag {
+  flag := true
+}
+
+trusted invariant [wrong] flag = false
+invariant [boolean] flag = true ∨ flag = false
+
+#guard_msgs (drop warning) in
+#gen_spec
+
+temporal (only := verify) [never_set] □ ⌜ flag = false ⌝
+
+-- kukw: tests TRACE_001.no_trusted_invariant
+/-- error: Veil assumes the trusted invariant wrong of the model without a proof, so 'TrustingTest.never_set' is not proved: declare it with `invariant` -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = false ⌝ with never_set
+
+end TrustingTest
+
+/-- error: `prove_progress_by` is written inside a Veil model -/
+#guard_msgs in
+prove_progress_by trivial

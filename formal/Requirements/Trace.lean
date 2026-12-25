@@ -17,22 +17,24 @@ requirement_area TRACE
 /--
 Kukw shall let a spec link to an individual acceptance criterion of a requirement
 the declarations that formalize it, which are declarations of a Veil model and
-theorems proved by hand, and let a link to such a theorem state the proposition
-that formalizes the criterion.
+theorems proved by hand. A link to such a theorem states the proposition that
+formalizes the criterion, and a link from a criterion to be proved to a property
+of a Veil model states it as a formula of Veil's linear temporal logic, with the
+meaning and the proof that Veil gives it.
 -/
 requirement TRACE_001 where
   title := "Link specs to acceptance criteria"
   acceptance
-    /-- A spec links declarations of a Veil model to a criterion, inside the model, with `formalizes <ID>.<name> with <decl>, …`, or one theorem with the proposition that it proves, `formalizes <ID>.<name> as <P> with <thm>`. -/
+    /-- A spec links declarations of a Veil model to a criterion, inside the model, with `formalizes <ID>.<name> with <decl>, …`, or one temporal property with its formula, `formalizes <ID>.<name> as <F> with <property>`, or one theorem with the proposition that it proves, `formalizes <ID>.<name> as <P> with <thm>`. -/
     criterion accepts_link tested
-      shall "accept as a link of a spec `formalizes` followed by an acceptance criterion `<ID>.<name>`, then `with` and one or more declarations of a Veil model separated by commas, inside that model, or `as`, a proposition `<P>`, `with` and one theorem"
+      shall "accept as a link of a spec `formalizes` followed by an acceptance criterion `<ID>.<name>`, then `with` and one or more declarations of a Veil model separated by commas, inside that model, or `as`, a formula of Veil's linear temporal logic, `with` and one {temporal_property}, inside that model, or `as`, a proposition `<P>`, `with` and one theorem"
     /-- `formalizes <ID>.<name> with <decl>, …` links the declarations to the criterion. -/
     criterion links tested
       when "a spec declares `formalizes <ID>.<name> with <decl>, ...`"
       shall "link the declarations to the criterion `<ID>.<name>`"
-    /-- A link that names a requirement instead of one of its criteria, names several theorems after `as`, or has another form is an error. -/
+    /-- A link that names a requirement instead of one of its criteria, names several declarations after `as`, or has another form is an error. -/
     criterion rejects_other_link tested
-      if "a link names a requirement instead of one of its criteria, names more than one theorem after `as`, or has another form"
+      if "a link names a requirement instead of one of its criteria, names more than one declaration after `as`, or has another form"
       shall "report an error"
     /-- A link to a criterion or a declaration that does not exist, or to a criterion of a withdrawn requirement, is an error. -/
     criterion unresolved tested
@@ -40,20 +42,44 @@ requirement TRACE_001 where
       shall "report an error"
     /-- A link to a criterion of a declaration that is neither a theorem nor a declaration of a Veil model linked inside that model, such as a definition, is an error. -/
     criterion rejects_definition tested
-      if "a link to a criterion names a declaration that is neither a theorem nor a declaration of a Veil model linked inside that model, such as a definition, or a {veil_property} linked outside its model"
+      if "a link to a criterion names a declaration that is neither a theorem nor a declaration of a Veil model linked inside that model, such as a definition, or a {veil_property} or a {temporal_property} linked outside its model"
       shall "report an error"
     /-- The proposition after `as` must be the type of the theorem, unfolding only reducible definitions; otherwise the link is an error. -/
     criterion proposition_checked tested
       if "a link states as a proposition `<P>` that is not the type of the theorem after `with`, unfolding only reducible definitions, such as `>` for `<`, so that a proposition that holds only once a definition is computed does not match"
       shall "report an error"
-    /-- A link to a theorem without `as`, or a link with `as` to a declaration that is not a theorem, is an error. -/
+    /-- A link to a theorem without `as`, or a link with `as` and a proposition to a declaration that is not a theorem, is an error. -/
     criterion proposition_needed tested
-      if "a link to a theorem has no `as`, or a link with `as` names a declaration that is not a theorem, such as a {veil_property}"
+      if "a link to a theorem has no `as`, or a link with `as` and a proposition names a declaration that is not a theorem, such as a {veil_property}"
+      shall "report an error"
+    /-- The formula after `as` must be the one of the temporal property, as Veil reads both, unfolding only reducible definitions; otherwise the link is an error. -/
+    criterion formula_checked tested
+      if "a link states after `as` a formula that is not that of the {temporal_property} after `with`, as Veil defines both, unfolding only reducible definitions, or names after `with` a declaration that is not a {temporal_property}"
+      shall "report an error"
+    /-- At `proved`, a property of a Veil model is linked with a formula, and below `proved` without one; otherwise the link is an error. -/
+    criterion formula_needed tested
+      if "a link to a criterion whose decided verification level is `proved` names a {veil_property} or a {temporal_property} without `as`, or a link to a criterion whose decided verification level is below `proved` states a formula after `as`"
+      shall "report an error"
+    /-- A temporal property is linked with its formula only when its proof exists: the theorem that Veil states for it, and one for each verification condition of its model. -/
+    criterion formula_proved tested
+      if "a link states the formula of a {temporal_property} for which `prove_temporal_by` has added no theorem with the statement that Veil gives it, or a theorem that `#gen_theorems` adds for a verification condition of its model does not exist"
+      shall "report an error"
+    /-- `prove_progress_by`, inside a Veil model, proves that every state that satisfies the invariants has a next one. -/
+    criterion accepts_progress tested
+      shall "accept inside a Veil model, after `#gen_spec`, `prove_progress_by` followed by a proof that every state of the model that satisfies its assumptions and its invariants has a next state, as Veil defines them"
+    /-- A formula speaks of infinite runs only, so a temporal property is linked with its formula only when every state of its model is proved to have a next one. -/
+    criterion progress_needed tested
+      if "a link states the formula of a {temporal_property} of a Veil model in which no `prove_progress_by` before the link has proved that every state has a next one"
+      shall "report an error"
+    /-- Veil assumes a trusted invariant without a proof, so a temporal property of a model that has one is not linked with its formula. -/
+    criterion no_trusted_invariant tested
+      if "a link states the formula of a {temporal_property} of a Veil model that has a trusted invariant"
       shall "report an error"
 
 /--
 For an acceptance criterion whose decided verification level is `proved`, Kukw
-shall take as the proof of a linked property of a Veil model every theorem that
+shall take as the proof of a linked temporal property of a Veil model the theorem
+of `prove_temporal_by`, the theorem of `prove_progress_by`, and every theorem that
 `#gen_theorems` adds for the verification conditions of its model, and
 `kukw check-axioms` shall fail when this proof or a linked theorem is missing or
 depends on `sorryAx`.
@@ -61,29 +87,29 @@ depends on `sorryAx`.
 requirement TRACE_002 where
   title := "Find the proofs of a criterion to be proved"
   acceptance
-    /-- For a criterion to be proved, the proof of a property of a Veil model that is linked to it inside its model is every verification condition that Veil generates for the model, except the alternatives that Veil does not prove: for the initializer and every action, one for each property and invariant, and one for `doesNotThrow`. -/
+    /-- For a criterion to be proved, the proof of a temporal property of a Veil model that is linked to it with its formula is the theorem that proves the property, the theorem that every state of the model has a next one, and every verification condition that Veil generates for the model, except the alternatives that Veil does not prove: for the initializer and every action, one for each property and invariant, and one for `doesNotThrow`. -/
     criterion veil_proof proved
       while "the decided verification level of a criterion is `proved`"
-      when "`kukw check-axioms` checks a {linked_property} of the criterion"
-      shall "take as the proof of the property every verification condition that Veil generates for the model, except the alternatives that it does not prove: for the initializer and every action, one for every property and invariant, and one for `doesNotThrow`"
-    /-- For a criterion to be proved, `kukw check-axioms` fails and names the theorem when a theorem of the proof of a linked property is missing, or when the property has no verification conditions. -/
+      when "`kukw check-axioms` checks a {linked_temporal_property} of the criterion"
+      shall "take as the proof of the property the theorem that `prove_temporal_by` adds for it, the theorem that `prove_progress_by` adds for its model, and every verification condition that Veil generates for the model, except the alternatives that it does not prove: for the initializer and every action, one for every property and invariant, and one for `doesNotThrow`"
+    /-- For a criterion to be proved, `kukw check-axioms` fails and names the theorem when a theorem of the proof of a linked temporal property is missing, or when its model has no verification conditions. -/
     criterion missing_proof proved
       while "the decided verification level of a criterion is `proved`"
-      if "a theorem that `#gen_theorems` adds for a verification condition of the model of a {linked_property} of the criterion does not exist, such as when `#gen_theorems` is not run before the link, or a {linked_property} of the criterion has no verification conditions, such as one linked before `#gen_spec`"
+      if "a theorem of the proof of a {linked_temporal_property} of the criterion does not exist, or its model has no verification conditions"
       shall "fail the check of `kukw check-axioms`, naming the missing theorem"
-    /-- For a criterion to be proved, a linked theorem, or a theorem of the proof of a linked property, that depends on `sorryAx` fails the check of `kukw check-axioms`. -/
+    /-- For a criterion to be proved, a linked theorem, or a theorem of the proof of a linked temporal property, that depends on `sorryAx` fails the check of `kukw check-axioms`. -/
     criterion sorry_found proved
       while "the decided verification level of a criterion is `proved`"
-      if "a theorem linked to the criterion, or a theorem that `#gen_theorems` adds for a verification condition of the model of a {linked_property} of the criterion, depends on `sorryAx`"
+      if "a theorem linked to the criterion, or a theorem of the proof of a {linked_temporal_property} of the criterion, depends on `sorryAx`"
       shall "fail the check of `kukw check-axioms`"
     /-- For a criterion below `proved`, proofs that depend on `sorryAx` do not fail the check of `kukw check-axioms`. -/
     criterion below_proved proved
       while "the decided verification level of a criterion is below `proved`"
       shall "not fail the check of `kukw check-axioms` because a theorem linked to the criterion, or one that proves a {linked_property} of the criterion, depends on `sorryAx`"
-    /-- The report of `kukw check-axioms` names each property linked to a criterion to be proved, with the number of theorems of its proof. -/
+    /-- The report of `kukw check-axioms` names each temporal property linked to a criterion to be proved, with the number of theorems of its proof. -/
     criterion report tested
       when "`kukw check-axioms` is run"
-      shall "name in its report each {linked_property} of a criterion whose decided verification level is `proved`, with the number of theorems of its proof"
+      shall "name in its report each {linked_temporal_property} of a criterion whose decided verification level is `proved`, with the number of theorems of its proof"
 
 /--
 Kukw shall report every acceptance criterion whose decided verification level
@@ -110,9 +136,13 @@ requirement TRACE_003 where
     criterion outside_model proved
       if "`kukw check-links` is run at the root of a project and a spec links to a criterion whose decided verification level is `modelChecked` a declaration that is not a declaration of a Veil model linked inside that model, such as a theorem"
       shall "report the link, with the criterion and the declaration"
-    /-- `kukw check-links` reports each link to a criterion at `proved` of a declaration that is neither a theorem nor a property of a Veil model linked inside its model. -/
+    /-- `kukw check-links` reports each link to a criterion at `proved` of a declaration that is neither a theorem nor a temporal property of a Veil model linked inside its model with its formula. -/
     criterion not_proof proved
-      if "`kukw check-links` is run at the root of a project and a spec links to a criterion whose decided verification level is `proved` a declaration that is neither a theorem nor a {linked_property} of the criterion, such as an action"
+      if "`kukw check-links` is run at the root of a project and a spec links to a criterion whose decided verification level is `proved` a declaration that is neither a theorem nor a {linked_temporal_property} of the criterion, such as an action or a {veil_property}"
+      shall "report the link, with the criterion and the declaration"
+    /-- `kukw check-links` reports each link to a criterion at `proved` of a theorem about the runs of a Veil model, whose proof may rest on invariants that nothing proves. -/
+    criterion model_theorem proved
+      if "`kukw check-links` is run at the root of a project and a spec links to a criterion whose decided verification level is `proved` a theorem whose proposition uses, directly or through definitions, what Veil assembles of the initial states, the transitions or the invariants of a Veil model, such as the theorem of `prove_temporal_by`"
       shall "report the link, with the criterion and the declaration"
     /-- `kukw check-links` exits with status 1 when it reports anything that this requirement or `TRACE_005` states, and with status 0 otherwise. -/
     criterion exit_status tested
@@ -188,9 +218,9 @@ requirement TRACE_005 where
     criterion declaration_resolved proved
       if "`kukw check-links` is run at the root of a project and a name after `follows` or `checks` is not a declaration of a module of the {formal_base} that it reads, such as a declaration of Kukw or of another dependency of the {formal_base}"
       shall "report it"
-    /-- `kukw check-links` reports each name after `checks` that is neither a theorem nor a property or a trusted invariant of a Veil model. -/
+    /-- `kukw check-links` reports each name after `checks` that is neither a theorem nor a property, a temporal property or a trusted invariant of a Veil model. -/
     criterion checks_proposition proved
-      if "`kukw check-links` is run at the root of a project and a name after `checks` is a declaration of the {formal_base} that is neither a theorem, nor a {veil_property}, nor a trusted invariant of a Veil model"
+      if "`kukw check-links` is run at the root of a project and a name after `checks` is a declaration of the {formal_base} that is neither a theorem, nor a {veil_property}, nor a {temporal_property}, nor a trusted invariant of a Veil model"
       shall "report it"
     /-- `kukw check-links` reports each criterion at `tested` that no well-formed `tests` comment names. -/
     criterion missing_test proved
@@ -236,7 +266,7 @@ requirement TRACE_006 where
     criterion unresolved tested
       if "the term that a link names is not declared in the glossary, or the spec does not import the glossary, or a declaration that the link names does not exist"
       shall "report an error"
-    /-- A theorem, or a property or a trusted invariant of a Veil model, states a claim, so a link of it to a term is an error. -/
+    /-- A theorem, or a property, a temporal property or a trusted invariant of a Veil model, states a claim, so a link of it to a term is an error. -/
     criterion rejects_claim tested
-      if "a link to a term names a theorem, a {veil_property}, or a trusted invariant of a Veil model"
+      if "a link to a term names a theorem, a {veil_property}, a {temporal_property}, or a trusted invariant of a Veil model"
       shall "report an error"
