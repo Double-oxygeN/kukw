@@ -72,9 +72,9 @@ requirement TRACE_001 where
     criterion variable_names tested
       if "a variable in a Veil model, outside proofs and commands of Lean, has the name of a component of the state, of a parameter of the model or of a variable that Veil binds"
       shall "report an error"
-    /-- Veil binds variables such as `leader'` for a component `leader`. -/
+    /-- Veil binds variables such as `leader'` for a component `leader`. A model without `#gen_spec` is not finished, and Veil proves and checks nothing about it. -/
     criterion component_names tested
-      if "a component of the state or a parameter of a Veil model has the name of a variable that Veil binds for another component"
+      if "a component of the state or a parameter of a Veil model that has a `#gen_spec` has the name of a variable that Veil binds for another component"
       shall "report an error"
     /-- Veil writes the parameter and the definition by the same name. -/
     criterion parameter_names tested
