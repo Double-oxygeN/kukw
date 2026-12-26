@@ -224,6 +224,17 @@ run_cmd do
       ("a parameter of an action called like one of the model", ["size"], zzModel "param size : Nat" "" set (parameters := "(size : Nat)")),
       ("a name of the state in a model without `#gen_state`", ["chosen"],
         (zzModel "individual chosen : Bool" "ghost relation seen (chosen : Bool) := flag chosen" set).replace "#gen_state\n" ""),
+      ("a variable called like the state that `rename` names", ["chosen"], zzModel "immutable individual chosen : Bool"
+        "ghost relation isChosen (b : Bool) := b = chosen\nghost relation all := ∀ b : Bool, (by rename Bool => chosen; exact isChosen chosen)" set),
+      ("a variable of a ghost relation that a macro writes", ["chosen"], zzModel "individual chosen : Bool"
+        "macro \"zz_ghost \" x:ident : command => `(ghost relation $(Lean.mkIdent `seen):ident := ∀ $x:ident : Bool, $(Lean.mkIdent `flag) $x)\nzz_ghost chosen" set),
+      ("a variable of a `def` that Veil takes for the state", ["chosen"], zzModel "immutable individual chosen : Bool"
+        "theory ghost relation isChosen (b : Bool) := b = chosen\ndef all : Prop := ∀ chosen : Bool, isChosen chosen" set),
+      ("a variable of a `def` that a `match` binds again", ["size"], zzModel "immutable individual size : Nat"
+        "theory ghost relation small (n : Nat) := n < size\ndef fits (n : Nat) : Prop := ∀ size : Fin n, (match n with | 0 => True | m + 1 => small size.val)" set),
+      ("a variable of a `def` that Veil takes for a parameter of the model", ["size"], zzModel "param size : Nat"
+        "theory ghost relation small (n : Nat) := n < size\ndef all : Prop := ∀ size : Nat, small size" set),
+      ("a `variable` that Veil takes for a parameter of the model", ["size"], "variable (size : Nat)\n" ++ zzModel "param size : Nat" "" set),
       ("`by exact`", ["Veil"], zzModel "" "ghost relation seen (u : ZzStand) := (by exact (letI Veil : ZzStand := u; veil_let y := flag true; y = false))" set),
       ("a variable that Veil binds", ["χ_rep"], zzModel "" "" s!"let χ_rep := fun f => χ_rep f\n  {set}"),
       ("a declaration of what Veil makes for the model", ["ZzTaken"], zzModel "" "@[reducible] def ZzTaken.State.casesOn {α : Sort _} (_ : α) : Prop := True\nghost relation seen := flag true" set),
@@ -249,6 +260,7 @@ run_cmd do
       ("an error for an invariant", ["invariant [bad] nothing"], model link (commands := dropped ++ "invariant [bad] nothing\n")),
       ("an error for a declaration of Lean", ["def low : Bool := nothing"], model link (commands := dropped ++ "def low : Bool := nothing\n")),
       ("an error for an action between `#gen_spec` and the link", ["action choose (b : Bool) {"], model (wrong ++ link)),
+      ("an error for an instance between `#gen_spec` and the link", ["instantiate low : Nothing Bool"], model (dropped ++ "instantiate low : Nothing Bool\n" ++ link)),
       ("an error for something else after `#gen_spec`", [], model (dropped ++ "example : False := by decide\n" ++ link)),
       ("an error for a link before `#gen_spec`", [], model link (commands := dropped ++ "formalizes NO_001.criterion with flag\n")),
       ("a model that is opened again", ["action choose (b : Bool) {", "#gen_state", "relation flag (b : Bool)", "ZzTaken"], model link ++ "veil module ZzTaken\nrelation flag (b : Bool)\n#guard_msgs (drop all) in\n#gen_state\naction choose (b : Bool) {\n  flag b := true\n}\nend ZzTaken\n"),
@@ -274,10 +286,20 @@ run_cmd do
   for source in [source, source.replace "#gen_state\n" ""] do
     let found ← problemsIn source
     unless found.isEmpty do throwError "unexpected reports for the state: {found}"
-  -- Neither does a variable of a declaration of Lean or of a proof, where Veil binds nothing.
+  -- Neither does a variable of a command of Lean, where Veil does not write its name.
   let found ← problemsIn (zzModel "individual chosen : Bool"
     "def same (chosen st : Bool) : Bool := chosen == st\ntheorem same_self (st : Bool) : same st st = true := by cases st <;> rfl\nrun_cmd do\n  let st := 1\n  Lean.logInfo m!\"{st}\"" "flag b := true")
   unless found.isEmpty do throwError "unexpected reports for a declaration of Lean: {found}"
+  let found ← problemsIn (zzModel "type node\n@[veil_decl] structure ZzMessage (node : Type) where\n  payload : node\nindividual last : ZzMessage Bool" "" "flag b := true")
+  unless found.isEmpty do throwError "unexpected reports for a type that Veil derives instances for: {found}"
+  let found ← problemsIn (zzModel "individual chosen : Bool"
+    "elab \"zz_skip\" : tactic => do\n  let st ← Lean.Elab.Tactic.getGoals\n  Lean.Elab.Tactic.setGoals st\n#check fun st : Bool => st" "flag b := true")
+  unless found.isEmpty do throwError "unexpected reports for a command of Lean: {found}"
+  -- Neither does a `variable` before the model, or in it before a component of its name.
+  for source in ["variable (st chosen : Bool)\n" ++ zzModel "individual chosen : Bool" "" "flag b := true",
+      zzModel "variable (chosen : Bool)\nindividual chosen : Bool" "" "flag b := true" (last := "temporal (only := verify) [always] □ ⌜ flag true ∨ ¬ flag true ⌝")] do
+    let found ← problemsIn source
+    unless found.isEmpty do throwError "unexpected reports for a `variable`: {found}"
   -- Neither does a local that Lean binds again, because an `if` changes it.
   let found ← problemsIn (zzModel "" "" "let mut x := b\n  if flag b then\n    x := true\n  flag x := true")
   unless found.isEmpty do throwError "unexpected reports for a local: {found}"

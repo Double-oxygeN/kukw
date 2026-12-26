@@ -70,7 +70,7 @@ requirement TRACE_001 where
       shall "report an error"
     /-- A variable and something else of the same name could hide each other. -/
     criterion variable_names tested
-      if "a variable in a Veil model, outside proofs and declarations of Lean, has the name of a component of the state, of a parameter of the model or of a variable that Veil binds"
+      if "a variable in a Veil model, outside proofs and commands of Lean, has the name of a component of the state, of a parameter of the model or of a variable that Veil binds"
       shall "report an error"
     /-- Veil binds variables such as `leader'` for a component `leader`. -/
     criterion component_names tested

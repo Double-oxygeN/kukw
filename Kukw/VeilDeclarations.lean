@@ -66,7 +66,7 @@ def programCommand? (stx : Syntax) : Option String := do
 def declarationKinds : List SyntaxNodeKind :=
   [``Veil.transitionDefinition, ``Veil.initializerDefinition, ``Veil.ghostRelationDefinition,
     ``Veil.ghostFunctionDefinition, ``Veil.stateComponentDeclaration, ``Veil.typeDeclaration,
-    ``Veil.enumDeclaration, ``Veil.parameterDeclaration, ``Veil.procedureDefinition,
+    ``Veil.enumDeclaration, ``Veil.instanceDeclaration, ``Veil.parameterDeclaration, ``Veil.procedureDefinition,
     ``Veil.procedureDefinitionWithSpec]
 
 /--

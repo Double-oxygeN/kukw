@@ -65,9 +65,9 @@ def assemblingKinds : List SyntaxNodeKind :=
 elab "record_veil_names " command:command : command => do
   elabCommand command
   let trees ← getInfoTrees
-  let written := trees.foldl (fun found tree => writtenIdentifiers tree (fun _ => false) found) #[]
+  let written := trees.foldl (fun found tree => writtenIdentifiers tree {} (fun _ => false) found) #[]
   let ofUser := trees.foldl (fun found tree => sourceVariables tree found) {}
-  let isOther := (command.raw.find? fun s => (otherKinds ++ assemblingKinds).any s.isOfKind).isSome
+  let isOther := (command.raw.find? fun s => (proofKinds ++ assemblingKinds).any s.isOfKind).isSome
   let met := if isOther then {} else trees.foldl (fun found tree => metVariables tree ofUser found) {}
   modifyEnv (recordedExt.modifyState · fun (names, variables) => (names ++ written, met.foldl .insert variables))
 
