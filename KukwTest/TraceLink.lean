@@ -694,7 +694,7 @@ prove_temporal_by [flag_always]
   unveil_temporal
   grind
 
--- kukw: tests TRACE_001.names_not_hidden
+-- kukw: tests TRACE_001.parameter_names
 /-- error: the Veil model CapturingParameterTest has a parameter 'boolean' and a definition of the same name, so that a statement of the model may say something else than it seems to: give one of them another name -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
@@ -777,7 +777,7 @@ formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 end LostActionTest
 
 -- An action that Veil rejects is not in the model either, and `#guard_msgs` can drop
--- the error. One that the source corrects after it is.
+-- the error.
 veil module RejectedActionTest
 
 relation flag (b : Bool)
@@ -790,15 +790,6 @@ after_init {
 
 action rest {
   flag B := flag B
-}
-
-#guard_msgs (drop error) in
-action corrected (b : Bool) {
-  flag b := nothing
-}
-
-action corrected (b : Bool) {
-  flag b := false
 }
 
 invariant [never] ¬ flag true
@@ -830,14 +821,51 @@ prove_progress_by
   simp only [NextTr, rest.ext.tr]
   exact ⟨_, rfl⟩
 
--- kukw: tests TRACE_001.no_lost_declaration
-/-- error: the Veil model RejectedActionTest does not have the action 'set_flag' as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
+-- kukw: tests TRACE_001.no_error
+/-- error: the Veil model RejectedActionTest may say something else than its source seems to say, because there is an error for its command `action set_flag (b : Bool) {`: correct it or remove it -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 
 end RejectedActionTest
 
--- So is any other declaration that says what the model does, also a second one.
+-- An error counts also when the source declares the same action correctly after it.
+veil module CorrectedActionTest
+
+relation flag (b : Bool)
+
+#gen_state
+
+after_init {
+  flag B := false
+}
+
+#guard_msgs (drop error) in
+action rest {
+  flag B := nothing
+}
+
+action rest {
+  flag B := flag B
+}
+
+invariant [never] ¬ flag true
+
+-- Below `proved`, such a model is linked.
+-- kukw: tests TRACE_001.accepts_link
+formalizes LINK_001.one_leader with never
+
+#gen_spec
+
+temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
+
+-- kukw: tests TRACE_001.no_error
+/-- error: the Veil model CorrectedActionTest may say something else than its source seems to say, because there is an error for its command `action rest {`: correct it or remove it -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
+
+end CorrectedActionTest
+
+-- So does one for any other command, also for a second declaration.
 veil module SecondInitTest
 
 relation flag (b : Bool)
@@ -863,8 +891,8 @@ invariant [never] ¬ flag true
 
 temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
 
--- kukw: tests TRACE_001.no_lost_declaration
-/-- error: the Veil model SecondInitTest does not have the `after_init` as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
+-- kukw: tests TRACE_001.no_error
+/-- error: the Veil model SecondInitTest may say something else than its source seems to say, because there is an error for its command `after_init {`: correct it or remove it -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 
@@ -895,8 +923,8 @@ invariant [never] ¬ flag true
 
 temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
 
--- kukw: tests TRACE_001.no_lost_declaration
-/-- error: the Veil model SecondGhostTest does not have the ghost definition 'low' as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
+-- kukw: tests TRACE_001.no_error
+/-- error: the Veil model SecondGhostTest may say something else than its source seems to say, because there is an error for its command `ghost relation low := True`: correct it or remove it -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 
@@ -931,8 +959,8 @@ invariant [never] ¬ flag true
 
 temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
 
--- kukw: tests TRACE_001.no_lost_declaration
-/-- error: the Veil model ActionAsProcedureTest does not have the action 'set_flag' as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
+-- kukw: tests TRACE_001.no_error
+/-- error: the Veil model ActionAsProcedureTest may say something else than its source seems to say, because there is an error for its command `action set_flag (b : Bool) {`: correct it or remove it -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 
@@ -1003,8 +1031,8 @@ action set_flag (b : Bool) {
 
 temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
 
--- kukw: tests TRACE_001.no_lost_declaration
-/-- error: the Veil model FailedSpecTest does not have the `#gen_spec` as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
+-- kukw: tests TRACE_001.no_error
+/-- error: the Veil model FailedSpecTest may say something else than its source seems to say, because there is an error for its command `#gen_spec`: correct it or remove it -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 
@@ -1043,7 +1071,7 @@ action rest {
 
 temporal (only := verify) [low_is_low] □ ⌜ low = low ⌝
 
--- kukw: tests TRACE_001.no_lost_declaration
+-- kukw: tests TRACE_001.one_module
 /-- error: there is a Veil model OpenedAgainTest already, and Veil does not go on with it here, but mixes the two: write the whole model in one `veil module`, or give this one another name -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ low = low ⌝ with low_is_low
@@ -1077,8 +1105,8 @@ action rest {
 
 temporal (only := verify) [low_is_low] □ ⌜ low = low ⌝
 
--- kukw: tests TRACE_001.no_lost_declaration
-/-- error: the Veil model OwnTheoryTest does not have the property 'never' as the source declares it, because Veil reports an error for this declaration: correct it or remove it -/
+-- kukw: tests TRACE_001.no_error
+/-- error: the Veil model OwnTheoryTest may say something else than its source seems to say, because there is an error for its command `invariant [never] low = low`: correct it or remove it -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ low = low ⌝ with low_is_low
 
@@ -1209,6 +1237,10 @@ action rest {
 
 invariant [never] ¬ flag true
 
+-- An error of a link changes no model.
+#guard_msgs (drop error) in
+formalizes LINK_001.no_such_criterion with never
+
 #gen_spec
 
 #gen_theorems
@@ -1271,7 +1303,7 @@ prove_progress_by
   exact ⟨_, rfl⟩
 
 -- kukw: tests TRACE_001.names_not_hidden
-/-- error: in the Veil model DroppedErrorTest, the name 'Option' means something else than it seems to, as an error of a command of the model says: use another name there -/
+/-- error: in the Veil model DroppedErrorTest, the name 'Option' may mean something else than it seems to, as an error of a command of the model says: use another name there -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 
@@ -1348,7 +1380,7 @@ prove_progress_by
   simp only [NextTr, set_flag.ext.tr]
   exact ⟨_, rfl⟩
 
--- kukw: tests TRACE_001.accepts_link, TRACE_001.names_not_hidden
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.names_not_hidden, TRACE_001.variable_names, TRACE_001.parameter_names
 formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
 
 end OwnStateTest

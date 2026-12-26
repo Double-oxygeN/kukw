@@ -64,13 +64,37 @@ requirement TRACE_001 where
     criterion formula_proved tested
       if "a link states the formula of a {temporal_property} for which `prove_temporal_by` has added no theorem with the statement that Veil gives it, or a verification condition of its model for which there is no theorem with the statement that Veil gives it, such as when `#gen_theorems` has not run"
       shall "report an error"
-    /-- Veil writes names into a model as text, so a declaration or a variable of the model could take the place of what Veil means; a model in which one does is an error. -/
+    /-- Veil writes names into a model as text, so a declaration or a variable could take the place of what Veil means. -/
     criterion names_not_hidden tested
-      if "Lean reads a name that Veil writes into a definition or a statement of a Veil model as another declaration than the one of Veil or of Lean that Veil means, or as another variable, or a component of the state, or in a `transition` its next value, hides a parameter of a ghost relation, a ghost function or a `transition` of a Veil model, a variable that a formula quantifies, or another component or a parameter of the model, or a link states the formula of a {temporal_property} of a Veil model that has a parameter with the name of a definition of the model that Veil names where the parameter is seen"
+      if "Lean reads a name that Veil writes into a Veil model as something else than what Veil means"
       shall "report an error"
-    /-- Veil proves nothing about a declaration that is not in the model: one that it rejects, or an action declared in a scope that has ended, which it leaves out without an error, or one that comes after it has forgotten `#gen_spec`. A link to such a model is an error. -/
+    /-- A variable and something else of the same name could hide each other. -/
+    criterion variable_names tested
+      if "a variable in a Veil model, outside proofs and commands of Lean, has the name of a component of the state, of a parameter of the model or of a variable that Veil binds"
+      shall "report an error"
+    /-- Veil binds variables such as `leader'` for a component `leader`. -/
+    criterion component_names tested
+      if "a component of the state or a parameter of a Veil model has the name of a variable that Veil binds for another component"
+      shall "report an error"
+    /-- Veil writes the parameter and the definition by the same name. -/
+    criterion parameter_names tested
+      if "a link states the formula of a {temporal_property}, and the model has a parameter with the name of a definition that Veil names where the parameter is seen"
+      shall "report an error"
+    /-- Veil forgets what is declared in an inner scope, such as a `section`, when the scope ends. -/
     criterion no_lost_declaration tested
-      if "a link states the formula of a {temporal_property} of a Veil model in which Veil has reported an error for a type, a parameter, a component of the state, a ghost relation or function, an `after_init`, a `procedure`, an action, a `transition`, `#gen_state`, `#gen_spec` or a property that Veil takes in spite of the error, that the source does not correct, also when `#guard_msgs` drops the error, or to which the source adds such a declaration after the link, or which the source opens again after it has a state, or of which Veil has left out an action or a `transition`, because it is declared in a scope that has ended, such as below `set_option … in`, or in a `section` or a `namespace` opened inside the model, or whose `#gen_spec` is in a `section` opened inside the model, after which Veil takes further declarations"
+      if "a link states the formula of a {temporal_property}, and the model has an action, a `transition` or its `#gen_spec` in an inner scope"
+      shall "report an error"
+    /-- An error counts also when `#guard_msgs` drops it, or when the source corrects it later. -/
+    criterion no_error tested
+      if "a link states the formula of a {temporal_property}, and before it, the model has an error in a command up to `#gen_spec` other than a link, or in a later declaration, property or `#gen_state`"
+      shall "report an error"
+    /-- Nothing is proved about a declaration after the link. -/
+    criterion nothing_after_link tested
+      if "a declaration is added to a Veil model after a link that states the formula of a {temporal_property}"
+      shall "report an error"
+    /-- Veil does not go on with a model that is opened again, but mixes the two. -/
+    criterion one_module tested
+      if "a link states the formula of a {temporal_property}, and the source opens the model again with `veil module` after it has a state"
       shall "report an error"
     /-- For a `program`, Veil writes the declarations of the model itself, and they can say something else than the source seems to say, or be left out with an error of the `program`. A link to such a model is an error. The plain commands that `#desugar_program` prints take its place. -/
     criterion no_program tested

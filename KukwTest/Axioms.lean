@@ -17,8 +17,11 @@ import all Kukw.TraceCommentCheck
 import all Kukw.TraceLink
 import all Kukw.TraceLink.Basic
 import all Kukw.VeilCheck
+import all Kukw.VeilDeclarations
+import all Kukw.VeilModel
 import all Kukw.VeilNames
 import all Kukw.VeilNames.Data
+import all Kukw.VeilState
 import all Kukw.Version
 import all KukwTest.AxiomCheck
 import all KukwTest.CodeFiles
