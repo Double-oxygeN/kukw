@@ -109,8 +109,9 @@ def declarationOf? (env : Environment) (name : Name) : Option Name :=
 The declarations of this file that give a definition of the Veil model `model` another
 state than one of the model, with this definition. Those of Veil have no
 place in the source. What Veil derives from them, such as `<action>.ext.wp`, is not
-looked at, because the state is written in another way there. The proof of a theorem
-does not matter.
+looked at, because the state is written in another way there. A proof does not matter:
+of a theorem, this looks at the statement only, and not at what Lean keeps apart from a
+proof, such as the body of a recursive one.
 -/
 def misledDeclarations (env : Environment) (model : Name) : Array (Name × Name) :=
   let states := [model ++ Veil.theoryName, model ++ Veil.stateName]
@@ -123,7 +124,9 @@ def misledDeclarations (env : Environment) (model : Name) : Array (Name × Name)
     let userName := privateToUserName name
     let isOfVeil := userName.getPrefix == model || userName matches .str _ "ext"
     let declaration ← declarationOf? env name <|> if isOfVeil then some name else none
-    let parts := if info matches .thmInfo _ then [info.type] else info.type :: (info.value? (allowOpaque := true)).toList
+    let isTheorem (name : Name) := env.find? name matches some (.thmInfo _)
+    guard (name == declaration || !(isTheorem name || isTheorem declaration))
+    let parts := if isTheorem name then [info.type] else info.type :: (info.value? (allowOpaque := true)).toList
     let parts := parts.filter fun e => e.getUsedConstants.any fun c => states.contains (privateToUserName c.getPrefix)
     return found.insert (privateToUserName declaration) (← parts.findSome? (misled? env model takers (!hasState info) ·))
   -- One mistake in a `structure` is also one of its constructor and its fields.

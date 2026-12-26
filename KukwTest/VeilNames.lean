@@ -253,6 +253,8 @@ run_cmd do
         "theory ghost relation isThis (b : Bool) := b = this\ndef all : Prop := ∀ b : Bool, (have := b; isThis this)" set),
       ("a variable of a recursive `def`", ["allChosen"], zzModel "immutable individual chosen : Bool"
         "theory ghost relation isChosen (b : Bool) := b = chosen\ndef allChosen (chosen : Bool) : List Bool → Prop\n  | [] => True\n  | b :: bs => isChosen b ∧ allChosen chosen bs" set),
+      ("the statement of a recursive theorem", ["either"], zzModel "immutable individual chosen : Bool"
+        "theory ghost relation isChosen (b : Bool) := b = chosen\ntheorem either (chosen : Bool) : (n : Nat) → isChosen true ∨ ¬ isChosen true\n  | 0 => Classical.em _\n  | n + 1 => either chosen n" set),
       ("a variable of a `def` that a `where` contains", ["all"], zzModel "immutable individual chosen : Bool"
         "theory ghost relation isChosen (b : Bool) := b = chosen\ndef all (n : Nat) : Prop := go n true\nwhere\n  go (n : Nat) (chosen : Bool) : Prop := match n with | 0 => True | n + 1 => isChosen true ∧ go n chosen" set),
       ("a variable of a `partial def`", ["allChosen"], zzModel "immutable individual chosen : Bool"
@@ -333,6 +335,10 @@ run_cmd do
     "theory ghost relation isChosen (b : Bool) := b = chosen\ndef same {node : Type} (n m : node) (chosen : Bool) : Prop := n = m ∧ chosen = true" "flag b := true"
     (after := "theorem chosen_eq {node ρ : Type} [DecidableEq node] [Inhabited node] [IsSubReaderOf (Theory node) ρ] (th : ρ) (chosen : Bool) (h : isChosen chosen th) : isChosen chosen th := h"))
   unless found.isEmpty do throwError "unexpected reports for a `def` with the state: {found}"
+  -- Neither does a proof that takes the state apart, also where Lean keeps a part of it in a constant of its own.
+  let found ← errorsIn (zzModel "immutable individual size : Nat\nimmutable individual big : Nat"
+    "theory ghost relation small (n : Nat) := n < size\ntheorem either : (th : Theory) → (n : Nat) → small n th ∨ ¬ small n th\n  | _, 0 => Classical.em _\n  | ⟨size, big⟩, n + 1 => (either ⟨size, big⟩ n).elim (fun _ => Classical.em _) (fun _ => Classical.em _)\ndef pickOne (th : Theory) (n : Nat) : {k : Nat // small k th ∨ ¬ small k th} := by\n  cases th with\n  | mk size big => exact ⟨n, by grind⟩" "flag b := true")
+  unless found.isEmpty do throwError "unexpected reports for a proof: {found}"
   -- Neither does what Lean or a tactic of Veil writes for something else, such as `hash` for `Hashable.hash`.
   let found ← errorsIn (zzModel "immutable individual hash : Nat\nimmutable individual chosen : Bool"
     "theory ghost relation isChosen (b : Bool) := b = chosen\nstructure ZzMessage where\n  num : Nat\nderiving Hashable\ntheorem either {ρ : Type} [IsSubReaderOf Theory ρ] (th : ρ) (b : Bool) : isChosen b th ∨ ¬ isChosen b th := by\n  veil_solve_wp\ndef own : Prop := isChosen true { hash := 1, chosen := true }" "flag b := true")
