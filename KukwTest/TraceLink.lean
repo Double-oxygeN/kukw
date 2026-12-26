@@ -700,6 +700,52 @@ formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with fla
 
 end CapturingParameterTest
 
+-- A link with a formula reports components whose names clash, also when `#guard_msgs`
+-- drops the error at `#gen_spec`.
+veil module ClashingNamesTest
+
+individual flag : Bool
+individual flag_conc : Bool
+
+#gen_state
+
+after_init {
+  flag := false
+  flag_conc := false
+}
+
+action rest {
+  flag := flag
+}
+
+invariant [boolean] flag = true ∨ flag = false
+
+#guard_msgs (drop error) in
+#gen_spec
+
+#gen_theorems
+
+temporal (only := verify) [flag_always] □ ⌜ flag = true ∨ flag = false ⌝
+prove_temporal_by [flag_always]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
+
+prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.rest, ?_⟩
+  simp only [NextTr, rest.ext.tr]
+  exact ⟨_, rfl⟩
+
+-- kukw: tests TRACE_001.component_names
+/-- error: in the model ClashingNamesTest, Veil binds 'flag_conc' for the component 'flag' of the state, so that the component or the parameter 'flag_conc' of the model is not always seen: give one of the two another name -/
+#guard_msgs in
+formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
+
+end ClashingNamesTest
+
 -- Veil forgets an action when the scope in which it is declared ends, and proves the
 -- invariants without it. A `procedure` that is lost still works.
 veil module LostActionTest

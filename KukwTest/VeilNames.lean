@@ -308,14 +308,13 @@ run_cmd do
   unless left.isEmpty do problems := s!"not reported: {left}" :: problems
   unless problems.isEmpty do throwError (String.intercalate "\n" problems)
 
--- A link with a formula looks at the names of the model too, because a model has no
--- `#gen_spec` when `#check_invariants` or a proof finishes it.
+-- The names of the components are looked at when `#gen_spec` finishes the model.
 -- kukw: tests TRACE_001.component_names
 run_cmd do
-  let link := "run_cmd do\n  let some mod ← Kukw.currentModel? | return\n  if let some problem := Kukw.VeilNames.problem? mod then Lean.throwError problem"
-  for (state, expected) in [("individual fixed : Bool", ([] : List String)), ("individual fixed : Bool\nindividual fixed_conc : Bool", ["fixed_conc"])] do
-    let found ← problemsIn ((zzModel state "" "flag b := true" (last := link)).replace "#gen_spec\n" "")
-    unless found == expected do throwError "for {state}, {found} is reported, not {expected}"
+  let model := zzModel "individual fixed : Bool\nindividual fixed_conc : Bool" "" "flag b := true"
+  for (what, expected, source) in [("`#gen_spec`", ["fixed_conc"], model), ("no `#gen_spec`", [], model.replace "#gen_spec\n" "")] do
+    let found ← problemsIn source
+    unless found == expected do throwError "with {what}, {found} is reported, not {expected}"
 
 /-- Every error of `source`, which is expected to be right, also those of Lean and Veil. -/
 meta def errorsIn (source : String) : CommandElabM (List String) :=
