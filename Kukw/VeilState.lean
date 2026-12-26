@@ -98,12 +98,19 @@ where
     | .lam _ type body _ => misled? env model takers inLean type bound <|> fields struct body (i + 1) (some (struct, i) :: bound)
     | e => misled? env model takers inLean e bound
 
+/-- The declaration with a place in the source that `name` is, or that it is a part of: Lean keeps the body of a recursive `def`, or the default of a field, in a constant below the declaration. -/
+def declarationOf? (env : Environment) (name : Name) : Option Name :=
+  if (declRangeExt.find? env name).isSome then some name
+  else match name with
+    | .str whole _ | .num whole _ => declarationOf? env whole
+    | .anonymous => none
+
 /--
 The declarations of this file that give a definition of the Veil model `model` another
-state than one of the model, each with this definition. What Veil or Lean derives from
-a declaration, such as `<action>.ext.wp`, is not looked at: it has no place in the
-source, and its state is written in another way. The proof of a theorem does not
-matter.
+state than one of the model, with this definition. Those of Veil have no
+place in the source. What Veil derives from them, such as `<action>.ext.wp`, is not
+looked at, because the state is written in another way there. The proof of a theorem
+does not matter.
 -/
 def misledDeclarations (env : Environment) (model : Name) : Array (Name × Name) :=
   let states := [model ++ Veil.theoryName, model ++ Veil.stateName]
@@ -112,12 +119,15 @@ def misledDeclarations (env : Environment) (model : Name) : Array (Name × Name)
   let hasState (info : ConstantInfo) := info.type.getUsedConstants.any fun c => c == ``IsSubReaderOf || c == ``IsSubStateOf
   let takers := declared.foldl (init := {}) fun (takers : NameSet) (name, info) =>
     if (privateToUserName name).getPrefix == model && hasState info then takers.insert name else takers
-  let found := declared.filterMap fun (name, info) => do
+  let found := declared.foldl (init := ({} : NameMap Name)) fun found (name, info) => Option.getD (dflt := found) do
     let userName := privateToUserName name
-    guard ((declRangeExt.find? env name).isSome || userName.getPrefix == model || userName matches .str _ "ext")
-    let parts := if info matches .thmInfo _ then [info.type] else info.type :: info.value?.toList
+    let isOfVeil := userName.getPrefix == model || userName matches .str _ "ext"
+    let declaration ← declarationOf? env name <|> if isOfVeil then some name else none
+    let parts := if info matches .thmInfo _ then [info.type] else info.type :: (info.value? (allowOpaque := true)).toList
     let parts := parts.filter fun e => e.getUsedConstants.any fun c => states.contains (privateToUserName c.getPrefix)
-    return (userName, ← parts.findSome? (misled? env model takers (!hasState info) ·))
+    return found.insert (privateToUserName declaration) (← parts.findSome? (misled? env model takers (!hasState info) ·))
+  -- One mistake in a `structure` is also one of its constructor and its fields.
+  let found := found.toArray.filter fun (name, _) => !found.contains name.getPrefix
   found.qsort (·.1.toString < ·.1.toString)
 
 /-- What is wrong with the declaration `name`, which gives another state to the definition `taker` of the Veil model `model`, and what to do. -/

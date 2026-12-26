@@ -251,6 +251,16 @@ run_cmd do
         "theory ghost relation isThis (b : Bool) := b = this\nghost relation all := ∀ b : Bool, (have := b; isThis this)" set),
       ("a `have` without a name in a `def`", ["all"], zzModel "immutable individual this : Bool"
         "theory ghost relation isThis (b : Bool) := b = this\ndef all : Prop := ∀ b : Bool, (have := b; isThis this)" set),
+      ("a variable of a recursive `def`", ["allChosen"], zzModel "immutable individual chosen : Bool"
+        "theory ghost relation isChosen (b : Bool) := b = chosen\ndef allChosen (chosen : Bool) : List Bool → Prop\n  | [] => True\n  | b :: bs => isChosen b ∧ allChosen chosen bs" set),
+      ("a variable of a `def` that a `where` contains", ["all"], zzModel "immutable individual chosen : Bool"
+        "theory ghost relation isChosen (b : Bool) := b = chosen\ndef all (n : Nat) : Prop := go n true\nwhere\n  go (n : Nat) (chosen : Bool) : Prop := match n with | 0 => True | n + 1 => isChosen true ∧ go n chosen" set),
+      ("a variable of a `partial def`", ["allChosen"], zzModel "immutable individual chosen : Bool"
+        "theory ghost relation isChosen (b : Bool) := b = chosen\npartial def allChosen (chosen : Bool) (n : Nat) : Prop := isChosen true ∧ allChosen chosen (n + 1)" set),
+      ("the default of a field", ["ZzChoice"], zzModel "immutable individual chosen : Bool"
+        "theory ghost relation isChosen (b : Bool) := b = chosen\nstructure ZzChoice where\n  chosen : Bool\n  ok : Prop := isChosen true" set),
+      ("a variable of an `opaque`", ["all"], zzModel "immutable individual chosen : Bool"
+        "theory ghost relation isChosen (b : Bool) := b = chosen\nopaque all : Prop := ∀ chosen : Bool, isChosen chosen" set),
       ("a constant that a ghost relation takes for the state in the type of a parameter", ["low"], zzModel "immutable individual zero : Nat"
         "theory ghost relation isZero (n : Nat) := n = zero\nopen Nat in\nghost relation low (x : {n : Nat // isZero n}) := x.val = 0" set),
       ("a binder that a macro writes for the state", ["low"], zzModel "immutable individual chosen : Bool"
