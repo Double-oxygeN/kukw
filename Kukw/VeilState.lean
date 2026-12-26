@@ -120,7 +120,8 @@ def misledDeclarations (env : Environment) (model : Name) : Array (Name × Name)
   let hasState (info : ConstantInfo) := info.type.getUsedConstants.any fun c => c == ``IsSubReaderOf || c == ``IsSubStateOf
   let takers := declared.foldl (init := {}) fun (takers : NameSet) (name, info) =>
     if (privateToUserName name).getPrefix == model && hasState info then takers.insert name else takers
-  let found := declared.foldl (init := ({} : NameMap Name)) fun found (name, info) => Option.getD (dflt := found) do
+  -- By the names that the source has: a part can be private where the whole is not.
+  let found := declared.foldl (init := ({} : NameMap (Name × Name))) fun found (name, info) => Option.getD (dflt := found) do
     let userName := privateToUserName name
     let isOfVeil := userName.getPrefix == model || userName matches .str _ "ext"
     let declaration ← declarationOf? env name <|> if isOfVeil then some name else none
@@ -128,10 +129,10 @@ def misledDeclarations (env : Environment) (model : Name) : Array (Name × Name)
     guard (name == declaration || !(isTheorem name || isTheorem declaration))
     let parts := if isTheorem name then [info.type] else info.type :: (info.value? (allowOpaque := true)).toList
     let parts := parts.filter fun e => e.getUsedConstants.any fun c => states.contains (privateToUserName c.getPrefix)
-    return found.insert declaration (← parts.findSome? (misled? env model takers (!hasState info) ·))
+    return found.insert (privateToUserName declaration) (declaration, ← parts.findSome? (misled? env model takers (!hasState info) ·))
   -- One mistake in a `structure` is also one of its constructor and its fields.
   let found := found.toArray.filter fun (name, _) => !found.contains name.getPrefix
-  found.qsort fun a b => (privateToUserName a.1).toString < (privateToUserName b.1).toString
+  (found.qsort (·.1.toString < ·.1.toString)).map (·.2)
 
 /-- What is wrong with the declaration `name`, which gives another state to the definition `taker` of the Veil model `model`, and what to do. -/
 def message (model name taker : Name) : MessageData :=

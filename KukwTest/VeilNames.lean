@@ -269,7 +269,7 @@ run_cmd do
     unless found == expected do
       throwError "with {what}, {found} is reported, not {expected}"
 
-/-- Every form of a declaration of Lean, with `NAME` for its name and `PROP` for a proposition that it contains. -/
+/-- Every form of a declaration of Lean, also with a private part, with `NAME` for its name and `PROP` for a proposition that it contains. -/
 meta def declarationForms : List (String × String) := [
   ("def", "def NAME : Prop := PROP"),
   ("abbrev", "abbrev NAME : Prop := PROP"),
@@ -287,6 +287,11 @@ meta def declarationForms : List (String × String) := [
   ("default", "structure NAME where\n  p : Prop := PROP"),
   ("class", "class NAME where\n  ok : PROP"),
   ("inductive", "inductive NAME : Prop where\n  | mk (h : PROP) : NAME"),
+  ("privateField", "structure NAME where\n  private ok : PROP"),
+  ("privateDefault", "structure NAME where\n  private p : Prop := PROP"),
+  ("privateMk", "structure NAME where\n  private mk ::\n  ok : PROP"),
+  ("privateConstructor", "inductive NAME : Prop where\n  | private mk (h : PROP) : NAME"),
+  ("privateClassField", "class NAME where\n  private ok : PROP"),
   ("mutual", "def NAME : Nat → Prop\n  | 0 => True\n  | n + 1 => PROP ∧ NAMEOther n\ndef NAMEOther : Nat → Prop\n  | 0 => True\n  | n + 1 => NAME n")]
 
 -- In every form of a declaration, one that uses another state is reported once, where it
@@ -297,6 +302,8 @@ run_cmd do
   let mut expected := []
   for (form, text) in declarationForms do
     for (visibility, modifier) in [("Public", ""), ("Private", "private ")] do
+      -- Lean takes no private part of a private declaration.
+      if visibility == "Private" && (text.splitOn "private ").length > 1 then continue
       for (name, prop) in [(s!"{form}{visibility}Wrong", "(∀ chosen : Bool, isChosen chosen)"), (s!"{form}{visibility}Right", "(∀ (th : Theory) (b : Bool), isChosen b th)")] do
         -- Each line at the margin starts a declaration, but for the end of one.
         let lines := (text.splitOn "\n").map fun line =>
