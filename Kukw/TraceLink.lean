@@ -9,9 +9,11 @@ public meta import Veil
 public import Kukw.VeilDeclarations
 public import Kukw.VeilModel
 public import Kukw.VeilNames
+public import Kukw.VeilState
 public meta import Kukw.VeilDeclarations
 public meta import Kukw.VeilModel
 public meta import Kukw.VeilNames
+public meta import Kukw.VeilState
 
 /-!
 # Trace links from specs
@@ -456,6 +458,7 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
   -- At the end, so that what this command has read of Veil's statements counts too.
   if let some name ← VeilNames.problem? mod then
     throwErrorAt declStx "in the Veil model {mod.name}, the name '{name}' may mean something else than it seems to, as an error of a command of the model says: use another name there"
+  if let some problem := ← VeilState.problem? mod then throwErrorAt declStx problem
   modifyEnv (traceLinkExt.addEntry · { link with
     decl, hasProposition := true, modelProof := some conditions
     temporalProof := some #[proof, progress], text := ← writtenText formula })

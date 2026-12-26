@@ -12,8 +12,8 @@ meta import Kukw.VeilNames
 meta import KukwTest.VeilNames.Record
 
 /-!
-Tests for `Kukw.VeilNames` and `Kukw.VeilDeclarations`, and the model from which the
-data of the first is recorded.
+Tests for `Kukw.VeilNames`, `Kukw.VeilState` and `Kukw.VeilDeclarations`, and the model
+from which the data of the first is recorded.
 
 The model uses each kind of declaration and statement of Veil whose names a model
 can take the place of. Every name of its own starts with `zz`, so that none is one
@@ -126,8 +126,8 @@ record_veil_names end ZzModel
 /-- A definition that a model exports to a name that Veil writes. -/
 @[expose] public def ZzOther.Option.some (_ : Bool) : _root_.Option Bool := _root_.Option.some false
 
-/-- What the errors of the commands of `source` are about, each once: the first components of the names that may mean something else, and the commands of the model that are wrong. What the commands change is undone. `withEnd` is whether the end of the source counts too. -/
-meta def problemsIn (source : String) (withEnd := true) : CommandElabM (List String) := do
+/-- What the errors of the commands of `source` are about, each once: the first components of the names that may mean something else, the declarations that use another state than that of the model, and the commands of the model that are wrong. With `isRight`, this is every error, also those of Lean and Veil. What the commands change is undone. `withEnd` is whether the end of the source counts too. -/
+meta def problemsIn (source : String) (withEnd := true) (isRight := false) : CommandElabM (List String) := do
   let saved ← get
   let context := Parser.mkInputContext source "<test>"
   let found ← withReader ({ · with fileMap := context.fileMap }) do
@@ -142,10 +142,13 @@ meta def problemsIn (source : String) (withEnd := true) : CommandElabM (List Str
       if !withEnd && Parser.isTerminalCommand command then break
       for message in (← Tactic.GuardMsgs.runAndCollectMessages command).toList do
         let text ← message.data.toString
-        for (start, stop) in [("Veil writes the name '", "' into"), ("in the model ZzTaken, '", "' is the name of"), ("in the model ZzTaken, Veil binds '", "' for"),
+        if isRight && message.severity matches .error then found := text :: found
+        for (start, stop) in [("Veil writes the name '", "' into"), ("'ZzTaken.", "' does not give"), ("in the model ZzTaken, '", "' is the name of"), ("in the model ZzTaken, Veil binds '", "' for"),
             ("an error for its command `", "`:"), ("the command `", "` is in the Veil model Zz"),
             ("there is a Veil model ", " already"), ("the Veil model ZzTaken has a `", "`, and")] do
-          let [_, rest] := text.splitOn start | continue
+          let _ :: rest@(first :: _) := text.splitOn start | continue
+          if (first.splitOn stop).length == 1 && start == "'ZzTaken." then continue
+          let rest := start.intercalate rest
           found := ((rest.splitOn stop).head!.splitOn ".").head! :: found
       if Parser.isTerminalCommand command then break
     return found
@@ -228,27 +231,30 @@ run_cmd do
         "ghost relation isChosen (b : Bool) := b = chosen\nghost relation all := ∀ b : Bool, (by rename Bool => chosen; exact isChosen chosen)" set),
       ("a variable of a ghost relation that a macro writes", ["chosen"], zzModel "individual chosen : Bool"
         "macro \"zz_ghost \" x:ident : command => `(ghost relation $(Lean.mkIdent `seen):ident := ∀ $x:ident : Bool, $(Lean.mkIdent `flag) $x)\nzz_ghost chosen" set),
-      ("a variable of a `def` that Veil takes for the state", ["chosen"], zzModel "immutable individual chosen : Bool"
+      ("a variable of a `def` that Veil takes for the state", ["all"], zzModel "immutable individual chosen : Bool"
         "theory ghost relation isChosen (b : Bool) := b = chosen\ndef all : Prop := ∀ chosen : Bool, isChosen chosen" set),
-      ("a variable of a `def` that a `match` binds again", ["size"], zzModel "immutable individual size : Nat"
+      ("a variable of a `def` that a `match` binds again", ["fits"], zzModel "immutable individual size : Nat"
         "theory ghost relation small (n : Nat) := n < size\ndef fits (n : Nat) : Prop := ∀ size : Fin n, (match n with | 0 => True | m + 1 => small size.val)" set),
-      ("a variable of a `def` that Veil takes for a parameter of the model", ["size"], zzModel "param size : Nat"
+      ("a variable of a `def` that Veil takes for a parameter of the model", ["all"], zzModel "param size : Nat"
         "theory ghost relation small (n : Nat) := n < size\ndef all : Prop := ∀ size : Nat, small size" set),
-      ("a variable of a `def` that Lean binds by itself", ["size"], zzModel "immutable individual size : Nat"
+      ("a variable of a `def` that Lean binds by itself", ["fits"], zzModel "immutable individual size : Nat"
         "theory ghost relation small (n : Nat) := n < size\ndef fits (x : Fin size) : Prop := small x.val" set),
-      ("a parameter of the model that Lean binds in a `def` by itself", ["size"], zzModel "param size : Nat"
+      ("a parameter of the model that Lean binds in a `def` by itself", ["fits"], zzModel "param size : Nat"
         "theory ghost relation small (n : Nat) := n < size\ndef fits (x : Fin size) : Prop := small x.val" set),
-      ("a definition that Veil takes for the state in a `def`", ["chosen"], zzModel "immutable individual chosen : Bool"
+      ("a definition that Veil takes for the state in a `def`", ["all"], zzModel "immutable individual chosen : Bool"
         "theory ghost relation isChosen (b : Bool) := b = chosen\ndef chosen : Bool := true\ndef all : Prop := isChosen true" set),
-      ("a constant of Lean that Veil takes for the state in a `def`", ["zero"], zzModel "immutable individual zero : Nat"
+      ("a constant of Lean that Veil takes for the state in a `def`", ["all"], zzModel "immutable individual zero : Nat"
         "theory ghost relation isZero (n : Nat) := n = zero\nopen Nat in\ndef all : Prop := isZero 0" set),
-      ("a field that a structure inherits", ["chosen"], zzModel "immutable individual chosen : Bool"
+      ("a field that a structure inherits", ["ZzChoice"], zzModel "immutable individual chosen : Bool"
         "theory ghost relation isChosen (b : Bool) := b = chosen\nstructure ZzBase where\n  chosen : Bool\nstructure ZzChoice extends ZzBase where\n  ok : isChosen true" set),
       ("a `have` without a name", ["this"], zzModel "immutable individual this : Bool"
         "theory ghost relation isThis (b : Bool) := b = this\nghost relation all := ∀ b : Bool, (have := b; isThis this)" set),
-      ("a `have` without a name in a `def`", ["this"], zzModel "immutable individual this : Bool"
+      ("a `have` without a name in a `def`", ["all"], zzModel "immutable individual this : Bool"
         "theory ghost relation isThis (b : Bool) := b = this\ndef all : Prop := ∀ b : Bool, (have := b; isThis this)" set),
-      ("a `variable` that Veil takes for a parameter of the model", ["size"], "variable (size : Nat)\n" ++ zzModel "param size : Nat" "" set),
+      ("a constant that a ghost relation takes for the state in the type of a parameter", ["low"], zzModel "immutable individual zero : Nat"
+        "theory ghost relation isZero (n : Nat) := n = zero\nopen Nat in\nghost relation low (x : {n : Nat // isZero n}) := x.val = 0" set),
+      ("a binder that a macro writes for the state", ["low"], zzModel "immutable individual chosen : Bool"
+        "theory ghost relation isChosen (b : Bool) := b = chosen\nmacro \"zz_all \" : term => `(∀ $(Lean.mkIdent `chosen):ident : Bool, $(Lean.mkIdent `isChosen) true)\nghost relation low := zz_all" set),
       ("`by exact`", ["Veil"], zzModel "" "ghost relation seen (u : ZzStand) := (by exact (letI Veil : ZzStand := u; veil_let y := flag true; y = false))" set),
       ("a variable that Veil binds", ["χ_rep"], zzModel "" "" s!"let χ_rep := fun f => χ_rep f\n  {set}"),
       ("a declaration of what Veil makes for the model", ["ZzTaken"], zzModel "" "@[reducible] def ZzTaken.State.casesOn {α : Sort _} (_ : α) : Prop := True\nghost relation seen := flag true" set),
@@ -298,11 +304,11 @@ run_cmd do
   let source := zzModel "individual chosen : Bool\nimmutable individual fixed : Bool\nenum zz_kind = { zz_a, zz_b }" "ghost relation seen (b : Bool) := b = chosen" "chosen := fixed"
     (last := "temporal (only := verify) [always] □ (∀ b : Bool, (⟨ set_flag b ⟩ → ⌜ seen chosen ⌝))")
   for source in [source, source.replace "#gen_state\n" ""] do
-    let found ← problemsIn source
+    let found ← problemsIn source (isRight := true)
     unless found.isEmpty do throwError "unexpected reports for the state: {found}"
   -- Neither does a variable of a command of Lean, where Veil does not write its name.
   let found ← problemsIn (zzModel "individual chosen : Bool"
-    "def same (chosen st : Bool) : Bool := chosen == st\ntheorem same_self (st : Bool) : same st st = true := by cases st <;> rfl\nrun_cmd do\n  let st := 1\n  Lean.logInfo m!\"{st}\"" "flag b := true")
+    "def same (chosen st : Bool) : Bool := chosen == st\ntheorem same_self (st : Bool) : same st st = true := by cases st <;> rfl\nrun_cmd do\n  let st : Nat := 1\n  Lean.logInfo m!\"{st}\"" "flag b := true")
   unless found.isEmpty do throwError "unexpected reports for a declaration of Lean: {found}"
   let found ← problemsIn (zzModel "type node\n@[veil_decl] structure ZzMessage (node : Type) where\n  payload : node\nindividual last : ZzMessage Bool" "" "flag b := true")
   unless found.isEmpty do throwError "unexpected reports for a type that Veil derives instances for: {found}"
@@ -312,12 +318,17 @@ run_cmd do
   -- Neither does a `def` that gives the state to a ghost relation, or one about a type of the model.
   let found ← problemsIn (zzModel "type node\nimmutable relation low (n : node) (b : Bool)\nimmutable individual chosen : Bool"
     "theory ghost relation isChosen (b : Bool) := b = chosen\ndef same {node : Type} (n m : node) (chosen : Bool) : Prop := n = m ∧ chosen = true" "flag b := true"
-    (after := "theorem chosen_eq {node ρ : Type} [Veil.IsSubReaderOf (Theory node) ρ] (th : ρ) (chosen : Bool) (h : isChosen chosen th) : isChosen chosen th := h"))
+    (after := "theorem chosen_eq {node ρ : Type} [DecidableEq node] [Inhabited node] [IsSubReaderOf (Theory node) ρ] (th : ρ) (chosen : Bool) (h : isChosen chosen th) : isChosen chosen th := h"))
   unless found.isEmpty do throwError "unexpected reports for a `def` with the state: {found}"
+  -- Neither does what Lean or a tactic of Veil writes for something else, such as `hash` for `Hashable.hash`.
+  let found ← problemsIn (zzModel "immutable individual hash : Nat\nimmutable individual chosen : Bool"
+    "theory ghost relation isChosen (b : Bool) := b = chosen\nstructure ZzMessage where\n  num : Nat\nderiving Hashable\ntheorem either {ρ : Type} [IsSubReaderOf Theory ρ] (th : ρ) (b : Bool) : isChosen b th ∨ ¬ isChosen b th := by\n  veil_solve_wp\ndef own : Prop := isChosen true { hash := 1, chosen := true }" "flag b := true") (isRight := true)
+  unless found.isEmpty do throwError "unexpected reports for a name of something else: {found}"
   -- Neither does a `variable` before the model, or in it before a component of its name.
-  for source in ["variable (st chosen : Bool)\n" ++ zzModel "individual chosen : Bool" "" "flag b := true",
+  for source in ["variable (size : Nat) (x : Fin size)\n" ++ zzModel "param size : Nat" "theory ghost relation small (n : Nat) := n < size" "require small 1\n  flag b := true",
+      "variable (st chosen : Bool)\n" ++ zzModel "individual chosen : Bool" "" "flag b := true",
       zzModel "variable (chosen : Bool)\nindividual chosen : Bool" "" "flag b := true" (last := "temporal (only := verify) [always] □ ⌜ flag true ∨ ¬ flag true ⌝")] do
-    let found ← problemsIn source
+    let found ← problemsIn source (isRight := true)
     unless found.isEmpty do throwError "unexpected reports for a `variable`: {found}"
   -- Neither does a local that Lean binds again, because an `if` changes it.
   let found ← problemsIn (zzModel "" "" "let mut x := b\n  if flag b then\n    x := true\n  flag x := true")
