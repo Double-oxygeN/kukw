@@ -128,13 +128,14 @@ def misledDeclarations (env : Environment) (model : Name) : Array (Name × Name)
     guard (name == declaration || !(isTheorem name || isTheorem declaration))
     let parts := if isTheorem name then [info.type] else info.type :: (info.value? (allowOpaque := true)).toList
     let parts := parts.filter fun e => e.getUsedConstants.any fun c => states.contains (privateToUserName c.getPrefix)
-    return found.insert (privateToUserName declaration) (← parts.findSome? (misled? env model takers (!hasState info) ·))
+    return found.insert declaration (← parts.findSome? (misled? env model takers (!hasState info) ·))
   -- One mistake in a `structure` is also one of its constructor and its fields.
   let found := found.toArray.filter fun (name, _) => !found.contains name.getPrefix
-  found.qsort (·.1.toString < ·.1.toString)
+  found.qsort fun a b => (privateToUserName a.1).toString < (privateToUserName b.1).toString
 
 /-- What is wrong with the declaration `name`, which gives another state to the definition `taker` of the Veil model `model`, and what to do. -/
 def message (model name taker : Name) : MessageData :=
+  let name := privateToUserName name
   m!"'{name}' does not give '{taker}' the state of the Veil model {model}: something else has the name of a component of the state or of a parameter there, so that '{name}' says something else than it seems to. Give this another name, declare '{name}' with a command of Veil, such as `ghost relation`, or give the theory and the state to '{taker}' as variables"
 
 /-- What is wrong with the states that the Veil model `mod` gives to its definitions, for a link with a formula, if there is something. -/

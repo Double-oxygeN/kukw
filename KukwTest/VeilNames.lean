@@ -126,33 +126,39 @@ record_veil_names end ZzModel
 /-- A definition that a model exports to a name that Veil writes. -/
 @[expose] public def ZzOther.Option.some (_ : Bool) : _root_.Option Bool := _root_.Option.some false
 
-/-- What the errors of the commands of `source` are about, each once: the first components of the names that may mean something else, the declarations that use another state than that of the model, and the commands of the model that are wrong. With `isRight`, this is every error, also those of Lean and Veil. What the commands change is undone. `withEnd` is whether the end of the source counts too. -/
-meta def problemsIn (source : String) (withEnd := true) (isRight := false) : CommandElabM (List String) := do
+/-- The errors of `source`, also those of the parser, each with its line. What the commands change is undone. `withEnd` is whether the end of the source counts too. -/
+meta def errorsWithLines (source : String) (withEnd := true) : CommandElabM (List (String × Nat)) := do
   let saved ← get
   let context := Parser.mkInputContext source "<test>"
+  let errorsOf (messages : MessageLog) : CommandElabM (List (String × Nat)) :=
+    (messages.toList.filter (·.severity matches .error)).mapM fun message => return (← message.data.toString, message.pos.line)
   let found ← withReader ({ · with fileMap := context.fileMap }) do
     let mut parser : Parser.ModuleParserState := {}
     let mut found := []
     repeat
       let scope := (← get).scopes.head!
-      let (command, next, _) := Parser.parseCommand context
+      let (command, next, messages) := Parser.parseCommand context
         { env := (← getEnv), options := scope.opts, currNamespace := scope.currNamespace, openDecls := scope.openDecls }
         parser {}
       parser := next
       if !withEnd && Parser.isTerminalCommand command then break
-      for message in (← Tactic.GuardMsgs.runAndCollectMessages command).toList do
-        let text ← message.data.toString
-        if isRight && message.severity matches .error then found := text :: found
-        for (start, stop) in [("Veil writes the name '", "' into"), ("'ZzTaken.", "' does not give"), ("in the model ZzTaken, '", "' is the name of"), ("in the model ZzTaken, Veil binds '", "' for"),
-            ("an error for its command `", "`:"), ("the command `", "` is in the Veil model Zz"),
-            ("there is a Veil model ", " already"), ("the Veil model ZzTaken has a `", "`, and")] do
-          let _ :: rest@(first :: _) := text.splitOn start | continue
-          if (first.splitOn stop).length == 1 && start == "'ZzTaken." then continue
-          let rest := start.intercalate rest
-          found := ((rest.splitOn stop).head!.splitOn ".").head! :: found
+      found := found ++ (← errorsOf messages) ++ (← errorsOf (← Tactic.GuardMsgs.runAndCollectMessages command))
       if Parser.isTerminalCommand command then break
     return found
   set saved
+  return found
+
+/-- What the errors of `source` are about, each once: the first components of the names that may mean something else, the declarations that use another state than that of the model, and the commands of the model that are wrong. `withEnd` is whether the end of the source counts too. -/
+meta def problemsIn (source : String) (withEnd := true) : CommandElabM (List String) := do
+  let mut found := []
+  for (text, _) in ← errorsWithLines source withEnd do
+    for (start, stop) in [("Veil writes the name '", "' into"), ("'ZzTaken.", "' does not give"), ("in the model ZzTaken, '", "' is the name of"), ("in the model ZzTaken, Veil binds '", "' for"),
+        ("an error for its command `", "`:"), ("the command `", "` is in the Veil model Zz"),
+        ("there is a Veil model ", " already"), ("the Veil model ZzTaken has a `", "`, and")] do
+      let _ :: rest@(first :: _) := text.splitOn start | continue
+      if (first.splitOn stop).length == 1 && start == "'ZzTaken." then continue
+      let rest := start.intercalate rest
+      found := ((rest.splitOn stop).head!.splitOn ".").head! :: found
   return found.eraseDups
 
 /-- A model with the declarations `state` of its state, the commands `commands` after `#gen_state`, an action with the body `body`, the commands `after`, and the commands `last` after `#gen_spec`. -/
@@ -251,18 +257,6 @@ run_cmd do
         "theory ghost relation isThis (b : Bool) := b = this\nghost relation all := ∀ b : Bool, (have := b; isThis this)" set),
       ("a `have` without a name in a `def`", ["all"], zzModel "immutable individual this : Bool"
         "theory ghost relation isThis (b : Bool) := b = this\ndef all : Prop := ∀ b : Bool, (have := b; isThis this)" set),
-      ("a variable of a recursive `def`", ["allChosen"], zzModel "immutable individual chosen : Bool"
-        "theory ghost relation isChosen (b : Bool) := b = chosen\ndef allChosen (chosen : Bool) : List Bool → Prop\n  | [] => True\n  | b :: bs => isChosen b ∧ allChosen chosen bs" set),
-      ("the statement of a recursive theorem", ["either"], zzModel "immutable individual chosen : Bool"
-        "theory ghost relation isChosen (b : Bool) := b = chosen\ntheorem either (chosen : Bool) : (n : Nat) → isChosen true ∨ ¬ isChosen true\n  | 0 => Classical.em _\n  | n + 1 => either chosen n" set),
-      ("a variable of a `def` that a `where` contains", ["all"], zzModel "immutable individual chosen : Bool"
-        "theory ghost relation isChosen (b : Bool) := b = chosen\ndef all (n : Nat) : Prop := go n true\nwhere\n  go (n : Nat) (chosen : Bool) : Prop := match n with | 0 => True | n + 1 => isChosen true ∧ go n chosen" set),
-      ("a variable of a `partial def`", ["allChosen"], zzModel "immutable individual chosen : Bool"
-        "theory ghost relation isChosen (b : Bool) := b = chosen\npartial def allChosen (chosen : Bool) (n : Nat) : Prop := isChosen true ∧ allChosen chosen (n + 1)" set),
-      ("the default of a field", ["ZzChoice"], zzModel "immutable individual chosen : Bool"
-        "theory ghost relation isChosen (b : Bool) := b = chosen\nstructure ZzChoice where\n  chosen : Bool\n  ok : Prop := isChosen true" set),
-      ("a variable of an `opaque`", ["all"], zzModel "immutable individual chosen : Bool"
-        "theory ghost relation isChosen (b : Bool) := b = chosen\nopaque all : Prop := ∀ chosen : Bool, isChosen chosen" set),
       ("a constant that a ghost relation takes for the state in the type of a parameter", ["low"], zzModel "immutable individual zero : Nat"
         "theory ghost relation isZero (n : Nat) := n = zero\nopen Nat in\nghost relation low (x : {n : Nat // isZero n}) := x.val = 0" set),
       ("a binder that a macro writes for the state", ["low"], zzModel "immutable individual chosen : Bool"
@@ -274,6 +268,57 @@ run_cmd do
     let found ← problemsIn source
     unless found == expected do
       throwError "with {what}, {found} is reported, not {expected}"
+
+/-- Every form of a declaration of Lean, with `NAME` for its name and `PROP` for a proposition that it contains. -/
+meta def declarationForms : List (String × String) := [
+  ("def", "def NAME : Prop := PROP"),
+  ("abbrev", "abbrev NAME : Prop := PROP"),
+  ("opaque", "opaque NAME : Prop := PROP"),
+  ("theorem", "theorem NAME (h : PROP) : PROP := h"),
+  ("recursiveTheorem", "theorem NAME (h : PROP) : Nat → PROP\n  | 0 => h\n  | n + 1 => NAME h n"),
+  ("instance", "instance NAME : Inhabited Prop := ⟨PROP⟩"),
+  ("recursive", "def NAME : Nat → Prop\n  | 0 => True\n  | n + 1 => PROP ∧ NAME n"),
+  ("wellFounded", "def NAME (n : Nat) : Prop := if h : n = 0 then True else PROP ∧ NAME (n - 1)\ntermination_by n"),
+  ("partial", "partial def NAME (n : Nat) : Prop := PROP ∧ NAME (n + 1)"),
+  ("unsafe", "unsafe def NAME (n : Nat) : Prop := PROP ∧ NAME (n + 1)"),
+  ("where", "def NAME : Prop := go 1\nwhere\n  go (n : Nat) : Prop := n = 1 ∧ PROP"),
+  ("letRec", "def NAME : Prop :=\n  let rec go (n : Nat) : Prop := match n with | 0 => PROP | n + 1 => go n\n  go 1"),
+  ("field", "structure NAME where\n  ok : PROP"),
+  ("default", "structure NAME where\n  p : Prop := PROP"),
+  ("class", "class NAME where\n  ok : PROP"),
+  ("inductive", "inductive NAME : Prop where\n  | mk (h : PROP) : NAME"),
+  ("mutual", "def NAME : Nat → Prop\n  | 0 => True\n  | n + 1 => PROP ∧ NAMEOther n\ndef NAMEOther : Nat → Prop\n  | 0 => True\n  | n + 1 => NAME n")]
+
+-- In every form of a declaration, one that uses another state is reported once, where it
+-- is declared, and one that gives the state is not.
+-- kukw: tests TRACE_001.names_not_hidden
+run_cmd do
+  let mut commands := ""
+  let mut expected := []
+  for (form, text) in declarationForms do
+    for (visibility, modifier) in [("Public", ""), ("Private", "private ")] do
+      for (name, prop) in [(s!"{form}{visibility}Wrong", "(∀ chosen : Bool, isChosen chosen)"), (s!"{form}{visibility}Right", "(∀ (th : Theory) (b : Bool), isChosen b th)")] do
+        -- Each line at the margin starts a declaration, but for the end of one.
+        let lines := (text.splitOn "\n").map fun line =>
+          if [' ', 'w', 't'].any (line.startsWith ·) && !line.startsWith "theorem" then line else modifier ++ line
+        let text := (("\n".intercalate lines).replace "NAME" name).replace "PROP" prop
+        commands := commands ++ (if form == "mutual" then s!"mutual\n{text}\nend\n" else s!"{text}\n")
+        if name.endsWith "Wrong" then expected := name :: expected
+  let source := zzModel "immutable individual chosen : Bool" s!"theory ghost relation isChosen (b : Bool) := b = chosen\n{commands}" "flag b := true"
+  let sourceLines := source.splitOn "\n"
+  let mut left := expected
+  let mut problems := []
+  for (text, line) in ← errorsWithLines source do
+    let some name := left.find? fun name => text.startsWith s!"'ZzTaken.{name}"
+      | problems := s!"unexpected error in line {line}: {text}" :: problems
+        continue
+    left := left.erase name
+    -- A part, such as the field `p` or the definition `go`, is declared in a line of its own.
+    let reported := ((text.splitOn "'")[1]!.splitOn ".").getLast!
+    unless ((sourceLines[line - 1]?.getD "").splitOn " ").contains reported do
+      problems := s!"'{name}' is reported in line {line}, where '{reported}' is not declared" :: problems
+  unless left.isEmpty do problems := s!"not reported: {left}" :: problems
+  unless problems.isEmpty do throwError (String.intercalate "\n" problems)
 
 -- A link with a formula does not see a declaration after it, whether Veil rejects it or
 -- not, so the end of the file reports it.
@@ -308,7 +353,8 @@ run_cmd do
   unless found.isEmpty do throwError "unexpected reports before the end of the file: {found}"
 
 /-- Every error of `source`, which is expected to be right, also those of Lean and Veil. -/
-meta def errorsIn (source : String) : CommandElabM (List String) := problemsIn source (isRight := true)
+meta def errorsIn (source : String) : CommandElabM (List String) :=
+  return (← errorsWithLines source).map (·.1)
 
 -- A variable that Veil passes on as an argument takes the place of no function.
 -- kukw: tests TRACE_001.names_not_hidden, TRACE_001.variable_names, TRACE_001.component_names
