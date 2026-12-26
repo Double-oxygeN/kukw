@@ -234,6 +234,20 @@ run_cmd do
         "theory ghost relation small (n : Nat) := n < size\ndef fits (n : Nat) : Prop := ∀ size : Fin n, (match n with | 0 => True | m + 1 => small size.val)" set),
       ("a variable of a `def` that Veil takes for a parameter of the model", ["size"], zzModel "param size : Nat"
         "theory ghost relation small (n : Nat) := n < size\ndef all : Prop := ∀ size : Nat, small size" set),
+      ("a variable of a `def` that Lean binds by itself", ["size"], zzModel "immutable individual size : Nat"
+        "theory ghost relation small (n : Nat) := n < size\ndef fits (x : Fin size) : Prop := small x.val" set),
+      ("a parameter of the model that Lean binds in a `def` by itself", ["size"], zzModel "param size : Nat"
+        "theory ghost relation small (n : Nat) := n < size\ndef fits (x : Fin size) : Prop := small x.val" set),
+      ("a definition that Veil takes for the state in a `def`", ["chosen"], zzModel "immutable individual chosen : Bool"
+        "theory ghost relation isChosen (b : Bool) := b = chosen\ndef chosen : Bool := true\ndef all : Prop := isChosen true" set),
+      ("a constant of Lean that Veil takes for the state in a `def`", ["zero"], zzModel "immutable individual zero : Nat"
+        "theory ghost relation isZero (n : Nat) := n = zero\nopen Nat in\ndef all : Prop := isZero 0" set),
+      ("a field that a structure inherits", ["chosen"], zzModel "immutable individual chosen : Bool"
+        "theory ghost relation isChosen (b : Bool) := b = chosen\nstructure ZzBase where\n  chosen : Bool\nstructure ZzChoice extends ZzBase where\n  ok : isChosen true" set),
+      ("a `have` without a name", ["this"], zzModel "immutable individual this : Bool"
+        "theory ghost relation isThis (b : Bool) := b = this\nghost relation all := ∀ b : Bool, (have := b; isThis this)" set),
+      ("a `have` without a name in a `def`", ["this"], zzModel "immutable individual this : Bool"
+        "theory ghost relation isThis (b : Bool) := b = this\ndef all : Prop := ∀ b : Bool, (have := b; isThis this)" set),
       ("a `variable` that Veil takes for a parameter of the model", ["size"], "variable (size : Nat)\n" ++ zzModel "param size : Nat" "" set),
       ("`by exact`", ["Veil"], zzModel "" "ghost relation seen (u : ZzStand) := (by exact (letI Veil : ZzStand := u; veil_let y := flag true; y = false))" set),
       ("a variable that Veil binds", ["χ_rep"], zzModel "" "" s!"let χ_rep := fun f => χ_rep f\n  {set}"),
@@ -295,6 +309,11 @@ run_cmd do
   let found ← problemsIn (zzModel "individual chosen : Bool"
     "elab \"zz_skip\" : tactic => do\n  let st ← Lean.Elab.Tactic.getGoals\n  Lean.Elab.Tactic.setGoals st\n#check fun st : Bool => st" "flag b := true")
   unless found.isEmpty do throwError "unexpected reports for a command of Lean: {found}"
+  -- Neither does a `def` that gives the state to a ghost relation, or one about a type of the model.
+  let found ← problemsIn (zzModel "type node\nimmutable relation low (n : node) (b : Bool)\nimmutable individual chosen : Bool"
+    "theory ghost relation isChosen (b : Bool) := b = chosen\ndef same {node : Type} (n m : node) (chosen : Bool) : Prop := n = m ∧ chosen = true" "flag b := true"
+    (after := "theorem chosen_eq {node ρ : Type} [Veil.IsSubReaderOf (Theory node) ρ] (th : ρ) (chosen : Bool) (h : isChosen chosen th) : isChosen chosen th := h"))
+  unless found.isEmpty do throwError "unexpected reports for a `def` with the state: {found}"
   -- Neither does a `variable` before the model, or in it before a component of its name.
   for source in ["variable (st chosen : Bool)\n" ++ zzModel "individual chosen : Bool" "" "flag b := true",
       zzModel "variable (chosen : Bool)\nindividual chosen : Bool" "" "flag b := true" (last := "temporal (only := verify) [always] □ ⌜ flag true ∨ ¬ flag true ⌝")] do

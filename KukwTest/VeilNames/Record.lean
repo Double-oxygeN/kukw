@@ -65,9 +65,9 @@ def assemblingKinds : List SyntaxNodeKind :=
 elab "record_veil_names " command:command : command => do
   elabCommand command
   let trees ← getInfoTrees
-  let written := trees.foldl (fun found tree => writtenIdentifiers tree {} (fun _ => false) found) #[]
+  let written := trees.foldl (fun found tree => writtenIdentifiers tree {} (fun _ _ _ => false) .lean found) #[]
   let ofUser := trees.foldl (fun found tree => sourceVariables tree found) {}
-  let isOther := (command.raw.find? fun s => (proofKinds ++ assemblingKinds).any s.isOfKind).isSome
+  let isOther := (command.raw.find? fun s => (``Veil.proveTemporalBy :: `Kukw.proveProgressBy :: assemblingKinds).any s.isOfKind).isSome
   let met := if isOther then {} else trees.foldl (fun found tree => metVariables tree ofUser found) {}
   modifyEnv (recordedExt.modifyState · fun (names, variables) => (names ++ written, met.foldl .insert variables))
 
@@ -80,7 +80,7 @@ def recordedData (model : Name) : CommandElabM (List (Name × List Name) × List
   let env ← getEnv
   let (recorded, met) := recordedExt.getState env
   let mut meant : NameMap NameSet := {}
-  for { name, reading } in recorded do
+  for { name, reading, .. } in recorded do
     if let .constant constant := reading then
       if (env.getModuleIdxFor? constant).isSome && name.isSuffixOf constant then
         meant := meant.insert name (((meant.find? name).getD {}).insert constant)

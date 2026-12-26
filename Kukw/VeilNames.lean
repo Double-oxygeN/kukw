@@ -23,9 +23,10 @@ the state. So a name can mean something else than it seems to, in two ways:
   the model or of a variable that Veil binds, so that one can hide the other.
   `forbiddenHere` reports every such variable of a command of Veil, whether or not one
   hides the other: this is simple to state, and another name is easy to give. In a
-  command of Lean, such as a `def`, it is reported only where Veil writes the name and
-  Lean reads it as this variable, as `misreadHere` finds it: a `def` that uses a ghost
-  relation gives it the state by the names of the components.
+  command of Lean, such as a `def`, a variable may have such a name. But when the `def`
+  uses a ghost relation without giving it the state, Veil writes the names of the
+  components there, and Lean reads them as something of the `def`, which `misreadHere`
+  finds.
 
 `veilNamesLinter` looks at this after each command inside a Veil model. Lean runs no
 linter for a command that quotes `#guard_msgs` inside it, so the names in such a command
@@ -48,9 +49,28 @@ open Lean Elab Command
 inductive Reading where
   /-- A constant. -/
   | constant (name : Name)
-  /-- A variable: whether it is applied to arguments, whether it is a type, and whether the source binds it, as far as it is known. -/
-  | variable (applied isType ofSource : Bool)
+  /-- A variable: whether it is applied to arguments, whether it is a type, and whether Veil or the model binds it, as far as Lean tells. -/
+  | variable (applied isType ofModel : Bool)
   deriving BEq, Inhabited
+
+/-- What kind of command a part of the source belongs to. -/
+inductive Place where
+  /-- A command of Lean, such as a `def`, in which Veil binds nothing of the model. -/
+  | lean
+  /-- A command of Veil, also one that a macro has written. -/
+  | veil
+  /-- A proof. Its statement is Veil's, or one of the model, so the names in it cannot change what a model says. -/
+  | proof
+  deriving BEq, Inhabited
+
+/-- What the part of the source below `info` belongs to, when `info` itself is in `place`. -/
+def Place.below (place : Place) (info : Info) : Place :=
+  match info with
+  | .ofCommandInfo { stx, .. } =>
+    if place == .proof || [``Veil.proveTemporalBy, ``Veil.proveVeilInvariantGoal, `Kukw.proveProgressBy].any stx.isOfKind then .proof
+    else if place == .veil || stx.getKind.getRoot == `Veil || stx.isOfKind `Kukw.formalizesFormulaCmd then .veil
+    else .lean
+  | _ => place
 
 /-- An identifier that a command wrote. -/
 structure Written where
@@ -58,6 +78,8 @@ structure Written where
   name : Name
   /-- What Lean read it as. -/
   reading : Reading
+  /-- Where it is. -/
+  place : Place := .veil
   deriving BEq, Inhabited
 
 /-- Whether `stx` applies the identifier `name` to arguments, also as `@name`. -/
@@ -68,72 +90,53 @@ def appliesTo (stx : Syntax) (name : Name) : Bool :=
 
 /-- What the information of Lean tells of the variables of a command. -/
 structure Binders where
-  /-- The names of the variables that the source binds. -/
-  ofSource : NameSet := {}
-  /-- The names of those that it binds in a command of Veil, each with the positions of their binders. -/
-  ofVeilCommand : NameMap (List String.Pos.Raw) := {}
+  /-- The names of the variables that the source binds in a command of Veil, each with the positions of their binders. -/
+  ofSource : NameMap (List String.Pos.Raw) := {}
   /-- The variables that Veil binds, or that Lean binds again where the model declares a component or a parameter. -/
   ofModel : FVarIdSet := {}
-  /-- Whether the command proves something. -/
-  isProof : Bool := false
-
-/-- The commands that prove something. Their statements are Veil's, or those of the model, so the names in them cannot change what a model says. -/
-def proofKinds : List SyntaxNodeKind :=
-  [``Veil.proveTemporalBy, ``Veil.proveVeilInvariantGoal, `Kukw.proveProgressBy]
 
 /--
-What `tree` tells of the variables that are bound in it, added to `found`. `isDeclared`
-holds for the positions in the declarations of the components and the parameters of the
-model, where Lean binds these again in later commands. `inVeil` is whether `tree` is
-part of a command of Veil, also of one that a macro has written. The tactic `rename`
-gives a variable a name without telling Lean of a binder.
+What `tree`, which is in `place`, tells of the variables that are bound in it, added to
+`found`. `isDeclared` holds for the positions in the declarations of the components and
+the parameters of the model, where Lean binds these again in later commands. Two
+binders have no name of the source at their position: the tactic `rename` tells Lean of
+none, and a `have` without a name binds `this`. Lean marks the position of `this` as
+canonical, unlike that of a variable that it binds again, such as in a `match`.
 -/
-partial def bindersOf (tree : InfoTree) (isDeclared : String.Pos.Raw → Bool) (found : Binders := {}) (inVeil := false) : Binders :=
+partial def bindersOf (tree : InfoTree) (isDeclared : String.Pos.Raw → Bool) (place : Place) (found : Binders := {}) : Binders :=
   let bind (found : Binders) (name : Name) (pos : String.Pos.Raw) : Binders :=
-    { found with
-      ofSource := found.ofSource.insert name
-      ofVeilCommand := if inVeil then found.ofVeilCommand.insert name (pos :: (found.ofVeilCommand.find? name).getD []) else found.ofVeilCommand }
+    if place != .veil then found
+    else { found with ofSource := found.ofSource.insert name (pos :: (found.ofSource.find? name).getD []) }
   match tree with
-  | .context _ tree => bindersOf tree isDeclared found inVeil
+  | .context _ tree => bindersOf tree isDeclared place found
   | .hole _ => found
   | .node info children =>
     let found := match info with
-      | .ofCommandInfo { stx, .. } => { found with isProof := found.isProof || proofKinds.contains stx.getKind }
       | .ofTermInfo { stx := .ident source _ name _, expr := .fvar id, isBinder := true, .. } =>
         match source with
         | .original _ pos _ _ => if isDeclared pos then { found with ofModel := found.ofModel.insert id } else bind found name pos
         | .none => { found with ofModel := found.ofModel.insert id }
-        | .synthetic .. => found
+        | .synthetic pos _ canonical => if canonical && !name.hasMacroScopes then bind found name pos else found
       | .ofTacticInfo { stx, .. } =>
         match stx.isOfKind ``Parser.Tactic.rename, stx.getArgs.back? with
         | true, some (.ident (.original _ pos _ _) _ name _) => bind found name pos
         | _, _ => found
       | _ => found
-    let inVeil := inVeil || match info with
-      | .ofCommandInfo { stx, .. } => stx.getKind.getRoot == `Veil
-      | _ => false
-    children.foldl (fun found tree => bindersOf tree isDeclared found inVeil) found
+    children.foldl (fun found tree => bindersOf tree isDeclared (place.below info) found) found
 
 /--
-Whether the variable `id` with the name `name` is one that the source binds. When Lean
-binds a variable again, such as in a `match`, it tells of no binder in the source, so
-this is every variable of such a name that neither Veil nor the model binds.
+The identifiers in `tree`, which is in `place`, that no position in the source has, so
+that a command wrote them. An identifier with macro scopes cannot be read as something
+of the user, and one that declares something is not read. `parent` is the enclosing
+term, and `binders` is what `bindersOf` tells. An identifier `name` that was read as a
+constant `constant` for which `isHarmless place name constant` holds is left out.
+`mctx` gives the types that Lean has found for them.
 -/
-def Binders.isOfSource (binders : Binders) (id : FVarId) (name : Name) : Bool :=
-  binders.ofSource.contains name && !binders.ofModel.contains id
-
-/--
-The identifiers in `tree` that no position in the source has, so that a command
-wrote them. An identifier with macro scopes cannot be read as something of the user,
-and one that declares something is not read. `parent` is the enclosing term, and
-`binders` is what `bindersOf` tells. An identifier that was read as a constant for which `isHarmless` holds, and whose name ends
-in it, is left out. `mctx` gives the types that Lean has found for them.
--/
-partial def writtenIdentifiers (tree : InfoTree) (binders : Binders) (isHarmless : Name → Bool) (found : Array Written := #[])
-    (parent : Syntax := .missing) (mctx : MetavarContext := {}) : Array Written :=
+partial def writtenIdentifiers (tree : InfoTree) (binders : Binders) (isHarmless : Place → Name → Name → Bool)
+    (place : Place) (found : Array Written := #[]) (parent : Syntax := .missing) (mctx : MetavarContext := {}) : Array Written :=
   match tree with
-  | .context (.commandCtx { mctx, .. }) tree => writtenIdentifiers tree binders isHarmless found parent mctx
-  | .context _ tree => writtenIdentifiers tree binders isHarmless found parent mctx
+  | .context (.commandCtx { mctx, .. }) tree => writtenIdentifiers tree binders isHarmless place found parent mctx
+  | .context _ tree => writtenIdentifiers tree binders isHarmless place found parent mctx
   | .hole _ => found
   | .node info children =>
     let (found, parent) := match info with
@@ -143,16 +146,16 @@ partial def writtenIdentifiers (tree : InfoTree) (binders : Binders) (isHarmless
           if isBinder || name.hasMacroScopes || source matches .original .. then (found, stx)
           else match expr.getAppFn.consumeMData with
             | .const constant _ =>
-              if name.isSuffixOf constant && isHarmless constant then (found, stx)
-              else (found.push { name, reading := .constant constant }, stx)
+              if isHarmless place name constant then (found, stx)
+              else (found.push { name, place, reading := .constant constant }, stx)
             | .fvar id =>
               let isType := (lctx.find? id).any fun variable_ =>
                 (instantiateMVarsCore mctx variable_.type).1.cleanupAnnotations.isSort
-              (found.push { name, reading := .variable (appliesTo parent name) isType (binders.isOfSource id name) }, stx)
+              (found.push { name, place, reading := .variable (appliesTo parent name) isType (binders.ofModel.contains id) }, stx)
             | _ => (found, stx)
         | _ => (found, stx)
       | _ => (found, parent)
-    children.foldl (fun found tree => writtenIdentifiers tree binders isHarmless found parent mctx) found
+    children.foldl (fun found tree => writtenIdentifiers tree binders isHarmless (place.below info) found parent mctx) found
 
 /-- What is known of the names that Veil writes. -/
 structure Data where
@@ -264,39 +267,49 @@ def Written.isMisread (env : Environment) (veilModules : Std.HashSet Nat) (model
     (data.meanings.contains name && (applied || (!isType && name.toString.toList.head?.any (·.isUpper)))) ||
       (name.isAtomic && !isType && (name == model.getRoot || data.namespaces.contains name))
 
-/-- What `bindersOf` tells of the current command, as far as it has been elaborated. -/
-def bindersHere (mod : Veil.Module) : CommandElabM Binders := do
+/-- What `bindersOf` tells of the current command, as far as it has been elaborated, which is in `place`. -/
+def bindersHere (mod : Veil.Module) (place : Place) : CommandElabM Binders := do
   let declared := mod.signature.map (·.userSyntax) ++ mod.parameters.map (·.userSyntax)
   let isDeclared (pos : String.Pos.Raw) := declared.any fun declaration =>
     declaration.getPos?.any (· ≤ pos) && declaration.getTailPos?.any (pos < ·)
-  return (← getInfoTrees).foldl (fun found tree => bindersOf tree isDeclared found) {}
+  return (← getInfoTrees).foldl (fun found tree => bindersOf tree isDeclared place found) {}
 
 /--
 The names in the current command, as far as it has been elaborated, that Veil wrote and
 that Lean read as something else than what Veil means by them, each with what it was
-read as. Outside a proof, this is also a name that `forbidden?` tells, when it was read
-as a variable of the source.
+read as. `place` is what Lean has not told yet about a command that is not done.
+
+Two more names than those of `Written.isMisread` are misread, outside of proofs. In a
+command of Lean, it is the name of a component, or of a parameter that is no type,
+whatever it was read as, unless Veil has bound it there itself: the model binds none in
+such a command. In a command of Veil, it is a name that `forbidden?` tells, when it was
+read as a variable that the source has bound before the command, with `variable`. One
+that it has bound in the command is found by `forbiddenHere`.
 -/
-def misreadHere (mod : Veil.Module) : CommandElabM (Array Written) := do
+def misreadHere (mod : Veil.Module) (place : Place := .lean) : CommandElabM (Array Written) := do
   let env ← getEnv
   let modules ← veilModules env
-  let binders ← bindersHere mod
-  let isOfVeil (constant : Name) := (env.getModuleIdxFor? constant).any (modules.contains ·.toNat)
-  let written := (← getInfoTrees).foldl (fun found tree => writtenIdentifiers tree binders isOfVeil found) #[]
-  return written.filter fun written => written.isMisread env modules mod.name data ||
-    (!binders.isProof && written.reading matches .variable _ _ true && (forbidden? mod written.name).isSome)
+  let binders ← bindersHere mod place
+  let values := mod.signature.map (·.name) ++ (mod.parameters.filter fun p => !(p.kind matches .sort _)).map (·.name)
+  let isHarmless (place : Place) (name constant : Name) :=
+    !(place == .lean && values.contains name) && name.isSuffixOf constant &&
+      (env.getModuleIdxFor? constant).any (modules.contains ·.toNat)
+  let written := (← getInfoTrees).foldl (fun found tree => writtenIdentifiers tree binders isHarmless place found) #[]
+  return written.filter fun written => written.isMisread env modules mod.name data || match written.place, written.reading with
+    | .lean, .variable _ _ ofModel => !ofModel && (forbidden? mod written.name).isSome && !(mod.parameters.any fun p => p.name == written.name && p.kind matches .sort _)
+    | .lean, .constant _ => values.contains written.name
+    | .veil, .variable _ _ ofModel => !ofModel && binders.ofSource.contains written.name && (forbidden? mod written.name).isSome
+    | _, _ => false
 
 /--
-The names of the variables that the command `stx` binds, as far as it has been
-elaborated, for which `forbidden?` gives something, with this. This is for the commands
-of Veil that are no proofs, also when a macro writes them. A variable that a `variable`
-before the command binds is not one of it.
+The names of the variables that the command `stx`, which is in `place`, binds, as far as
+it has been elaborated, for which `forbidden?` gives something, with this. This is for
+the commands of Veil. A variable that a `variable` before the command binds is not one
+of it.
 -/
-def forbiddenHere (mod : Veil.Module) (stx : Syntax) : CommandElabM (List (Name × String)) := do
-  let binders ← bindersHere mod
-  if binders.isProof then return []
+def forbiddenHere (mod : Veil.Module) (stx : Syntax) (place : Place := .lean) : CommandElabM (List (Name × String)) := do
   let isHere (pos : String.Pos.Raw) := stx.getPos?.any (· ≤ pos) && stx.getTailPos?.any (pos < ·)
-  return binders.ofVeilCommand.toList.filterMap fun (name, positions) =>
+  return (← bindersHere mod place).ofSource.toList.filterMap fun (name, positions) =>
     if positions.any isHere then (forbidden? mod name).map (name, ·) else none
 
 /--
@@ -320,8 +333,8 @@ A name of the Veil model `mod` that may mean something else than it seems to, as
 command has read itself and what `clash?` finds count too.
 -/
 def problem? (mod : Veil.Module) : CommandElabM (Option Name) := do
-  if let some written := (← misreadHere mod)[0]? then return some written.name
-  if let some (name, _) := (← forbiddenHere mod (← getRef)).head? then return some name
+  if let some written := (← misreadHere mod .veil)[0]? then return some written.name
+  if let some (name, _) := (← forbiddenHere mod (← getRef) .veil).head? then return some name
   if let some (_, name) := clash? mod then return some name
   return (← findingsBefore mod).findSome? fun found => match found.what with
     | .name name => some name
@@ -346,7 +359,7 @@ def veilNamesLinter : Linter where
       if let some (component, name) := clash? mod then
         reported := reported.insert name
         logErrorAt stx m!"in the model {mod.name}, Veil binds '{name}' for the component '{component}' of the state, so that the component or the parameter '{name}' of the model is not always seen: give one of the two another name"
-    for { name, reading } in ← misreadHere mod do
+    for { name, reading, .. } in ← misreadHere mod do
       if reported.contains name then continue
       reported := reported.insert name
       keepFinding mod stx (.name name)
