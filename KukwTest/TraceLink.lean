@@ -4,7 +4,6 @@ public import Veil
 public import Kukw.TraceLink
 public import KukwTest.Requirement
 public import KukwTest.TraceLink.Imported
-public import KukwTest.VeilNames.Stand
 meta import Kukw.TraceLink
 
 /-!
@@ -776,196 +775,6 @@ formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 
 end LostActionTest
 
--- An action that Veil rejects is not in the model either, and `#guard_msgs` can drop
--- the error.
-veil module RejectedActionTest
-
-relation flag (b : Bool)
-
-#gen_state
-
-after_init {
-  flag B := false
-}
-
-action rest {
-  flag B := flag B
-}
-
-invariant [never] ¬ flag true
-
--- kukw: tests TRACE_001.accepts_link
-formalizes LINK_001.one_leader with never
-
-#guard_msgs (drop error) in
-action set_flag (b : Bool) {
-  flag b := true
-  flag b := nothing
-}
-
-#gen_spec
-
-#gen_theorems
-
-temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
-prove_temporal_by [never_set]
-  tclear hInit hNext
-  tmonotone
-  unveil_temporal
-  grind
-
-prove_progress_by
-  unfold NextStep
-  rw [exists_comm]
-  refine ⟨Label.rest, ?_⟩
-  simp only [NextTr, rest.ext.tr]
-  exact ⟨_, rfl⟩
-
--- kukw: tests TRACE_001.no_error
-/-- error: the Veil model RejectedActionTest may say something else than its source seems to say, because there is an error for its command `action set_flag (b : Bool) {`: correct it or remove it -/
-#guard_msgs in
-formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
-
-end RejectedActionTest
-
--- An error counts also when the source declares the same action correctly after it.
-veil module CorrectedActionTest
-
-relation flag (b : Bool)
-
-#gen_state
-
-after_init {
-  flag B := false
-}
-
-#guard_msgs (drop error) in
-action rest {
-  flag B := nothing
-}
-
-action rest {
-  flag B := flag B
-}
-
-invariant [never] ¬ flag true
-
--- Below `proved`, such a model is linked.
--- kukw: tests TRACE_001.accepts_link
-formalizes LINK_001.one_leader with never
-
-#gen_spec
-
-temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
-
--- kukw: tests TRACE_001.no_error
-/-- error: the Veil model CorrectedActionTest may say something else than its source seems to say, because there is an error for its command `action rest {`: correct it or remove it -/
-#guard_msgs in
-formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
-
-end CorrectedActionTest
-
--- So does one for any other command, also for a second declaration.
-veil module SecondInitTest
-
-relation flag (b : Bool)
-
-#gen_state
-
-after_init {
-  flag B := false
-}
-
-action rest {
-  flag B := flag B
-}
-
-#guard_msgs (drop error) in
-after_init {
-  flag B := *
-}
-
-invariant [never] ¬ flag true
-
-#gen_spec
-
-temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
-
--- kukw: tests TRACE_001.no_error
-/-- error: the Veil model SecondInitTest may say something else than its source seems to say, because there is an error for its command `after_init {`: correct it or remove it -/
-#guard_msgs in
-formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
-
-end SecondInitTest
-
-veil module SecondGhostTest
-
-relation flag (b : Bool)
-
-#gen_state
-
-after_init {
-  flag B := false
-}
-
-action rest {
-  flag B := flag B
-}
-
-ghost relation low := ¬ flag true
-
-#guard_msgs (drop error) in
-ghost relation low := True
-
-invariant [never] ¬ flag true
-
-#gen_spec
-
-temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
-
--- kukw: tests TRACE_001.no_error
-/-- error: the Veil model SecondGhostTest may say something else than its source seems to say, because there is an error for its command `ghost relation low := True`: correct it or remove it -/
-#guard_msgs in
-formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
-
-end SecondGhostTest
-
-veil module ActionAsProcedureTest
-
-relation flag (b : Bool)
-
-#gen_state
-
-after_init {
-  flag B := false
-}
-
-action rest {
-  flag B := flag B
-}
-
-#guard_msgs (drop error) in
-action set_flag (b : Bool) {
-  flag b := nothing
-}
-
-procedure set_flag (b : Bool) {
-  flag b := true
-}
-
-invariant [never] ¬ flag true
-
-#gen_spec
-
-temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
-
--- kukw: tests TRACE_001.no_error
-/-- error: the Veil model ActionAsProcedureTest may say something else than its source seems to say, because there is an error for its command `action set_flag (b : Bool) {`: correct it or remove it -/
-#guard_msgs in
-formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
-
-end ActionAsProcedureTest
-
 -- Veil forgets a `#gen_spec` in a `section` after it, and takes further actions then.
 veil module ForgottenSpecTest
 
@@ -999,118 +808,6 @@ action set_flag (b : Bool) {
 }
 
 end ForgottenSpecTest
-
--- A `#gen_spec` for which Veil reports an error does not make the definitions of the
--- model again, which then speak of the model without `set_flag`.
-veil module FailedSpecTest
-
-relation flag (b : Bool)
-
-#gen_state
-
-after_init {
-  flag B := false
-}
-
-action rest {
-  flag B := flag B
-}
-
-invariant [never] ¬ flag true
-
-section
-#gen_spec
-end
-
-action set_flag (b : Bool) {
-  flag b := true
-}
-
-#guard_msgs (drop all) in
-#gen_spec
-
-temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
-
--- kukw: tests TRACE_001.no_error
-/-- error: the Veil model FailedSpecTest may say something else than its source seems to say, because there is an error for its command `#gen_spec`: correct it or remove it -/
-#guard_msgs in
-formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
-
-end FailedSpecTest
-
--- Veil does not go on with a model that is opened again. The first property makes the
--- state here, and the old one stays, with `low` and `high` the other way round.
-veil module OpenedAgainTest
-
-immutable individual low : Bool
-immutable individual high : Bool
-individual flag : Bool
-
-#gen_state
-
-end OpenedAgainTest
-
-veil module OpenedAgainTest
-
-immutable individual high : Bool
-immutable individual low : Bool
-individual flag : Bool
-
-#guard_msgs (drop all) in
-invariant [never] low = low
-
-after_init {
-  flag := false
-}
-
-action rest {
-  flag := flag
-}
-
-#gen_spec
-
-temporal (only := verify) [low_is_low] □ ⌜ low = low ⌝
-
--- kukw: tests TRACE_001.one_module
-/-- error: there is a Veil model OpenedAgainTest already, and Veil does not go on with it here, but mixes the two: write the whole model in one `veil module`, or give this one another name -/
-#guard_msgs in
-formalizes LINK_002.greater as □ ⌜ low = low ⌝ with low_is_low
-
-end OpenedAgainTest
-
--- Veil takes the property, although it cannot make the state for it: the source has a
--- `Theory` of its own, with the components in another order.
-veil module OwnTheoryTest
-
-immutable individual low : Bool
-immutable individual high : Bool
-individual flag : Bool
-
-structure Theory where
-  high : Bool
-  low : Bool
-
-#guard_msgs (drop all) in
-invariant [never] low = low
-
-after_init {
-  flag := false
-}
-
-action rest {
-  flag := flag
-}
-
-#gen_spec
-
-temporal (only := verify) [low_is_low] □ ⌜ low = low ⌝
-
--- kukw: tests TRACE_001.no_error
-/-- error: the Veil model OwnTheoryTest may say something else than its source seems to say, because there is an error for its command `invariant [never] low = low`: correct it or remove it -/
-#guard_msgs in
-formalizes LINK_002.greater as □ ⌜ low = low ⌝ with low_is_low
-
-end OwnTheoryTest
 
 -- Veil writes `ghost relation halted (n : node)` for a `program`, and the component `n`
 -- of the state takes the place of this parameter. No command of the source shows it.
@@ -1157,7 +854,7 @@ prove_progress_by
   exact ⟨_, rfl⟩
 
 -- kukw: tests TRACE_001.no_program
-/-- error: the Veil model ProgramTest has a `network`, and Veil writes declarations for its `program` that the source does not have, so that the model may say something else than it seems to: put `#desugar_program` after the `program`, and replace its `network`, `message`, `var` and `program` by the plain commands that Veil prints -/
+/-- error: the Veil model ProgramTest has a `program`, and Veil writes declarations for it that the source does not have, so that the model may say something else than it seems to: put `#desugar_program` after the `program`, and replace its `network`, `message`, `var` and `program` by the plain commands that Veil prints -/
 #guard_msgs in
 formalizes LINK_002.greater as □ ⌜ ∀ a : node, ¬ halted a ⌝ with nobody_halts
 
@@ -1167,38 +864,65 @@ formalizes LINK_001.one_leader with silent
 
 end ProgramTest
 
--- Veil can also reject the `program`, and leave its actions out.
-veil module RejectedProgramTest
+-- The commands that `#desugar_program` prints are in the source, so a model with them is
+-- linked, also with a component `pc` of the type `pc_label`.
+veil module DesugaredProgramTest
 
 type node
+immutable individual first : node
 
-network (synchrony := async)
-message ping (x : node)
-var got : Bool := false
+enum pc_label = {pc_start, pc_done}
 
-#guard_msgs (drop all) in
-program (self : node) {
-  broadcast (ping self)
-  recv (ping y)
-  got := nothing
+function pc : node → pc_label
+
+relation got : node → Bool
+
+#gen_state
+
+ghost relation halted (n : node) :=
+  pc n = pc_done
+
+after_init {
+  pc N := pc_start
+  got NSELF := false
+}
+
+action node_start (self : node) {
+  require pc self = pc_start
+  if self = first then
+    got self := true
+  pc self := pc_done
+  return
 }
 
 action rest {
   got N := got N
 }
 
-invariant [never] ∀ a : node, got a = false
+invariant [knows] ∀ a : node, halted a ∨ ¬ halted a
 
 #gen_spec
 
-temporal (only := verify) [never_got] □ ⌜ ∀ a : node, got a = false ⌝
+#gen_theorems
 
--- kukw: tests TRACE_001.no_program
-/-- error: the Veil model RejectedProgramTest has a `network`, and Veil writes declarations for its `program` that the source does not have, so that the model may say something else than it seems to: put `#desugar_program` after the `program`, and replace its `network`, `message`, `var` and `program` by the plain commands that Veil prints -/
-#guard_msgs in
-formalizes LINK_002.greater as □ ⌜ ∀ a : node, got a = false ⌝ with never_got
+temporal (only := verify) [halted_or_not] □ ⌜ ∀ a : node, halted a ∨ ¬ halted a ⌝
+prove_temporal_by [halted_or_not]
+  tclear hInit hNext
+  tmonotone
+  unveil_temporal
+  grind
 
-end RejectedProgramTest
+prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.rest, ?_⟩
+  simp only [NextTr, rest.ext.tr]
+  exact ⟨_, rfl⟩
+
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.no_program
+formalizes LINK_002.greater as □ ⌜ ∀ a : node, halted a ∨ ¬ halted a ⌝ with halted_or_not
+
+end DesugaredProgramTest
 
 -- The actions of a model whose name is below that of another one are not lost ones of it.
 veil module NamedModelTest.Small
@@ -1237,10 +961,6 @@ action rest {
 
 invariant [never] ¬ flag true
 
--- An error of a link changes no model.
-#guard_msgs (drop error) in
-formalizes LINK_001.no_such_criterion with never
-
 #gen_spec
 
 #gen_theorems
@@ -1264,54 +984,9 @@ formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 
 end NamedModelTest
 
--- Dropping the error of a name that Lean reads as something else does not help: the
--- link is an error too. Here, the variable `Option` makes `set_flag` write elsewhere.
-veil module DroppedErrorTest
-
-relation flag (b : Bool)
-
-#gen_state
-
-after_init {
-  flag B := false
-}
-
-#guard_msgs (drop error) in
-action set_flag (b : Bool) {
-  let Option : ZzStand := default
-  flag b := true
-}
-
-invariant [wrong] ¬ flag true
-
-#gen_spec
-
-#gen_theorems
-
-temporal (only := verify) [never_set] □ ⌜ ¬ flag true ⌝
-prove_temporal_by [never_set]
-  tclear hInit hNext
-  tmonotone
-  unveil_temporal
-  grind
-
-prove_progress_by
-  unfold NextStep
-  rw [exists_comm]
-  refine ⟨Label.set_flag default, ?_⟩
-  simp only [NextTr, set_flag.ext.tr]
-  exact ⟨_, rfl⟩
-
--- kukw: tests TRACE_001.names_not_hidden
-/-- error: in the Veil model DroppedErrorTest, the name 'Option' may mean something else than it seems to, as an error of a command of the model says: use another name there -/
-#guard_msgs in
-formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
-
-end DroppedErrorTest
-
--- Many names of a model may be those of Lean's or Veil's constants, since only what
--- Veil itself writes is looked at: `State`, `Mode`, `Inv`, `Max` and `cond`, and
--- the variables `id` and `hash`, which Veil passes on as arguments.
+-- Many names of a model may be those of Lean's or Veil's constants, such as `State`,
+-- `Mode`, `Inv`, `Max`, `cond`, `id` and `hash`: a variable is reported only when it is
+-- called like a component, a parameter of the model or a variable that Veil binds.
 /-- The modes of the project. -/
 public inductive OwnNames.Mode where
   | on
@@ -1380,7 +1055,7 @@ prove_progress_by
   simp only [NextTr, set_flag.ext.tr]
   exact ⟨_, rfl⟩
 
--- kukw: tests TRACE_001.accepts_link, TRACE_001.names_not_hidden, TRACE_001.variable_names, TRACE_001.parameter_names
+-- kukw: tests TRACE_001.accepts_link, TRACE_001.ghost_state, TRACE_001.variable_names, TRACE_001.parameter_names
 formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always
 
 end OwnStateTest

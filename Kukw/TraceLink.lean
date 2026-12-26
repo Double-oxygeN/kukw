@@ -455,9 +455,7 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
   if conditions.isEmpty || !missing.isEmpty then
     let names := ", ".intercalate (missing.map (toString ∘ privateToUserName)).toList
     throwErrorAt declStx "the invariants of the model are not proved{if missing.isEmpty then "" else s!": nothing proves the verification conditions {names}"}: run `#gen_theorems` before the link"
-  -- At the end, so that what this command has read of Veil's statements counts too.
-  if let some name ← VeilNames.problem? mod then
-    throwErrorAt declStx "in the Veil model {mod.name}, the name '{name}' may mean something else than it seems to, as an error of a command of the model says: use another name there"
+  if let some problem := VeilNames.problem? mod then throwErrorAt declStx problem
   if let some problem := ← VeilState.problem? mod then throwErrorAt declStx problem
   modifyEnv (traceLinkExt.addEntry · { link with
     decl, hasProposition := true, modelProof := some conditions

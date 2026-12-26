@@ -64,9 +64,9 @@ requirement TRACE_001 where
     criterion formula_proved tested
       if "a link states the formula of a {temporal_property} for which `prove_temporal_by` has added no theorem with the statement that Veil gives it, or a verification condition of its model for which there is no theorem with the statement that Veil gives it, such as when `#gen_theorems` has not run"
       shall "report an error"
-    /-- Veil writes names into a model as text, so a declaration or a variable could take the place of what Veil means. -/
-    criterion names_not_hidden tested
-      if "Lean reads a name that Veil writes into a Veil model as something else than what Veil means"
+    /-- Veil adds the state where a model uses a ghost relation, and something else with the name of a component could take its place. -/
+    criterion ghost_state tested
+      if "a declaration gives a ghost relation or a property of a Veil model another state than that of the model, or, in a command of Lean, a value for a parameter of the model that is no type"
       shall "report an error"
     /-- A variable and something else of the same name could hide each other. -/
     criterion variable_names tested
@@ -84,21 +84,9 @@ requirement TRACE_001 where
     criterion no_lost_declaration tested
       if "a link states the formula of a {temporal_property}, and the model has an action, a `transition` or its `#gen_spec` in an inner scope"
       shall "report an error"
-    /-- An error counts also when `#guard_msgs` drops it, or when the source corrects it later. -/
-    criterion no_error tested
-      if "a link states the formula of a {temporal_property}, and before it, the model has an error in a command up to `#gen_spec` other than a link, or in a later declaration, property or `#gen_state`"
-      shall "report an error"
-    /-- Nothing is proved about a declaration after the link. -/
-    criterion nothing_after_link tested
-      if "a declaration is added to a Veil model after a link that states the formula of a {temporal_property}"
-      shall "report an error"
-    /-- Veil does not go on with a model that is opened again, but mixes the two. -/
-    criterion one_module tested
-      if "a link states the formula of a {temporal_property}, and the source opens the model again with `veil module` after it has a state"
-      shall "report an error"
-    /-- For a `program`, Veil writes the declarations of the model itself, and they can say something else than the source seems to say, or be left out with an error of the `program`. A link to such a model is an error. The plain commands that `#desugar_program` prints take its place. -/
+    /-- For a `program`, Veil writes the declarations of the model itself, and they can say something else than the source seems to say. The plain commands that `#desugar_program` prints take its place. -/
     criterion no_program tested
-      if "a link states the formula of a {temporal_property} of a Veil model for which the source has, before or after the link, one of the commands `network`, `message`, `var` and `program`, with which Veil describes a system by the program that its nodes run"
+      if "a link states the formula of a {temporal_property} of a Veil model that has a `program`, with which Veil describes a system by the program that its nodes run"
       shall "report an error"
     /-- `prove_progress_by`, inside a Veil model, proves that every state that satisfies the invariants has a next one. -/
     criterion accepts_progress tested

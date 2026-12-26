@@ -6,7 +6,7 @@ public meta import Kukw.VeilNames
 public meta import Veil
 
 /-!
-The command `record_veil_names`, which records what Veil writes into a model, for
+The command `record_veil_names`, which records the variables that Veil binds in a model, for
 `KukwTest.VeilNames`.
 -/
 
@@ -16,8 +16,8 @@ namespace Kukw.VeilNames
 
 open Lean Elab Command
 
-/-- What `record_veil_names` has recorded: the identifiers that Veil wrote, and the names of its variables that `metVariables` gives. -/
-initialize recordedExt : EnvExtension (Array Written × NameSet) ← registerEnvExtension (pure (#[], {}))
+/-- What `record_veil_names` has recorded: the names of the variables of Veil that `metVariables` gives. -/
+initialize recordedExt : EnvExtension NameSet ← registerEnvExtension (pure {})
 
 /-- The variables in `tree` that an identifier of the source binds or means. Veil binds one such as `N` in `flag N := false` itself, but the source has named it. -/
 partial def sourceVariables (tree : InfoTree) (found : FVarIdSet := {}) : FVarIdSet :=
@@ -61,45 +61,28 @@ there is not seen in it when the source has bound another one of the same name.
 def assemblingKinds : List SyntaxNodeKind :=
   [``Veil.enumDeclaration, ``Veil.genState, ``Veil.genSpec, ``Veil.genTheorems]
 
-/-- Runs a command, and records the names that it wrote, and the variables of Veil that can meet one of the source where `forbiddenHere` looks. -/
+/-- Runs a command, and records the names of the variables of Veil that can meet one of the source where `forbiddenHere` looks. -/
 elab "record_veil_names " command:command : command => do
   elabCommand command
   let trees ← getInfoTrees
-  let written := trees.foldl (fun found tree => writtenIdentifiers tree (fun _ _ => false) found) #[]
   let ofUser := trees.foldl (fun found tree => sourceVariables tree found) {}
   let isOther := (command.raw.find? fun s => (``Veil.proveTemporalBy :: `Kukw.proveProgressBy :: assemblingKinds).any s.isOfKind).isSome
   let met := if isOther then {} else trees.foldl (fun found tree => metVariables tree ofUser found) {}
-  modifyEnv (recordedExt.modifyState · fun (names, variables) => (names ++ written, met.foldl .insert variables))
+  modifyEnv (recordedExt.modifyState · (met.foldl .insert ·))
 
 /--
-The data that the records give: what Veil means by each name, and the names of the
-variables that it binds around the source. The names of the recorded model start with
-`zz`. Fails when a name was read as something that the check would report.
+The names of the variables that Veil binds around the source, as the records give them.
+The names of the recorded model start with `zz`.
 -/
-def recordedData (model : Name) : CommandElabM (List (Name × List Name) × List Name) := do
-  let env ← getEnv
-  let (recorded, met) := recordedExt.getState env
-  let mut meant : NameMap NameSet := {}
-  for { name, reading } in recorded do
-    if let .constant constant := reading then
-      if (env.getModuleIdxFor? constant).isSome && name.isSuffixOf constant then
-        meant := meant.insert name (((meant.find? name).getD {}).insert constant)
-  let lt (a b : Name) : Bool := a.toString < b.toString
-  let sorted (set : NameSet) : List Name := (set.toArray.qsort lt).toList
-  let names := (meant.toArray.qsort (fun a b => lt a.1 b.1)).toList.map fun (name, constants) => (name, sorted constants)
-  let variables := (sorted met).filter fun name => !name.hasMacroScopes && !name.isInaccessibleUserName &&
+def recordedVariables : CommandElabM (List Name) := do
+  let met := recordedExt.getState (← getEnv)
+  let sorted := (met.toArray.qsort (·.toString < ·.toString)).toList
+  return sorted.filter fun name => !name.hasMacroScopes && !name.isInaccessibleUserName &&
     !"zz".isPrefixOf name.toString && !"__veil_".isPrefixOf name.toString
-  let modules ← veilModules env
-  if let some written := recorded.find? (·.isMisread env modules model (.of names)) then
-    throwError "Veil itself uses the name '{written.name}' for something else than it means elsewhere"
-  return (names, variables)
 
-/-- The lists of `Kukw.VeilNames.Data` that hold the recorded data. -/
-def recordedLists (model : Name) : CommandElabM String := do
-  let quoted (name : Name) := s!"`{name}"
-  let (names, variables) ← recordedData model
-  let lines := names.map fun (name, constants) => s!"    ({quoted name}, [{", ".intercalate (constants.map quoted)}])"
-  return s!"  [\n{",\n".intercalate lines}]\n---\n  [\n{",\n".intercalate (variables.map fun name => s!"    {quoted name}")}]"
+/-- The list of `Kukw.VeilNames.Data` that holds the names `names`. -/
+def listText (names : List Name) : String :=
+  s!"  [\n{",\n".intercalate (names.map fun name => s!"    `{name}")}]"
 
 end Kukw.VeilNames
 
