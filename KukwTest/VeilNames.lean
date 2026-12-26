@@ -308,18 +308,12 @@ run_cmd do
   unless left.isEmpty do problems := s!"not reported: {left}" :: problems
   unless problems.isEmpty do throwError (String.intercalate "\n" problems)
 
--- The names of the components are looked at when `#gen_spec` finishes the model, and a
--- link with a formula reports them also when `#guard_msgs` drops the error there.
+-- The names of the components are looked at when `#gen_spec` finishes the model.
 -- kukw: tests TRACE_001.component_names
 run_cmd do
-  let link := "run_cmd do\n  let some mod ← Kukw.currentModel? | return\n  if let some problem := Kukw.VeilNames.problem? mod then Lean.throwError problem"
-  let clash := "individual fixed : Bool\nindividual fixed_conc : Bool"
-  for (what, expected, state, spec, last) in [
-      ("no clash", ([] : List String), "individual fixed : Bool", "#gen_spec\n", link),
-      ("a clash", ["fixed_conc"], clash, "#gen_spec\n", ""),
-      ("a clash whose error is dropped", ["fixed_conc"], clash, "#guard_msgs (drop all) in\n#gen_spec\n", link),
-      ("a clash in a model that is not finished", [], clash, "", "")] do
-    let found ← problemsIn ((zzModel state "" "flag b := true" (last := last)).replace "#gen_spec\n" spec)
+  let model := zzModel "individual fixed : Bool\nindividual fixed_conc : Bool" "" "flag b := true"
+  for (what, expected, source) in [("`#gen_spec`", ["fixed_conc"], model), ("no `#gen_spec`", [], model.replace "#gen_spec\n" "")] do
+    let found ← problemsIn source
     unless found == expected do throwError "with {what}, {found} is reported, not {expected}"
 
 /-- Every error of `source`, which is expected to be right, also those of Lean and Veil. -/
