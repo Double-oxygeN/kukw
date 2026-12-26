@@ -147,8 +147,6 @@ def problem? (mod : Veil.Module) : CommandElabM (Option MessageData) :=
 /--
 Reports, at the end of the file, what `misledDeclarations` finds in each Veil model of
 the file, where it is declared. No `#guard_msgs` can be in front of the end of the file.
-A model in which `Kukw.VeilNames` has found a name is left out, because this can be the
-same mistake.
 -/
 def veilStateLinter : Linter where
   run stx := do
@@ -158,9 +156,7 @@ def veilStateLinter : Linter where
       let model := (privateToUserName name).getPrefix
       if privateToUserName name == model ++ Veil.theoryName && env.contains (model ++ Veil.stateName) then some model else none
     let fileMap ← getFileMap
-    let found ← findingsUntilNow
     for model in models do
-      if found.any fun found => found.model == model && found.what matches .name _ then continue
       for (name, taker) in misledDeclarations env model do
         let start := (declRangeExt.find? env name).map fun ranges => fileMap.ofPosition ranges.range.pos
         logErrorAt (start.elim stx fun start => .atom (.synthetic start start) "") (message model name taker)
