@@ -2,6 +2,7 @@ module
 
 public import Veil
 public import Kukw.TraceLink
+public import Kukw.VeilDeclarations
 public import Kukw.VeilNames
 public import KukwTest.Requirement
 public import KukwTest.VeilNames.Linked
@@ -11,7 +12,8 @@ meta import Kukw.VeilNames
 meta import KukwTest.VeilNames.Record
 
 /-!
-Tests for `Kukw.VeilNames`, and the model from which its data is recorded.
+Tests for `Kukw.VeilNames` and `Kukw.VeilDeclarations`, and the model from which the
+data of the first is recorded.
 
 The model uses each kind of declaration and statement of Veil whose names a model
 can take the place of. Every name of its own starts with `zz`, so that none is one
@@ -112,7 +114,7 @@ record_veil_names formalizes TEST_001.it_is_done
 
 -- The data of `Kukw.VeilNames.Data` is what this model gives. When it is not, the
 -- error has the list to write there.
--- kukw: tests TRACE_001.names_not_hidden
+-- kukw: tests TRACE_001.names_not_hidden, TRACE_001.variable_names
 run_cmd do
   unless (← recordedData `ZzModel) == (veilNames, veilVariables) do
     throwError "Kukw/VeilNames/Data.lean is out of date. The lists are:\n{← recordedLists `ZzModel}"
@@ -124,8 +126,8 @@ record_veil_names end ZzModel
 /-- A definition that a model exports to a name that Veil writes. -/
 @[expose] public def ZzOther.Option.some (_ : Bool) : _root_.Option Bool := _root_.Option.some false
 
-/-- The first components of the names for which the errors of the commands of `source` say that they mean something else, each once. What the commands change is undone. `withEnd` is whether the end of the source counts too. -/
-meta def misreadNames (source : String) (withEnd := true) : CommandElabM (List String) := do
+/-- What the errors of the commands of `source` are about, each once: the first components of the names that may mean something else, and the commands of the model that are wrong. What the commands change is undone. `withEnd` is whether the end of the source counts too. -/
+meta def problemsIn (source : String) (withEnd := true) : CommandElabM (List String) := do
   let saved ← get
   let context := Parser.mkInputContext source "<test>"
   let found ← withReader ({ · with fileMap := context.fileMap }) do
@@ -140,8 +142,8 @@ meta def misreadNames (source : String) (withEnd := true) : CommandElabM (List S
       if !withEnd && Parser.isTerminalCommand command then break
       for message in (← Tactic.GuardMsgs.runAndCollectMessages command).toList do
         let text ← message.data.toString
-        for (start, stop) in [("Veil writes the name '", "' into"), ("in the model ZzTaken, '", "' means "), ("in the model ZzTaken, Veil binds '", "' for"),
-            ("the Veil model ZzTaken does not have the action '", "' as"), ("the action '", "' is declared in the Veil model Zz"),
+        for (start, stop) in [("Veil writes the name '", "' into"), ("in the model ZzTaken, '", "' is the name of"), ("in the model ZzTaken, Veil binds '", "' for"),
+            ("an error for its command `", "`:"), ("the command `", "` is in the Veil model Zz"),
             ("there is a Veil model ", " already"), ("the Veil model ZzTaken has a `", "`, and")] do
           let [_, rest] := text.splitOn start | continue
           found := ((rest.splitOn stop).head!.splitOn ".").head! :: found
@@ -155,7 +157,7 @@ meta def zzModel (state commands body : String) (parameters after last := "") : 
   s!"veil module ZzTaken\nrelation flag (b : Bool)\n{state}\n#gen_state\n{commands}\nafter_init \{\n  flag B := false\n}\naction set_flag (b : Bool) {parameters} \{\n  {body}\n}\n{after}\ninvariant [ok] flag true ∨ ¬ flag true\n#gen_spec\n{last}\nend ZzTaken\n"
 
 -- Whatever brings the other declaration or variable there, the name is reported.
--- kukw: tests TRACE_001.names_not_hidden
+-- kukw: tests TRACE_001.names_not_hidden, TRACE_001.variable_names, TRACE_001.component_names
 run_cmd do
   let set := "flag b := true"
   for (what, expected, source) in [
@@ -209,71 +211,88 @@ run_cmd do
         (zzModel "immutable individual chosen : Bool\nindividual __veil_chosen : Bool" "" set).replace "#gen_state\n" ""),
       ("a variable called like the model", ["ZzTaken"], zzModel "" "" set
         (last := "temporal (only := verify) [always] □ (∀ ZzTaken : ZzStand, ⌜ flag true ⌝)")),
+      ("a parameter of an action called like the state", ["chosen"], zzModel "individual chosen : Bool" "" set (parameters := "(chosen : Bool)")),
+      ("a parameter of a theory ghost called like the state", ["chosen"], zzModel "individual chosen : Bool"
+        "theory ghost relation same (chosen : Bool) := chosen = true" set),
+      ("a quantifier called like the state that a formula has in one state", ["chosen"], zzModel "individual chosen : Bool" "" set
+        (last := "temporal (only := verify) [always] □ ⌜ ∀ chosen : Bool, flag chosen → flag chosen ⌝")),
+      ("a local called like the state", ["chosen"], zzModel "individual chosen : Bool" "" "let mut chosen := b\n  if flag b then\n    chosen := true\n  flag chosen := true"),
+      ("a `let` called like the state", ["chosen"], zzModel "individual chosen : Bool"
+        "ghost relation isChosen (b : Bool) := b = chosen\nghost relation all := (let chosen := !chosen; isChosen chosen)" set),
+      ("a local called like a variable that Veil binds", ["st"], zzModel "" "" "let mut st := b\n  if flag b then\n    st := true\n  flag st := true"),
+      ("a local called like one of Veil's own names", ["__veil_index_0"], zzModel "" "" "let __veil_index_0 := b\n  flag __veil_index_0 := true"),
+      ("a parameter of an action called like one of the model", ["size"], zzModel "param size : Nat" "" set (parameters := "(size : Nat)")),
+      ("a name of the state in a model without `#gen_state`", ["chosen"],
+        (zzModel "individual chosen : Bool" "ghost relation seen (chosen : Bool) := flag chosen" set).replace "#gen_state\n" ""),
       ("`by exact`", ["Veil"], zzModel "" "ghost relation seen (u : ZzStand) := (by exact (letI Veil : ZzStand := u; veil_let y := flag true; y = false))" set),
       ("a variable that Veil binds", ["χ_rep"], zzModel "" "" s!"let χ_rep := fun f => χ_rep f\n  {set}"),
       ("a declaration of what Veil makes for the model", ["ZzTaken"], zzModel "" "@[reducible] def ZzTaken.State.casesOn {α : Sort _} (_ : α) : Prop := True\nghost relation seen := flag true" set),
       ("an exported declaration", ["Option"], zzModel "" "export ZzOther (Option.some)" set)] do
-    let found ← misreadNames source
+    let found ← problemsIn source
     unless found == expected do
       throwError "with {what}, {found} is reported, not {expected}"
 
 -- A link with a formula does not see a declaration after it, whether Veil rejects it or
 -- not, so the end of the file reports it.
--- kukw: tests TRACE_001.no_lost_declaration, TRACE_001.no_program
+-- kukw: tests TRACE_001.no_error, TRACE_001.nothing_after_link, TRACE_001.one_module, TRACE_001.no_program
 run_cmd do
   -- What a link does here: `#gen_theorems` does not run in a source that a test elaborates.
-  let link := "run_cmd do\n  let some mod := (Veil.localEnv.getState (← Lean.getEnv)).currentModule | return\n  if let some (rejected, name) ← Kukw.VeilNames.rejectedDeclaration? mod then\n    Lean.throwError (Kukw.VeilNames.rejectedMessage mod.name rejected name)\n  Lean.modifyEnv (Kukw.traceLinkExt.addEntry · { requirementId := .anonymous, criterion := .anonymous, decl := `ZzTaken.ok, temporalProof := some #[`ZzTaken.progress._proof] })\n"
+  let link := "run_cmd do\n  let some mod ← Kukw.currentModel? | return\n  if let some problem ← Kukw.VeilDeclarations.problem? mod then\n    Lean.throwError problem\n  Lean.modifyEnv (Kukw.traceLinkExt.addEntry · { requirementId := .anonymous, criterion := .anonymous, decl := `ZzTaken.ok, temporalProof := some #[`ZzTaken.progress._proof] })\n"
   let wrong := "#guard_msgs (drop all) in\naction choose (b : Bool) {\n  flag b := nothing\n}\n"
-  let model (last : String) := zzModel "" "" "flag b := true" (last := last)
+  let model (last : String) (commands := "") := zzModel "" commands "flag b := true" (last := last)
+  let dropped := "#guard_msgs (drop all) in\n"
   for (what, expected, source) in [
       ("no link", ([] : List String), model wrong),
-      ("a link", ["choose"], model (link ++ wrong)),
-      ("a model that is opened again", ["choose", "ZzTaken"], model link ++ "veil module ZzTaken\nrelation flag (b : Bool)\n#guard_msgs (drop all) in\n#gen_state\naction choose (b : Bool) {\n  flag b := true\n}\nend ZzTaken\n"),
-      ("a model of another file that is opened again", ["choose", "ZzLinked"], "veil module ZzLinked\nindividual flag : Bool\n#guard_msgs (drop all) in\n#gen_state\naction choose {\n  flag := true\n}\nend ZzLinked\n"),
+      ("a link", ["action choose (b : Bool) {"], model (link ++ wrong)),
+      ("an error for an action before `#gen_spec`", ["action choose (b : Bool) {"], model link (commands := wrong)),
+      ("an error for an action that is corrected", ["action choose (b : Bool) {"], model link (commands := wrong ++ "action choose (b : Bool) {\n  flag b := true\n}\n")),
+      ("an error for an invariant", ["invariant [bad] nothing"], model link (commands := dropped ++ "invariant [bad] nothing\n")),
+      ("an error for a declaration of Lean", ["def low : Bool := nothing"], model link (commands := dropped ++ "def low : Bool := nothing\n")),
+      ("an error for an action between `#gen_spec` and the link", ["action choose (b : Bool) {"], model (wrong ++ link)),
+      ("an error for something else after `#gen_spec`", [], model (dropped ++ "example : False := by decide\n" ++ link)),
+      ("an error for a link before `#gen_spec`", [], model link (commands := dropped ++ "formalizes NO_001.criterion with flag\n")),
+      ("a model that is opened again", ["action choose (b : Bool) {", "#gen_state", "relation flag (b : Bool)", "ZzTaken"], model link ++ "veil module ZzTaken\nrelation flag (b : Bool)\n#guard_msgs (drop all) in\n#gen_state\naction choose (b : Bool) {\n  flag b := true\n}\nend ZzTaken\n"),
+      ("a model of another file that is opened again", ["action choose {", "#gen_state", "individual flag : Bool", "ZzLinked"], "veil module ZzLinked\nindividual flag : Bool\n#guard_msgs (drop all) in\n#gen_state\naction choose {\n  flag := true\n}\nend ZzLinked\n"),
       ("a `network` before the link", ["network"], (model link).replace "relation flag" "network\nrelation flag"),
       ("a `network` after the link", ["network"], model (link ++ "network\n")),
-      ("a model without an end", ["choose"], (model (link ++ wrong)).replace "end ZzTaken\n" "")] do
-    let found ← misreadNames source
+      ("a model without an end", ["action choose (b : Bool) {"], (model (link ++ wrong)).replace "end ZzTaken\n" "")] do
+    let found ← problemsIn source
     unless found == expected do
       throwError "with {what}, {found} is reported, not {expected}"
   -- When the editor reads the file again, the link itself is still right.
-  let found ← misreadNames (model (link ++ wrong)) (withEnd := false)
+  let found ← problemsIn (model (link ++ wrong)) (withEnd := false)
   unless found.isEmpty do throwError "unexpected reports before the end of the file: {found}"
 
 -- A variable that Veil passes on as an argument takes the place of no function.
--- kukw: tests TRACE_001.names_not_hidden
+-- kukw: tests TRACE_001.names_not_hidden, TRACE_001.variable_names, TRACE_001.component_names
 run_cmd do
-  let found ← misreadNames (zzModel "relation id (b : Bool)\nindividual compare : Bool" "" "id b := compare" (parameters := "(hash : Bool)"))
+  let found ← problemsIn (zzModel "relation id (b : Bool)\nindividual compare : Bool" "" "id b := compare" (parameters := "(hash : Bool)"))
   unless found.isEmpty do throwError "unexpected reports: {found}"
-  -- Neither does one that is called like the state, where Veil does not write that name.
-  let found ← misreadNames (zzModel "individual chosen : Bool\nimmutable individual fixed : Bool"
-    "theory ghost relation same (chosen : Bool) := chosen = fixed\nghost relation all := ∀ chosen : Bool, flag chosen"
-    "flag chosen := true" (parameters := "(chosen : Bool)")
-    (after := "transition choose (fixed' : Bool) {\n  flag' = flag ∧ chosen' = fixed'\n}")
-    (last := "temporal (only := verify) [always] □ ⌜ ∀ chosen : Bool, flag chosen → flag chosen ⌝"))
-  unless found.isEmpty do throwError "unexpected reports for the state: {found}"
+  -- Neither does the state itself, where Lean binds it again, also without `#gen_state`.
+  let source := zzModel "individual chosen : Bool\nimmutable individual fixed : Bool\nenum zz_kind = { zz_a, zz_b }" "ghost relation seen (b : Bool) := b = chosen" "chosen := fixed"
+    (last := "temporal (only := verify) [always] □ (∀ b : Bool, (⟨ set_flag b ⟩ → ⌜ seen chosen ⌝))")
+  for source in [source, source.replace "#gen_state\n" ""] do
+    let found ← problemsIn source
+    unless found.isEmpty do throwError "unexpected reports for the state: {found}"
+  -- Neither does a variable of a declaration of Lean or of a proof, where Veil binds nothing.
+  let found ← problemsIn (zzModel "individual chosen : Bool"
+    "def same (chosen st : Bool) : Bool := chosen == st\ntheorem same_self (st : Bool) : same st st = true := by cases st <;> rfl\nrun_cmd do\n  let st := 1\n  Lean.logInfo m!\"{st}\"" "flag b := true")
+  unless found.isEmpty do throwError "unexpected reports for a declaration of Lean: {found}"
   -- Neither does a local that Lean binds again, because an `if` changes it.
-  for name in ["x", "st", "chosen"] do
-    let found ← misreadNames (zzModel "individual chosen : Bool" ""
-      s!"let mut {name} := b\n  if flag b then\n    {name} := true\n  flag {name} := true")
-    unless found.isEmpty do throwError "unexpected reports for the local {name}: {found}"
+  let found ← problemsIn (zzModel "" "" "let mut x := b\n  if flag b then\n    x := true\n  flag x := true")
+  unless found.isEmpty do throwError "unexpected reports for a local: {found}"
   -- Neither does a component called like the next state without a `transition`, or where that state cannot change.
-  let found ← misreadNames (zzModel "individual chosen : Bool\nimmutable individual chosen' : Bool" "" "flag b := chosen'")
+  let found ← problemsIn (zzModel "individual chosen : Bool\nimmutable individual chosen' : Bool" "" "flag b := chosen'")
   unless found.isEmpty do throwError "unexpected reports without a transition: {found}"
-  let found ← misreadNames (zzModel "immutable individual fixed : Bool\nimmutable individual fixed' : Bool" "" "flag b := true"
+  let found ← problemsIn (zzModel "immutable individual fixed : Bool\nimmutable individual fixed' : Bool" "" "flag b := true"
     (after := "transition choose {\n  flag' = flag ∧ fixed = fixed'\n}"))
   unless found.isEmpty do throwError "unexpected reports for a fixed component: {found}"
-  -- Neither does the state in a formula, outside a quantifier of the same name, or a `let` with another value.
-  let found ← misreadNames (zzModel "individual chosen : Bool"
-    "ghost relation isChosen (b : Bool) := b = chosen\nghost relation all := (let chosen := !chosen; isChosen chosen)" "flag b := true"
-    (last := "temporal (only := verify) [always] □ ((∀ chosen : Bool, (⟨ set_flag chosen ⟩ → ⌜ flag true ⌝)) ∧ ⌜ isChosen chosen ⌝)"))
-  unless found.isEmpty do throwError "unexpected reports outside the quantifier: {found}"
   -- Neither does one that a `match` binds again, or a parameter of the model.
-  let found ← misreadNames (zzModel "param size : Nat"
+  let found ← problemsIn (zzModel "param size : Nat"
     "ghost relation low (n : Nat) (x : Fin n) := let y := x.val; match n with | 0 => x.elim0 | m + 1 => x.val < y + size\nghost relation all := ∀ n : Nat, ∀ x : Fin n, low n x"
     "flag b := true")
   unless found.isEmpty do throwError "unexpected reports for a `match`: {found}"
   -- Neither does one that is a type.
   let source := (zzModel "" "" "flag b := true").replace "relation flag" "type Format\nrelation known (f : Format)\nrelation flag"
-  let found ← misreadNames (source.replace "after_init {" "after_init {\n  known F := false")
+  let found ← problemsIn (source.replace "after_init {" "after_init {\n  known F := false")
   unless found.isEmpty do throwError "unexpected reports for a type: {found}"

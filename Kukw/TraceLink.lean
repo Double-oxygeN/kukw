@@ -6,7 +6,11 @@ public import Kukw.TraceLink.Basic
 public meta import Kukw.Requirement.Basic
 public meta import Kukw.TraceLink.Basic
 public meta import Veil
+public import Kukw.VeilDeclarations
+public import Kukw.VeilModel
 public import Kukw.VeilNames
+public meta import Kukw.VeilDeclarations
+public meta import Kukw.VeilModel
 public meta import Kukw.VeilNames
 
 /-!
@@ -137,7 +141,7 @@ When `decl` is an `invariant` or a `safety` property of the Veil model that is
 being elaborated, the theorems of the verification conditions of the model.
 -/
 meta def veilModelProof? (decl : Name) : CommandElabM (Option (Array Name)) := do
-  let some mod := (Veil.localEnv.getState (← getEnv)).currentModule
+  let some mod ← currentModel?
     | return none
   let isProperty := mod.assertions.any fun assertion =>
     (assertion.kind matches .invariant | .safety) && mod.name ++ assertion.name == decl
@@ -146,7 +150,7 @@ meta def veilModelProof? (decl : Name) : CommandElabM (Option (Array Name)) := d
 /-- When `decl` is a temporal property of the Veil model that is being elaborated, the model and the property. -/
 meta def veilTemporalProperty? (decl : Name) :
     CommandElabM (Option (Veil.Module × Veil.TemporalProperty)) := do
-  let some mod := (Veil.localEnv.getState (← getEnv)).currentModule
+  let some mod ← currentModel?
     | return none
   return (mod.temporalProperties.find? (mod.name ++ ·.name == decl)).map (mod, ·)
 
@@ -183,7 +187,7 @@ When `decl` is a property or an invariant of the Veil model that is being
 elaborated, its expression, as the model writes it.
 -/
 meta def veilPropertyText? (decl : Name) : CommandElabM (Option String) := do
-  let some mod := (Veil.localEnv.getState (← getEnv)).currentModule
+  let some mod ← currentModel?
     | return none
   let some assertion := mod.assertions.find? fun assertion =>
       (assertion.kind matches .invariant | .safety) && mod.name ++ assertion.name == decl
@@ -198,7 +202,7 @@ ghost relation or a definition that Veil derives from them. The theorems that
 `#gen_theorems` adds are not declarations of the model.
 -/
 meta def isVeilModelDeclaration (decl : Name) : CommandElabM Bool := do
-  let some mod := (Veil.localEnv.getState (← getEnv)).currentModule
+  let some mod ← currentModel?
     | return false
   -- Veil records the declarations by their names below the model, which may
   -- have several components, such as `set_flag.ext`.
@@ -213,7 +217,7 @@ its declaration, as the model writes it. Veil keeps the syntax of these, but
 not of a ghost relation or of the definitions that it derives.
 -/
 meta def veilDeclarationText? (decl : Name) : CommandElabM (Option String) := do
-  let some mod := (Veil.localEnv.getState (← getEnv)).currentModule
+  let some mod ← currentModel?
     | return none
   if let some p := mod.procedures.find? (mod.name ++ ·.name == decl) then
     return ← writtenDeclaration p.userSyntax
@@ -229,7 +233,7 @@ Veil model: of the one that is being elaborated, or of another one, as
 `veilPropertyModel?` and `veilTemporalModel?` find it.
 -/
 meta def isVeilClaim (decl : Name) : CommandElabM Bool := do
-  if let some mod := (Veil.localEnv.getState (← getEnv)).currentModule then
+  if let some mod ← currentModel? then
     if mod.assertions.any fun a =>
         (a.kind matches .invariant | .safety | .trustedInvariant) && mod.name ++ a.name == decl then
       return true
@@ -307,7 +311,7 @@ meta def requireModelNamespace (mod : Veil.Module) (ref : Syntax) (what : String
 -- kukw: implements TRACE_001
 @[command_elab proveProgressBy, inherit_doc proveProgressBy]
 meta def elabProveProgressBy : CommandElab := fun stx => do
-  let some mod := (Veil.localEnv.getState (← getEnv)).currentModule
+  let some mod ← currentModel?
     | throwError "`prove_progress_by` is written inside a Veil model"
   requireModelNamespace mod stx[0] "`prove_progress_by`"
   let mod ← mod.ensureVerificationSpec stx
@@ -341,13 +345,6 @@ meta def ambiguousParameter? (mod : Veil.Module) : Option Name :=
     mod.temporalProperties.map (·.name) ++ mod._derivedDefinitions.valuesArray.map (·.name)
   (ofModel.find? definitions.contains) <|> mod.procedures.findSome? fun procedure =>
     (procedure.params.map (·.name)).find? fun name => name == procedure.name || written.contains name
-
-/-- Fails when the Veil model `mod`, one of whose properties is linked with its formula at `ref`, does not have what the source declares in it. -/
-meta def requireDeclarations (mod : Veil.Module) (ref : Syntax) : CommandElabM Unit := do
-  let lost := VeilNames.lostActions (← getEnv) mod
-  unless lost.isEmpty do throwErrorAt ref (VeilNames.lostActionsMessage mod lost)
-  if let some (rejected, name) := ← VeilNames.rejectedDeclaration? mod then
-    throwErrorAt ref (VeilNames.rejectedMessage mod.name rejected name)
 
 /--
 Fails unless `#gen_spec` holds for the rest of the Veil model `mod`, one of whose
@@ -433,7 +430,7 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
   let some (mod, property) ← veilTemporalProperty? decl
     | throwErrorAt declStx "'{name}' is not a temporal property of the Veil model in which it is linked: a formula after `as` is that of a property declared with `temporal`"
   requireModelNamespace mod declStx "a link with a formula"
-  requireDeclarations mod declStx
+  if let some problem := ← VeilDeclarations.problem? mod then throwErrorAt declStx problem
   requireSpecKept mod declStx
   unless mod.trustedInvariants.isEmpty do
     let trusted := ", ".intercalate (mod.trustedInvariants.map (toString ·.name)).toList
@@ -457,8 +454,8 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
     let names := ", ".intercalate (missing.map (toString ∘ privateToUserName)).toList
     throwErrorAt declStx "the invariants of the model are not proved{if missing.isEmpty then "" else s!": nothing proves the verification conditions {names}"}: run `#gen_theorems` before the link"
   -- At the end, so that what this command has read of Veil's statements counts too.
-  if let some name ← VeilNames.misreadName? mod then
-    throwErrorAt declStx "in the Veil model {mod.name}, the name '{name}' means something else than it seems to, as an error of a command of the model says: use another name there"
+  if let some name ← VeilNames.problem? mod then
+    throwErrorAt declStx "in the Veil model {mod.name}, the name '{name}' may mean something else than it seems to, as an error of a command of the model says: use another name there"
   modifyEnv (traceLinkExt.addEntry · { link with
     decl, hasProposition := true, modelProof := some conditions
     temporalProof := some #[proof, progress], text := ← writtenText formula })
