@@ -984,9 +984,9 @@ formalizes LINK_002.greater as □ ⌜ ¬ flag true ⌝ with never_set
 
 end NamedModelTest
 
--- Many names of a model may be those of Lean's or Veil's constants, since only what
--- Veil itself writes is looked at: `State`, `Mode`, `Inv`, `Max` and `cond`, and
--- the variables `id` and `hash`, which Veil passes on as arguments.
+-- Many names of a model may be those of Lean's or Veil's constants, such as `State`,
+-- `Mode`, `Inv`, `Max`, `cond`, `id` and `hash`: a variable is reported only when it is
+-- called like a component, a parameter of the model or a variable that Veil binds.
 /-- The modes of the project. -/
 public inductive OwnNames.Mode where
   | on

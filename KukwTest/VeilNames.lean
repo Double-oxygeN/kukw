@@ -321,18 +321,18 @@ run_cmd do
 meta def errorsIn (source : String) : CommandElabM (List String) :=
   return (← errorsWithLines source).map (·.1)
 
--- A variable that Veil passes on as an argument takes the place of no function.
+-- A variable or a component called like a constant of Lean, such as `hash`, is not reported.
 -- kukw: tests TRACE_001.ghost_state, TRACE_001.variable_names, TRACE_001.component_names
 run_cmd do
   let found ← errorsIn (zzModel "relation id (b : Bool)\nindividual compare : Bool" "" "id b := compare" (parameters := "(hash : Bool)"))
   unless found.isEmpty do throwError "unexpected reports: {found}"
-  -- Neither does the state itself, where Lean binds it again, also without `#gen_state`.
+  -- Neither is the state itself, where Lean binds it again, also without `#gen_state`.
   let source := zzModel "individual chosen : Bool\nimmutable individual fixed : Bool\nenum zz_kind = { zz_a, zz_b }" "ghost relation seen (b : Bool) := b = chosen" "chosen := fixed"
     (last := "temporal (only := verify) [always] □ (∀ b : Bool, (⟨ set_flag b ⟩ → ⌜ seen chosen ⌝))")
   for source in [source, source.replace "#gen_state\n" ""] do
     let found ← errorsIn source
     unless found.isEmpty do throwError "unexpected reports for the state: {found}"
-  -- Neither does a variable of a command of Lean, where Veil does not write its name.
+  -- Neither is a variable of a command of Lean, where Veil does not write its name.
   let found ← errorsIn (zzModel "individual chosen : Bool"
     "def same (chosen st : Bool) : Bool := chosen == st\ntheorem same_self (st : Bool) : same st st = true := by cases st <;> rfl\nrun_cmd do\n  let st : Nat := 1\n  Lean.logInfo m!\"{st}\"" "flag b := true")
   unless found.isEmpty do throwError "unexpected reports for a declaration of Lean: {found}"
@@ -341,40 +341,40 @@ run_cmd do
   let found ← errorsIn (zzModel "individual chosen : Bool"
     "elab \"zz_skip\" : tactic => do\n  let st ← Lean.Elab.Tactic.getGoals\n  Lean.Elab.Tactic.setGoals st\n#check fun st : Bool => st" "flag b := true")
   unless found.isEmpty do throwError "unexpected reports for a command of Lean: {found}"
-  -- Neither does a `def` that gives the state to a ghost relation, or one about a type of the model.
+  -- Neither is a `def` that gives the state to a ghost relation, or one about a type of the model.
   let found ← errorsIn (zzModel "type node\nimmutable relation low (n : node) (b : Bool)\nimmutable individual chosen : Bool"
     "theory ghost relation isChosen (b : Bool) := b = chosen\ndef same {node : Type} (n m : node) (chosen : Bool) : Prop := n = m ∧ chosen = true" "flag b := true"
     (after := "theorem chosen_eq {node ρ : Type} [DecidableEq node] [Inhabited node] [IsSubReaderOf (Theory node) ρ] (th : ρ) (chosen : Bool) (h : isChosen chosen th) : isChosen chosen th := h"))
   unless found.isEmpty do throwError "unexpected reports for a `def` with the state: {found}"
-  -- Neither does a proof that takes the state apart, also where Lean keeps a part of it in a constant of its own.
+  -- Neither is a proof that takes the state apart, also where Lean keeps a part of it in a constant of its own.
   let found ← errorsIn (zzModel "immutable individual size : Nat\nimmutable individual big : Nat"
     "theory ghost relation small (n : Nat) := n < size\ntheorem either : (th : Theory) → (n : Nat) → small n th ∨ ¬ small n th\n  | _, 0 => Classical.em _\n  | ⟨size, big⟩, n + 1 => (either ⟨size, big⟩ n).elim (fun _ => Classical.em _) (fun _ => Classical.em _)\ndef pickOne (th : Theory) (n : Nat) : {k : Nat // small k th ∨ ¬ small k th} := by\n  cases th with\n  | mk size big => exact ⟨n, by grind⟩" "flag b := true")
   unless found.isEmpty do throwError "unexpected reports for a proof: {found}"
-  -- Neither does what Lean or a tactic of Veil writes for something else, such as `hash` for `Hashable.hash`.
+  -- Neither is what Lean or a tactic of Veil writes for something else, such as `hash` for `Hashable.hash`.
   let found ← errorsIn (zzModel "immutable individual hash : Nat\nimmutable individual chosen : Bool"
     "theory ghost relation isChosen (b : Bool) := b = chosen\nstructure ZzMessage where\n  num : Nat\nderiving Hashable\ntheorem either {ρ : Type} [IsSubReaderOf Theory ρ] (th : ρ) (b : Bool) : isChosen b th ∨ ¬ isChosen b th := by\n  veil_solve_wp\ndef own : Prop := isChosen true { hash := 1, chosen := true }" "flag b := true")
   unless found.isEmpty do throwError "unexpected reports for a name of something else: {found}"
-  -- Neither does a `variable` before the model, or in it before a component of its name.
+  -- Neither is a `variable` before the model, or in it before a component of its name.
   for source in ["variable (size : Nat) (x : Fin size)\n" ++ zzModel "param size : Nat" "theory ghost relation small (n : Nat) := n < size" "require small 1\n  flag b := true",
       "variable (st chosen : Bool)\n" ++ zzModel "individual chosen : Bool" "" "flag b := true",
       zzModel "variable (chosen : Bool)\nindividual chosen : Bool" "" "flag b := true" (last := "temporal (only := verify) [always] □ ⌜ flag true ∨ ¬ flag true ⌝")] do
     let found ← errorsIn source
     unless found.isEmpty do throwError "unexpected reports for a `variable`: {found}"
-  -- Neither does a local that Lean binds again, because an `if` changes it.
+  -- Neither is a local that Lean binds again, because an `if` changes it.
   let found ← errorsIn (zzModel "" "" "let mut x := b\n  if flag b then\n    x := true\n  flag x := true")
   unless found.isEmpty do throwError "unexpected reports for a local: {found}"
-  -- Neither does a component called like the next state without a `transition`, or where that state cannot change.
+  -- Neither is a component called like the next state without a `transition`, or where that state cannot change.
   let found ← errorsIn (zzModel "individual chosen : Bool\nimmutable individual chosen' : Bool" "" "flag b := chosen'")
   unless found.isEmpty do throwError "unexpected reports without a transition: {found}"
   let found ← errorsIn (zzModel "immutable individual fixed : Bool\nimmutable individual fixed' : Bool" "" "flag b := true"
     (after := "transition choose {\n  flag' = flag\n}"))
   unless found.isEmpty do throwError "unexpected reports for a fixed component: {found}"
-  -- Neither does one that a `match` binds again, or a parameter of the model.
+  -- Neither is one that a `match` binds again, or a parameter of the model.
   let found ← errorsIn (zzModel "param size : Nat"
     "ghost relation low (n : Nat) (x : Fin n) := let y := x.val; match n with | 0 => x.elim0 | m + 1 => x.val < y + size\nghost relation all := ∀ n : Nat, ∀ x : Fin n, low n x"
     "flag b := true")
   unless found.isEmpty do throwError "unexpected reports for a `match`: {found}"
-  -- Neither does one that is a type.
+  -- Neither is one that is a type.
   let source := (zzModel "" "" "flag b := true").replace "relation flag" "type Format\nrelation known (f : Format)\nrelation flag"
   let found ← errorsIn (source.replace "after_init {" "after_init {\n  known F := false")
   unless found.isEmpty do throwError "unexpected reports for a type: {found}"

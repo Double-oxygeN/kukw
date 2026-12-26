@@ -210,7 +210,7 @@ Write the formula from the criterion, not from the proof that exists. These form
 - The machine finds what goes wrong by accident. What it does not check, review does. Review checks that:
   - an action that a formula names can happen, as for a model check;
   - the spec does not change the syntax that it is written in, such as with a macro that gives `formalizes` or `temporal` another meaning;
-  - no declaration or variable of a model is called like a name that Veil writes into the model as text, such as `And`, `Option` or `VeilM.assume`. It would take the place of what Veil means, and the model would say something else than it seems to;
+  - no declaration or variable of a model takes the place of a constant that Veil writes into the model as text, such as one called `And`, `Option` or `VeilM.assume`. The model would say something else than it seems to. A variable that is only passed on as an argument, such as a parameter `id` of an action, takes the place of nothing;
   - no `#guard_msgs` hides an error of a command of the model, whether it is in front of the command or quoted in it, as in `` `(command| #guard_msgs in …) ``. Veil can go on without what it rejects, or mix a model that is opened again with the first one, and proves the properties of what is left. The errors that Kukw reports for a command, such as one for the name of a variable, are hidden in the same way, and Lean runs no linter for a command that quotes `#guard_msgs`.
 
 <a id="glossary"></a>
