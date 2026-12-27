@@ -295,6 +295,10 @@ requirement TRACE_006 where
     criterion unresolved tested
       if "the term that a {spec_link} names is not declared in the glossary, or the spec does not import the glossary, or a declaration that the {spec_link} names does not exist"
       shall "report an error"
+    /-- What represents a term in a spec is declared in the formal base, so that `follows` can name it, and so that a change to what a library or the implementation provides stays in one place of the specs. -/
+    criterion rejects_outside tested
+      if "a {spec_link} to a term names a declaration of a module that is neither the module of the link nor a module of the {formal_base}, such as a type of Lean or of the implementation"
+      shall "report an error"
     /-- A trace link comment cannot name a declaration whose name needs `«»`, so no implementation could follow it, and a link of it to a term is an error. -/
     criterion rejects_name tested
       if "a {spec_link} to a term names a declaration whose full name has a part that is no identifier without `«»`, such as a name with a space or in Japanese"

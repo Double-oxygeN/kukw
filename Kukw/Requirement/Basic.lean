@@ -205,6 +205,11 @@ structure GlossaryTerm where
 def GlossaryTerm.shownName (t : GlossaryTerm) : String :=
   t.display.getD t.name.toString
 
+-- kukw: implements CHECK_001.checked_declarations; follows DeclarationAxioms.isChecked_iff
+/-- Whether the module `module` belongs to the formal base: it is `Requirements` or `Specs`, or its name starts with one of them. -/
+def isFormalBaseModule (module : Name) : Bool :=
+  (`Requirements).isPrefixOf module || (`Specs).isPrefixOf module
+
 /-- The module that declares the terms, the only one that may. -/
 def glossaryModule : Name := `Requirements.Glossary
 

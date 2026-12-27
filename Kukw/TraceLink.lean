@@ -258,7 +258,19 @@ records for the original declaration tells them apart.
 meta def isTheorem (decl : Name) : CommandElabM Bool :=
   return wasOriginallyTheorem (← getEnv) decl
 
--- kukw: implements TRACE_006.links, TRACE_006.rejects_other_link, TRACE_006.rejects_claim, TRACE_006.rejects_name
+-- kukw: implements TRACE_006.rejects_outside
+/--
+The module that declares `decl`, when it is neither the module that is being
+elaborated nor one of the formal base. `kukw check-links` takes a name after
+`follows` as a declaration of the formal base by the same modules.
+-/
+meta def moduleOutside? (decl : Name) : CommandElabM (Option Name) := do
+  let env ← getEnv
+  let some idx := env.getModuleIdxFor? decl | return none
+  let declaredIn := env.header.moduleNames[idx.toNat]!
+  return if isFormalBaseModule declaredIn then none else some declaredIn
+
+-- kukw: implements TRACE_006.links, TRACE_006.rejects_other_link, TRACE_006.rejects_claim, TRACE_006.rejects_outside, TRACE_006.rejects_name
 /--
 Links the declarations `declStxs` to the term whose reference name is written
 at `termStx`. `proposition?` is the proposition after `as`, which such a link
@@ -277,6 +289,8 @@ meta def elabTermLink (termStx : Ident) (proposition? : Option Syntax) (declStxs
       else pure none
     if let some what := what then
       throwErrorAt declStx "'{privateToUserName decl}' is {what}, which states a claim: link it to an acceptance criterion, and to the term '{term}' what shows how the spec treats it, such as a type or a definition"
+    if let some declaredIn := ← moduleOutside? decl then
+      throwErrorAt declStx "'{privateToUserName decl}' is declared in {declaredIn}, which is not a module of the formal base: declare what represents '{term}' in a spec, such as with `abbrev`, and link that"
     unless isPlainName (privateToUserName decl) do
       throwErrorAt declStx "'{privateToUserName decl}' has a name that needs `«»`, which a `kukw:` comment cannot name, so that no implementation could follow it: give it a name of identifiers without `«»`"
     modifyEnv (termLinkExt.addEntry · { term, decl, text := ← veilDeclarationText? decl })

@@ -387,7 +387,7 @@ class CheckLinksTest(unittest.TestCase):
     # counted as one to a criterion. Linked to a criterion, it does not build.
     # The term needs an implementation, which follows the definition, and a
     # criterion that refers to it.
-    # kukw: tests TRACE_001.rejects_definition, TRACE_006.accepts_link, TRACE_006.links, TRACE_003.reported, TRACE_007.unimplemented_term, TRACE_007.unfollowed_definition, TRACE_007.unreferenced_term, TRACE_007.report, TRACE_003.exit_status
+    # kukw: tests TRACE_001.rejects_definition, TRACE_006.accepts_link, TRACE_006.links, TRACE_006.rejects_outside, TRACE_003.reported, TRACE_007.unimplemented_term, TRACE_007.unfollowed_definition, TRACE_007.unreferenced_term, TRACE_007.report, TRACE_003.exit_status
     def test_a_definition_is_linked_to_a_term(self) -> None:
         (self.package / "Requirements" / "Glossary.lean").write_text(
             "module\n\npublic import Kukw.Requirement\n\nglossary_term thing where\n  definition := \"what is done\"\n",
@@ -403,7 +403,20 @@ class CheckLinksTest(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("'fixDefinition' is neither a theorem nor a declaration of the Veil model", result.stdout)
-        spec.write_text(source + DEFINITION + "formalizes thing with fixDefinition\n", encoding="utf-8")
+        # The link may stand in another module than the definition, whose value it
+        # does not see, but both are modules of the formal base.
+        spec.write_text(source + DEFINITION, encoding="utf-8")
+        link = self.package / "Specs" / "Link.lean"
+        header = "module\n\npublic import Kukw.TraceLink\npublic import Specs.Fix\n\n"
+        root = self.package / "Specs.lean"
+        root.write_text(root.read_text(encoding="utf-8") + "public import Specs.Link\n", encoding="utf-8")
+        link.write_text(header + "formalizes thing with Nat\n", encoding="utf-8")
+        result = subprocess.run(
+            ["lake", "build", "Specs"], cwd=self.package, capture_output=True, text=True, env=clean_env()
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("'Nat' is declared in Init.Prelude, which is not a module of the formal base", result.stdout)
+        link.write_text(header + "formalizes thing with fixDefinition\n", encoding="utf-8")
         self.build()
         result = self.check_links()
         errors = [line for line in result.stdout.splitlines() if line.startswith("error: ")]

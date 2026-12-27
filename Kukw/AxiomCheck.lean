@@ -146,11 +146,6 @@ private instance : MonadEnv EnvM where
 def axiomsOf (env : Environment) (decl : Name) : Array Name :=
   (collectAxioms decl : EnvM (Array Name)).run' env
 
--- kukw: implements CHECK_001.checked_declarations; follows DeclarationAxioms.isChecked_iff
-/-- Whether the module `module` belongs to the formal base: it is `Requirements` or `Specs`, or its name starts with one of them. -/
-def isFormalBaseModule (module : Name) : Bool :=
-  (`Requirements).isPrefixOf module || (`Specs).isPrefixOf module
-
 -- kukw: implements CHECK_001.checked_declarations; follows DeclarationAxioms.mem_checked
 /-- Whether the declaration `decl` of `env` is declared in a module of the formal base. -/
 def isInFormalBase (env : Environment) (decl : Name) : Bool :=

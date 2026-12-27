@@ -302,10 +302,18 @@ formalizes LINK_002.greater with importedOne
 
 The terms `test_flag` and `test_set` are declared in `KukwTest.Requirement`. -/
 
--- A term is linked to what shows how a spec treats it: definitions, also of an imported
--- module, types, constructors, and declarations of a Veil model outside it.
+/-- A type that represents a term. -/
+public inductive Switch where
+  /-- One value. -/
+  | on
+  /-- The other value. -/
+  | off
+
+-- A term is linked to what shows how a spec treats it: definitions, types,
+-- constructors, and declarations of a Veil model outside it. A definition of
+-- another module of the formal base is linked in `scripts/test-check-links.py`.
 -- kukw: tests TRACE_006.accepts_link, TRACE_006.links
-formalizes test_flag with double, importedOne, Bool, Bool.true
+formalizes test_flag with double, Switch, Switch.on
 -- kukw: tests TRACE_006.accepts_link, TRACE_006.links
 formalizes test_set with LinkTest.elect, LinkTest.has_leader
 
@@ -354,7 +362,7 @@ end TermTest
 run_cmd do
   let env ← Lean.getEnv
   let recorded (term : Lean.Name) := ((termLinks env).filter (·.term == term)).map fun l => (l.decl, l.text)
-  unless recorded `test_flag == #[(`double, none), (`importedOne, none), (`Bool, none), (`Bool.true, none)] do
+  unless recorded `test_flag == #[(`double, none), (`Switch, none), (`Switch.on, none)] do
     Lean.throwError m!"the links to a term are not recorded: {recorded `test_flag}"
   unless recorded `test_set == #[(`LinkTest.elect, none), (`LinkTest.has_leader, none), (`TermTest.is_set, none),
       (`TermTest.set_flag, some "action set_flag {\n  flag := true\n}")] do
@@ -405,6 +413,21 @@ formalizes test_flag with importedLtSucc
 /-- error: 'LinkTest.single_leader' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what shows how the spec treats it, such as a type or a definition -/
 #guard_msgs in
 formalizes test_flag with LinkTest.single_leader
+
+-- What represents a term is declared in the formal base, not in Lean or in
+-- another module outside it, such as the implementation.
+-- kukw: tests TRACE_006.rejects_outside
+/-- error: 'Bool' is declared in Init.Prelude, which is not a module of the formal base: declare what represents 'test_flag' in a spec, such as with `abbrev`, and link that -/
+#guard_msgs in
+formalizes test_flag with Bool
+-- kukw: tests TRACE_006.rejects_outside
+/-- error: 'Kukw.VerificationLevel' is declared in Kukw.Requirement.Basic, which is not a module of the formal base: declare what represents 'test_flag' in a spec, such as with `abbrev`, and link that -/
+#guard_msgs in
+formalizes test_flag with double, Kukw.VerificationLevel
+-- kukw: tests TRACE_006.rejects_outside
+/-- error: 'importedOne' is declared in KukwTest.TraceLink.Imported, which is not a module of the formal base: declare what represents 'test_flag' in a spec, such as with `abbrev`, and link that -/
+#guard_msgs in
+formalizes test_flag with importedOne
 
 /-- A definition whose name needs `«»`. -/
 def «最終ログイン» : Nat := 0
