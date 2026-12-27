@@ -83,11 +83,13 @@ variable (ic : IdentChars)
   if cs = [] then none else
     (cs.splitOn ',').mapM fun item => if trim item = [] then none else read (trim item)
 
-/-- A requirement ID, such as `REQ_001`, as `RequirementIdText.readId` reads it. -/
-@[expose] def readRequirement (cs : List Char) : Option String :=
-  match cs.splitOn '.' with
-  | [id] => if (RequirementIdText.readId (.ofList id)).isSome then some (.ofList id) else none
-  | _ => none
+/-- Whether `cs` has the form of the reference name of a term, such as `used_id`: an identifier that is not a requirement ID. -/
+@[expose] def isTerm (cs : List Char) : Bool :=
+  isIdent ic cs && (RequirementIdText.readId (.ofList cs)).isNone
+
+/-- The reference name of a term. -/
+@[expose] def readTerm (cs : List Char) : Option String :=
+  if isTerm ic cs then some (.ofList cs) else none
 
 /-- An acceptance criterion, such as `REQ_001.shows_next`: a requirement ID, a dot and an identifier. -/
 @[expose] def readCriterion (cs : List Char) : Option (String × String) :=
@@ -112,7 +114,11 @@ variable (ic : IdentChars)
     let (w, ds) := splitWord tail
     if w = word then readList (readName ic) ds else none
 
-/-- The trace link that the text `body` after the marker is read into, or `none` when its form is not accepted. -/
+/--
+The trace link that the text `body` after the marker is read into, or `none` when
+its form is not accepted. The references after `implements` are all criteria, or
+all terms.
+-/
 @[expose] def readBody (body : List Char) : Option Link := do
   let (head, tail) ← match body.splitOn ';' with
     | [head] => some (head, none)
@@ -120,7 +126,9 @@ variable (ic : IdentChars)
     | _ => none
   let (kind, refs) := splitWord head
   if kind = "implements".toList then
-    return .implements (← readList readRequirement refs) (← readDeclarations ic "follows".toList tail)
+    match readList (readCriterion ic) refs with
+    | some crs => return .implements crs (← readDeclarations ic "follows".toList tail)
+    | none => return .implementsTerms (← readList (readTerm ic) refs) (← readDeclarations ic "follows".toList tail)
   else if kind = "tests".toList then
     return .tests (← readList (readCriterion ic) refs) (← readDeclarations ic "checks".toList tail)
   else none
@@ -150,10 +158,13 @@ is read: `none` when it is not a trace link, or the trace link, or an error.
 @[expose] def isDeclaration (d : String) : Prop :=
   isName ic d.toList = true
 
-/-- Whether `l` has the form of a trace link: at least one reference, each a requirement ID or a criterion, and declarations with full names. -/
+/-- Whether `l` has the form of a trace link: at least one reference, each a criterion or each a term, and declarations with full names. -/
 @[expose] def valid : Link → Prop
-  | .implements rs ds =>
-    rs ≠ [] ∧ (∀ r ∈ rs, (RequirementIdText.readId r).isSome) ∧ ∀ d ∈ ds, isDeclaration ic d
+  | .implements cs ds =>
+    cs ≠ [] ∧ (∀ c ∈ cs, (RequirementIdText.readId c.1).isSome ∧ isIdent ic c.2.toList) ∧
+      ∀ d ∈ ds, isDeclaration ic d
+  | .implementsTerms ts ds =>
+    ts ≠ [] ∧ (∀ t ∈ ts, isTerm ic t.toList) ∧ ∀ d ∈ ds, isDeclaration ic d
   | .tests cs ds =>
     cs ≠ [] ∧ (∀ c ∈ cs, (RequirementIdText.readId c.1).isSome ∧ isIdent ic c.2.toList) ∧
       ∀ d ∈ ds, isDeclaration ic d
@@ -172,8 +183,10 @@ is read: `none` when it is not a trace link, or the trace link, or an error.
 
 /-- The trace link `l` as text, in one form. -/
 @[expose] def text : Link → List Char
-  | .implements rs ds =>
-    "kukw: implements ".toList ++ commas (rs.map String.toList) ++ declarationsText "follows".toList ds
+  | .implements cs ds =>
+    "kukw: implements ".toList ++ commas (cs.map criterionText) ++ declarationsText "follows".toList ds
+  | .implementsTerms ts ds =>
+    "kukw: implements ".toList ++ commas (ts.map String.toList) ++ declarationsText "follows".toList ds
   | .tests cs ds =>
     "kukw: tests ".toList ++ commas (cs.map criterionText) ++ declarationsText "checks".toList ds
 
@@ -489,11 +502,15 @@ theorem noSpace_of_isPlain {cs : List Char} (h : ∀ c ∈ cs, isPlain c = true)
   simp only [isPlain, Bool.and_eq_true, Bool.not_eq_true'] at this
   exact this.1.1.1
 
-/-- A requirement ID is not empty. -/
-theorem toList_ne_nil_of_readId {s : String} (h : (RequirementIdText.readId s).isSome) : s.toList ≠ [] := by
-  obtain ⟨⟨area, n⟩, hp⟩ := Option.isSome_iff_exists.mp h
-  obtain ⟨rfl, -, -⟩ := RequirementIdText.idText_readId hp
-  simp [RequirementIdText.idText]
+/-- The reference name of a term is an identifier. -/
+theorem isIdent_of_isTerm {cs : List Char} (h : isTerm ic cs = true) : isIdent ic cs = true := by
+  simp only [isTerm, Bool.and_eq_true] at h
+  exact h.1
+
+/-- An identifier is not empty. -/
+theorem ne_nil_of_isIdent {cs : List Char} (h : isIdent ic cs = true) : cs ≠ [] := by
+  rintro rfl
+  simp [isIdent] at h
 
 /-- The full name of a declaration is not empty. -/
 theorem ne_nil_of_isName {cs : List Char} (h : isName ic cs = true) : cs ≠ [] := by
@@ -536,8 +553,10 @@ theorem ne_of_criterionText {c : String × String} (hid : ∀ x ∈ c.1.toList, 
 
 /-- The text of the trace link `l` after the marker, as `text` writes it. -/
 @[expose] def bodyText : Link → List Char
-  | .implements rs ds =>
-    ' ' :: ("implements".toList ++ ' ' :: commas (rs.map String.toList)) ++ declarationsText "follows".toList ds
+  | .implements cs ds =>
+    ' ' :: ("implements".toList ++ ' ' :: commas (cs.map criterionText)) ++ declarationsText "follows".toList ds
+  | .implementsTerms ts ds =>
+    ' ' :: ("implements".toList ++ ' ' :: commas (ts.map String.toList)) ++ declarationsText "follows".toList ds
   | .tests cs ds =>
     ' ' :: ("tests".toList ++ ' ' :: commas (cs.map criterionText)) ++ declarationsText "checks".toList ds
 
@@ -606,74 +625,123 @@ theorem noSpace_word_follows : noSpace "follows".toList := by
 theorem noSpace_word_checks : noSpace "checks".toList := by
   unfold noSpace; simp (config := { decide := true }) [isSpace]
 
+/-- Terms joined by commas have no whitespace and are not empty. -/
+theorem commas_terms (hic : ic.plain) {ts : List String} (hne : ts ≠ []) (hts : ∀ t ∈ ts, isTerm ic t.toList) :
+    noSpace (commas (ts.map String.toList)) ∧ commas (ts.map String.toList) ≠ [] :=
+  ⟨noSpace_commas fun l hl => by
+      obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hl
+      exact noSpace_of_isPlain (isPlain_of_isIdent hic (isIdent_of_isTerm (hts t ht))),
+    commas_ne_nil (by simpa using hne) fun l hl => by
+      obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hl
+      exact ne_nil_of_isIdent (isIdent_of_isTerm (hts t ht))⟩
+
+/-- Criteria as text joined by commas have no whitespace and are not empty. -/
+theorem commas_criteria (hic : ic.plain) {cs : List (String × String)} (hne : cs ≠ [])
+    (hcs : ∀ c ∈ cs, (RequirementIdText.readId c.1).isSome ∧ isIdent ic c.2.toList) :
+    noSpace (commas (cs.map criterionText)) ∧ commas (cs.map criterionText) ≠ [] :=
+  ⟨noSpace_commas fun l hl => by
+      obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
+      exact fun x hx => (ne_of_criterionText (isPlain_of_readId (hcs c hc).1)
+        (isPlain_of_isIdent hic (hcs c hc).2) x hx).1,
+    commas_ne_nil (by simpa using hne) fun l hl => by
+      obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
+      simp [criterionText]⟩
+
+/-- Criteria as text joined by commas are read into the criteria, and have no semicolon. -/
+theorem readList_criteria (hic : ic.plain) {cs : List (String × String)} (hne : cs ≠ [])
+    (hcs : ∀ c ∈ cs, (RequirementIdText.readId c.1).isSome ∧ isIdent ic c.2.toList) :
+    readList (readCriterion ic) (commas (cs.map criterionText)) = some cs ∧
+      ';' ∉ commas (cs.map criterionText) := by
+  have hid : ∀ c ∈ cs, ∀ x ∈ c.1.toList, isPlain x = true := fun c hc => isPlain_of_readId (hcs c hc).1
+  have hn : ∀ c ∈ cs, ∀ x ∈ c.2.toList, isPlain x = true := fun c hc => isPlain_of_isIdent hic (hcs c hc).2
+  constructor
+  · apply readList_commas hne
+    intro c hc
+    refine ⟨?_, by simp [criterionText], fun x hx =>
+      ⟨(ne_of_criterionText (hid c hc) (hn c hc) x hx).1, (ne_of_criterionText (hid c hc) (hn c hc) x hx).2.1⟩⟩
+    simp [readCriterion, splitOn_criterionText (hid c hc) (hn c hc), (hcs c hc).1, (hcs c hc).2]
+  · intro h
+    rcases mem_intercalate h with h | ⟨l, hl, h⟩
+    · exact absurd h (by decide)
+    · obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
+      exact (ne_of_criterionText (hid c hc) (hn c hc) ';' h).2.2 rfl
+
+/-- Terms joined by commas are read into the terms, are not read as criteria, and have no semicolon. -/
+theorem readList_terms (hic : ic.plain) {ts : List String} (hne : ts ≠ []) (hts : ∀ t ∈ ts, isTerm ic t.toList) :
+    readList (readTerm ic) (commas (ts.map String.toList)) = some ts ∧
+      readList (readCriterion ic) (commas (ts.map String.toList)) = none ∧
+      ';' ∉ commas (ts.map String.toList) := by
+  have hp : ∀ t ∈ ts, ∀ c ∈ t.toList, isPlain c = true :=
+    fun t ht => isPlain_of_isIdent hic (isIdent_of_isTerm (hts t ht))
+  refine ⟨?_, ?_, ?_⟩
+  · apply readList_commas hne
+    intro t ht
+    refine ⟨by simp [readTerm, hts t ht], ne_nil_of_isIdent (isIdent_of_isTerm (hts t ht)), fun c hc => ?_⟩
+    exact ⟨(ne_of_isPlain (hp t ht c hc)).1, (ne_of_isPlain (hp t ht c hc)).2.1⟩
+  · obtain ⟨t, ts', rfl⟩ := List.exists_cons_of_ne_nil hne
+    have hsplit : (commas ((t :: ts').map String.toList)).splitOn ',' = (t :: ts').map String.toList :=
+      List.splitOn_intercalate ',' (fun l hl => by
+        obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hl
+        exact fun hm => (ne_of_isPlain (hp u hu ',' hm)).2.1 rfl) (by simp)
+    have ht := hp t (List.mem_cons_self ..)
+    have hdot : t.toList.splitOn '.' = [t.toList] :=
+      List.splitOn_eq_singleton fun hm => (ne_of_isPlain (ht '.' hm)).2.2.2 rfl
+    have hnone : readCriterion ic (trim t.toList) = none := by
+      rw [trim_of_noSpace (noSpace_of_isPlain ht)]
+      simp [readCriterion, hdot]
+    unfold readList
+    rw [hsplit]
+    split
+    · rfl
+    · simp only [List.map_cons, List.mapM_cons, hnone, ite_self, bind, Option.bind]
+  · intro h
+    rcases mem_intercalate h with h | ⟨l, hl, h⟩
+    · exact absurd h (by decide)
+    · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hl
+      exact (ne_of_isPlain (hp t ht ';' h)).2.2.1 rfl
+
 /-- The text after the marker of a trace link of the right form is read into the link. -/
 theorem readBody_bodyText (hic : ic.plain) {l : Link} (hv : valid ic l) : readBody ic (bodyText l) = some l := by
   have hdecl {ds : List String} (hds : ∀ d ∈ ds, isDeclaration ic d) : ∀ d ∈ ds, ';' ∉ d.toList :=
     fun d hd hm => (ne_of_isName hic (hds d hd) ';' hm).2.2 rfl
+  have head {word refs : List Char} (hw : ';' ∉ word) (hr : ';' ∉ refs) : ';' ∉ ' ' :: (word ++ ' ' :: refs) := by
+    intro hm
+    simp only [List.mem_cons, List.mem_append] at hm
+    rcases hm with h | h | h | h
+    · exact absurd h (by decide)
+    · exact hw h
+    · exact absurd h (by decide)
+    · exact hr h
   cases l with
-  | implements rs ds =>
-    obtain ⟨hne, hrs, hds⟩ := hv
-    have hplain : ∀ r ∈ rs, ∀ c ∈ r.toList, isPlain c = true := fun r hr => isPlain_of_readId (hrs r hr)
-    have hR : noSpace (commas (rs.map String.toList)) := noSpace_commas fun l hl => by
-      obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hl
-      exact noSpace_of_isPlain (hplain r hr)
-    have hR' : commas (rs.map String.toList) ≠ [] := commas_ne_nil (by simpa using hne) fun l hl => by
-      obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hl
-      exact toList_ne_nil_of_readId (hrs r hr)
-    have hH : ';' ∉ ' ' :: ("implements".toList ++ ' ' :: commas (rs.map String.toList)) := by
-      intro hm
-      simp only [List.mem_cons, List.mem_append] at hm
-      rcases hm with h | h | h | h
-      · exact absurd h (by decide)
-      · exact absurd h (by decide)
-      · exact absurd h (by decide)
-      · rcases mem_intercalate h with h | ⟨l, hl, h⟩
-        · exact absurd h (by decide)
-        · obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hl
-          exact (ne_of_isPlain (hplain r hr ';' h)).2.2.1 rfl
-    have hrefs : readList readRequirement (commas (rs.map String.toList)) = some rs := by
-      apply readList_commas hne
-      intro r hr
-      refine ⟨?_, toList_ne_nil_of_readId (hrs r hr), fun c hc =>
-        ⟨(ne_of_isPlain (hplain r hr c hc)).1, (ne_of_isPlain (hplain r hr c hc)).2.1⟩⟩
-      have hs : r.toList.splitOn '.' = [r.toList] :=
-        List.splitOn_eq_singleton fun hm => (ne_of_isPlain (hplain r hr '.' hm)).2.2.2 rfl
-      simp [readRequirement, hs, hrs r hr]
-    have hsplit := splitOn_declarationsText hH (by decide : ';' ∉ "follows".toList) (hdecl hds)
+  | implements cs ds =>
+    obtain ⟨hne, hcs, hds⟩ := hv
+    obtain ⟨hR, hR'⟩ := commas_criteria hic hne hcs
+    obtain ⟨hrefs, hsemi⟩ := readList_criteria hic hne hcs
+    have hsplit := splitOn_declarationsText (head (by decide : ';' ∉ "implements".toList) hsemi)
+      (by decide : ';' ∉ "follows".toList) (hdecl hds)
     have hdecls := readDeclarations_tail hic noSpace_word_follows (by decide) hds
     have hword := splitWord_space noSpace_word_implements (by decide) hR hR'
     rcases hdt : declarationsTail "follows".toList ds with _ | t <;> rw [hdt] at hsplit hdecls <;>
       (unfold bodyText readBody; rw [hsplit]
        simp only [Option.toList, bind, Option.bind, pure, hword, hrefs, hdecls, ↓reduceIte])
+  | implementsTerms ts ds =>
+    obtain ⟨hne, hts, hds⟩ := hv
+    obtain ⟨hR, hR'⟩ := commas_terms hic hne hts
+    obtain ⟨hrefs, hcrit, hsemi⟩ := readList_terms hic hne hts
+    have hsplit := splitOn_declarationsText (head (by decide : ';' ∉ "implements".toList) hsemi)
+      (by decide : ';' ∉ "follows".toList) (hdecl hds)
+    have hdecls := readDeclarations_tail hic noSpace_word_follows (by decide) hds
+    have hword := splitWord_space noSpace_word_implements (by decide) hR hR'
+    rcases hdt : declarationsTail "follows".toList ds with _ | t <;> rw [hdt] at hsplit hdecls <;>
+      (unfold bodyText readBody; rw [hsplit]
+       simp only [Option.toList, bind, Option.bind, pure, hword, hrefs, hcrit, hdecls, ↓reduceIte])
   | tests cs ds =>
     obtain ⟨hne, hcs, hds⟩ := hv
-    have hid : ∀ c ∈ cs, ∀ x ∈ c.1.toList, isPlain x = true := fun c hc => isPlain_of_readId (hcs c hc).1
-    have hn : ∀ c ∈ cs, ∀ x ∈ c.2.toList, isPlain x = true := fun c hc => isPlain_of_isIdent hic (hcs c hc).2
-    have hR : noSpace (commas (cs.map criterionText)) := noSpace_commas fun l hl => by
-      obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
-      exact fun x hx => (ne_of_criterionText (hid c hc) (hn c hc) x hx).1
-    have hR' : commas (cs.map criterionText) ≠ [] := commas_ne_nil (by simpa using hne) fun l hl => by
-      obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
-      simp [criterionText]
-    have hH : ';' ∉ ' ' :: ("tests".toList ++ ' ' :: commas (cs.map criterionText)) := by
-      intro hm
-      simp only [List.mem_cons, List.mem_append] at hm
-      rcases hm with h | h | h | h
-      · exact absurd h (by decide)
-      · exact absurd h (by decide)
-      · exact absurd h (by decide)
-      · rcases mem_intercalate h with h | ⟨l, hl, h⟩
-        · exact absurd h (by decide)
-        · obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
-          exact (ne_of_criterionText (hid c hc) (hn c hc) ';' h).2.2 rfl
-    have hrefs : readList (readCriterion ic) (commas (cs.map criterionText)) = some cs := by
-      apply readList_commas hne
-      intro c hc
-      refine ⟨?_, by simp [criterionText], fun x hx =>
-        ⟨(ne_of_criterionText (hid c hc) (hn c hc) x hx).1, (ne_of_criterionText (hid c hc) (hn c hc) x hx).2.1⟩⟩
-      simp [readCriterion, splitOn_criterionText (hid c hc) (hn c hc), (hcs c hc).1, (hcs c hc).2]
+    obtain ⟨hR, hR'⟩ := commas_criteria hic hne hcs
+    obtain ⟨hrefs, hsemi⟩ := readList_criteria hic hne hcs
     have hkind : ("tests".toList = "implements".toList) = False := by decide
-    have hsplit := splitOn_declarationsText hH (by decide : ';' ∉ "checks".toList) (hdecl hds)
+    have hsplit := splitOn_declarationsText (head (by decide : ';' ∉ "tests".toList) hsemi)
+      (by decide : ';' ∉ "checks".toList) (hdecl hds)
     have hdecls := readDeclarations_tail hic noSpace_word_checks (by decide) hds
     have hword := splitWord_space noSpace_word_tests (by decide) hR hR'
     rcases hdt : declarationsTail "checks".toList ds with _ | t <;> rw [hdt] at hsplit hdecls <;>
@@ -693,19 +761,14 @@ theorem eq_of_splitOn_pair {sep : Char} {i x y : List Char} (h : i.splitOn sep =
   rw [h] at this
   simpa [List.intercalate_cons_cons] using this.symm
 
-/-- A text that is read as a requirement ID is the ID, has no whitespace, and is read by `RequirementIdText.readId`. -/
-theorem readRequirement_spec {i : List Char} {r : String} (h : readRequirement i = some r) :
-    i = r.toList ∧ noSpace i ∧ (RequirementIdText.readId r).isSome := by
-  unfold readRequirement at h
+/-- A text that is read as a term is the reference name of the term, has no whitespace, and has the form of one. -/
+theorem readTerm_spec (hic : ic.plain) {i : List Char} {t : String} (h : readTerm ic i = some t) :
+    i = t.toList ∧ noSpace i ∧ isTerm ic t.toList := by
+  unfold readTerm at h
   split at h
-  · rename_i id hs
-    split at h
-    · rename_i hid
-      cases h
-      have hi := eq_of_splitOn_singleton hs
-      subst hi
-      exact ⟨by simp, noSpace_of_isPlain (by simpa using isPlain_of_readId hid), hid⟩
-    · cases h
+  · rename_i ht
+    cases h
+    exact ⟨by simp, noSpace_of_isPlain (isPlain_of_isIdent hic (isIdent_of_isTerm ht)), by simpa using ht⟩
   · cases h
 
 /-- A text that is read as a criterion is the criterion as text, has no whitespace, and has a requirement ID and an identifier. -/
@@ -780,8 +843,10 @@ theorem readBody_eq {body head : List Char} {tail : Option (List Char)}
     (hs : body.splitOn ';' = head :: tail.toList) :
     readBody ic body =
       if (splitWord head).1 = "implements".toList then
-        (readList readRequirement (splitWord head).2).bind fun rs =>
-          (readDeclarations ic "follows".toList tail).bind fun ds => some (.implements rs ds)
+        match readList (readCriterion ic) (splitWord head).2 with
+        | some crs => (readDeclarations ic "follows".toList tail).bind fun ds => some (.implements crs ds)
+        | none => (readList (readTerm ic) (splitWord head).2).bind fun ts =>
+          (readDeclarations ic "follows".toList tail).bind fun ds => some (.implementsTerms ts ds)
       else if (splitWord head).1 = "tests".toList then
         (readList (readCriterion ic) (splitWord head).2).bind fun cs =>
           (readDeclarations ic "checks".toList tail).bind fun ds => some (.tests cs ds)
@@ -820,17 +885,30 @@ theorem readBody_spec (hic : ic.plain) {body : List Char} {l : Link} (h : readBo
   rw [readBody_eq hs] at h
   split at h
   · rename_i hkind
-    simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
-    obtain ⟨rs, hrs, ds, hds, rfl⟩ := h
-    have hR := strip_of_readList (g := String.toList)
-      (fun i r hr => ⟨(readRequirement_spec hr).1, (readRequirement_spec hr).2.1⟩) hrs
-    have hD := readDeclarations_spec hic noSpace_word_follows hds
-    refine ⟨⟨(readList_spec hrs).1, fun r hr => ?_, hD.1⟩, ?_⟩
-    · obtain ⟨i, hi⟩ := (readList_spec hrs).2 r hr
-      exact (readRequirement_spec hi).2.2
-    · have hRn : noSpace (commas (rs.map String.toList)) := hR ▸ noSpace_strip _
-      rw [hstrip, hhead, hkind, hR, hD.2, bodyText, strip_append,
-        strip_word_space noSpace_word_implements hRn, List.append_assoc]
+    split at h
+    · rename_i crs hcs
+      simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
+      obtain ⟨ds, hds, rfl⟩ := h
+      have hR := strip_of_readList (g := criterionText)
+        (fun i c hc => ⟨(readCriterion_spec hic hc).1, (readCriterion_spec hic hc).2.1⟩) hcs
+      have hD := readDeclarations_spec hic noSpace_word_follows hds
+      refine ⟨⟨(readList_spec hcs).1, fun c hc => ?_, hD.1⟩, ?_⟩
+      · obtain ⟨i, hi⟩ := (readList_spec hcs).2 c hc
+        exact (readCriterion_spec hic hi).2.2
+      · have hRn : noSpace (commas (crs.map criterionText)) := hR ▸ noSpace_strip _
+        rw [hstrip, hhead, hkind, hR, hD.2, bodyText, strip_append,
+          strip_word_space noSpace_word_implements hRn, List.append_assoc]
+    · simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
+      obtain ⟨ts, hts, ds, hds, rfl⟩ := h
+      have hR := strip_of_readList (g := String.toList)
+        (fun i t ht => ⟨(readTerm_spec hic ht).1, (readTerm_spec hic ht).2.1⟩) hts
+      have hD := readDeclarations_spec hic noSpace_word_follows hds
+      refine ⟨⟨(readList_spec hts).1, fun t ht => ?_, hD.1⟩, ?_⟩
+      · obtain ⟨i, hi⟩ := (readList_spec hts).2 t ht
+        exact (readTerm_spec hic hi).2.2
+      · have hRn : noSpace (commas (ts.map String.toList)) := hR ▸ noSpace_strip _
+        rw [hstrip, hhead, hkind, hR, hD.2, bodyText, strip_append,
+          strip_word_space noSpace_word_implements hRn, List.append_assoc]
   · split at h
     · rename_i hkind
       simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
@@ -848,27 +926,6 @@ theorem readBody_spec (hic : ic.plain) {body : List Char} {l : Link} (h : readBo
 
 /-! ## Reading a trace link -/
 
-theorem commas_requirements {rs : List String} (hne : rs ≠ []) (hrs : ∀ r ∈ rs, (RequirementIdText.readId r).isSome) :
-    noSpace (commas (rs.map String.toList)) ∧ commas (rs.map String.toList) ≠ [] :=
-  ⟨noSpace_commas fun l hl => by
-      obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hl
-      exact noSpace_of_isPlain (isPlain_of_readId (hrs r hr)),
-    commas_ne_nil (by simpa using hne) fun l hl => by
-      obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hl
-      exact toList_ne_nil_of_readId (hrs r hr)⟩
-
-/-- Criteria as text joined by commas have no whitespace and are not empty. -/
-theorem commas_criteria (hic : ic.plain) {cs : List (String × String)} (hne : cs ≠ [])
-    (hcs : ∀ c ∈ cs, (RequirementIdText.readId c.1).isSome ∧ isIdent ic c.2.toList) :
-    noSpace (commas (cs.map criterionText)) ∧ commas (cs.map criterionText) ≠ [] :=
-  ⟨noSpace_commas fun l hl => by
-      obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
-      exact fun x hx => (ne_of_criterionText (isPlain_of_readId (hcs c hc).1)
-        (isPlain_of_isIdent hic (hcs c hc).2) x hx).1,
-    commas_ne_nil (by simpa using hne) fun l hl => by
-      obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
-      simp [criterionText]⟩
-
 /-- Full names of declarations joined by commas have no whitespace and are not empty. -/
 theorem commas_declarations (hic : ic.plain) {ds : List String} (hne : ds ≠ []) (hds : ∀ d ∈ ds, isDeclaration ic d) :
     noSpace (commas (ds.map String.toList)) ∧ commas (ds.map String.toList) ≠ [] :=
@@ -883,11 +940,17 @@ theorem commas_declarations (hic : ic.plain) {ds : List String} (hne : ds ≠ []
 theorem text_ends (hic : ic.plain) {l : Link} (hv : valid ic l) :
     ∃ a e, text l = a ++ e ∧ noSpace e ∧ e ≠ [] := by
   cases l with
-  | implements rs ds =>
-    obtain ⟨hne, hrs, hds⟩ := hv
+  | implements cs ds =>
+    obtain ⟨hne, hcs, hds⟩ := hv
     by_cases h0 : ds = []
-    · exact ⟨"kukw: implements ".toList, _, by simp [text, declarationsText, h0], commas_requirements hne hrs⟩
-    · exact ⟨"kukw: implements ".toList ++ commas (rs.map String.toList) ++ ';' :: ' ' :: ("follows".toList ++ [' ']),
+    · exact ⟨"kukw: implements ".toList, _, by simp [text, declarationsText, h0], commas_criteria hic hne hcs⟩
+    · exact ⟨"kukw: implements ".toList ++ commas (cs.map criterionText) ++ ';' :: ' ' :: ("follows".toList ++ [' ']),
+        _, by simp [text, declarationsText, h0], commas_declarations hic h0 hds⟩
+  | implementsTerms ts ds =>
+    obtain ⟨hne, hts, hds⟩ := hv
+    by_cases h0 : ds = []
+    · exact ⟨"kukw: implements ".toList, _, by simp [text, declarationsText, h0], commas_terms hic hne hts⟩
+    · exact ⟨"kukw: implements ".toList ++ commas (ts.map String.toList) ++ ';' :: ' ' :: ("follows".toList ++ [' ']),
         _, by simp [text, declarationsText, h0], commas_declarations hic h0 hds⟩
   | tests cs ds =>
     obtain ⟨hne, hcs, hds⟩ := hv
@@ -935,7 +998,7 @@ theorem readBody_of_read {t : List Char} {l : Link} (h : read ic t = some (.ok l
     · simp at h
   · simp at h
 
-/-- A text that is read into a trace link names at least one reference, each a requirement ID or a criterion, and declarations with full names. -/
+/-- A text that is read into a trace link names at least one reference, each a criterion or each a term, and declarations with full names. -/
 theorem valid_of_read {t : List Char} {l : Link} (hic : ic.plain) (h : read ic t = some (.ok l)) : valid ic l :=
   (readBody_spec hic (readBody_of_read h)).1
 

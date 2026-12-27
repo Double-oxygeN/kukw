@@ -330,7 +330,7 @@ trusted invariant [flag_kept] flag = true ∨ flag = false
 
 -- A property or a trusted invariant is recognized also before `#gen_spec`.
 -- kukw: tests TRACE_006.rejects_claim
-/-- error: 'TermTest.flag_bool' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_set' what carries its meaning, such as a definition -/
+/-- error: 'TermTest.flag_bool' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_set' what shows how the spec treats it, such as a type or a definition -/
 #guard_msgs in
 formalizes test_set with flag_bool
 
@@ -341,7 +341,7 @@ formalizes test_set with flag_bool
 formalizes test_set with is_set, set_flag
 
 -- kukw: tests TRACE_006.rejects_claim
-/-- error: 'TermTest.flag_kept' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_set' what carries its meaning, such as a definition -/
+/-- error: 'TermTest.flag_kept' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_set' what shows how the spec treats it, such as a type or a definition -/
 #guard_msgs in
 formalizes test_set with flag_kept
 
@@ -394,15 +394,15 @@ run_cmd do
       Lean.throwError "'{src}' is parsed"
 
 -- kukw: tests TRACE_006.rejects_claim
-/-- error: 'lt_succ'' is a theorem, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what carries its meaning, such as a definition -/
+/-- error: 'lt_succ'' is a theorem, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what shows how the spec treats it, such as a type or a definition -/
 #guard_msgs in
 formalizes test_flag with lt_succ'
 -- kukw: tests TRACE_006.rejects_claim
-/-- error: 'importedLtSucc' is a theorem, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what carries its meaning, such as a definition -/
+/-- error: 'importedLtSucc' is a theorem, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what shows how the spec treats it, such as a type or a definition -/
 #guard_msgs in
 formalizes test_flag with importedLtSucc
 -- kukw: tests TRACE_006.rejects_claim
-/-- error: 'LinkTest.single_leader' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what carries its meaning, such as a definition -/
+/-- error: 'LinkTest.single_leader' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what shows how the spec treats it, such as a type or a definition -/
 #guard_msgs in
 formalizes test_flag with LinkTest.single_leader
 
@@ -558,7 +558,7 @@ formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with fla
 
 -- A temporal property states a claim, so it is not linked to a term.
 -- kukw: tests TRACE_006.rejects_claim
-/-- error: 'FormulaTest.flag_always' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what carries its meaning, such as a definition -/
+/-- error: 'FormulaTest.flag_always' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what shows how the spec treats it, such as a type or a definition -/
 #guard_msgs in
 formalizes test_flag with flag_always
 -- kukw: tests TRACE_006.rejects_other_link
@@ -574,7 +574,7 @@ end FormulaTest
 #guard_msgs in
 formalizes LINK_001.one_leader with FormulaTest.flag_always
 -- kukw: tests TRACE_006.rejects_claim
-/-- error: 'FormulaTest.flag_always' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what carries its meaning, such as a definition -/
+/-- error: 'FormulaTest.flag_always' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what shows how the spec treats it, such as a type or a definition -/
 #guard_msgs in
 formalizes test_flag with FormulaTest.flag_always
 

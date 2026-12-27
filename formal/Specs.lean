@@ -5,6 +5,7 @@ public import Specs.CriterionLinks
 public import Specs.DeclarationAxioms
 public import Specs.FormalBaseDir
 public import Specs.Glossary
+public import Specs.MissingLinks
 public import Specs.RequirementIds
 public import Specs.RequirementIdText
 public import Specs.RequirementProofs

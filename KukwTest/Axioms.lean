@@ -7,6 +7,7 @@ import all Kukw.CodeFiles
 import all Kukw.Config
 import all Kukw.FormalBaseDir
 import all Kukw.LinkCheck
+import all Kukw.MissingLinks
 import all Kukw.NextId
 import all Kukw.OLeanHeader
 import all Kukw.Requirement
@@ -28,6 +29,7 @@ import all KukwTest.CodeFiles
 import all KukwTest.Config
 import all KukwTest.FormalBaseDir
 import all KukwTest.LinkCheck
+import all KukwTest.MissingLinks
 import all KukwTest.NextId
 import all KukwTest.OLeanHeader
 import all KukwTest.Requirement

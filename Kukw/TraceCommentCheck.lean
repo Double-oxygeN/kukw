@@ -14,11 +14,13 @@ of the implementation or the tests, and `Kukw.TraceCommentCheck.check` checks
 them against the formal base of a project, as an environment shows it:
 
 * a comment of a wrong form is reported with its error;
-* a requirement after `implements`, or a criterion after `tests`, that is not
-  declared, or whose requirement is withdrawn, is reported;
+* an acceptance criterion that a comment names and that is not declared, or whose
+  requirement is withdrawn, and a term that is not declared, is reported;
 * a name after `follows` or `checks` that is not a declaration of the formal
   base is reported, and so is a name after `checks` that is neither a theorem
   nor a property or a trusted invariant of a Veil model;
+* a name after `follows` that no spec links to one of the criteria or the terms
+  that the comment names is reported, when all of these are declared;
 * a criterion at `tested` that no comment of `tests` names is reported.
 
 `kukw check-links` runs it on the files that `code` in `kukw.config.toml`
@@ -49,7 +51,7 @@ structure Comment where
   read : Except String TraceComment
   deriving Repr, Inhabited
 
--- kukw: implements TRACE_005
+-- kukw: implements TRACE_005.reads_comments
 /--
 The trace link comments of the text `text` of the file `file`, whose line
 comment is `lineComment`, in the order of their lines: on every line whose
@@ -68,18 +70,18 @@ def read (file lineComment text : String) : Array Comment := Id.run do
 
 /-! ## The formal base -/
 
--- kukw: implements TRACE_005; follows TraceComments.Declaration
 /-- What a declaration of the formal base is, as the check sees it. -/
 inductive DeclarationKind where
   /-- A theorem. -/
   | theorem
+  -- kukw: implements veil_property, temporal_property; follows TraceComments.Declaration.property, TraceComments.Declaration.temporal
   /-- A property, a temporal property or a trusted invariant of a Veil model, as `veilPropertyModel?` and `veilTemporalModel?` find it. `checks` accepts all of them. -/
   | property
   /-- Any other declaration, such as a definition or an action of a Veil model. -/
   | other
   deriving BEq, Repr, Inhabited
 
--- kukw: implements TRACE_005; follows TraceComments.FormalBase
+-- kukw: implements formal_base; follows TraceComments.FormalBase
 /-- What the check sees of the formal base of a project. -/
 structure FormalBase where
   /-- The IDs of the declared requirements. -/
@@ -88,15 +90,23 @@ structure FormalBase where
   withdrawn : NameSet := {}
   /-- The criteria of the declared requirements, in the order they are declared. -/
   criteria : Array Criterion := #[]
+  /-- The reference names of the terms of the glossary. -/
+  terms : NameSet := {}
+  /-- For each criterion, by its full name, and each term, by its reference name, the declarations that the specs link to it, by their names as a `kukw:` comment writes them. -/
+  links : NameMap NameSet := {}
   /-- The declarations of the modules of the formal base, by their names as a `kukw:` comment writes them, with what each is. -/
   declarations : NameMap DeclarationKind := {}
 
--- kukw: implements TRACE_005; follows TraceComments.FormalBase.declares
+-- kukw: implements TRACE_005.criterion_resolved; follows TraceComments.undeclaredCriterion_mem_problems
 /-- Whether `criterion`, such as `REQ_001.prints_id`, is a declared criterion of a declared requirement. -/
 def FormalBase.declares (fb : FormalBase) (criterion : Name) : Bool :=
   fb.requirements.contains criterion.getPrefix && fb.criteria.any (·.fullName == criterion)
 
--- kukw: implements TRACE_005
+/-- Whether a spec links the declaration `decl` to the criterion or the term `ref`. -/
+def FormalBase.isLinked (fb : FormalBase) (ref decl : Name) : Bool :=
+  (fb.links.find? ref).any (·.contains decl)
+
+-- kukw: implements TRACE_005.checks_proposition; follows TraceComments.notProposition_mem_problems
 /--
 What the declaration `name` of `env`, whose information is `info`, is: a
 theorem, a property, a temporal property or a trusted invariant of a Veil
@@ -107,10 +117,10 @@ def declarationKind (env : Environment) (name : Name) (info : ConstantInfo) : De
   else if (veilPropertyModel? env name).isSome || (veilTemporalModel? env name).isSome then .property
   else .other
 
--- kukw: implements TRACE_005
+-- kukw: implements TRACE_005.declaration_resolved
 /--
-What the check sees of the formal base in `env`: its requirements, withdrawals
-and criteria, and the declarations of its modules, `Requirements` and `Specs`
+What the check sees of the formal base in `env`: its requirements, withdrawals,
+criteria and terms, the links of its specs, and the declarations of its modules, `Requirements` and `Specs`
 and the modules below them, with `declarationKind`. A private declaration is
 named without its module. The environment is read with the proofs of its
 theorems, so that a theorem whose proof is not exported is a theorem.
@@ -120,49 +130,52 @@ def FormalBase.ofEnv (env : Environment) : FormalBase :=
   let declarations := env.constants.fold (init := ({} : NameMap DeclarationKind)) fun map name info =>
     if AxiomCheck.isInFormalBase env name then map.insert (privateToUserName name) (declarationKind env name info)
     else map
+  let link (map : NameMap NameSet) (ref decl : Name) : NameMap NameSet :=
+    map.insert ref (((map.find? ref).getD {}).insert (privateToUserName decl))
+  let links := (traceLinks env).foldl (fun map l => link map l.criterion l.decl) {}
   { requirements := requirementIds env
     withdrawn := withdrawnRequirementIds env
     criteria := Kukw.criteria env
+    terms := (glossaryTerms env).foldl (fun set t => set.insert t.name) {}
+    links := (termLinks env).foldl (fun map l => link map l.term l.decl) links
     declarations }
 
 /-! ## The check -/
 
--- kukw: implements TRACE_005; follows TraceComments.Problem
 /-- What the check reports. -/
 inductive Problem where
   /-- A trace link comment of a wrong form, with its error. -/
   | malformed (loc : Location) (error : String)
-  /-- A requirement after `implements` that is not declared. -/
-  | undeclaredRequirement (loc : Location) (id : Name)
-  /-- A requirement after `implements` that is withdrawn. -/
-  | withdrawnRequirement (loc : Location) (id : Name)
-  /-- A reference after `tests` that is not a declared criterion of a declared requirement. -/
-  | undeclaredCriterion (loc : Location) (criterion : Name)
-  /-- A reference after `tests` to a criterion of a withdrawn requirement. -/
-  | withdrawnCriterion (loc : Location) (criterion : Name)
+  /-- A criterion after the word `word`, `implements` or `tests`, that is not a declared criterion of a declared requirement. -/
+  | undeclaredCriterion (loc : Location) (word : String) (criterion : Name)
+  /-- A criterion of a withdrawn requirement after the word `word`, `implements` or `tests`. -/
+  | withdrawnCriterion (loc : Location) (word : String) (criterion : Name)
+  /-- A term after `implements` that is not declared. -/
+  | undeclaredTerm (loc : Location) (term : Name)
   /-- A name that is not a declaration of the formal base, after the word `word`, `follows` or `checks`. -/
   | unknownDeclaration (loc : Location) (word : String) (name : Name)
   /-- A name after `checks` that is a declaration of the formal base, but neither a theorem nor a property. -/
   | notProposition (loc : Location) (name : Name)
+  /-- A name after `follows` that is a declaration of the formal base, but that no spec links to a criterion or a term that the comment names. -/
+  | unlinkedDeclaration (loc : Location) (name : Name)
   /-- A criterion at `tested` that no comment of `tests` names. -/
   | missingTest (criterion : Name)
   deriving BEq, Repr, Inhabited
 
--- kukw: implements TRACE_005; follows TraceComments.requirementProblems
-/-- What the check reports for the requirement `id` after `implements` at `loc`. -/
-def requirementProblems (fb : FormalBase) (loc : Location) (id : Name) : Array Problem :=
-  if fb.withdrawn.contains id then #[.withdrawnRequirement loc id]
-  else if fb.requirements.contains id then #[]
-  else #[.undeclaredRequirement loc id]
+-- kukw: implements TRACE_005.term_resolved; follows TraceComments.undeclaredTerm_mem_problems
+/-- What the check reports for the term `term` after `implements` at `loc`. -/
+def termProblems (fb : FormalBase) (loc : Location) (term : Name) : Array Problem :=
+  if fb.terms.contains term then #[] else #[.undeclaredTerm loc term]
 
--- kukw: implements TRACE_005; follows TraceComments.criterionProblems
-/-- What the check reports for the criterion `criterion` after `tests` at `loc`. -/
-def criterionProblems (fb : FormalBase) (loc : Location) (criterion : Name) : Array Problem :=
-  if fb.withdrawn.contains criterion.getPrefix then #[.withdrawnCriterion loc criterion]
+-- kukw: implements TRACE_005.criterion_resolved; follows TraceComments.undeclaredCriterion_mem_problems, TraceComments.withdrawnCriterion_mem_problems
+/-- What the check reports for the criterion `criterion` after the word of the kind `kind` at `loc`. -/
+def criterionProblems (fb : FormalBase) (loc : Location) (kind : TraceComment.Kind) (criterion : Name) :
+    Array Problem :=
+  if fb.withdrawn.contains criterion.getPrefix then #[.withdrawnCriterion loc kind.word criterion]
   else if fb.declares criterion then #[]
-  else #[.undeclaredCriterion loc criterion]
+  else #[.undeclaredCriterion loc kind.word criterion]
 
--- kukw: implements TRACE_005; follows TraceComments.declarationProblems
+-- kukw: implements TRACE_005.declaration_resolved, TRACE_005.checks_proposition; follows TraceComments.unknownDeclaration_mem_problems, TraceComments.notProposition_mem_problems
 /-- What the check reports for the spec declaration `name` after the word of the kind `kind` at `loc`. -/
 def declarationProblems (fb : FormalBase) (loc : Location) (kind : TraceComment.Kind) (name : Name) :
     Array Problem :=
@@ -171,18 +184,25 @@ def declarationProblems (fb : FormalBase) (loc : Location) (kind : TraceComment.
   | some .other, .tests => #[.notProposition loc name]
   | some _, _ => #[]
 
--- kukw: implements TRACE_005; follows TraceComments.commentProblems
-/-- What the check reports for the comment `c`. -/
+-- kukw: implements TRACE_005.malformed, TRACE_005.follows_linked, TRACE_005.nothing_else; follows TraceComments.malformed_mem_problems, TraceComments.unlinkedDeclaration_mem_problems, TraceComments.mem_commentProblems
+/--
+What the check reports for the comment `c`. The names after `follows` are
+compared with the links of the specs only when everything that the comment names
+is declared, so that one mistake is reported once.
+-/
 def commentProblems (fb : FormalBase) (c : Comment) : Array Problem :=
   match c.read with
   | .error e => #[.malformed c.loc e]
   | .ok link =>
-    let refs := match link.kind with
-      | .implements => link.references.flatMap (requirementProblems fb c.loc)
-      | .tests => link.references.flatMap (criterionProblems fb c.loc)
-    refs ++ link.declarations.flatMap (declarationProblems fb c.loc link.kind)
+    let refs := link.references.flatMap fun ref =>
+      if TraceComment.isTerm ref then termProblems fb c.loc ref else criterionProblems fb c.loc link.kind ref
+    let unlinked := if link.kind == .implements && refs.isEmpty then
+        link.declarations.filter fun d => fb.declarations.contains d && !link.references.any (fb.isLinked · d)
+      else #[]
+    refs ++ link.declarations.flatMap (declarationProblems fb c.loc link.kind) ++
+      unlinked.map (.unlinkedDeclaration c.loc)
 
--- kukw: implements TRACE_005; follows TraceComments.missingTests
+-- kukw: implements TRACE_005.missing_test; follows TraceComments.missingTest_mem_problems
 /-- The criteria at `tested` that no comment of `tests` among `comments` names, in the order they are declared. -/
 def missingTests (fb : FormalBase) (comments : Array Comment) : Array Criterion :=
   let tested := comments.foldl (init := ({} : NameSet)) fun set c =>
@@ -191,7 +211,7 @@ def missingTests (fb : FormalBase) (comments : Array Comment) : Array Criterion 
     | _ => set
   fb.criteria.filter fun c => c.level == .tested && !tested.contains c.fullName
 
--- kukw: implements TRACE_005; follows TraceComments.problems
+-- kukw: implements TRACE_005.nothing_else; follows TraceComments.mem_problems
 /-- What the check reports: for each comment, in order, what it reports for it, then the criteria at `tested` that no test links to. -/
 def problems (fb : FormalBase) (comments : Array Comment) : Array Problem :=
   comments.flatMap (commentProblems fb) ++ (missingTests fb comments).map (.missingTest ·.fullName)
@@ -226,7 +246,11 @@ structure Result where
 def Result.isOk (result : Result) : Bool :=
   result.problems.isEmpty
 
--- kukw: implements TRACE_005
+/-- The trace link comments of the files `files`, or none when `files` is `none`, because `code` in `kukw.config.toml` is missing or empty. -/
+def commentsOf (files : Option (Array CodeFile)) : Array Comment :=
+  (files.getD #[]).flatMap fun f => read f.path f.lineComment f.text
+
+-- kukw: implements TRACE_005.report
 /--
 Checks the trace link comments of the files `files` against the formal base of
 `env`. `files` is `none` when `code` in `kukw.config.toml` is missing or
@@ -235,7 +259,7 @@ reported.
 -/
 def check (env : Environment) (files : Option (Array CodeFile)) : Result :=
   let fb := FormalBase.ofEnv env
-  let comments := (files.getD #[]).flatMap fun f => read f.path f.lineComment f.text
+  let comments := commentsOf files
   { fileCount := files.map (·.size)
     commentCount := comments.size
     testedCount := (fb.criteria.filter (·.level == .tested)).size
@@ -245,25 +269,25 @@ def check (env : Environment) (files : Option (Array CodeFile)) : Result :=
 private def count (n : Nat) (singular plural : String) : String :=
   s!"{n} {if n == 1 then singular else plural}"
 
--- kukw: implements TRACE_005
+-- kukw: implements TRACE_005.report
 /-- The line of the report for `problem`. -/
 def Problem.message : Problem → String
   | .malformed loc e => s!"error: {loc.file}:{loc.line}: {e}"
-  | .undeclaredRequirement loc id =>
-    s!"error: {loc.file}:{loc.line}: `implements` names {id}, which is not a declared requirement"
-  | .withdrawnRequirement loc id =>
-    s!"error: {loc.file}:{loc.line}: `implements` names {id}, which is withdrawn"
-  | .undeclaredCriterion loc c =>
-    s!"error: {loc.file}:{loc.line}: `tests` names {c}, which is not an acceptance criterion of a declared requirement"
-  | .withdrawnCriterion loc c =>
-    s!"error: {loc.file}:{loc.line}: `tests` names {c}, whose requirement {c.getPrefix} is withdrawn"
+  | .undeclaredCriterion loc word c =>
+    s!"error: {loc.file}:{loc.line}: `{word}` names {c}, which is not an acceptance criterion of a declared requirement"
+  | .withdrawnCriterion loc word c =>
+    s!"error: {loc.file}:{loc.line}: `{word}` names {c}, whose requirement {c.getPrefix} is withdrawn"
+  | .undeclaredTerm loc term =>
+    s!"error: {loc.file}:{loc.line}: `implements` names {term}, which is not a term of the glossary"
   | .unknownDeclaration loc word name =>
     s!"error: {loc.file}:{loc.line}: `{word}` names {name}, which is not a declaration of the formal base"
   | .notProposition loc name =>
     s!"error: {loc.file}:{loc.line}: `checks` names {name}, which is neither a theorem nor a property or a trusted invariant of a Veil model"
+  | .unlinkedDeclaration loc name =>
+    s!"error: {loc.file}:{loc.line}: `follows` names {name}, which no spec links with `formalizes` to a criterion or a term that the comment names"
   | .missingTest c => s!"error: {c} is at tested, but no test links to it with `tests`"
 
--- kukw: implements TRACE_005, PROJ_002
+-- kukw: implements TRACE_005.report, PROJ_002.not_set_reported
 /-- The lines of the report of `result`. -/
 def Result.lines (result : Result) : Array String :=
   let tested := count result.testedCount "criterion" "criteria"

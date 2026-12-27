@@ -67,6 +67,25 @@ inductive Declared : List Term → Prop
   | declare {mod : String} {glossary glossary' : List Term} {t : Term} :
       Declared glossary → Glossary.declare ic mod glossary t = some glossary' → Declared glossary'
 
+/-! ## Which terms are referred to -/
+
+/--
+The terms among `glossary`, whose latest term is first, that `refs` reach,
+directly or through the definitions of other terms, in the order of the
+glossary. A term refers only to terms that are declared before it, so one pass
+finds them all.
+-/
+@[expose] def reachedTerms : List Term → List String → List Term
+  | [], _ => []
+  | t :: earlier, refs =>
+    if t.name ∈ refs then t :: reachedTerms earlier (refs ++ t.refs) else reachedTerms earlier refs
+
+/-- Whether `refs` refer to the term with the reference name `r`, directly or through the definitions of terms of `glossary`. -/
+inductive Refers (glossary : List Term) (refs : List String) : String → Prop
+  | direct {r : String} : r ∈ refs → Refers glossary refs r
+  | through {t : Term} {r : String} :
+      Refers glossary refs t.name → t ∈ glossary → r ∈ t.refs → Refers glossary refs r
+
 variable {ic}
 
 /-! ## The reference name -/
@@ -163,6 +182,102 @@ theorem refs_declared {glossary : List Term} (h : Declared ic glossary) :
     rcases List.mem_cons.mp ht with rfl | ht
     · exact List.mem_cons_of_mem _ (hr r hrt)
     · exact List.mem_cons_of_mem _ (ih t ht r hrt)
+
+/-! ## The terms that references reach -/
+
+/-- The terms that references reach are terms of the glossary, in its order. -/
+theorem reachedTerms_sublist (glossary : List Term) (refs : List String) :
+    (reachedTerms glossary refs).Sublist glossary := by
+  induction glossary generalizing refs with
+  | nil => simp [reachedTerms]
+  | cons t earlier ih =>
+    simp only [reachedTerms]
+    split
+    · exact (ih _).cons_cons t
+    · exact (ih _).cons t
+
+/-- Each term is reached once. -/
+theorem reachedTerms_nodup {ic : IdentChars} {glossary : List Term}
+    (h : Declared ic glossary) (refs : List String) :
+    ((reachedTerms glossary refs).map (·.name)).Nodup :=
+  (nodup_names h).sublist ((reachedTerms_sublist glossary refs).map _)
+
+/-- More references refer to more terms, and more terms carry more references. -/
+theorem Refers.mono {g g' : List Term} {refs refs' : List String} {r : String}
+    (hg : ∀ t ∈ g, t ∈ g') (hr : ∀ r ∈ refs, Refers g' refs' r) (h : Refers g refs r) :
+    Refers g' refs' r := by
+  induction h with
+  | direct h => exact hr _ h
+  | through _ ht hrt ih => exact .through ih (hg _ ht) hrt
+
+/-- The latest term is referred to only directly, because no earlier term refers to it. -/
+theorem refers_latest {t : Term} {earlier : List Term} {refs : List String}
+    (hn : t.name ∉ names earlier) (ht : ∀ r ∈ t.refs, r ∈ names earlier)
+    (he : ∀ s ∈ earlier, ∀ r ∈ s.refs, r ∈ names earlier) :
+    Refers (t :: earlier) refs t.name ↔ t.name ∈ refs := by
+  refine ⟨fun h => ?_, .direct⟩
+  generalize hx : t.name = x at h
+  cases h with
+  | direct h => exact h
+  | through _ hs hr =>
+    subst hx
+    rcases List.mem_cons.mp hs with rfl | hs
+    · exact absurd (ht _ hr) hn
+    · exact absurd (he _ hs _ hr) hn
+
+/-- What is referred to in a glossary, apart from its latest term, is referred to in the earlier glossary, with the references of the latest term when it is referred to. -/
+theorem refers_earlier {t : Term} {earlier : List Term} {refs : List String}
+    (hn : t.name ∉ names earlier) (ht : ∀ r ∈ t.refs, r ∈ names earlier)
+    (he : ∀ s ∈ earlier, ∀ r ∈ s.refs, r ∈ names earlier) {r : String} :
+    Refers (t :: earlier) refs r ↔
+      Refers earlier (if t.name ∈ refs then refs ++ t.refs else refs) r := by
+  have latest := refers_latest (refs := refs) hn ht he
+  constructor
+  · intro h
+    induction h with
+    | direct h => exact .direct (by split <;> simp [h])
+    | @through s r hs hmem hr ih =>
+      rcases List.mem_cons.mp hmem with rfl | hmem
+      · exact .direct (by simp [latest.mp hs, hr])
+      · exact .through ih hmem hr
+  · refine Refers.mono (fun _ => List.mem_cons_of_mem _) fun r hr => ?_
+    split at hr
+    · rename_i hin
+      rcases List.mem_append.mp hr with hr | hr
+      · exact .direct hr
+      · exact .through (.direct hin) List.mem_cons_self hr
+    · exact .direct hr
+
+/-- The terms that references reach are exactly those that the references refer to, directly or through definitions. -/
+theorem mem_reachedTerms {ic : IdentChars} {glossary : List Term}
+    (h : Declared ic glossary) {refs : List String} {t : Term} :
+    t ∈ reachedTerms glossary refs ↔ t ∈ glossary ∧ Refers glossary refs t.name := by
+  induction h generalizing refs t with
+  | empty => simp [reachedTerms]
+  | @declare _ earlier _ s hd' hd ih =>
+    obtain ⟨rfl, hn, hs⟩ := eq_of_declare hd
+    have he := refs_declared hd'
+    have latest := refers_latest (refs := refs) hn hs he
+    have rest := @refers_earlier s earlier refs hn hs he
+    simp only [reachedTerms]
+    by_cases hin : s.name ∈ refs
+    · simp only [hin, ite_true] at rest ⊢
+      rw [List.mem_cons, ih, List.mem_cons, rest]
+      constructor
+      · rintro (rfl | ⟨h1, h2⟩)
+        · exact ⟨.inl rfl, rest.mp (latest.mpr hin)⟩
+        · exact ⟨.inr h1, h2⟩
+      · rintro ⟨rfl | h1, h2⟩
+        · exact .inl rfl
+        · exact .inr ⟨h1, h2⟩
+    · simp only [hin, ite_false] at rest ⊢
+      rw [ih, List.mem_cons, rest]
+      constructor
+      · rintro ⟨h1, h2⟩
+        exact ⟨.inr h1, h2⟩
+      · rintro ⟨rfl | h1, h2⟩
+        · exact absurd (latest.mp (rest.mpr h2)) hin
+        · exact ⟨h1, h2⟩
 
 end Glossary
 

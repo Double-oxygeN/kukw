@@ -58,6 +58,8 @@ jobs:
       # `formalizes`, one at modelChecked from a property of a Veil model, and
       # only by declarations that its level allows; every `kukw:` comment of
       # the files that `kukw.config.toml` names resolves in the formal base,
-      # and every criterion at tested has a test that links to it.
+      # and every criterion at tested has a test that links to it; and every
+      # criterion and every term of the glossary has an implementation that links
+      # to it.
       - name: Check the trace links to the formal base
         run: lake exe kukw check-links

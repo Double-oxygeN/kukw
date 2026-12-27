@@ -26,7 +26,8 @@ requirements of its formal base whose IDs are given, or every requirement with
   tests, and the links that are missing;
 - the declarations that formalize each criterion, as the specs write them;
 - the terms of the glossary that its criteria refer to, with their definitions
-  and the declarations of the specs that show how the specs treat what they name.
+  the declarations of the specs that show how the specs treat what they name,
+  the implementation that is linked to them, and the links that are missing.
 
 It shows, and does not check: checking is the task of `kukw check-links`.
 -/
@@ -55,7 +56,7 @@ requirement VIEW_001 where
     /-- Each declared requirement is shown with its ID, title and statement, and the numbers of its criteria at each verification level and of its missing links. -/
     criterion summary tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each declared requirement that it shows its ID, its title, its statement, the number of its criteria at each {verification_level}, and the number of its missing links"
+      shall "show for each declared requirement that it shows its ID, its title, its statement, the number of its criteria at each {verification_level}, and the number of its missing links, where a criterion or a term that lacks two links counts twice"
     /-- Each criterion is shown with its name, doc comment, pattern of EARS and verification level. -/
     criterion criterion_shown tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
@@ -85,14 +86,18 @@ requirement VIEW_001 where
     criterion test_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
       shall "show for each criterion that it shows the file and the line of exactly the well-formed `tests` comments that name it, each with the names after `checks` as written"
-    /-- Each declared requirement is shown with the place of exactly the well-formed `implements` comments that name it, with their `follows`. -/
+    /-- Each criterion is shown with the place of exactly the well-formed `implements` comments that name it, with their `follows`. -/
     criterion implementation_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each declared requirement that it shows the file and the line of exactly the well-formed `implements` comments that name it, each with the names after `follows` as written"
-    /-- The missing links are exactly those of a criterion at `proved` without a spec, at `modelChecked` without a property of a Veil model, or at `tested` without a test. -/
+      shall "show for each criterion that it shows the file and the line of exactly the well-formed `implements` comments that name it, each with the names after `follows` as written"
+    /-- Each term is shown with the place of exactly the well-formed `implements` comments that name it, with their `follows`. -/
+    criterion term_implementations proved
+      when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
+      shall "show for each term that it shows the file and the line of exactly the well-formed `implements` comments that name it, each with the names after `follows` as written"
+    /-- The missing links are exactly those of a criterion at `proved` without a spec, at `modelChecked` without a property of a Veil model, or at `tested` without a test, of a criterion or a term without an implementation, and of a declaration linked to a term that no implementation follows. -/
     criterion missing_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show as missing exactly the criteria that it shows whose decided {verification_level} is `proved` and that no `formalizes` links to, those at `modelChecked` that have no {linked_property}, and those at `tested` that no well-formed `tests` comment names"
+      shall "show as missing exactly the criteria that it shows whose decided {verification_level} is `proved` and that no `formalizes` links to, those at `modelChecked` that have no {linked_property}, those at `tested` that no well-formed `tests` comment names, the criteria and the terms that it shows that no well-formed `implements` comment names, and the declarations linked to a term that it shows that no well-formed `implements` comment names after `follows`"
     /-- A trace link comment of a wrong form is neither shown nor reported. -/
     criterion malformed_comment proved
       if "`kukw show-requirements` is run at the root of a project with arguments that it accepts and reads a {trace_link_comment} into an error"

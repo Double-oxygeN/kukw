@@ -6,15 +6,16 @@ public import Kukw.Requirement.Basic
 /-!
 # Reading trace link comments
 
-The implementation and the tests of a project link to requirements, acceptance
-criteria and spec declarations with `kukw:` line comments, such as
-`kukw: implements REQ_001; follows RequirementIdText.nextNumber` or
+The implementation and the tests of a project link to acceptance criteria, terms
+of the glossary and spec declarations with `kukw:` line comments, such as
+`kukw: implements REQ_001.shows_next; follows RequirementIdText.lt_nextNumber`,
+`kukw: implements used_id; follows RequirementIds.declared` or
 `kukw: tests REQ_001.shows_next; checks RequirementIdText.lt_nextNumber`
 after `--` in Lean.
 
 `Kukw.TraceComment.parse?` reads the text of one such comment, without the
 characters that start the comment in its language, such as `--` or `#`. It
-checks the form only: whether the requirements, the criteria and the spec
+checks the form only: whether the criteria, the terms and the spec
 declarations exist in the formal base is checked where the comments of a
 project are read.
 -/
@@ -25,10 +26,10 @@ namespace Kukw
 
 open Lean
 
--- kukw: implements TRACE_004
+-- kukw: implements trace_link_comment
 /-- The kind of a trace link comment. -/
 inductive TraceComment.Kind where
-  /-- The implementation links the requirements it implements, and the spec declarations it follows. -/
+  /-- The implementation links the acceptance criteria that it implements, or the terms that it treats, and the spec declarations it follows. -/
   | implements
   /-- A test links the criteria it checks, and the spec declarations whose claims it checks. -/
   | tests
@@ -44,7 +45,7 @@ def TraceComment.Kind.declarationWord : TraceComment.Kind → String
   | .implements => "follows"
   | .tests => "checks"
 
--- kukw: implements TRACE_004
+-- kukw: implements trace_link_comment; follows TraceComments.Link
 /--
 A trace link comment of the implementation or the tests, such as
 `kukw: tests REQ_001.shows_next; checks RequirementIdText.lt_nextNumber`.
@@ -53,8 +54,9 @@ structure TraceComment where
   /-- The kind of the link. -/
   kind : TraceComment.Kind
   /--
-  The requirements, after `implements`, or the acceptance criteria, after
-  `tests`, in the order written, such as `REQ_001` or `REQ_001.shows_next`.
+  The acceptance criteria, such as `REQ_001.shows_next`, or, after `implements`,
+  the reference names of terms, such as `used_id`, in the order written. A
+  comment names criteria or terms, not both: `isTerm` tells them apart.
   -/
   references : Array Name
   /--
@@ -87,19 +89,25 @@ private def readName? (s : String) : Option Name :=
 private def items (s : String) : List String :=
   (s.splitOn ",").map (·.trimAscii.toString)
 
-/-- Reads a reference after the kind `kind`: a requirement ID after `implements`, a criterion after `tests`. -/
+/-- Whether the reference `ref` of a comment is a term, and not an acceptance criterion: it has one component. -/
+def isTerm (ref : Name) : Bool := ref.isAtomic
+
+/-- Reads a reference after the kind `kind`: an acceptance criterion, or, after `implements`, the reference name of a term. -/
 private def readReference (kind : Kind) (s : String) : Except String Name :=
   match kind, s.splitOn "." with
-  | .implements, [id] =>
-    if (splitRequirementId? id).isSome then .ok (.mkSimple id) else notReference
-  | .tests, [id, name] =>
+  | .implements, [name] =>
+    if isValidTermName name then .ok (.mkSimple name)
+    else if (splitRequirementId? name).isSome then
+      .error s!"`{name}` is a requirement: `implements` names its acceptance criteria, such as `{name}.name`, or terms of the glossary"
+    else notReference
+  | _, [id, name] =>
     if (splitRequirementId? id).isSome && isPlainIdent name then .ok (Name.mkStr (.mkSimple id) name)
     else notReference
   | _, _ => notReference
 where
   notReference : Except String Name :=
     match kind with
-    | .implements => .error s!"`{s}` is not a requirement ID: `implements` names requirements, such as `REQ_001`"
+    | .implements => .error s!"`{s}` is neither an acceptance criterion nor a term: `implements` names criteria, such as `REQ_001.name`, or terms, such as `used_id`"
     | .tests => .error s!"`{s}` is not an acceptance criterion: `tests` names criteria, such as `REQ_001.name`"
 
 /-- Reads a non-empty list, separated by commas, with `read`; `what` names an item in the errors. -/
@@ -127,6 +135,8 @@ private def parseBody (body : String) : Except String TraceComment := do
     | "" => throw "no kind: expected `implements` or `tests`"
     | w => throw s!"unknown kind `{w}`: expected `implements` or `tests`"
   let references ← readList s!"reference after `{kind.word}`" refs (readReference kind)
+  if let (some term, some criterion) := (references.find? isTerm, references.find? (!isTerm ·)) then
+    throw s!"`{criterion}` is an acceptance criterion and `{term}` is a term: a comment names criteria or terms, not both"
   let some tail := tail? | return { kind, references }
   let (declWord, decls) := splitWord tail
   let other := match kind with | .implements => Kind.tests | .tests => Kind.implements
@@ -142,7 +152,7 @@ private def parseBody (body : String) : Except String TraceComment := do
     | none => .error s!"`{s}` is not the full name of a declaration, such as `RequirementIdText.lt_nextNumber`"
   return { kind, references, declarations }
 
--- kukw: implements TRACE_004; follows TraceCommentText.read, TraceCommentText.readBody
+-- kukw: implements TRACE_004.marker, TRACE_004.not_a_link, TRACE_004.references, TRACE_004.spec_declarations, TRACE_004.read, TRACE_004.malformed, TRACE_004.malformed_message; follows TraceCommentText.read_eq_none_iff, TraceCommentText.read_text, TraceCommentText.read_eq_error
 /--
 Reads `text`, the text of a line comment without the characters that start the
 comment, as a trace link comment.

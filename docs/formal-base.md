@@ -219,7 +219,6 @@ Write the formula from the criterion, not from the proof that exists. These form
 
 The glossary defines the terms of the requirements, each once, so that a term, and how the specs and the implementation treat what it names, is reviewed in one place.
 A term that a single requirement uses is defined here too, so that the specs and the implementation can link to it.
-See the [interim arrangements](../ROADMAP.md#interim-arrangements) for what Kukw does not provide yet.
 A term is declared with the `glossary_term` command of `Kukw.Requirement`, as `REQ_007` states:
 
 ```lean
@@ -243,7 +242,7 @@ A criterion refers to it in a slot, such as `if "the {formal_base} is {not_built
 - A criterion refers to a term in the text of its slots, and Lean resolves the reference when the formal base is built. Doc comments and the statement of a requirement hold no references: they name a term in plain words. A term written in plain words, without a reference, is not found by a machine: review checks it.
 - Where a spec links declarations to a term, the proposition that formalizes a criterion that refers to the term uses them, or what they are made of, so that nothing that the term covers is left out of the claim ([When a proposition treats a term in another way](#other-treatment)). For a property of a Veil model, the actions that set the state that it speaks of count too: a property that states that a ghost flag is never set uses what the action that sets the flag uses. A formula of Veil's temporal logic names them itself. Review checks it.
 - A spec links to a term the declarations that show how it treats what the term names ([What a link to a term shows](#links-to-terms)), with `formalizes <term> with <decl>, …`, as `TRACE_006` states: definitions, types, constructors, and declarations of a Veil model such as actions and ghost relations. A theorem, or a property, a temporal property or a trusted invariant of a Veil model, states a claim, and is linked to a criterion. A `relation` or an `individual` of the state of a Veil model cannot be named: a `ghost relation` that is defined from it can. Not every term has a definition in a spec. `kukw show-requirements` shows the linked declarations under the term, as `VIEW_001` states.
-- The implementation names the terms that it treats ([docs/trace-links.md](trace-links.md#what-a-comment-names)). Kukw reports a spec definition linked to a term that no implementation follows, and a criterion that no implementation is linked to. Whether the treatment is adequate is judged by a person ([docs/vision.md](vision.md#validation)).
+- The implementation names the terms that it treats ([docs/trace-links.md](trace-links.md#what-a-comment-names)). Kukw reports a term that no implementation is linked to, a spec declaration linked to a term that no implementation follows, and a term that no criterion refers to, directly or through the definitions of other terms, as `TRACE_007` states. Whether the treatment is adequate is judged by a person ([docs/vision.md](vision.md#validation)).
 
 <a id="links-to-terms"></a>
 

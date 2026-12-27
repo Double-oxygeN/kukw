@@ -42,12 +42,12 @@ namespace Kukw.AxiomCheck
 
 open Lean
 
--- kukw: implements CHECK_001; follows DeclarationAxioms.standardAxioms
+-- kukw: implements CHECK_001.allowed_axioms; follows DeclarationAxioms.allowed_iff
 /-- Lean's standard axioms, on which every declaration may depend. -/
 def standardAxioms : NameSet :=
   .ofList [``propext, ``Classical.choice, ``Quot.sound]
 
--- kukw: implements CHECK_001; follows DeclarationAxioms.allowed
+-- kukw: implements CHECK_001.allowed_axioms; follows DeclarationAxioms.allowed_iff
 /-- Whether a declaration may depend on the axiom `ax`, apart from the rules for "proved". -/
 def isAllowedAxiom (ax : Name) : Bool :=
   standardAxioms.contains ax || ax == ``sorryAx
@@ -60,11 +60,11 @@ structure AxiomUse where
   axioms : Array Name
   deriving Repr, BEq, Inhabited
 
--- kukw: implements TRACE_002; follows RequirementProofs.Linked
 /-- What a declaration linked to a criterion to be proved is, as the check sees it. -/
 inductive LinkedDecl where
   /-- A theorem, and whether it depends on `sorryAx`. -/
   | theorem (usesSorry : Bool)
+  -- kukw: implements linked_temporal_property; follows RequirementProofs.Linked.temporal
   /--
   A temporal property of a Veil model, with the theorem that proves it and the
   theorem that every state of the model has a next one, and with the theorems of
@@ -76,20 +76,20 @@ inductive LinkedDecl where
   | other
   deriving Repr, BEq, Inhabited
 
--- kukw: implements TRACE_002; follows RequirementProofs.isProof
+-- kukw: implements TRACE_002.missing_proof, TRACE_002.sorry_found; follows RequirementProofs.passes_proved
 /-- Whether a linked declaration is part of the proof of its criterion: a theorem or a temporal property. -/
 def LinkedDecl.isProof : LinkedDecl → Bool
   | .other => false
   | _ => true
 
--- kukw: implements TRACE_002; follows RequirementProofs.complete
+-- kukw: implements TRACE_002.missing_proof, TRACE_002.sorry_found; follows RequirementProofs.not_complete_of_missing, RequirementProofs.not_complete_of_proved_nil, RequirementProofs.not_complete_theorem_sorry, RequirementProofs.not_complete_of_sorry
 /-- Whether a linked declaration is a complete proof: it is a theorem, or a temporal property whose model has at least one verification condition, and every theorem of its proof exists and none depends on `sorryAx`. -/
 def LinkedDecl.isCompleteProof : LinkedDecl → Bool
   | .theorem usesSorry => !usesSorry
   | .temporal theorems conditions => !conditions.isEmpty && (theorems ++ conditions).all (·.2 == some false)
   | .other => false
 
--- kukw: implements TRACE_002; follows RequirementProofs.passes
+-- kukw: implements TRACE_002.missing_proof, TRACE_002.sorry_found, TRACE_002.below_proved; follows RequirementProofs.passes_proved, RequirementProofs.passes_of_ne_proved
 /-- Whether a criterion at the level `level`, linked to the declarations `links`, passes the check of its proofs. -/
 def proofsPass (level : VerificationLevel) (links : List LinkedDecl) : Bool :=
   level != .proved || links.all fun d => !d.isProof || d.isCompleteProof
@@ -146,12 +146,12 @@ private instance : MonadEnv EnvM where
 def axiomsOf (env : Environment) (decl : Name) : Array Name :=
   (collectAxioms decl : EnvM (Array Name)).run' env
 
--- kukw: implements CHECK_001; follows DeclarationAxioms.isChecked
+-- kukw: implements CHECK_001.checked_declarations; follows DeclarationAxioms.isChecked_iff
 /-- Whether the module `module` belongs to the formal base: it is `Requirements` or `Specs`, or its name starts with one of them. -/
 def isFormalBaseModule (module : Name) : Bool :=
   (`Requirements).isPrefixOf module || (`Specs).isPrefixOf module
 
--- kukw: implements CHECK_001; follows DeclarationAxioms.checked
+-- kukw: implements CHECK_001.checked_declarations; follows DeclarationAxioms.mem_checked
 /-- Whether the declaration `decl` of `env` is declared in a module of the formal base. -/
 def isInFormalBase (env : Environment) (decl : Name) : Bool :=
   match env.getModuleIdxFor? decl with
@@ -202,7 +202,7 @@ def nativeAxiomOrigin? (ax : Name) : Option (Name × Name) :=
 def nativeTacticText (tactic : Name) : String :=
   if tactic == `decide then "decide +native" else tactic.toString
 
--- kukw: implements CHECK_001, TRACE_002; follows DeclarationAxioms.ownAxioms, DeclarationAxioms.reported
+-- kukw: implements CHECK_001.allowed_axioms, CHECK_001.own_axioms, TRACE_002.missing_proof, TRACE_002.sorry_found; follows DeclarationAxioms.mem_reported, DeclarationAxioms.mem_ownAxioms
 /--
 Checks the declarations of `env` for which `isChecked` holds, and the
 acceptance criteria declared in `env`, as described in the module
@@ -279,6 +279,7 @@ def check (env : Environment) (isChecked : Name → Bool) : Result := Id.run do
         withSorry := sorted entry.withSorry }
   return { declCount := decls.size, disallowedAxioms, proved, unproved }
 
+-- kukw: implements CHECK_001.report, TRACE_002.report
 /-- The report of `result`, in lines of text. -/
 def Result.report (result : Result) : String := Id.run do
   let names (ns : Array Name) : String := ", ".intercalate (ns.map (toString ∘ privateToUserName)).toList
