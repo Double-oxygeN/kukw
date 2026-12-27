@@ -301,7 +301,7 @@ requirement TRACE_006 where
       shall "report an error"
     /-- A trace link comment cannot name a declaration whose name needs `«»`, so no implementation could follow it, and a link of it to a term is an error. -/
     criterion rejects_name tested
-      if "a {spec_link} to a term names a declaration whose full name has a part that is no identifier without `«»`, such as a name with a space or in Japanese"
+      if "a {spec_link} to a term names a declaration whose full name has a part that is no identifier without `«»`, because it has characters that Lean does not take in an identifier, such as a space"
       shall "report an error"
     /-- A theorem, or a property, a temporal property or a trusted invariant of a Veil model, states a claim, so a link of it to a term is an error. -/
     criterion rejects_claim tested

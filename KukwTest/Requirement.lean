@@ -275,7 +275,7 @@ requirement TEST_008 where
 -- kukw: tests REQ_003.rejects_other_criterion
 /-- error: invalid criterion name '«表示する»': use one identifier, without `«»`, such as `prints_version` -/
 #guard_msgs in
-/-- A criterion with a name in Japanese. -/
+/-- A criterion with a name in characters that Lean does not take in an identifier. -/
 requirement TEST_008 where
   title := "x"
   acceptance
