@@ -10,10 +10,13 @@ The fixture declares the area `FIX`, with `FIX_001`, whose criterion `first`
 is at `proved` and `second` at `tested`, and the withdrawn `FIX_002`, and then
 the area `ALT`, with `ALT_001`, whose criterion `done` is at `untested` and
 `checked` at `modelChecked`, so that the order of the IDs differs from the
-order of the declarations. The glossary has four terms: `done` refers to one,
-whose definition refers to another, and `checked` to a third, to which the spec with the model links an action. A spec links a theorem to `first`. The project has a test that
-links to `second` and an implementation that links to `FIX_001`, which
-`kukw.config.toml` names, and a comment of a wrong form.
+order of the declarations. The glossary has four terms: `done` refers to
+`other_thing`, whose definition refers to `thing`, `checked` refers to
+`a_model`, and nothing refers to `unused`. The spec with the model links a type
+to `other_thing` and to `a_model`, and no spec links one to `thing`. A spec links
+a theorem to `first`. The project has a test that links to `second` and an
+implementation that links to `FIX_001`, which `kukw.config.toml` names, and a
+comment of a wrong form.
 
 The cases that only read the project share one project, built once, whose specs
 also have a Veil model with a property linked to `first`, and the property and
