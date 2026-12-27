@@ -11,13 +11,14 @@ A case runs in a process of its own. A class with `setUpClass` prepares
 something once for all of its cases, and every process prepares it again, so
 the cases of such a class are run a few in each process.
 
-The `kukw` command is built once before the processes start, so that the build
-in the setup of each file has nothing left to do.
+The `kukw` command and the library `Kukw`, which the projects of the tests
+import, are built once before the processes start, so that no two processes
+build the same module of this repository at the same time.
 
 A line is printed for each process that is done, with the whole output of one
-that failed. The exit status is 1 when a case fails, a file cannot be loaded,
-the command cannot be built, or a process does not run as many cases as it was
-given.
+that failed. The exit status is 1 when a case fails, there is no test file, a
+file cannot be loaded or has no case, the build fails, or a process does not
+run as many cases as it was given.
 
 Usage: `python3 scripts/run-tests.py [-v] [-j JOBS]`
 
@@ -49,7 +50,7 @@ SHARED_CASES = 4
 
 # The lines that unittest ends its output with.
 RAN = re.compile(r"^Ran ([0-9]+) tests? in ", re.MULTILINE)
-SKIPPED = re.compile(r"^OK \(.*\bskipped=([0-9]+)", re.MULTILINE)
+SKIPPED = re.compile(r"^(?:OK|FAILED) \(.*\bskipped=([0-9]+)", re.MULTILINE)
 
 # Loading the test files as modules writes no bytecode next to them.
 sys.dont_write_bytecode = True
@@ -134,12 +135,12 @@ def units_of(path: Path) -> list[Unit]:
 
 
 def build_error() -> str | None:
-    """Build the `kukw` command, and return the output of the build if it fails."""
+    """Build what the processes share, and return the output of the build if it fails."""
     # As in the tests: the variables of a Lake or a CI run around this one do not change the build.
     env = {
         k: v for k, v in os.environ.items() if k not in ("LEAN_PATH", "ELAN_TOOLCHAIN") and not k.startswith("GITHUB_")
     }
-    result = subprocess.run(["lake", "build", "kukw"], cwd=ROOT, env=env, capture_output=True, text=True)
+    result = subprocess.run(["lake", "build", "Kukw", "kukw"], cwd=ROOT, env=env, capture_output=True, text=True)
     return None if result.returncode == 0 else result.stdout + result.stderr
 
 
@@ -149,6 +150,8 @@ def run(unit: Unit, verbose: bool) -> Result:
     process = subprocess.run(
         [sys.executable, "-B", str(unit.path), *(["-v"] if verbose else []), *unit.cases],
         cwd=ROOT,
+        # The patterns that read the output do not match colored lines.
+        env={**os.environ, "PYTHON_COLORS": "0"},
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -216,11 +219,19 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    files = {path: units_of(path) for path in test_files()}
+    if not files:
+        log(f"no test file in {SCRIPTS}")
+        return 1
+    empty = [path for path, units in files.items() if not units]
+    if empty:
+        log("\n".join(f"{path.relative_to(ROOT)} has no case" for path in empty))
+        return 1
     # The largest units first, so that no long one is left at the end.
-    units = sorted((unit for path in test_files() for unit in units_of(path)), key=lambda unit: -len(unit.cases))
+    units = sorted((unit for units in files.values() for unit in units), key=lambda unit: -len(unit.cases))
     error = build_error()
     if error is not None:
-        log(f"lake build kukw failed:\n{error}")
+        log(f"lake build Kukw kukw failed:\n{error}")
         return 1
     log(f"Running {sum(len(unit.cases) for unit in units)} cases in {len(units)} processes, {args.jobs} at a time")
     return 0 if run_all(units, args.jobs, args.verbose) else 1
