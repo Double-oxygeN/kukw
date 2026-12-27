@@ -242,6 +242,12 @@ def isPlainIdent (s : String) : Bool :=
   | c :: cs => isIdFirst c && cs.all isIdRest
   | [] => false
 
+/-- Whether every component of `name` is one identifier without `«»`, so that a `kukw:` comment can name it. -/
+def isPlainName (name : Name) : Bool :=
+  name.components.all fun
+    | .str .anonymous s => isPlainIdent s
+    | _ => false
+
 -- kukw: implements REQ_007.accepts_name, REQ_007.rejects_other_name; follows Glossary.isTermName_of_form, Glossary.form_of_isTermName
 /-- Whether `s` is accepted as the reference name of a term: one identifier that does not have the form of the ID of a requirement. -/
 def isValidTermName (s : String) : Bool :=

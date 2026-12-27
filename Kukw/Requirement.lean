@@ -332,8 +332,8 @@ statement, its level and its pattern.
 meta def readCriterion (id : Name) (stx : Syntax) : CommandElabM (Ident × Criterion) := do
   let nameStx : Ident := ⟨stx[2]⟩
   let name := nameStx.getId
-  unless name.isAtomic do
-    throwErrorAt nameStx "invalid criterion name '{name}': the name of a criterion is one identifier, such as `prints_version`"
+  unless isPlainIdent (writtenIdent nameStx) do
+    throwErrorAt nameStx "invalid criterion name '{writtenIdent nameStx}': use one identifier, without `«»`, such as `prints_version`"
   if requirementFieldNames.contains name then
     throwErrorAt nameStx "invalid criterion name '{name}': it is the name of a field of a requirement"
   let (_, text) ← requireDocComment (stx[0].getOptional?.map (⟨·⟩)) nameStx "a criterion needs its statement in the doc comment"

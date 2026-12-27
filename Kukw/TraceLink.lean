@@ -258,7 +258,7 @@ records for the original declaration tells them apart.
 meta def isTheorem (decl : Name) : CommandElabM Bool :=
   return wasOriginallyTheorem (← getEnv) decl
 
--- kukw: implements TRACE_006.links, TRACE_006.rejects_other_link, TRACE_006.rejects_claim
+-- kukw: implements TRACE_006.links, TRACE_006.rejects_other_link, TRACE_006.rejects_claim, TRACE_006.rejects_name
 /--
 Links the declarations `declStxs` to the term whose reference name is written
 at `termStx`. `proposition?` is the proposition after `as`, which such a link
@@ -277,6 +277,8 @@ meta def elabTermLink (termStx : Ident) (proposition? : Option Syntax) (declStxs
       else pure none
     if let some what := what then
       throwErrorAt declStx "'{privateToUserName decl}' is {what}, which states a claim: link it to an acceptance criterion, and to the term '{term}' what shows how the spec treats it, such as a type or a definition"
+    unless isPlainName (privateToUserName decl) do
+      throwErrorAt declStx "'{privateToUserName decl}' has a name that needs `«»`, which a `kukw:` comment cannot name, so that no implementation could follow it: give it a name of identifiers without `«»`"
     modifyEnv (termLinkExt.addEntry · { term, decl, text := ← veilDeclarationText? decl })
 
 /-! ## The proof of a temporal property -/

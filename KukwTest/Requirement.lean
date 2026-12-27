@@ -270,8 +270,32 @@ requirement TEST_008 where
     criterion title untested
       shall "do one thing"
 
+-- A `kukw:` comment cannot name a criterion whose name needs `«»`. As for a term,
+-- `«»` is an error also where the name does not need it.
 -- kukw: tests REQ_003.rejects_other_criterion
-/-- error: invalid criterion name 'a.b': the name of a criterion is one identifier, such as `prints_version` -/
+/-- error: invalid criterion name '«表示する»': use one identifier, without `«»`, such as `prints_version` -/
+#guard_msgs in
+/-- A criterion with a name in Japanese. -/
+requirement TEST_008 where
+  title := "x"
+  acceptance
+    /-- One. -/
+    criterion «表示する» untested
+      shall "do one thing"
+
+-- kukw: tests REQ_003.rejects_other_criterion
+/-- error: invalid criterion name '«it_is_done»': use one identifier, without `«»`, such as `prints_version` -/
+#guard_msgs in
+/-- A criterion with a name in `«»`. -/
+requirement TEST_008 where
+  title := "x"
+  acceptance
+    /-- One. -/
+    criterion «it_is_done» untested
+      shall "do one thing"
+
+-- kukw: tests REQ_003.rejects_other_criterion
+/-- error: invalid criterion name 'a.b': use one identifier, without `«»`, such as `prints_version` -/
 #guard_msgs in
 /-- A criterion with a dotted name. -/
 requirement TEST_008 where

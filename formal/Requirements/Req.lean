@@ -100,12 +100,12 @@ requirement REQ_003 where
     criterion rejects_no_statement tested
       if "a requirement has no doc comment, or one that is {blank}"
       shall "report an error"
-    /-- A criterion is written in the `acceptance` section with a doc comment that states it, and a name after `criterion` that is one identifier and not a field of a requirement. -/
+    /-- A criterion is written in the `acceptance` section with a doc comment that states it, and a name after `criterion` that is one identifier, without `«»`, and not a field of a requirement. -/
     criterion accepts_criterion tested
-      shall "accept as the statement of a criterion, in the `acceptance` section of `requirement`, a doc comment that is not {blank}, and as its name, after the keyword `criterion`, one identifier other than the name of a field of a requirement"
-    /-- A criterion without a statement, or whose name has several components or is a field of a requirement, is an error. -/
+      shall "accept as the statement of a criterion, in the `acceptance` section of `requirement`, a doc comment that is not {blank}, and as its name, after the keyword `criterion`, one identifier, without dots and `«»`, other than the name of a field of a requirement"
+    /-- A criterion without a statement, or whose name has several components, is written with `«»`, as a name with a space or in Japanese is, or is a field of a requirement, is an error. -/
     criterion rejects_other_criterion tested
-      if "a criterion has no doc comment or one that is {blank}, or a name of several components or the name of a field of a requirement"
+      if "a criterion has no doc comment or one that is {blank}, or a name of several components, a name with `«»`, or the name of a field of a requirement"
       shall "report an error"
     /-- A criterion `<name>` of the requirement `<ID>` is declared as `<ID>.<name>`. -/
     criterion declared_as tested

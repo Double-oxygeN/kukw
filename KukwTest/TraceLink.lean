@@ -406,6 +406,22 @@ formalizes test_flag with importedLtSucc
 #guard_msgs in
 formalizes test_flag with LinkTest.single_leader
 
+/-- A definition whose name needs `«»`. -/
+def «最終ログイン» : Nat := 0
+/-- A definition whose namespace needs `«»`. -/
+def «two words».last : Nat := 0
+-- kukw: tests TRACE_006.rejects_name
+/-- error: '«最終ログイン»' has a name that needs `«»`, which a `kukw:` comment cannot name, so that no implementation could follow it: give it a name of identifiers without `«»` -/
+#guard_msgs in
+formalizes test_flag with «最終ログイン»
+-- kukw: tests TRACE_006.rejects_name
+/-- error: '«two words».last' has a name that needs `«»`, which a `kukw:` comment cannot name, so that no implementation could follow it: give it a name of identifiers without `«»` -/
+#guard_msgs in
+formalizes test_flag with «two words».last
+-- A private declaration is named without its module, and other names need no `«»`.
+-- kukw: tests TRACE_006.rejects_name
+#guard Kukw.isPlainName `Spec.v2.foo' && Kukw.isPlainName `α₁ && !Kukw.isPlainName `Spec.«a b» && !Kukw.isPlainName `Spec.«a.b»
+
 /-! ## The formulas of temporal properties -/
 
 set_option veil.smt.trust false
