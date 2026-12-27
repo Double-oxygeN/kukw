@@ -458,6 +458,13 @@ formalizes VIEW_001.missing_links
     (t, cs) ∈ unusedTypes names signature terms links criteria ↔
       t ∈ terms ∧ (∃ d, .term ⟨t, d⟩ ∈ links) ∧ cs ≠ [] ∧ cs = unusingCriteria names signature links criteria t
   with mem_unusedTypes
+formalizes VIEW_001.missing_links
+  as ∀ (names : CriterionLink → List String) (signature : String → List String) (links : List SpecLink)
+      (criteria : List (Criterion × List String)) (t : String) (c : Criterion),
+    c ∈ unusingCriteria names signature links criteria t ↔
+      (∃ refs, (c, refs) ∈ criteria ∧ t ∈ refs) ∧ claimsOf links c ≠ [] ∧
+        ∀ l ∈ claimsOf links c, ∀ d, .term ⟨t, d⟩ ∈ links → uses names signature l d = false
+  with mem_unusingCriteria
 formalizes VIEW_001.malformed_comment
   as ∀ (Loc : Type) (comments : List (Comment Loc)) (x : Comment Loc) (e : String),
     x.read = some (.error e) →

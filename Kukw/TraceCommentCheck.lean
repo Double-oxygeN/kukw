@@ -85,7 +85,12 @@ inductive DeclarationKind where
   deriving BEq, Repr, Inhabited
 
 -- kukw: implements formal_base; follows FormalBases.FormalBase
-/-- What the check sees of the formal base of a project. -/
+/--
+What the check sees of the formal base of a project: the part of it that the
+comments are checked against, prepared for lookup by name. The other commands read
+the rest from the environment, such as the links with `traceLinks` and `termLinks`,
+and which declarations belong to the formal base with `AxiomCheck.isInFormalBase`.
+-/
 structure FormalBase where
   /-- The IDs of the declared requirements. -/
   requirements : NameSet := {}

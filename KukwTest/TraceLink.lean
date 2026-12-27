@@ -800,6 +800,7 @@ type node
 
 relation lit : node → Bool
 relation painted : node → Colour → Bool
+individual current : Colour
 
 #gen_state
 
@@ -809,17 +810,19 @@ ghost function Lit : Type := { n : node // shining n }
 after_init {
   lit N := false
   painted N C := false
+  current := 0
 }
 
 safety [boolean] shining N ∨ ¬ shining N
 safety [any_colour] painted N C ∨ ¬ painted N C
+safety [same_colour] current = current
 #guard_msgs (drop warning) in
 safety [lit_shines] ∀ l : Lit, shining l.1
 
 #guard_msgs (drop warning) in
 #gen_spec
 
-formalizes LINK_001.one_leader with boolean, any_colour, lit_shines
+formalizes LINK_001.one_leader with boolean, any_colour, same_colour, lit_shines
 
 end NamesOfProperty
 
@@ -827,13 +830,14 @@ end NamesOfProperty
 -- parameters that the guard of `light` needs, which name `Lit`, the transition of
 -- `light`, also when the formula names the action, and the theory and the state,
 -- also when a ghost relation is given them. Only a claim that uses a component of the
--- state names its type.
+-- state names its type, such as `same_colour`, in which no variable has the type.
 -- kukw: tests TRACE_007.type_use
 run_cmd do
   let env ← Lean.getEnv
   for (decl, expected) in [(`NamesTest.always_boolean, #[`NamesTest.shining]),
       (`NamesTest.always_lit, #[`NamesTest.Lit, `NamesTest.shining]), (`NamesTest.light, #[]),
       (`NamesOfProperty.boolean, #[`NamesOfProperty.shining]), (`NamesOfProperty.any_colour, #[`Colour]),
+      (`NamesOfProperty.same_colour, #[`Colour]),
       (`NamesOfProperty.lit_shines, #[`NamesOfProperty.Lit, `NamesOfProperty.shining])] do
     let some link := (traceLinks env).find? (·.decl == decl) | Lean.throwError m!"no link of {decl}"
     let named := link.names.filter fun n => (`NamesTest).isPrefixOf n || (`NamesOfProperty).isPrefixOf n || n == `Colour
