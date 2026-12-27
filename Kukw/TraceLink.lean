@@ -60,8 +60,9 @@ formalizes CORE_002.next_is_greater as ∀ n, n < next n with lt_next
 ```
 
 A criterion states a claim, so nothing else is linked to it. The declarations
-that carry the meaning of a term of the glossary, such as the definitions that
-these claims use, are linked to the term, by its reference name:
+that show how the spec treats what a term of the glossary names, such as the
+types and the definitions that these claims use, are linked to the term, by its
+reference name:
 
 ```lean
 formalizes next_number with next
@@ -95,8 +96,9 @@ the model, as far as the verification level of the criterion allows;
 `kukw check-links` checks it.
 
 With the reference name of a term of the glossary, links to the term the
-declarations that carry its meaning, such as definitions, but no theorem, and no
-property or trusted invariant of a Veil model.
+declarations that show how the spec treats what the term names, such as types and
+definitions, but no theorem, and no property or trusted invariant of a Veil
+model.
 
 ```lean
 formalizes CORE_001.one_leader with single_leader, unique_ids

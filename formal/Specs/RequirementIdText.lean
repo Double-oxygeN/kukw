@@ -34,8 +34,11 @@ namespace RequirementIdText
 @[expose] def numberText (n : Nat) : String :=
   .ofList (numberDigits n)
 
+/-- The prefix of an area, such as `REQ`. The variables of this type are named `area`, because the prefix stands for its area in an ID. -/
+abbrev AreaPrefix := String
+
 /-- An ID as text: the prefix of its area, an underscore and its number, such as `REQ_001`. -/
-@[expose] def idText (area : String) (n : Nat) : String :=
+@[expose] def idText (area : AreaPrefix) (n : Nat) : String :=
   area ++ "_" ++ numberText n
 
 /-- The number of the next ID of an area whose IDs have the numbers `used`. -/
@@ -50,7 +53,7 @@ namespace RequirementIdText
 @[expose] def isPrefixDigit (c : Char) : Bool :=
   '0' ≤ c && c ≤ '9'
 
-/-- Whether `area` is the prefix of an area: an upper-case letter, followed by upper-case letters and digits. -/
+/-- Whether the text `area` is accepted as the prefix of an area: an upper-case letter, followed by upper-case letters and digits. -/
 @[expose] def isAreaPrefix (area : String) : Bool :=
   match area.toList with
   | c :: cs => isPrefixLetter c && cs.all fun d => isPrefixLetter d || isPrefixDigit d
@@ -61,7 +64,7 @@ Reads the ID `s`: its area and its number. The text up to the first underscore
 is the prefix of the area, and the text after it is the number, which is read
 only if it is written as `numberText` writes it, from `1`.
 -/
-@[expose] def readId (s : String) : Option (String × Nat) :=
+@[expose] def readId (s : String) : Option (AreaPrefix × Nat) :=
   let area := s.toList.takeWhile (· != '_')
   match s.toList.dropWhile (· != '_') with
   | '_' :: digits =>
@@ -148,14 +151,14 @@ theorem numberText_1000 : numberText 1000 = "1000" := by
 /-! ## IDs -/
 
 /-- The first ID of an area is numbered `001`. -/
-theorem idText_nextNumber_nil (area : String) : idText area (nextNumber []) = area ++ "_001" := by
+theorem idText_nextNumber_nil (area : AreaPrefix) : idText area (nextNumber []) = area ++ "_001" := by
   simp [idText, nextNumber_nil, numberText_one, String.append_assoc]
 
 /-- An ID is the prefix of its area, an underscore and its number. -/
-theorem idText_eq (area : String) (n : Nat) : idText area n = area ++ "_" ++ numberText n := rfl
+theorem idText_eq (area : AreaPrefix) (n : Nat) : idText area n = area ++ "_" ++ numberText n := rfl
 
 /-- Different numbers of the same area give different IDs. -/
-theorem idText_injective {area : String} {n m : Nat} (h : idText area n = idText area m) : n = m := by
+theorem idText_injective {area : AreaPrefix} {n m : Nat} (h : idText area n = idText area m) : n = m := by
   have h := congrArg String.toList h
   simp [idText] at h
   exact numberText_injective (String.toList_inj.mp h)
@@ -223,7 +226,7 @@ theorem form_of_isAreaPrefix {area : String} (h : isAreaPrefix area = true) :
   (isAreaPrefix_iff area).mp h
 
 /-- The ID of a number from `1` of an area with a prefix is read as its area and its number: `requirement` accepts the ID that `kukw next-id` shows. -/
-theorem readId_idText {area : String} {n : Nat} (ha : isAreaPrefix area = true) (hn : 1 ≤ n) :
+theorem readId_idText {area : AreaPrefix} {n : Nat} (ha : isAreaPrefix area = true) (hn : 1 ≤ n) :
     readId (idText area n) = some (area, n) := by
   have hl : (idText area n).toList = area.toList ++ '_' :: (numberText n).toList := by
     simp [idText]
@@ -233,7 +236,7 @@ theorem readId_idText {area : String} {n : Nat} (ha : isAreaPrefix area = true) 
   simp
 
 /-- A text that is read as an area and a number is the ID of that number of that area, the prefix is a prefix, and the number is from `1`. -/
-theorem idText_readId {s area : String} {n : Nat} (h : readId s = some (area, n)) :
+theorem idText_readId {s : String} {area : AreaPrefix} {n : Nat} (h : readId s = some (area, n)) :
     s = idText area n ∧ isAreaPrefix area = true ∧ 1 ≤ n := by
   unfold readId at h
   split at h
@@ -254,13 +257,13 @@ theorem idText_readId {s area : String} {n : Nat} (h : readId s = some (area, n)
   · simp at h
 
 /-- Two texts that are read as the same area and number are the same: an area and a number have one ID. -/
-theorem readId_eq {s t : String} {p : String × Nat} (hs : readId s = some p) (ht : readId t = some p) :
+theorem readId_eq {s t : String} {p : AreaPrefix × Nat} (hs : readId s = some p) (ht : readId t = some p) :
     s = t := by
   obtain ⟨area, n⟩ := p
   rw [(idText_readId hs).1, (idText_readId ht).1]
 
 /-- The ID of a number from `1` of an area with a prefix differs from every text that is read as another area or another number: an ID shown for an unused number is not the text of a used one. -/
-theorem idText_ne_of_readId {s area a : String} {n m : Nat} (hs : readId s = some (a, m))
+theorem idText_ne_of_readId {s : String} {area a : AreaPrefix} {n m : Nat} (hs : readId s = some (a, m))
     (ha : isAreaPrefix area = true) (hn : 1 ≤ n) (hne : (area, n) ≠ (a, m)) :
     idText area n ≠ s := by
   intro h
@@ -275,6 +278,8 @@ end
 section
 open RequirementIdText
 
+formalizes area_prefix with AreaPrefix
+
 formalizes REQ_001.shows_next
   as ∀ (used : List Nat) (m : Nat), m ∈ used → m < nextNumber used
   with lt_nextNumber
@@ -283,17 +288,17 @@ formalizes REQ_001.shows_next
   with nextNumber_le
 formalizes REQ_001.shows_next as nextNumber [] = 1 with nextNumber_nil
 formalizes REQ_001.shows_next
-  as ∀ area : String, idText area (nextNumber []) = area ++ "_001"
+  as ∀ area : AreaPrefix, idText area (nextNumber []) = area ++ "_001"
   with idText_nextNumber_nil
 formalizes REQ_001.shows_next
-  as ∀ (area : String) (n : Nat), isAreaPrefix area = true → 1 ≤ n → readId (idText area n) = some (area, n)
+  as ∀ (area : AreaPrefix) (n : Nat), isAreaPrefix area = true → 1 ≤ n → readId (idText area n) = some (area, n)
   with readId_idText
 
 formalizes REQ_001.fresh
-  as ∀ (area : String) (n m : Nat), idText area n = idText area m → n = m
+  as ∀ (area : AreaPrefix) (n m : Nat), idText area n = idText area m → n = m
   with idText_injective
 formalizes REQ_001.fresh
-  as ∀ (s area a : String) (n m : Nat), readId s = some (a, m) → isAreaPrefix area = true → 1 ≤ n →
+  as ∀ (s : String) (area a : AreaPrefix) (n m : Nat), readId s = some (a, m) → isAreaPrefix area = true → 1 ≤ n →
     (area, n) ≠ (a, m) → idText area n ≠ s
   with idText_ne_of_readId
 
@@ -307,7 +312,7 @@ formalizes REQ_004.rejects_other_prefix
   with form_of_isAreaPrefix
 
 formalizes REQ_004.accepts_id
-  as ∀ (area : String) (n : Nat), isAreaPrefix area = true → 1 ≤ n → readId (idText area n) = some (area, n)
+  as ∀ (area : AreaPrefix) (n : Nat), isAreaPrefix area = true → 1 ≤ n → readId (idText area n) = some (area, n)
   with readId_idText
 formalizes REQ_004.accepts_id as numberText 1 = "001" with numberText_one
 formalizes REQ_004.accepts_id
@@ -326,10 +331,10 @@ formalizes REQ_004.accepts_id as ∀ n : Nat, 100 ≤ n → numberText n = toStr
 formalizes REQ_004.accepts_id as numberText 999 = "999" with numberText_999
 formalizes REQ_004.accepts_id as numberText 1000 = "1000" with numberText_1000
 formalizes REQ_004.rejects_other_id
-  as ∀ (s area : String) (n : Nat), readId s = some (area, n) → s = idText area n ∧ isAreaPrefix area = true ∧ 1 ≤ n
+  as ∀ (s : String) (area : AreaPrefix) (n : Nat), readId s = some (area, n) → s = idText area n ∧ isAreaPrefix area = true ∧ 1 ≤ n
   with idText_readId
 formalizes REQ_004.rejects_other_id
-  as ∀ (s t : String) (p : String × Nat), readId s = some p → readId t = some p → s = t
+  as ∀ (s t : String) (p : AreaPrefix × Nat), readId s = some p → readId t = some p → s = t
   with readId_eq
 
 end

@@ -209,7 +209,7 @@ meta def withTerms : Entry :=
           #[{ name := `Spec.isB, doc := some "Whether it is b.", «module» := some `Specs.B },
             { name := `B.set, text := some "action set {\n  b := true\n}", isDeclaration := true }] else #[] })
 
--- A term is shown with the declarations that carry its meaning, if there are any.
+-- A term is shown with the declarations that are linked to it, if there are any.
 -- kukw: tests VIEW_001.pattern_sentence, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.formal_definitions
 #guard render false true #[withTerms] == "\
 SHOW_009: Terms

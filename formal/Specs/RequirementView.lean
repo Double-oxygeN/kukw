@@ -54,7 +54,7 @@ known, which are reported instead.
 
 /-- An ID of a requirement: the prefix of its area and its number. -/
 structure Id where
-  area : String
+  area : RequirementIdText.AreaPrefix
   number : Nat
   deriving DecidableEq
 
@@ -425,6 +425,8 @@ end
 
 section
 open RequirementView TraceComments
+
+formalizes spec_link with SpecLink, TermLink
 
 formalizes VIEW_001.given_requirements
   as ∀ (known args shown : List String),

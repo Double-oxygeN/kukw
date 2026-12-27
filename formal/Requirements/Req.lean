@@ -24,15 +24,15 @@ requirement REQ_001 where
   acceptance
     /-- For an area declared in the requirements that it reads, `kukw next-id` shows the ID after the highest number used in the area, counting withdrawn IDs and leaving gaps unfilled, or the ID numbered `001`, such as `CORE_001`, for an area that has none. -/
     criterion shows_next proved
-      when "`kukw next-id <AREA>` is run at the root of a project, for an area `<AREA>` declared in the {requirement_modules}"
-      shall "show the ID that `requirement` accepts as the ID of a requirement of the area `<AREA>` with the number one more than the highest number among the IDs of the area that are {used_id} in the {requirement_modules}, or with the number 1 if there is none, without filling gaps between numbers"
+      when "`kukw next-id <AREA>` is run at the root of a project, for an {area} `<AREA>` declared in the {requirement_modules}"
+      shall "show the ID that `requirement` accepts as the ID of a requirement of the {area} `<AREA>` with the number one more than the highest number among the IDs of the {area} that are {used_id} in the {requirement_modules}, or with the number 1 if there is none, without filling gaps between numbers"
     /-- The ID that `kukw next-id` shows is never one that is already declared or withdrawn in the requirements that it reads. -/
     criterion fresh proved
-      when "`kukw next-id <AREA>` is run at the root of a project, for an area `<AREA>` declared in the {requirement_modules}"
+      when "`kukw next-id <AREA>` is run at the root of a project, for an {area} `<AREA>` declared in the {requirement_modules}"
       shall "show an ID that is not {used_id} in the {requirement_modules}"
     /-- For an area declared in the requirements that it reads, `kukw next-id` prints only the ID, as one line on standard output, and exits with status 0. -/
     criterion prints_id tested
-      when "`kukw next-id <AREA>` is run at the root of a project, for an area `<AREA>` declared in the {requirement_modules}"
+      when "`kukw next-id <AREA>` is run at the root of a project, for an {area} `<AREA>` declared in the {requirement_modules}"
       shall "print the ID, and nothing else, as one line on standard output, and exit with status 0"
     /-- `kukw next-id` reads only the requirements of the formal base, so that the specs need no build. -/
     criterion reads_requirements tested
@@ -40,11 +40,11 @@ requirement REQ_001 where
       shall "read the {requirement_modules}, and no other module"
     /-- `kukw next-id` shows no ID for an area that the requirements it reads do not declare. -/
     criterion undeclared_no_id proved
-      if "`kukw next-id <AREA>` is run and `<AREA>` is not declared in the {requirement_modules}"
+      if "`kukw next-id <AREA>` is run and `<AREA>` is not an {area} that is declared in the {requirement_modules}"
       shall "show no ID"
     /-- For an area that the requirements it reads do not declare, `kukw next-id` prints an error, prints nothing on standard output, and exits with status 1. -/
     criterion undeclared_error tested
-      if "`kukw next-id <AREA>` is run and `<AREA>` is not declared in the {requirement_modules}"
+      if "`kukw next-id <AREA>` is run and `<AREA>` is not an {area} that is declared in the {requirement_modules}"
       shall "print an error on standard error, print nothing on standard output, and exit with status 1"
 
 /--
@@ -57,10 +57,10 @@ requirement REQ_002 where
   acceptance
     /-- A requirement is withdrawn with `withdrawn_requirement <ID>`, written in place of its declaration in the module of its area, with the reason in its doc comment. -/
     criterion accepts_withdrawal tested
-      shall "accept as the withdrawal of a requirement `withdrawn_requirement` followed by its ID, with a doc comment that gives the reason, written in place of the declaration of the requirement in the module that declares its area"
+      shall "accept as the withdrawal of a requirement `withdrawn_requirement` followed by its ID, with a doc comment that gives the reason, written in place of the declaration of the requirement in the module that declares its {area}"
     /-- A withdrawal outside the module that declares the area of its ID is an error. -/
     criterion in_area_module proved
-      if "a withdrawal is written in a module other than the one that declares the area of its ID"
+      if "a withdrawal is written in a module other than the one that declares the {area} of its ID"
       shall "report an error"
     /-- A withdrawal without a reason in its doc comment is an error. -/
     criterion reason_required tested
@@ -68,11 +68,11 @@ requirement REQ_002 where
       shall "report an error"
     /-- A withdrawal of an ID whose area is not declared is an error. -/
     criterion declared_area proved
-      if "a withdrawal names an ID whose area is not declared"
+      if "a withdrawal names an ID whose {area} is not declared"
       shall "report an error"
     /-- As long as no withdrawal is removed, and requirements leave their module only by being withdrawn, an ID that is declared or withdrawn is never declared again, in any module. -/
     criterion never_redeclared proved
-      while "no withdrawal has been removed, and every requirement that left the module of its area was withdrawn"
+      while "no withdrawal has been removed, and every requirement that left the module of its {area} was withdrawn"
       if "a requirement is declared with an ID that is {used_id}, in the same module or in another one"
       shall "report an error"
     /-- Withdrawing an ID that is already withdrawn is an error. -/
@@ -130,36 +130,36 @@ requirement REQ_004 where
   acceptance
     /-- An area is declared with `requirement_area <PREFIX>` and a doc comment that describes it. -/
     criterion accepts_area tested
-      shall "accept as the declaration of an area `requirement_area` followed by a prefix that it accepts as the prefix of an area, with a doc comment that describes the area"
+      shall "accept as the declaration of an {area} `requirement_area` followed by a prefix that it accepts as the {area_prefix}, with a doc comment that describes the {area}"
     /-- An area without a description in its doc comment is an error. -/
     criterion no_description tested
-      if "the declaration of an area has no doc comment, or one that is {blank}"
+      if "the declaration of an {area} has no doc comment, or one that is {blank}"
       shall "report an error"
     /-- The prefix of an area is an upper-case letter from `A` to `Z`, followed by such letters and digits, such as `CORE`. -/
     criterion accepts_prefix proved
-      shall "accept as the prefix of an area an upper-case letter from `A` to `Z`, followed by such letters and the digits `0` to `9`, such as `CORE`"
+      shall "accept as the {area_prefix} an upper-case letter from `A` to `Z`, followed by such letters and the digits `0` to `9`, such as `CORE`"
     /-- A prefix of an area that is not an upper-case letter followed by upper-case letters and digits, such as `Core` or `CO_RE`, is an error. -/
     criterion rejects_other_prefix proved
-      if "the prefix of an area is not an upper-case letter from `A` to `Z` followed by such letters and the digits `0` to `9`"
+      if "the {area_prefix} is not an upper-case letter from `A` to `Z` followed by such letters and the digits `0` to `9`"
       shall "report an error"
     /-- Declaring an area twice is an error, also in two different modules. -/
     criterion declared_once proved
-      if "an area is declared that is already declared, in the same module or in another one"
+      if "an {area} is declared that is already declared, in the same module or in another one"
       shall "report an error"
     /-- The ID of a requirement or a withdrawal is the prefix of its area, an underscore and a number from 1, padded with zeros to three digits, such as `CORE_001` or `CORE_1000`. -/
     criterion accepts_id proved
-      shall "accept as the ID of a requirement or of a withdrawal a prefix that it accepts as the prefix of an area, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`"
+      shall "accept as the ID of a requirement or of a withdrawal a prefix that it accepts as the {area_prefix}, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`"
     /-- An ID of another form, such as `CORE_01`, `CORE_0001` or `CORE_000`, is an error, so that an area and a number have only one ID. -/
     criterion rejects_other_id proved
-      if "the ID of a requirement or of a withdrawal is not a prefix that it accepts as the prefix of an area, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_0001`, `CORE_01` or `CORE_000`"
+      if "the ID of a requirement or of a withdrawal is not a prefix that it accepts as the {area_prefix}, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_0001`, `CORE_01` or `CORE_000`"
       shall "report an error"
     /-- A requirement whose area is not declared in its module or in a module that it imports is an error. -/
     criterion declared_area proved
-      if "a requirement names an ID whose area is not declared in its module or in a module that its module imports"
+      if "a requirement names an ID whose {area} is not declared in its module or in a module that its module imports"
       shall "report an error"
     /-- Specs and the `kukw` command can read the declared areas, with their descriptions, from the built environment. -/
     criterion readable tested
-      shall "let specs and the `kukw` command read from the built environment the declared areas, with their descriptions"
+      shall "let specs and the `kukw` command read from the built environment each declared {area}, with its description"
 
 /--
 Kukw shall accept an acceptance criterion of a requirement only when it gives
@@ -172,14 +172,14 @@ requirement REQ_005 where
   acceptance
     /-- Every criterion gives a pattern of EARS after its name and its verification level: `where`, `while`, `when` or `if`, and `shall`, in this order, each with the text of its slot in any language, which may refer to terms of the glossary. Only `shall` is required. -/
     criterion accepts_pattern tested
-      shall "accept as the pattern of a criterion, after its name and its verification level, the keywords `where`, `while`, `when` or `if`, and `shall`, in this order, each followed by a string that is not {blank}, in any language, which may refer to terms as `REQ_007` states, where every keyword but `shall` may be left out and `when` and `if` are not both given"
+      shall "accept as the {ears_pattern} of a criterion, after its name and its {verification_level}, the keywords `where`, `while`, `when` or `if`, and `shall`, in this order, each followed by a string that is not {blank}, in any language, which may refer to terms as `REQ_007` states, where every keyword but `shall` may be left out and `when` and `if` are not both given"
     /-- A pattern without `shall`, with both `when` and `if`, with a keyword repeated or out of order, or with an empty slot is an error. -/
     criterion rejects_other_pattern tested
-      if "the pattern of a criterion has no `shall`, has both `when` and `if`, has a keyword twice or its keywords in another order, or has a slot whose string is {blank}"
+      if "the {ears_pattern} of a criterion has no `shall`, has both `when` and `if`, has a keyword twice or its keywords in another order, or has a slot whose string is {blank}"
       shall "report an error"
     /-- The `kukw` command can read the slots of each criterion, with their keywords, from the built environment. -/
     criterion readable tested
-      shall "let the `kukw` command read from the built environment the slots of each criterion, each with its keyword, beside its name and its verification level"
+      shall "let the `kukw` command read from the built environment the slots of each criterion, each with its keyword, beside its name and its {verification_level}"
 
 /--
 Kukw shall accept, for each acceptance criterion of a requirement, the
@@ -192,14 +192,14 @@ requirement REQ_006 where
   acceptance
     /-- Each criterion gives its verification level right after its name: `untested`, `tested`, `modelChecked` or `proved`. -/
     criterion accepts_level tested
-      shall "accept as the verification level of a criterion, right after its name, one of `untested`, `tested`, `modelChecked` and `proved`"
+      shall "accept as the {verification_level} of a criterion, right after its name, one of `untested`, `tested`, `modelChecked` and `proved`"
     /-- A criterion without a level, with another word in its place, or with a string after its level is an error. -/
     criterion rejects_other_level tested
-      if "a criterion gives no verification level after its name, gives another word there, or gives a string after its level"
+      if "a criterion gives no {verification_level} after its name, gives another word there, or gives a string after its level"
       shall "report an error"
     /-- The `kukw` command can read the verification level of each criterion from the built environment. -/
     criterion readable tested
-      shall "let the `kukw` command read from the built environment the verification level of each criterion, beside its name"
+      shall "let the `kukw` command read from the built environment the {verification_level} of each criterion, beside its name"
 
 /--
 Kukw shall let a project define the terms of its requirements in a glossary of
