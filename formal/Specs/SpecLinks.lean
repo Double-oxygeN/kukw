@@ -9,9 +9,9 @@ public import Requirements.Trace
 What is written with `formalizes` in a spec, as the checks of Kukw see it: a
 link to an acceptance criterion, with what it links, or a link to a term of the
 glossary. `SpecLink`, `LinkedProperty` and `LinkedTemporalProperty` represent
-terms. The specs of the checks share these types: `CriterionLinks` for the links that the level of a criterion
-allows, `RequirementProofs` for the proofs of a criterion, and
-`RequirementView` for the links that are shown.
+terms. The specs of the checks share these types: `CriterionLinks` for the links
+that the level of a criterion allows, `RequirementProofs` for the proofs of a
+criterion, and `RequirementView` for the links that are shown.
 
 What a declaration is, which theorems prove it, and whether these exist and
 depend on `sorryAx`, are at the boundary of the specs.
@@ -29,8 +29,8 @@ structure Condition where
   usesSorry : Option Bool
   deriving DecidableEq
 
-/-- A temporal property of a Veil model, linked inside its model with its formula, with what proves it. -/
-structure LinkedTemporalProperty where
+/-- What proves a temporal property of a Veil model that is linked inside its model with its formula. -/
+structure TemporalProof where
   /-- The theorem that proves the property: whether it depends on `sorryAx`, or `none` when it does not exist. -/
   stated : Option Bool
   /-- The theorem that every state of the model has a next one, likewise. -/
@@ -47,8 +47,8 @@ inductive Linked where
   | modelTheorem (usesSorry : Bool)
   /-- An `invariant` or a `safety` property of a Veil model, linked inside its model. -/
   | property
-  /-- A temporal property of a Veil model, linked inside its model with its formula. -/
-  | temporal (p : LinkedTemporalProperty)
+  /-- A temporal property of a Veil model, linked inside its model with its formula, and what proves it. -/
+  | temporal (p : TemporalProof)
   /-- Another declaration of a Veil model, linked inside that model. -/
   | modelDeclaration
   deriving DecidableEq
@@ -74,6 +74,9 @@ inductive SpecLink where
 
 /-- A link of a property of a Veil model. -/
 abbrev LinkedProperty := { l : CriterionLink // l.linked = .property }
+
+/-- A link of a temporal property of a Veil model with its formula. -/
+abbrev LinkedTemporalProperty := { l : CriterionLink // ∃ p, l.linked = .temporal p }
 
 end SpecLinks
 

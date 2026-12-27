@@ -34,7 +34,7 @@ open SpecLinks
   conditions.filter (!·.alternative)
 
 /-- The proof of a temporal property: the theorem that proves it, the theorem that every state has a next one, and the verification conditions of its model that Veil proves. -/
-@[expose] def proof (p : LinkedTemporalProperty) : List (Option Bool) :=
+@[expose] def proof (p : TemporalProof) : List (Option Bool) :=
   p.stated :: p.progress :: (proved p.conditions).map (·.usesSorry)
 
 /-- Whether a linked declaration is a complete proof. -/
@@ -59,13 +59,13 @@ declarations `links`, passes the check: below `proved`, always, and at
 /-! ## The proof of a temporal property -/
 
 /-- The proof of a temporal property has the theorem that proves it, the theorem that every state has a next one, and every verification condition of its model that is not an alternative, and nothing else. -/
-theorem mem_proof {p : LinkedTemporalProperty} {t : Option Bool} :
+theorem mem_proof {p : TemporalProof} {t : Option Bool} :
     t ∈ proof p ↔
       t = p.stated ∨ t = p.progress ∨ ∃ c ∈ p.conditions, c.alternative = false ∧ c.usesSorry = t := by
   simp [proof, proved, and_assoc]
 
 /-- A temporal property is proved completely exactly when its model has a verification condition that Veil proves, and every theorem of its proof exists and none depends on `sorryAx`. -/
-theorem complete_temporal {p : LinkedTemporalProperty} :
+theorem complete_temporal {p : TemporalProof} :
     complete (.temporal p) = true ↔
       proved p.conditions ≠ [] ∧ ∀ t ∈ proof p, t = some false := by
   simp [complete]
@@ -81,14 +81,14 @@ theorem passes_proved {links : List Linked} :
   cases isProof d <;> simp
 
 /-- A temporal property whose proof lacks a theorem is not a complete proof. -/
-theorem not_complete_of_missing {p : LinkedTemporalProperty}
+theorem not_complete_of_missing {p : TemporalProof}
     (h : none ∈ proof p) : complete (.temporal p) = false := by
   cases hp : complete (.temporal p)
   · rfl
   · cases complete_temporal.mp hp |>.2 none h
 
 /-- A temporal property of a model without verification conditions is not a complete proof. -/
-theorem not_complete_of_proved_nil {p : LinkedTemporalProperty}
+theorem not_complete_of_proved_nil {p : TemporalProof}
     (h : proved p.conditions = []) : complete (.temporal p) = false := by
   simp [complete, h]
 
@@ -96,7 +96,7 @@ theorem not_complete_of_proved_nil {p : LinkedTemporalProperty}
 theorem not_complete_theorem_sorry : complete (.theorem true) = false ∧ complete (.modelTheorem true) = false := ⟨rfl, rfl⟩
 
 /-- A temporal property whose proof has a theorem that depends on `sorryAx` is not a complete proof. -/
-theorem not_complete_of_sorry {p : LinkedTemporalProperty}
+theorem not_complete_of_sorry {p : TemporalProof}
     (h : some true ∈ proof p) :
     complete (.temporal p) = false := by
   cases hp : complete (.temporal p)
@@ -116,22 +116,22 @@ section
 open SpecLinks RequirementProofs
 
 formalizes TRACE_002.veil_proof
-  as ∀ (p : LinkedTemporalProperty) (t : Option Bool),
+  as ∀ (p : TemporalProof) (t : Option Bool),
     t ∈ proof p ↔
       t = p.stated ∨ t = p.progress ∨ ∃ c ∈ p.conditions, c.alternative = false ∧ c.usesSorry = t
   with mem_proof
 formalizes TRACE_002.veil_proof
-  as ∀ (p : LinkedTemporalProperty),
+  as ∀ (p : TemporalProof),
     complete (.temporal p) = true ↔
       proved p.conditions ≠ [] ∧ ∀ t ∈ proof p, t = some false
   with complete_temporal
 
 formalizes TRACE_002.missing_proof
-  as ∀ (p : LinkedTemporalProperty),
+  as ∀ (p : TemporalProof),
     none ∈ proof p → complete (.temporal p) = false
   with not_complete_of_missing
 formalizes TRACE_002.missing_proof
-  as ∀ (p : LinkedTemporalProperty),
+  as ∀ (p : TemporalProof),
     proved p.conditions = [] → complete (.temporal p) = false
   with not_complete_of_proved_nil
 formalizes TRACE_002.missing_proof
@@ -140,7 +140,7 @@ formalizes TRACE_002.missing_proof
 
 formalizes TRACE_002.sorry_found as complete (.theorem true) = false ∧ complete (.modelTheorem true) = false with not_complete_theorem_sorry
 formalizes TRACE_002.sorry_found
-  as ∀ (p : LinkedTemporalProperty),
+  as ∀ (p : TemporalProof),
     some true ∈ proof p → complete (.temporal p) = false
   with not_complete_of_sorry
 formalizes TRACE_002.sorry_found
