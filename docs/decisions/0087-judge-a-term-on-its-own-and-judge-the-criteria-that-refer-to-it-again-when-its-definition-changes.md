@@ -8,7 +8,7 @@ date: 2026-12-23
 ## Context and Problem Statement
 
 0076, "Judge the artifacts of each criterion together, with a fingerprint of each", has a person judge each criterion, and a judgment stops counting when the content of the requirement or of a linked artifact changes.
-0098, "Link claims to criteria and types to terms, never to a requirement alone", links spec definitions and code to a term.
+0098, "Link claims to criteria and types to terms, never to a requirement alone", links a type of the specs and code to a term.
 Whether these carry the meaning of the term is judged by a person as well.
 What is judged for a term, and what has to be judged again when a term or its artifacts change?
 This was asked in [#99](https://github.com/Double-oxygeN/kukw/issues/99).

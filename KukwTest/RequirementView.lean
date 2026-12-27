@@ -98,7 +98,7 @@ meta def comments : Array TraceCommentCheck.Comment :=
     "-- kukw: implements SHOW_001.first",
     "-- kukw: tests SHOW_001.second extra",
     "-- kukw: tests SHOW_009.none",
-    "-- kukw: implements b; follows Spec.isB"]
+    "-- kukw: implements b; follows Spec.B"]
 
 /-! ## The arguments -/
 
@@ -151,7 +151,7 @@ run_cmd do
 -- kukw: tests VIEW_001.implementation_links; checks RequirementView.mem_implementationComments
 #guard (implementationComments comments `SHOW_002.done).isEmpty
 -- kukw: tests VIEW_001.term_implementations; checks RequirementView.mem_termComments
-#guard (implementationComments comments `b).map (fun (loc, ds) => (loc.line, ds)) == #[(6, #[`Spec.isB])] &&
+#guard (implementationComments comments `b).map (fun (loc, ds) => (loc.line, ds)) == #[(6, #[`Spec.B])] &&
   (implementationComments comments `a).isEmpty
 
 -- The comment on line 4 has a wrong form: it is neither shown nor reported.
@@ -229,7 +229,7 @@ SHOW_009: Terms
           structure B where
             value : Nat
       Implemented at:
-        Test.lean:6; follows Spec.isB
+        Test.lean:6; follows Spec.B
       Missing: no implementation follows Spec.B with `follows`
     c, shown as term c
       after term b and term b

@@ -581,6 +581,33 @@ class OwnProjectTest(unittest.TestCase):
         self.assertIn("    Missing: no spec links to it with `formalizes`\n", result.stdout)
         self.assertIn("    Missing: no test names it with `tests`\n", result.stdout)
 
+    # A term without a type is missing it when a criterion at `modelChecked` or
+    # `proved` refers to it, also one of a requirement that is not shown. A term
+    # that only a definition refers to, such as `thing`, needs none.
+    # kukw: tests VIEW_001.missing_links, VIEW_001.summary; checks MissingLinks.mem_untypedTerms, MissingLinks.mem_formalCriteria
+    def test_a_term_without_a_type(self) -> None:
+        requirement = self.package / "Requirements" / "Fix.lean"
+        source = requirement.read_text(encoding="utf-8")
+        self.build()
+        untyped = "      Missing: no spec links a type to it with `formalizes`\n"
+        other_thing = "    other_thing, shown as something else\n      a thing other than the first two\n"
+        # `ALT_001` refers to `other_thing` at `untested`, and to `a_model` at `modelChecked`.
+        before = show(self.project, "ALT_001").stdout
+        self.assertNotIn(other_thing + untyped, before)
+        self.assertEqual(before.count(untyped), 1, before)
+        requirement.write_text(
+            source.replace(
+                "public import Kukw.Requirement\n", "public import Kukw.Requirement\npublic import Requirements.Glossary\n"
+            ).replace('shall "do the first thing"', 'shall "do {other_thing}"'),
+            encoding="utf-8",
+        )
+        self.build()
+        after = show(self.project, "ALT_001").stdout
+        self.assertIn(other_thing + untyped, after)
+        self.assertEqual(after.count(untyped), 2, after)
+        missing = [int(text.split("  Missing links: ")[1].split("\n")[0]) for text in (before, after)]
+        self.assertEqual(missing[1], missing[0] + 1)
+
     # kukw: tests PROJ_002.not_set_reported, VIEW_001.missing_links
     def test_without_code(self) -> None:
         (self.project / "kukw.config.toml").unlink()
