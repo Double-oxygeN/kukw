@@ -15,8 +15,10 @@ sources. The formal base is built once, and each case writes its own files and
 
 The formal base declares `FIX_001`, with the criterion `holds` at `proved`,
 which a spec links to, `shown` and `printed` at `tested`, and `noted` at
-`untested`, and the withdrawn `FIX_002`. Its spec declares the theorem
-`Fix.holds_thm` and the definition `Fix.helper`.
+`untested`, and the withdrawn `FIX_002`. Its glossary declares the term `thing`,
+to which `noted` refers. Its spec declares the theorem `Fix.holds_thm`, the
+definition `Fix.isThing`, which it links to `thing`, and `Fix.helper`, which it
+links to nothing.
 
 The texts of the files of the project are written as lists of lines, so that
 no line of this file that is not a trace link of its own starts with `#` and
@@ -58,10 +60,19 @@ module
 public import Kukw.Requirement
 public import Requirements.Fix
 """,
+    "Requirements/Glossary.lean": """\
+module
+
+public import Kukw.Requirement
+
+glossary_term thing where
+  definition := "what is noted"
+""",
     "Requirements/Fix.lean": """\
 module
 
 public import Kukw.Requirement
+public import Requirements.Glossary
 
 /-- A fictional area. -/
 requirement_area FIX
@@ -81,7 +92,7 @@ requirement FIX_001 where
       shall "do what it states"
     /-- It is noted. -/
     criterion noted untested
-      shall "do what it states"
+      shall "note {thing}"
 
 /-- Replaced by FIX_001. -/
 withdrawn_requirement FIX_002
@@ -101,11 +112,14 @@ namespace Fix
 
 public theorem holds_thm : True := trivial
 
+public def isThing (n : Nat) : Bool := n == 1
+
 public def helper : Nat := 1
 
 end Fix
 
 formalizes FIX_001.holds as True with Fix.holds_thm
+formalizes thing with Fix.isThing
 """,
 }
 
@@ -120,7 +134,14 @@ lineComment = "#"
 """
 
 # The files of the project, as lists of lines, whose comments resolve.
-MAIN = ["-- kukw: implements FIX_001; follows Fix.helper", "def main := 1"]
+MAIN = [
+    "-- kukw: implements FIX_001.holds, FIX_001.shown; follows Fix.holds_thm",
+    "def main := 1",
+    "-- kukw: implements FIX_001.printed, FIX_001.noted",
+    "def print := 2",
+    "-- kukw: implements thing; follows Fix.isThing",
+    "def thing := 3",
+]
 TESTS = ["# kukw: tests FIX_001.shown; checks Fix.holds_thm", "# kukw: tests FIX_001.printed", "def test(): pass"]
 
 
@@ -196,32 +217,54 @@ class TraceCommentsTest(unittest.TestCase):
         )
 
     def assert_reports(self, lines: list[str]) -> None:
-        """`kukw check-links` exits with status 1, prints nothing on standard error, and prints `lines` on standard output."""
+        """`kukw check-links` exits with status 1, prints nothing on standard error, and prints `lines` on standard output, without what lacks an implementation."""
+        self.assert_reports_all(lines, [])
+
+    def assert_reports_all(self, lines: list[str], missing: list[str]) -> None:
+        """`kukw check-links` exits with status 1, prints nothing on standard error, and prints on standard output `lines` and then `missing`, what lacks an implementation."""
         result = self.check_links()
+        lines = [*lines, "Checked the implementation of 4 criteria and 1 term.", *missing]
         self.assertEqual((result.returncode, result.stderr, result.stdout), (1, "", "\n".join(lines) + "\n"))
 
-    # kukw: tests TRACE_005.malformed, TRACE_005.requirement_resolved, TRACE_005.criterion_resolved; checks TraceComments.malformed_mem_problems, TraceComments.undeclaredRequirement_mem_problems, TraceComments.withdrawnRequirement_mem_problems, TraceComments.undeclaredCriterion_mem_problems, TraceComments.withdrawnCriterion_mem_problems
-    def test_reports_comments_that_name_no_declared_requirement_or_criterion(self) -> None:
+    # kukw: tests TRACE_005.malformed, TRACE_005.term_resolved, TRACE_005.criterion_resolved; checks TraceComments.malformed_mem_problems, TraceComments.undeclaredTerm_mem_problems, TraceComments.undeclaredCriterion_mem_problems, TraceComments.withdrawnCriterion_mem_problems
+    def test_reports_comments_that_name_no_declared_criterion_or_term(self) -> None:
         self.write(
             "src/Main.lean",
-            MAIN + ["-- kukw: implement FIX_001", "-- kukw: implements FIX_009, FIX_002"],
+            MAIN
+            + [
+                "-- kukw: implement FIX_001.holds",
+                "-- kukw: implements FIX_009.holds, FIX_002.shown",
+                "-- kukw: implements FIX_001",
+                "-- kukw: implements FIX_001.holds, thing",
+                "-- kukw: implements gone; follows Fix.isThing",
+            ],
         )
         self.write("tests/test_main.py", TESTS + ["# kukw: tests FIX_001.gone, FIX_002.shown", "def test_gone(): pass"])
         self.assert_reports(
             [
                 "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
-                "Checked 6 trace link comments in 2 files, and the tests of 2 criteria at tested.",
-                "error: src/Main.lean:3: malformed trace link comment: unknown kind `implement`: expected `implements` or `tests`",
-                "error: src/Main.lean:4: `implements` names FIX_009, which is not a declared requirement",
-                "error: src/Main.lean:4: `implements` names FIX_002, which is withdrawn",
+                "Checked 11 trace link comments in 2 files, and the tests of 2 criteria at tested.",
+                "error: src/Main.lean:7: malformed trace link comment: unknown kind `implement`: expected `implements` or `tests`",
+                "error: src/Main.lean:8: `implements` names FIX_009.holds, which is not an acceptance criterion of a declared requirement",
+                "error: src/Main.lean:8: `implements` names FIX_002.shown, whose requirement FIX_002 is withdrawn",
+                "error: src/Main.lean:9: malformed trace link comment: `FIX_001` is a requirement: `implements` names its acceptance criteria, such as `FIX_001.name`, or terms of the glossary",
+                "error: src/Main.lean:10: malformed trace link comment: `FIX_001.holds` is an acceptance criterion and `thing` is a term: a comment names criteria or terms, not both",
+                "error: src/Main.lean:11: `implements` names gone, which is not a term of the glossary",
                 "error: tests/test_main.py:4: `tests` names FIX_001.gone, which is not an acceptance criterion of a declared requirement",
                 "error: tests/test_main.py:4: `tests` names FIX_002.shown, whose requirement FIX_002 is withdrawn",
             ]
         )
 
-    # kukw: tests TRACE_005.declaration_resolved, TRACE_005.checks_proposition, TRACE_005.missing_test, TRACE_005.nothing_else; checks TraceComments.unknownDeclaration_mem_problems, TraceComments.notProposition_mem_problems, TraceComments.missingTest_mem_problems, TraceComments.missingTest_not_mem_problems
+    # kukw: tests TRACE_005.declaration_resolved, TRACE_005.follows_linked, TRACE_005.checks_proposition, TRACE_005.missing_test, TRACE_005.nothing_else; checks TraceComments.unknownDeclaration_mem_problems, TraceComments.unlinkedDeclaration_mem_problems, TraceComments.notProposition_mem_problems, TraceComments.missingTest_mem_problems, TraceComments.missingTest_not_mem_problems
     def test_reports_unresolved_declarations_and_missing_tests(self) -> None:
-        self.write("src/Main.lean", MAIN + ["-- kukw: implements FIX_001; follows Fix.gone, Kukw.traceLinks"])
+        self.write(
+            "src/Main.lean",
+            MAIN
+            + [
+                "-- kukw: implements FIX_001.holds; follows Fix.gone, Kukw.traceLinks",
+                "-- kukw: implements FIX_001.shown; follows Fix.holds_thm, Fix.helper",
+            ],
+        )
         self.write(
             "tests/test_main.py",
             [
@@ -234,54 +277,62 @@ class TraceCommentsTest(unittest.TestCase):
         self.assert_reports(
             [
                 "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
-                "Checked 4 trace link comments in 2 files, and the tests of 2 criteria at tested.",
-                "error: src/Main.lean:3: `follows` names Fix.gone, which is not a declaration of the formal base",
-                "error: src/Main.lean:3: `follows` names Kukw.traceLinks, which is not a declaration of the formal base",
+                "Checked 7 trace link comments in 2 files, and the tests of 2 criteria at tested.",
+                "error: src/Main.lean:7: `follows` names Fix.gone, which is not a declaration of the formal base",
+                "error: src/Main.lean:7: `follows` names Kukw.traceLinks, which is not a declaration of the formal base",
+                "error: src/Main.lean:8: `follows` names Fix.holds_thm, which no spec links with `formalizes` to a criterion or a term that the comment names",
+                "error: src/Main.lean:8: `follows` names Fix.helper, which no spec links with `formalizes` to a criterion or a term that the comment names",
                 "error: tests/test_main.py:3: `checks` names Fix.helper, which is neither a theorem nor a property or a trusted invariant of a Veil model",
                 "error: FIX_001.printed is at tested, but no test links to it with `tests`",
             ]
         )
 
     # Every problem of every comment is reported in one run.
-    # kukw: tests TRACE_005.reads_comments, TRACE_005.report, TRACE_005.exit_status, TRACE_003.exit_status
+    # kukw: tests TRACE_005.reads_comments, TRACE_005.report, TRACE_005.exit_status, TRACE_003.exit_status, TRACE_007.missing_implementation, TRACE_007.unimplemented_term, TRACE_007.unfollowed_definition, TRACE_007.report; checks MissingLinks.mem_missingImplementations, MissingLinks.mem_unimplementedTerms, MissingLinks.mem_unfollowedDefinitions, MissingLinks.missing_malformed
     def test_reports_every_problem(self) -> None:
         self.write(
             "src/Main.lean",
-            MAIN
-            + [
-                "-- kukw: implement FIX_001",
-                "-- kukw: implements FIX_009, FIX_002",
-                "-- kukw: implements FIX_001; follows Fix.gone, Kukw.traceLinks",
+            [
+                "-- kukw: implement FIX_001.printed",
+                "-- kukw: implements FIX_009.holds, gone, FIX_001.noted",
+                "-- kukw: implements FIX_001.holds; follows Fix.gone, Fix.helper",
             ],
         )
         self.write(
             "tests/test_main.py",
             ["# kukw: tests FIX_001.shown; checks Fix.holds_thm", "# kukw: tests FIX_001.gone, FIX_002.shown; checks Fix.helper"],
         )
-        self.assert_reports(
+        self.assert_reports_all(
             [
                 "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
-                "Checked 6 trace link comments in 2 files, and the tests of 2 criteria at tested.",
-                "error: src/Main.lean:3: malformed trace link comment: unknown kind `implement`: expected `implements` or `tests`",
-                "error: src/Main.lean:4: `implements` names FIX_009, which is not a declared requirement",
-                "error: src/Main.lean:4: `implements` names FIX_002, which is withdrawn",
-                "error: src/Main.lean:5: `follows` names Fix.gone, which is not a declaration of the formal base",
-                "error: src/Main.lean:5: `follows` names Kukw.traceLinks, which is not a declaration of the formal base",
+                "Checked 5 trace link comments in 2 files, and the tests of 2 criteria at tested.",
+                "error: src/Main.lean:1: malformed trace link comment: unknown kind `implement`: expected `implements` or `tests`",
+                "error: src/Main.lean:2: malformed trace link comment: `FIX_009.holds` is an acceptance criterion and `gone` is a term: a comment names criteria or terms, not both",
+                "error: src/Main.lean:3: `follows` names Fix.gone, which is not a declaration of the formal base",
+                "error: src/Main.lean:3: `follows` names Fix.helper, which no spec links with `formalizes` to a criterion or a term that the comment names",
                 "error: tests/test_main.py:2: `tests` names FIX_001.gone, which is not an acceptance criterion of a declared requirement",
                 "error: tests/test_main.py:2: `tests` names FIX_002.shown, whose requirement FIX_002 is withdrawn",
                 "error: tests/test_main.py:2: `checks` names Fix.helper, which is neither a theorem nor a property or a trusted invariant of a Veil model",
                 "error: FIX_001.printed is at tested, but no test links to it with `tests`",
-            ]
+            ],
+            [
+                "error: FIX_001.shown has no implementation: no comment names it with `implements`",
+                "error: FIX_001.printed has no implementation: no comment names it with `implements`",
+                "error: FIX_001.noted has no implementation: no comment names it with `implements`",
+                "error: the term thing has no implementation: no comment names it with `implements`",
+                "error: Fix.isThing is linked to the term thing, but no implementation follows it with `follows`",
+            ],
         )
 
-    # kukw: tests TRACE_005.exit_status, TRACE_005.report, TRACE_003.exit_status; checks TraceComments.commentProblems_implements_eq_nil, TraceComments.commentProblems_tests_eq_nil
+    # kukw: tests TRACE_005.exit_status, TRACE_005.report, TRACE_003.exit_status; checks TraceComments.commentProblems_implements_eq_nil, TraceComments.commentProblems_implementsTerms_eq_nil, TraceComments.commentProblems_tests_eq_nil
     def test_passes_when_every_link_resolves(self) -> None:
         result = self.check_links()
         self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
         self.assertEqual(
             result.stdout,
             "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.\n"
-            "Checked 3 trace link comments in 2 files, and the tests of 2 criteria at tested.\n"
+            "Checked 5 trace link comments in 2 files, and the tests of 2 criteria at tested.\n"
+            "Checked the implementation of 4 criteria and 1 term.\n"
             "No problems found.\n",
         )
 
@@ -293,45 +344,53 @@ class TraceCommentsTest(unittest.TestCase):
             "tests/test_main.py",
             TESTS
             + [
-                "x = 1  # kukw: implements FIX_009",
-                "-- kukw: implements FIX_009",
-                "# see kukw: implements FIX_009",
+                "x = 1  # kukw: implements FIX_009.a",
+                "-- kukw: implements FIX_009.a",
+                "# see kukw: implements FIX_009.a",
                 's = """',
-                "   # kukw: implements FIX_008",
+                "   # kukw: implements FIX_008.a",
                 '"""',
             ],
         )
-        self.write("src/Notes.txt", ["-- kukw: implements FIX_009"])
-        self.write("other/Bad.lean", ["-- kukw: implements FIX_009"])
+        self.write("src/Notes.txt", ["-- kukw: implements FIX_009.a"])
+        self.write("other/Bad.lean", ["-- kukw: implements FIX_009.a"])
         self.assert_reports(
             [
                 "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
-                "Checked 4 trace link comments in 2 files, and the tests of 2 criteria at tested.",
-                "error: tests/test_main.py:8: `implements` names FIX_008, which is not a declared requirement",
+                "Checked 6 trace link comments in 2 files, and the tests of 2 criteria at tested.",
+                "error: tests/test_main.py:8: `implements` names FIX_008.a, which is not an acceptance criterion of a declared requirement",
             ]
         )
 
-    # kukw: tests PROJ_002.not_set_reported, TRACE_005.missing_test; checks TraceComments.missingTest_mem_problems
+    # kukw: tests PROJ_002.not_set_reported, TRACE_005.missing_test, TRACE_007.missing_implementation, TRACE_007.unimplemented_term, TRACE_007.unfollowed_definition; checks TraceComments.missingTest_mem_problems
     def test_without_code(self) -> None:
         for config in [None, ['formalDir = "formal"']]:
             with self.subTest(config=config):
                 (self.project / "kukw.config.toml").unlink(missing_ok=True)
                 if config is not None:
                     self.write("kukw.config.toml", config)
-                self.write("src/Main.lean", ["-- kukw: implements FIX_009"])
-                self.assert_reports(
+                self.write("src/Main.lean", ["-- kukw: implements FIX_009.a"])
+                self.assert_reports_all(
                     [
                         "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
                         "Read no trace link comments, because kukw.config.toml sets no `code`.",
                         "Checked the tests of 2 criteria at tested.",
                         "error: FIX_001.shown is at tested, but no test links to it with `tests`",
                         "error: FIX_001.printed is at tested, but no test links to it with `tests`",
-                    ]
+                    ],
+                    [
+                        "error: FIX_001.holds has no implementation: no comment names it with `implements`",
+                        "error: FIX_001.shown has no implementation: no comment names it with `implements`",
+                        "error: FIX_001.printed has no implementation: no comment names it with `implements`",
+                        "error: FIX_001.noted has no implementation: no comment names it with `implements`",
+                        "error: the term thing has no implementation: no comment names it with `implements`",
+                        "error: Fix.isThing is linked to the term thing, but no implementation follows it with `follows`",
+                    ],
                 )
 
     # kukw: tests PROJ_002.unreadable_file
     def test_a_file_that_is_not_valid_utf8(self) -> None:
-        (self.project / "src" / "Main.lean").write_bytes(b"-- kukw: implements FIX_001\n\xff\xfe\n")
+        (self.project / "src" / "Main.lean").write_bytes(b"-- kukw: implements FIX_001.holds\n\xff\xfe\n")
         result = self.check_links()
         self.assertEqual(
             (result.returncode, result.stdout, result.stderr),

@@ -1,0 +1,138 @@
+module
+
+public import Lean
+public import Kukw.Requirement.Basic
+public import Kukw.TraceLink.Basic
+public import Kukw.TraceCommentCheck
+
+/-!
+# Finding the links that the implementation leaves out
+
+`Kukw.MissingLinks.check` finds, from the formal base of a project and the
+`kukw:` comments of its implementation:
+
+* the acceptance criteria, at every verification level, and the terms of the
+  glossary that no comment names after `implements`;
+* the declarations that a spec links to a term and that no comment names after
+  `follows`;
+* the terms that no acceptance criterion refers to, directly or through the
+  definitions of other terms.
+
+`kukw check-links` reports them, and `kukw show-requirements` shows them for the
+requirements that it shows. A comment of a wrong form names nothing.
+-/
+
+public section
+
+namespace Kukw.MissingLinks
+
+open Lean
+open Kukw.TraceCommentCheck (Comment)
+
+/-! ## The terms that criteria refer to -/
+
+-- kukw: implements VIEW_001.terms_shown, TRACE_007.unreferenced_term; follows Glossary.mem_reachedTerms, Glossary.reachedTerms_nodup
+/--
+The terms among `glossary`, in their order, that `names` refer to, directly or
+through the definitions of other terms, each once. In `glossary`, each term
+comes after the terms that its definition refers to, so one pass from the last
+term to the first finds them all.
+-/
+def reachedTerms (glossary : Array GlossaryTerm) (names : List Name) : Array GlossaryTerm :=
+  let (_, reached) := glossary.foldr (init := (names, [])) fun t (needed, reached) =>
+    if needed.contains t.name then (needed ++ t.definition.terms, t :: reached) else (needed, reached)
+  reached.toArray
+
+/-- The reference names of the terms that the slots of the criteria `criteria` refer to. -/
+def referencesOf (criteria : Array Criterion) : List Name :=
+  criteria.toList.flatMap (·.pattern.slots.flatMap (·.terms))
+
+-- kukw: implements TRACE_007.unreferenced_term; follows MissingLinks.mem_unreferencedTerms
+/-- The terms among `glossary` that no criterion among `criteria` refers to, directly or through the definitions of other terms. -/
+def unreferencedTerms (glossary : Array GlossaryTerm) (criteria : Array Criterion) : Array GlossaryTerm :=
+  let reached := reachedTerms glossary (referencesOf criteria)
+  glossary.filter fun t => !reached.any (·.name == t.name)
+
+/-! ## What no implementation names -/
+
+/-- What the well-formed `implements` comments among `comments` name after `implements`: criteria, by their full names, and terms, by their reference names. -/
+def implemented (comments : Array Comment) : NameSet :=
+  comments.foldl (init := {}) fun set c =>
+    match c.read with
+    | .ok { kind := .implements, references, .. } => references.foldl NameSet.insert set
+    | _ => set
+
+/-- What the well-formed `implements` comments among `comments` name after `follows`. -/
+def followed (comments : Array Comment) : NameSet :=
+  comments.foldl (init := {}) fun set c =>
+    match c.read with
+    | .ok { kind := .implements, declarations, .. } => declarations.foldl NameSet.insert set
+    | _ => set
+
+-- kukw: implements TRACE_007.missing_implementation, VIEW_001.missing_links; follows MissingLinks.mem_missingImplementations
+/-- The criteria among `criteria` that no well-formed `implements` comment among `comments` names, whatever their level is. -/
+def missingImplementations (criteria : Array Criterion) (comments : Array Comment) : Array Criterion :=
+  let named := implemented comments
+  criteria.filter (!named.contains ·.fullName)
+
+-- kukw: implements TRACE_007.unimplemented_term, VIEW_001.missing_links; follows MissingLinks.mem_unimplementedTerms
+/-- The terms among `terms` that no well-formed `implements` comment among `comments` names. -/
+def unimplementedTerms (terms : Array GlossaryTerm) (comments : Array Comment) : Array GlossaryTerm :=
+  let named := implemented comments
+  terms.filter (!named.contains ·.name)
+
+-- kukw: implements TRACE_007.unfollowed_definition, VIEW_001.missing_links; follows MissingLinks.mem_unfollowedDefinitions
+/-- The links among `links` of a term to a declaration that no well-formed `implements` comment among `comments` names after `follows`. -/
+def unfollowedDefinitions (links : Array TermLink) (comments : Array Comment) : Array TermLink :=
+  let named := followed comments
+  links.filter fun l => !named.contains (privateToUserName l.decl)
+
+/-! ## The check -/
+
+/-- What `check` found. -/
+structure Result where
+  /-- The number of criteria whose implementation it checked. -/
+  criterionCount : Nat := 0
+  /-- The number of terms whose implementation it checked. -/
+  termCount : Nat := 0
+  /-- The criteria that no implementation is linked to. -/
+  criteria : Array Criterion := #[]
+  /-- The terms that no implementation is linked to. -/
+  terms : Array GlossaryTerm := #[]
+  /-- The links to terms whose declaration no implementation follows. -/
+  definitions : Array TermLink := #[]
+  /-- The terms that no criterion refers to. -/
+  unreferenced : Array GlossaryTerm := #[]
+  deriving Repr, Inhabited
+
+/-- Whether the check passed. -/
+def Result.isOk (result : Result) : Bool :=
+  result.criteria.isEmpty && result.terms.isEmpty && result.definitions.isEmpty && result.unreferenced.isEmpty
+
+/-- Finds the links that the comments `comments` leave out, for the criteria, the terms and the links of the specs of `env`, and the terms that no criterion refers to. -/
+def check (env : Environment) (comments : Array Comment) : Result :=
+  let criteria := Kukw.criteria env
+  let glossary := glossaryTerms env
+  { criterionCount := criteria.size
+    termCount := glossary.size
+    criteria := missingImplementations criteria comments
+    terms := unimplementedTerms glossary comments
+    definitions := unfollowedDefinitions (termLinks env) comments
+    unreferenced := unreferencedTerms glossary criteria }
+
+/-- `n` followed by `singular` when `n` is 1 and by `plural` otherwise. -/
+private def count (n : Nat) (singular plural : String) : String :=
+  s!"{n} {if n == 1 then singular else plural}"
+
+-- kukw: implements TRACE_007.report
+/-- The lines of the report of `result`. -/
+def Result.lines (result : Result) : Array String :=
+  #[s!"Checked the implementation of {count result.criterionCount "criterion" "criteria"} and {count result.termCount "term" "terms"}."] ++
+    result.criteria.map (s!"error: {·.fullName} has no implementation: no comment names it with `implements`") ++
+    result.terms.map (s!"error: the term {·.name} has no implementation: no comment names it with `implements`") ++
+    result.definitions.map (fun l => s!"error: {privateToUserName l.decl} is linked to the term {l.term}, but no implementation follows it with `follows`") ++
+    result.unreferenced.map (s!"error: no acceptance criterion refers to the term {·.name}")
+
+end Kukw.MissingLinks
+
+end

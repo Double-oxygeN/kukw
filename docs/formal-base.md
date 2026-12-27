@@ -80,7 +80,7 @@ requirement CORE_001 where
 
 - The doc comment is the statement of the requirement. The commands reject a requirement without a statement.
 - `title` is a short title.
-- `acceptance` declares the acceptance criteria, with their names, verification levels and patterns, as `REQ_003`, `REQ_005` and `REQ_006` state (see [Acceptance criteria](#acceptance-criteria)).
+- `acceptance` declares the acceptance criteria, with their names, verification levels and patterns, as `REQ_003`, `REQ_005` and `REQ_006` state (see [Acceptance criteria](#acceptance-criteria)). The name of a criterion is one identifier of Lean without `«»`, because links use it, also in `kukw:` comments. Lean takes there Latin letters, also with the accents of many languages, most Greek letters, digits after the first character, `_` and `'`, but not, for example, spaces, hyphens, or Arabic, Chinese, Cyrillic, Japanese or Korean characters. Its statement and the slots of its pattern may be in any language.
 - `title` and `acceptance` are written in this order.
 - A requirement has no verification level of its own: each of its criteria has one (see [Verification levels](#verification-levels)).
 - A requirement holds nothing else: no stage, no version, no origin and no links to its artifacts. Its status is tracked outside it, and its artifacts link to it.
@@ -124,17 +124,17 @@ These are guidelines for writing criteria, not rules that every criterion has to
 
 The verification level of a criterion is how strongly it is guaranteed. The levels are ordered from the weakest to the strongest:
 
-| Level | Meaning | What links to the criterion |
+| Level | Meaning | What links to the criterion, besides its implementation |
 | --- | --- | --- |
 | `untested` | Clarified, and not tested. | Theorems and declarations of Veil models, as below, or nothing. |
 | `tested` | Tests check it. | Tests, with `tests` comments ([docs/trace-links.md](trace-links.md)); a spec may link theorems and declarations of Veil models, as below. |
 | `modelChecked` | Properties of a Veil model formalize it, and model checking checks them. | Only declarations of Veil models, each linked inside its model, at least one of them a property. |
 | `proved` | A spec formalizes it, and its proofs are complete. | Theorems with their propositions, and temporal properties of Veil models linked inside their models with their formulas ([Propositions in Veil's temporal logic](#temporal-propositions)), whose proofs are complete. |
 
-At every level, a spec links to a criterion only theorems, with their propositions, and declarations of a Veil model inside that model, as `TRACE_001` states. A definition is linked to a term of the [glossary](#glossary) instead.
+At every level, the implementation links to the criterion, with `implements` comments ([docs/trace-links.md](trace-links.md#what-a-comment-names)), and a spec links to it only theorems, with their propositions, and declarations of a Veil model inside that model, as `TRACE_001` states. A definition is linked to a term of the [glossary](#glossary) instead.
 
 - The level of each criterion is decided during clarification, for each criterion on its own: the project chooses how strongly each criterion is to be guaranteed (see [docs/vision.md](vision.md#formalize-what-matters)). A criterion is decided at `modelChecked` or `proved` only when a spec can formalize it.
-- `kukw check-links` reports a criterion at `proved` that no spec links to, a criterion at `modelChecked` to which no property of a Veil model is linked, and every link that the level of its criterion does not allow, as `TRACE_003` states, and a criterion at `tested` that no test names, as `TRACE_005` states.
+- `kukw check-links` reports a criterion at `proved` that no spec links to, a criterion at `modelChecked` to which no property of a Veil model is linked, and every link that the level of its criterion does not allow, as `TRACE_003` states, a criterion at `tested` that no test names, as `TRACE_005` states, and a criterion at any level that no implementation names, as `TRACE_007` states.
 - `kukw check-axioms` checks that the proofs of what is linked to a criterion at `proved` are complete, as `TRACE_002` and `CHECK_001` state. Below `proved`, a proof may depend on `sorryAx`.
 
 <a id="ears-and-veil"></a>
@@ -219,7 +219,6 @@ Write the formula from the criterion, not from the proof that exists. These form
 
 The glossary defines the terms of the requirements, each once, so that a term, and how the specs and the implementation treat what it names, is reviewed in one place.
 A term that a single requirement uses is defined here too, so that the specs and the implementation can link to it.
-See the [interim arrangements](../ROADMAP.md#interim-arrangements) for what Kukw does not provide yet.
 A term is declared with the `glossary_term` command of `Kukw.Requirement`, as `REQ_007` states:
 
 ```lean
@@ -242,8 +241,8 @@ A criterion refers to it in a slot, such as `if "the {formal_base} is {not_built
 - A term has no verification level. Behavior that is to be tested or proved is stated in a criterion, which may refer to the term.
 - A criterion refers to a term in the text of its slots, and Lean resolves the reference when the formal base is built. Doc comments and the statement of a requirement hold no references: they name a term in plain words. A term written in plain words, without a reference, is not found by a machine: review checks it.
 - Where a spec links declarations to a term, the proposition that formalizes a criterion that refers to the term uses them, or what they are made of, so that nothing that the term covers is left out of the claim ([When a proposition treats a term in another way](#other-treatment)). For a property of a Veil model, the actions that set the state that it speaks of count too: a property that states that a ghost flag is never set uses what the action that sets the flag uses. A formula of Veil's temporal logic names them itself. Review checks it.
-- A spec links to a term the declarations that show how it treats what the term names ([What a link to a term shows](#links-to-terms)), with `formalizes <term> with <decl>, …`, as `TRACE_006` states: definitions, types, constructors, and declarations of a Veil model such as actions and ghost relations. A theorem, or a property, a temporal property or a trusted invariant of a Veil model, states a claim, and is linked to a criterion. A `relation` or an `individual` of the state of a Veil model cannot be named: a `ghost relation` that is defined from it can. Not every term has a definition in a spec. `kukw show-requirements` shows the linked declarations under the term, as `VIEW_001` states.
-- The implementation names the terms that it treats ([docs/trace-links.md](trace-links.md#what-a-comment-names)). Kukw reports a spec definition linked to a term that no implementation follows, and a criterion that no implementation is linked to. Whether the treatment is adequate is judged by a person ([docs/vision.md](vision.md#validation)).
+- A spec links to a term the declarations that show how it treats what the term names ([What a link to a term shows](#links-to-terms)), with `formalizes <term> with <decl>, …`, as `TRACE_006` states: definitions, types, constructors, and declarations of a Veil model such as actions and ghost relations. A theorem, or a property, a temporal property or a trusted invariant of a Veil model, states a claim, and is linked to a criterion. A `relation` or an `individual` of the state of a Veil model cannot be named: a `ghost relation` that is defined from it can. The declarations are of the formal base: a type of Lean, of a library or of the implementation is not linked itself, but gets a name in the spec, such as `abbrev LastLogin := Nat`. So the spec says in one place what represents the term, and when an implementation detail changes, the change stays there. A declaration whose name needs `«»` is an error too, because no `kukw:` comment could follow it. Not every term has a definition in a spec. `kukw show-requirements` shows the linked declarations under the term, as `VIEW_001` states.
+- The implementation names the terms that it treats ([docs/trace-links.md](trace-links.md#what-a-comment-names)). Kukw reports a term that no implementation is linked to, a spec declaration linked to a term that no implementation follows, and a term that no criterion refers to, directly or through the definitions of other terms, as `TRACE_007` states. Whether the treatment is adequate is judged by a person ([docs/vision.md](vision.md#validation)).
 
 <a id="links-to-terms"></a>
 
@@ -262,6 +261,7 @@ abbrev LastLoginDateTime := UInt64
 ```
 
 - Whether the treatment is adequate is judged in review. A type for dates, or a string, might do as well, as long as the requirement is met.
+- A spec that treats the term gives what represents it a name of its own, and links that, as the example does for the implementation. The two need not be the same type.
 - What the system has to decide, such as whether it accepts a value, is stated in a requirement, by its criteria. The code that decides it names the criterion, not the term.
 - Several declarations may be linked to one term. When they treat it in different ways, review considers whether they should share code.
 - When nothing in the code treats a term, the requirements and the implementation may be drifting apart, or the term is too vague: ask what it consists of, and how it is used in practice.

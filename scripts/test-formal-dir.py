@@ -16,8 +16,9 @@ case writes its own `kukw.config.toml`.
 
 The fixture declares the area `FIX`, with `FIX_001`, whose criterion `holds`
 is at `proved` and linked from a spec with a theorem, so
-`kukw next-id FIX` prints `FIX_002`, `kukw check-links` and `kukw check-axioms`
-find no problem, and `kukw show-requirements FIX_001` shows `FIX_001`.
+`kukw next-id FIX` prints `FIX_002`, `kukw check-axioms` finds no problem, and
+`kukw show-requirements FIX_001` shows `FIX_001`. The project has no `code`, so
+`kukw check-links` reports only that `FIX_001.holds` has no implementation.
 """
 
 from __future__ import annotations
@@ -178,11 +179,18 @@ class FormalDirTest(unittest.TestCase):
         )
 
     def assert_works(self, args: list[str], stderr: str = "") -> None:
-        """`kukw args` reads the fixture: it exits with status 0, prints its result, and `stderr` alone on standard error."""
+        """`kukw args` reads the fixture: it prints its result, and `stderr` alone on standard error, and exits with status 0, or 1 for `kukw check-links`, which reports one problem."""
         result = self.kukw(*args)
-        expected = {"next-id": "FIX_002\n", "show-requirements": "FIX_001: Hold\n"}.get(args[0], "No problems found.")
-        self.assertEqual((result.returncode, result.stderr), (0, stderr), result.stdout)
+        expected = {
+            "next-id": "FIX_002\n",
+            "show-requirements": "FIX_001: Hold\n",
+            "check-links": "Checked the implementation of 1 criterion and 0 terms.\n"
+            "error: FIX_001.holds has no implementation: no comment names it with `implements`\n",
+        }.get(args[0], "No problems found.")
+        status = 1 if args[0] == "check-links" else 0
+        self.assertEqual((result.returncode, result.stderr), (status, stderr), result.stdout)
         self.assertIn(expected, result.stdout)
+        self.assertEqual(result.stdout.count("error: "), status, result.stdout)
 
     def assert_fails(self, args: list[str], *parts: str, cwd: Path | None = None) -> str:
         """`kukw args` exits with status 1, prints nothing on standard output, and each of `parts` on standard error, which it returns."""

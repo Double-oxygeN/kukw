@@ -214,7 +214,20 @@ formalizes other_thing with isOther
 
 CONFIG = '[[code]]\nfiles = ["src/*.py", "tests/*.py"]\nlineComment = "#"\n'
 
-IMPLEMENTATION = "# kukw: implements FIX_001; follows first_holds\ndef first(): pass\n"
+# The implementation of the project. Each line is a string of its own, so that no
+# line of this file that is not a trace link of its own starts with `#` and `kukw:`.
+IMPLEMENTATION = "\n".join([
+    "# kukw: implements FIX_001.first; follows first_holds",
+    "def first(): pass",
+    "# kukw: implements FIX_001.second",
+    "def second(): pass",
+    "# kukw: implements ALT_001.done, ALT_001.checked",
+    "def something_else(): pass",
+    "# kukw: implements a_model; follows Leader.elect",
+    "def model(): pass",
+    "# kukw: implements thing",
+    "class Thing: pass",
+]) + "\n"
 
 # The test of the project, which links to the criterion at `tested`, and a
 # comment of a wrong form, which names the other criterion.
@@ -348,9 +361,6 @@ FIX_001: Two things
 
   The system shall do two things.
 
-  Implemented at:
-    src/impl.py:1; follows first_holds
-
   FIX_001.first: proved
     The first thing holds.
     WHEN the first thing is asked for, THE SYSTEM SHALL do the first thing
@@ -360,10 +370,14 @@ FIX_001: Two things
         ∀ n : Nat, n + 0 = n
       Leader.elected_once, in Specs.Leader
         □ (∀ n, (⟨ elect n ⟩ → ⌜ ¬ leader n ⌝))
+    Implemented at:
+      src/impl.py:1; follows first_holds
 
   FIX_001.second: tested
     The second thing is done.
     IF the second thing goes wrong, THEN THE SYSTEM SHALL report it
+    Implemented at:
+      src/impl.py:3
     Tested at:
       tests/test_fix.py:1; checks first_holds
 """,
@@ -372,7 +386,7 @@ FIX_001: Two things
     # A criterion at `modelChecked` is shown with the properties and the other
     # declarations of the Veil model that are linked to it inside the model,
     # such as an action, with its declaration as the model writes it.
-    # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.formal_definitions, VIEW_001.spec_links, VIEW_001.missing_links, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.pattern_sentence, REQ_007.accepts_term, REQ_007.readable, TRACE_006.links; checks RequirementView.mem_specLinks, RequirementView.mem_termLinks, RequirementView.mem_missing, RequirementView.mem_shownTerms, RequirementView.shownTerms_nodup
+    # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.formal_definitions, VIEW_001.spec_links, VIEW_001.missing_links, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.pattern_sentence, REQ_007.accepts_term, REQ_007.readable, TRACE_006.links; checks RequirementView.mem_specLinks, RequirementView.mem_termLinks, RequirementView.mem_missing, RequirementView.mem_termComments, MissingLinks.mem_unimplementedTerms, MissingLinks.mem_unfollowedDefinitions, Glossary.mem_reachedTerms, Glossary.reachedTerms_nodup
     def test_shows_the_declarations_of_a_model(self) -> None:
         result = show(self.project, "ALT_001")
         self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
@@ -381,32 +395,38 @@ FIX_001: Two things
             """\
 ALT_001: Something else
   Criteria: 1 modelChecked, 1 untested
-  Missing links: 0
+  Missing links: 2
 
   The system shall do something else.
 
   Terms:
     thing
       what the system does
+      Implemented at:
+        src/impl.py:9
     other_thing, shown as something else
       a thing other than the first two
-      Carried by:
+      Linked declarations:
         isOther, in Specs.Leader
           What is not the first two.
+      Missing: no implementation names it with `implements`
+      Missing: no implementation follows isOther with `follows`
     a_model, shown as a model
       what a spec states
-      Carried by:
+      Linked declarations:
         Leader.elect, in Specs.Leader
           action elect (n : node) {
             require ∀ m, ¬ leader m
             leader n := true
           }
-
-  Implemented at: nothing
+      Implemented at:
+        src/impl.py:7; follows Leader.elect
 
   ALT_001.done: untested
     Something else is done.
     THE SYSTEM SHALL do something else
+    Implemented at:
+      src/impl.py:5
 
   ALT_001.checked: modelChecked
     A model checks it.
@@ -419,6 +439,8 @@ ALT_001: Something else
           require ∀ m, ¬ leader m
           leader n := true
         }
+    Implemented at:
+      src/impl.py:5
 """,
         )
 
@@ -533,16 +555,21 @@ class OwnProjectTest(unittest.TestCase):
         result = show(self.project, "FIX_001")
         self.assertEqual((result.returncode, result.stdout, result.stderr), (1, "", stderr))
 
-    # kukw: tests VIEW_001.missing_links, VIEW_001.exit_status, VIEW_001.summary; checks RequirementView.mem_missing, RequirementView.mem_missing_of_tested
+    # kukw: tests VIEW_001.missing_links, VIEW_001.exit_status, VIEW_001.summary; checks RequirementView.mem_missing, RequirementView.mem_missing_of_tested, MissingLinks.mem_missingImplementations
     def test_missing_links(self) -> None:
         (self.package / "Specs" / "Fix.lean").write_text(
             "module\n\npublic import Kukw.TraceLink\npublic import Requirements.Fix\n", encoding="utf-8"
         )
         (self.project / "tests" / "test_fix.py").write_text("def test_second(): pass\n", encoding="utf-8")
+        (self.project / "src" / "impl.py").write_text("# kukw: implements FIX_001.first\ndef first(): pass\n", encoding="utf-8")
         self.build()
         result = show(self.project, "FIX_001")
         self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
-        self.assertIn("  Missing links: 2\n", result.stdout)
+        # The second criterion lacks a test and an implementation, which count as two.
+        self.assertIn("  Missing links: 3\n", result.stdout)
+        self.assertIn(
+            "    Missing: no test names it with `tests`\n    Missing: no implementation names it with `implements`\n", result.stdout
+        )
         self.assertIn("    Missing: no spec links to it with `formalizes`\n", result.stdout)
         self.assertIn("    Missing: no test names it with `tests`\n", result.stdout)
 
@@ -556,8 +583,8 @@ class OwnProjectTest(unittest.TestCase):
             result.stdout.startswith("Read no trace link comments, because kukw.config.toml sets no `code`.\n\n"),
             result.stdout,
         )
-        self.assertIn("  Implemented at: nothing\n", result.stdout)
-        self.assertIn("  Missing links: 1\n", result.stdout)
+        self.assertNotIn("Implemented at:", result.stdout)
+        self.assertIn("  Missing links: 3\n", result.stdout)
         self.assertIn("    Missing: no test names it with `tests`\n", result.stdout)
 
     # kukw: tests PROJ_002.unreadable_file

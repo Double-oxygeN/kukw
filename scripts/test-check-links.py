@@ -186,10 +186,15 @@ theorem hidden : Hidden := never_set._proof
 end Wrong
 """
 
-# A link of a definition to a criterion, which does not build, and to a term,
-# which `kukw check-links` does not report.
+# A definition, which a case links to a criterion, which does not build, and to a
+# term, which `kukw check-links` reports until an implementation follows it.
 DEFINITION = "\npublic def fixDefinition : Nat := 0\n"
-CONFIG = '[[code]]\nfiles = ["tests/*.py"]\nlineComment = "#"\n'
+CONFIG = '[[code]]\nfiles = ["src/*.py", "tests/*.py"]\nlineComment = "#"\n'
+
+# The implementation of the project, which links to every criterion of `FIX_001`,
+# and what a case adds to it for the criteria of `FIX_002`.
+IMPLEMENTATION = "# kukw: implements FIX_001.first, FIX_001.second, FIX_001.third\ndef things(): pass\n"
+IMPLEMENTATION_LEVELS = "# kukw: implements FIX_002.checked, FIX_002.proved_too, FIX_002.untested_one\ndef levels(): pass\n"
 
 # The test of the project, which links to the criterion at `tested`.
 TEST = "# kukw: tests FIX_001.second\ndef test_second(): pass\n"
@@ -250,6 +255,8 @@ class CheckLinksTest(unittest.TestCase):
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(source, encoding="utf-8")
         (self.project / "kukw.config.toml").write_text(CONFIG, encoding="utf-8")
+        (self.project / "src").mkdir()
+        (self.project / "src" / "impl.py").write_text(IMPLEMENTATION, encoding="utf-8")
         (self.project / "tests").mkdir()
         (self.project / "tests" / "test_fix.py").write_text(TEST, encoding="utf-8")
         # Resolve the dependencies, so that the cases do not depend on whether
@@ -275,6 +282,11 @@ class CheckLinksTest(unittest.TestCase):
 
     def build(self) -> None:
         self.lake("build", "Requirements", "Specs")
+
+    def implement(self, text: str) -> None:
+        """Add `text` to the implementation of the project."""
+        with (self.project / "src" / "impl.py").open("a", encoding="utf-8") as file:
+            file.write(text)
 
     def remove_specs(self) -> None:
         """Make the fixture a formal base with requirements and no specs yet: no library `Specs` and no files of it."""
@@ -331,6 +343,7 @@ class CheckLinksTest(unittest.TestCase):
     def test_reports_links_that_the_level_does_not_allow(self) -> None:
         with (self.package / "Requirements" / "Fix.lean").open("a", encoding="utf-8") as file:
             file.write(LEVELS)
+        self.implement(IMPLEMENTATION_LEVELS)
         spec = self.package / "Specs" / "Fix.lean"
         source = spec.read_text(encoding="utf-8").replace("public import Kukw", "public import Veil\npublic import Kukw")
         spec.write_text(source + LINK_THIRD + LEVEL_LINKS, encoding="utf-8")
@@ -372,7 +385,9 @@ class CheckLinksTest(unittest.TestCase):
 
     # A definition is linked to a term of the glossary, and the link is not
     # counted as one to a criterion. Linked to a criterion, it does not build.
-    # kukw: tests TRACE_001.rejects_definition, TRACE_006.accepts_link, TRACE_006.links, TRACE_003.reported
+    # The term needs an implementation, which follows the definition, and a
+    # criterion that refers to it.
+    # kukw: tests TRACE_001.rejects_definition, TRACE_006.accepts_link, TRACE_006.links, TRACE_006.rejects_outside, TRACE_003.reported, TRACE_007.unimplemented_term, TRACE_007.unfollowed_definition, TRACE_007.unreferenced_term, TRACE_007.report, TRACE_003.exit_status
     def test_a_definition_is_linked_to_a_term(self) -> None:
         (self.package / "Requirements" / "Glossary.lean").write_text(
             "module\n\npublic import Kukw.Requirement\n\nglossary_term thing where\n  definition := \"what is done\"\n",
@@ -388,11 +403,49 @@ class CheckLinksTest(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("'fixDefinition' is neither a theorem nor a declaration of the Veil model", result.stdout)
-        spec.write_text(source + DEFINITION + "formalizes thing with fixDefinition\n", encoding="utf-8")
+        # The link may stand in another module than the definition, whose value it
+        # does not see, but both are modules of the formal base.
+        spec.write_text(source + DEFINITION, encoding="utf-8")
+        link = self.package / "Specs" / "Link.lean"
+        header = "module\n\npublic import Kukw.TraceLink\npublic import Specs.Fix\n\n"
+        root = self.package / "Specs.lean"
+        root.write_text(root.read_text(encoding="utf-8") + "public import Specs.Link\n", encoding="utf-8")
+        link.write_text(header + "formalizes thing with Nat\n", encoding="utf-8")
+        result = subprocess.run(
+            ["lake", "build", "Specs"], cwd=self.package, capture_output=True, text=True, env=clean_env()
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("'Nat' is declared in Init.Prelude, which is not a module of the formal base", result.stdout)
+        link.write_text(header + "formalizes thing with fixDefinition\n", encoding="utf-8")
         self.build()
         result = self.check_links()
         errors = [line for line in result.stdout.splitlines() if line.startswith("error: ")]
-        self.assertEqual(errors, ["error: FIX_001.third is at proved, but no spec links to it with `formalizes`"])
+        third = "error: FIX_001.third is at proved, but no spec links to it with `formalizes`"
+        unreferenced = "error: no acceptance criterion refers to the term thing"
+        self.assertEqual(
+            errors,
+            [
+                third,
+                "error: the term thing has no implementation: no comment names it with `implements`",
+                "error: fixDefinition is linked to the term thing, but no implementation follows it with `follows`",
+                unreferenced,
+            ],
+        )
+        self.assertIn("Checked the implementation of 3 criteria and 1 term.", result.stdout)
+        self.implement("# kukw: implements thing; follows fixDefinition\ndef thing(): pass\n")
+        errors = [line for line in self.check_links().stdout.splitlines() if line.startswith("error: ")]
+        self.assertEqual(errors, [third, unreferenced])
+        requirement = self.package / "Requirements" / "Fix.lean"
+        source = requirement.read_text(encoding="utf-8")
+        requirement.write_text(
+            source.replace("public import Kukw.Requirement\n", "public import Kukw.Requirement\npublic import Requirements.Glossary\n").replace(
+                'shall "do what it states"', 'shall "do {thing}"', 1
+            ),
+            encoding="utf-8",
+        )
+        self.build()
+        errors = [line for line in self.check_links().stdout.splitlines() if line.startswith("error: ")]
+        self.assertEqual(errors, [third])
 
     # kukw: tests PROJ_003.reads_last_build, PROJ_003.not_built
     def test_does_not_build(self) -> None:
@@ -421,6 +474,7 @@ class CheckLinksTest(unittest.TestCase):
         self.remove_specs()
         with (self.package / "Requirements" / "Fix.lean").open("a", encoding="utf-8") as file:
             file.write(LEVELS)
+        self.implement(IMPLEMENTATION_LEVELS)
         self.lake("build", "Requirements")
         result = self.check_links()
         self.assertEqual((result.returncode, result.stderr), (1, ""), result.stdout)

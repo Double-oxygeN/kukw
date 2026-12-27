@@ -168,15 +168,15 @@ requirement TRACE_003 where
     criterion model_theorem proved
       if "`kukw check-links` is run at the root of a project and a spec links to a criterion whose decided {verification_level} is `proved` a theorem whose proposition uses, directly or through definitions, what Veil assembles of the initial states, the transitions or the invariants of a Veil model, such as the theorem of `prove_temporal_by`"
       shall "report the {spec_link}, with the criterion and the declaration"
-    /-- `kukw check-links` exits with status 1 when it reports anything that this requirement or `TRACE_005` states, and with status 0 otherwise. -/
+    /-- `kukw check-links` exits with status 1 when it reports anything that this requirement, `TRACE_005` or `TRACE_007` states, and with status 0 otherwise. -/
     criterion exit_status tested
       when "`kukw check-links` is run at the root of a project"
-      shall "exit with status 1 when it reports a criterion as linked by no spec or as model checked by no property, a {spec_link} that the level of its criterion does not allow, or anything that `TRACE_005` states, and with status 0 otherwise"
+      shall "exit with status 1 when it reports a criterion as linked by no spec or as model checked by no property, a {spec_link} that the level of its criterion does not allow, or anything that `TRACE_005` or `TRACE_007` states, and with status 0 otherwise"
 
 /--
 Kukw shall read a `kukw:` trace link comment of the implementation or the tests
-into the kind of the link, the requirements or acceptance criteria it names,
-and the spec declarations that it follows or checks.
+into the kind of the link, the acceptance criteria or the terms of the glossary
+that it names, and the spec declarations that it follows or checks.
 -/
 requirement TRACE_004 where
   title := "Read trace link comments with spec declarations"
@@ -188,9 +188,9 @@ requirement TRACE_004 where
     criterion not_a_link proved
       if "the text of a line comment does not start with the marker `kukw:` after leading whitespace"
       shall "not read it as a {trace_link_comment}, and report no error for it"
-    /-- After the marker comes `implements` with requirement IDs, or `tests` with acceptance criteria, separated by commas. -/
+    /-- After the marker comes `implements` with acceptance criteria or with terms of the glossary, or `tests` with acceptance criteria, separated by commas. -/
     criterion references proved
-      shall "accept after the marker the kind `implements` followed by one or more requirement IDs, such as `REQ_001`, or the kind `tests` followed by one or more acceptance criteria, such as `REQ_001.shows_next`, separated by commas"
+      shall "accept after the marker the kind `implements` followed by one or more acceptance criteria, such as `REQ_001.shows_next`, or by one or more reference names of terms, such as `used_id`, or the kind `tests` followed by one or more acceptance criteria, in each case separated by commas"
     /-- The references may be followed by a semicolon, `follows` after `implements` or `checks` after `tests`, and the full Lean names of spec declarations, separated by commas. -/
     criterion spec_declarations proved
       shall "accept after the references a semicolon, then `follows` after `implements` or `checks` after `tests`, and one or more full Lean names of spec declarations separated by commas, each written as identifiers separated by dots without `«»`, such as `RequirementIdText.lt_nextNumber`"
@@ -198,13 +198,13 @@ requirement TRACE_004 where
     criterion read proved
       when "Kukw reads a {trace_link_comment}"
       shall "read it into its kind, its references and its spec declarations, in the order written"
-    /-- A trace link of another form is read into an error. -/
+    /-- A trace link of another form, such as one that names a requirement alone, or both a criterion and a term, is read into an error. -/
     criterion malformed proved
-      if "the text after the marker of a {trace_link_comment} does not have the form that it accepts, such as an unknown kind, no reference, a reference that is not a requirement ID after `implements` or not a criterion after `tests`, `checks` after `implements` or `follows` after `tests`, or no declaration after `follows` or `checks`"
+      if "the text after the marker of a {trace_link_comment} does not have the form that it accepts, such as an unknown kind, no reference, a requirement without one of its criteria, such as `REQ_001`, an acceptance criterion together with a term after `implements`, a reference that is not an acceptance criterion after `tests`, `checks` after `implements` or `follows` after `tests`, or no declaration after `follows` or `checks`"
       shall "read the {trace_link_comment} into an error"
     /-- The error of a trace link of another form says what is wrong. -/
     criterion malformed_message tested
-      if "the text after the marker of a {trace_link_comment} does not have the form that it accepts, such as an unknown kind, no reference, a reference that is not a requirement ID after `implements` or not a criterion after `tests`, `checks` after `implements` or `follows` after `tests`, or no declaration after `follows` or `checks`"
+      if "the text after the marker of a {trace_link_comment} does not have the form that it accepts, such as an unknown kind, no reference, a requirement without one of its criteria, such as `REQ_001`, an acceptance criterion together with a term after `implements`, a reference that is not an acceptance criterion after `tests`, `checks` after `implements` or `follows` after `tests`, or no declaration after `follows` or `checks`"
       shall "say in the error what is wrong"
 
 /--
@@ -212,10 +212,11 @@ Kukw shall check the `kukw:` trace link comments of the implementation and the
 tests of a project against its formal base. It shall report:
 
 - every comment of a wrong form;
-- every requirement or acceptance criterion that a comment names and that is
-  not declared, or that is withdrawn;
+- every acceptance criterion that a comment names and that is not declared, or
+  whose requirement is withdrawn, and every term that is not declared;
 - every spec declaration that a comment names and that does not exist in the
-  formal base, or that `checks` names and that is not a proposition;
+  formal base, that `checks` names and that is not a proposition, or that
+  `follows` names and that is linked to nothing that the comment names;
 - every criterion whose decided verification level is `tested` that no comment
   of a test links to.
 -/
@@ -230,14 +231,14 @@ requirement TRACE_005 where
     criterion malformed proved
       if "`kukw check-links` is run at the root of a project and reads a {trace_link_comment} into an error"
       shall "report the comment with that error"
-    /-- `kukw check-links` reports each requirement after `implements` that is not declared, as withdrawn when it is withdrawn. -/
-    criterion requirement_resolved proved
-      if "`kukw check-links` is run at the root of a project and a requirement after `implements` is not declared in the {formal_base}"
-      shall "report it, as withdrawn when it is withdrawn"
-    /-- `kukw check-links` reports each reference after `tests` that is not a declared criterion, as withdrawn when its requirement is withdrawn. -/
+    /-- `kukw check-links` reports each acceptance criterion after `implements` or `tests` that is not declared, as withdrawn when its requirement is withdrawn. -/
     criterion criterion_resolved proved
-      if "`kukw check-links` is run at the root of a project and a reference after `tests` is not a declared criterion of a declared requirement"
+      if "`kukw check-links` is run at the root of a project and an acceptance criterion after `implements` or `tests` is not a declared criterion of a declared requirement"
       shall "report it, as withdrawn when its requirement is withdrawn"
+    /-- `kukw check-links` reports each term after `implements` that is not declared in the glossary. -/
+    criterion term_resolved proved
+      if "`kukw check-links` is run at the root of a project and a term after `implements` is not declared in the glossary"
+      shall "report it"
     /-- `kukw check-links` reports each name after `follows` or `checks` that is not a declaration of the formal base. -/
     criterion declaration_resolved proved
       if "`kukw check-links` is run at the root of a project and a name after `follows` or `checks` is not a declaration of a module of the {formal_base} that it reads, such as a declaration of Kukw or of another dependency of the {formal_base}"
@@ -246,14 +247,18 @@ requirement TRACE_005 where
     criterion checks_proposition proved
       if "`kukw check-links` is run at the root of a project and a name after `checks` is a declaration of the {formal_base} that is neither a theorem, nor a {veil_property}, nor a {temporal_property}, nor a trusted invariant of a Veil model"
       shall "report it"
+    /-- `kukw check-links` reports each name after `follows` that no spec links to a criterion or a term that the comment names. When one of these is not declared, only that is reported. -/
+    criterion follows_linked proved
+      if "`kukw check-links` is run at the root of a project, and a name after `follows` is a declaration of the {formal_base} that no {spec_link} links to one of the acceptance criteria or the terms that the comment names, all of which are declared"
+      shall "report it"
     /-- `kukw check-links` reports each criterion at `tested` that no well-formed `tests` comment names. -/
     criterion missing_test proved
       if "`kukw check-links` is run at the root of a project and no well-formed `tests` comment names a criterion whose decided {verification_level} is `tested`, of a declared requirement"
       shall "report the criterion"
-    /-- `kukw check-links` reports nothing else from the comments: not a missing test of a criterion that is not at `tested`, not a comment whose names all resolve, and not text that is not a trace link. -/
+    /-- `kukw check-links` reports nothing else from the comments, apart from what `TRACE_007` states: not a missing test of a criterion that is not at `tested`, not a comment whose names all resolve, and not text that is not a trace link. -/
     criterion nothing_else proved
       when "`kukw check-links` is run at the root of a project"
-      shall "report nothing else from the comments: no criterion at `untested`, `modelChecked` or `proved` for lack of a test, no comment whose references and declarations all resolve, and no text that is not read as a {trace_link_comment}"
+      shall "report nothing else from the comments, apart from what `TRACE_007` states: no criterion at `untested`, `modelChecked` or `proved` for lack of a test, no comment whose references and declarations all resolve, and whose names after `follows` are all linked to what it names, and no text that is not read as a {trace_link_comment}"
     /-- The report of `kukw check-links` names the file and the line of each reported comment, and counts the comments and the criteria at `tested` that it checked. -/
     criterion report tested
       when "`kukw check-links` is run at the root of a project"
@@ -261,7 +266,7 @@ requirement TRACE_005 where
     /-- `kukw check-links` exits with status 1 when it reports anything that this requirement states, and with status 0 when it reports nothing at all. -/
     criterion exit_status tested
       when "`kukw check-links` is run at the root of a project"
-      shall "exit with status 1 when it reports anything that this requirement states, and with status 0 when it reports nothing here and nothing that `TRACE_003` states"
+      shall "exit with status 1 when it reports anything that this requirement states, and with status 0 when it reports nothing here and nothing that `TRACE_003` or `TRACE_007` states"
 
 /--
 Kukw shall let a spec link to a term of the glossary the declarations that show
@@ -290,7 +295,46 @@ requirement TRACE_006 where
     criterion unresolved tested
       if "the term that a {spec_link} names is not declared in the glossary, or the spec does not import the glossary, or a declaration that the {spec_link} names does not exist"
       shall "report an error"
+    /-- What represents a term in a spec is declared in the formal base, so that `follows` can name it, and so that a change to what a library or the implementation provides stays in one place of the specs. -/
+    criterion rejects_outside tested
+      if "a {spec_link} to a term names a declaration of a module that is neither the module of the link nor a module of the {formal_base}, such as a type of Lean or of the implementation"
+      shall "report an error"
+    /-- A trace link comment cannot name a declaration whose name needs `«»`, so no implementation could follow it, and a link of it to a term is an error. -/
+    criterion rejects_name tested
+      if "a {spec_link} to a term names a declaration whose full name has a part that is no identifier without `«»`, such as a name with a space or with a digit at its start"
+      shall "report an error"
     /-- A theorem, or a property, a temporal property or a trusted invariant of a Veil model, states a claim, so a link of it to a term is an error. -/
     criterion rejects_claim tested
       if "a {spec_link} to a term names a theorem, a {veil_property}, a {temporal_property}, or a trusted invariant of a Veil model"
       shall "report an error"
+
+/--
+Kukw shall report what the implementation of a project leaves out: every
+acceptance criterion and every term of the glossary that no implementation is
+linked to, and every declaration of a spec that is linked to a term and that no
+implementation follows. It shall also report every term that no acceptance
+criterion refers to.
+-/
+requirement TRACE_007 where
+  title := "Report criteria and terms whose links are missing"
+  acceptance
+    /-- `kukw check-links` reports exactly the criteria that no well-formed `implements` comment names, at every verification level. -/
+    criterion missing_implementation proved
+      when "`kukw check-links` is run at the root of a project"
+      shall "report as not implemented exactly the acceptance criteria of the declared requirements, whatever their {verification_level} is, that no well-formed `implements` comment names"
+    /-- `kukw check-links` reports exactly the terms that no well-formed `implements` comment names. -/
+    criterion unimplemented_term proved
+      when "`kukw check-links` is run at the root of a project"
+      shall "report as not implemented exactly the terms of the glossary that no well-formed `implements` comment names"
+    /-- `kukw check-links` reports exactly the declarations linked to a term that no well-formed `implements` comment names after `follows`. -/
+    criterion unfollowed_definition proved
+      when "`kukw check-links` is run at the root of a project"
+      shall "report as not followed exactly the declarations that a {spec_link} links to a term and that no well-formed `implements` comment names after `follows`, each with its term"
+    /-- `kukw check-links` reports exactly the terms that no criterion refers to, directly or through the definitions of other terms. -/
+    criterion unreferenced_term proved
+      when "`kukw check-links` is run at the root of a project"
+      shall "report as not referred to exactly the terms of the glossary that no acceptance criterion of a declared requirement refers to, directly or through the definitions of other terms"
+    /-- The report of `kukw check-links` counts the criteria and the terms whose implementation it checked. -/
+    criterion report tested
+      when "`kukw check-links` is run at the root of a project"
+      shall "name in its report each acceptance criterion, each term and each declaration that this requirement states, and the number of acceptance criteria and of terms whose implementation it checked"

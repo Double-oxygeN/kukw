@@ -27,7 +27,7 @@ namespace Kukw
 
 open Lean
 
--- kukw: implements TRACE_001, TRACE_002, TRACE_003, VIEW_001
+-- kukw: implements spec_link; follows CriterionLinks.Link, RequirementView.SpecLink
 /--
 A trace link from a declaration of a spec to the acceptance criterion that it
 formalizes: a theorem, linked with the proposition that it proves, or a
@@ -45,12 +45,14 @@ structure TraceLink where
   proposition of a theorem, or the formula of a temporal property of a Veil model.
   -/
   hasProposition : Bool := false
+  -- kukw: implements linked_property
   /--
   When the declaration is a property of a Veil model, the theorems of the
   verification conditions of the model that prove it: every verification
   condition that Veil generates, except the alternatives that it does not prove.
   -/
   modelProof : Option (Array Name) := none
+  -- kukw: implements linked_temporal_property
   /--
   When the link states the formula of a temporal property of a Veil model, the
   theorem that proves the property and the theorem that every state of the model
@@ -69,7 +71,7 @@ structure TraceLink where
   text : Option String := none
   deriving Repr, BEq, Inhabited
 
--- kukw: implements TRACE_006, VIEW_001
+-- kukw: implements spec_link; follows RequirementView.TermLink
 /-- A trace link to a term of the glossary from a declaration that shows how a spec treats what the term names. -/
 structure TermLink where
   /-- The reference name of the term, such as `veil_property`. -/
@@ -119,7 +121,7 @@ def veilInvariantsName : Name := `Invariants
 /-- The name of the theorem of `prove_progress_by`, below the name of the model. -/
 def progressTheoremName : Name := `progress ++ `_proof
 
--- kukw: implements TRACE_001, TRACE_005, TRACE_006
+-- kukw: implements veil_property
 /--
 When the declaration `decl` of `env` is a property or a trusted invariant of a
 Veil model, the model, found from the conjunction of the properties and
@@ -148,7 +150,7 @@ def veilPropertyModel? (env : Environment) (decl : Name) : Option Name := Id.run
       pending := rest
   return none
 
--- kukw: implements TRACE_001, TRACE_005, TRACE_006
+-- kukw: implements temporal_property
 /--
 When the declaration `decl` of `env` is a temporal property of a Veil model that
 can be proved, the model. Veil defines such a property as a predicate on the runs

@@ -93,11 +93,12 @@ lines of this file that start with `--`, does not read them.
 -/
 meta def comments : Array TraceCommentCheck.Comment :=
   TraceCommentCheck.read "Test.lean" "--" <| "\n".intercalate [
-    "-- kukw: implements SHOW_001; follows Spec.one, Spec.two",
+    "-- kukw: implements SHOW_001.first, SHOW_004.set; follows Spec.one, Spec.two",
     "-- kukw: tests SHOW_001.second, SHOW_002.done; checks Spec.three, Spec.missing",
-    "-- kukw: implements SHOW_001",
+    "-- kukw: implements SHOW_001.first",
     "-- kukw: tests SHOW_001.second extra",
-    "-- kukw: tests SHOW_009.none"]
+    "-- kukw: tests SHOW_009.none",
+    "-- kukw: implements b; follows Spec.isB"]
 
 /-! ## The arguments -/
 
@@ -146,15 +147,18 @@ run_cmd do
 -- kukw: tests VIEW_001.test_links; checks RequirementView.mem_testComments
 #guard (testComments comments `SHOW_001.first).isEmpty
 -- kukw: tests VIEW_001.implementation_links; checks RequirementView.mem_implementationComments
-#guard (implementationComments comments `SHOW_001).map (fun (loc, ds) => (loc.line, ds)) == #[(1, #[`Spec.one, `Spec.two]), (3, #[])]
+#guard (implementationComments comments `SHOW_001.first).map (fun (loc, ds) => (loc.line, ds)) == #[(1, #[`Spec.one, `Spec.two]), (3, #[])]
 -- kukw: tests VIEW_001.implementation_links; checks RequirementView.mem_implementationComments
-#guard (implementationComments comments `SHOW_002).isEmpty
+#guard (implementationComments comments `SHOW_002.done).isEmpty
+-- kukw: tests VIEW_001.term_implementations; checks RequirementView.mem_termComments
+#guard (implementationComments comments `b).map (fun (loc, ds) => (loc.line, ds)) == #[(6, #[`Spec.isB])] &&
+  (implementationComments comments `a).isEmpty
 
 -- The comment on line 4 has a wrong form: it is neither shown nor reported.
 -- kukw: tests VIEW_001.malformed_comment; checks RequirementView.testComments_malformed, RequirementView.implementationComments_malformed, RequirementView.missing_malformed
-#guard comments.size == 5 && (comments[3]!.read matches .error _) &&
+#guard comments.size == 6 && (comments[3]!.read matches .error _) &&
   testComments comments `SHOW_001.second == testComments (comments.eraseIdx! 3) `SHOW_001.second &&
-  implementationComments comments `SHOW_001 == implementationComments (comments.eraseIdx! 3) `SHOW_001
+  implementationComments comments `SHOW_001.first == implementationComments (comments.eraseIdx! 3) `SHOW_001.first
 
 -- The criteria at `proved` that no spec links to, those at `modelChecked` to
 -- which no property of a Veil model is linked inside its model, and those at
@@ -181,7 +185,7 @@ run_cmd do
   unless names (missing criteria links (comments.eraseIdx! 3)) == names (missing criteria links comments) do
     Lean.throwError m!"a comment of a wrong form changes the missing links"
 
-/-! ## Which terms are shown -/
+/-! ## How terms are shown -/
 
 /-- A fictional glossary, in which `c` refers to `b`, and `b` to `a`. -/
 meta def glossary : Array GlossaryTerm := #[
@@ -190,31 +194,27 @@ meta def glossary : Array GlossaryTerm := #[
   { name := `other, definition := { parts := [.term `a] } },
   { name := `c, display := some "term c", definition := { parts := [.text "after ", .term `b, .text " and ", .term `b] } }]
 
--- The terms are found directly and through definitions, each once, in the order
--- of the glossary, and no other term.
--- kukw: tests VIEW_001.terms_shown; checks RequirementView.mem_shownTerms, RequirementView.shownTerms_nodup
-#guard (shownTerms glossary [`c, `c]).map (·.name) == #[`a, `b, `c]
--- kukw: tests VIEW_001.terms_shown; checks RequirementView.mem_shownTerms, RequirementView.shownTerms_nodup
-#guard (shownTerms glossary [`b, `a]).map (·.name) == #[`a, `b] && (shownTerms glossary []).isEmpty
-
 /-- A requirement whose criterion refers to `c` and `a`, as it is shown. -/
 meta def withTerms : Entry :=
   let criterion : Criterion := {
     requirementId := `SHOW_009, name := `one, statement := "One.", level := .untested,
     pattern := { trigger := some (.unwanted { parts := [.term `c, .text " fails"] }),
                  response := { parts := [.text "use ", .term `a, .text " in `{}`"] } } }
-  .declared { id := `SHOW_009, title := "Terms", statement := "It has terms." } #[{ criterion }] #[]
-    ((shownTerms glossary (criterion.pattern.slots.flatMap (·.terms))).map fun term =>
-      { term, specs := if term.name == `b then
+  .declared { id := `SHOW_009, title := "Terms", statement := "It has terms." } #[{ criterion }]
+    ((MissingLinks.reachedTerms glossary (MissingLinks.referencesOf #[criterion])).map fun term =>
+      { term, implementations := implementationComments comments term.name, unimplemented := term.name == `c
+        unfollowed := if term.name == `b then #[`B.set] else #[]
+        specs := if term.name == `b then
           #[{ name := `Spec.isB, doc := some "Whether it is b.", «module» := some `Specs.B },
             { name := `B.set, text := some "action set {\n  b := true\n}", isDeclaration := true }] else #[] })
 
--- A term is shown with the declarations that are linked to it, if there are any.
--- kukw: tests VIEW_001.pattern_sentence, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.formal_definitions
+-- A term is shown with the declarations and the implementation that are linked
+-- to it, if there are any, and with the links that are missing.
+-- kukw: tests VIEW_001.pattern_sentence, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.missing_links, VIEW_001.summary, VIEW_001.formal_definitions
 #guard render false true #[withTerms] == "\
 SHOW_009: Terms
   Criteria: 1 untested
-  Missing links: 0
+  Missing links: 2
 
   It has terms.
 
@@ -223,17 +223,19 @@ SHOW_009: Terms
       the first
     b, shown as term b
       after a
-      Carried by:
+      Linked declarations:
         Spec.isB, in Specs.B
           Whether it is b.
         B.set
           action set {
             b := true
           }
+      Implemented at:
+        Test.lean:6; follows Spec.isB
+      Missing: no implementation follows B.set with `follows`
     c, shown as term c
       after term b and term b
-
-  Implemented at: nothing
+      Missing: no implementation names it with `implements`
 
   SHOW_009.one: untested
     One.
@@ -272,13 +274,9 @@ meta def shownText (color : Bool) (commentsRead : Bool) : Lean.Elab.Command.Comm
 meta def expected : String := "\
 SHOW_001: Three things
   Criteria: 2 proved, 1 tested
-  Missing links: 1
+  Missing links: 3
 
   The system shall do three things.
-
-  Implemented at:
-    Test.lean:1; follows Spec.one, Spec.two
-    Test.lean:3
 
   SHOW_001.first: proved
     The first thing holds.
@@ -289,42 +287,44 @@ SHOW_001: Three things
         ∀ n : Nat, n + 0 = n
       importedLtSucc, in KukwTest.TraceLink.Imported
         ∀ n : Nat, n < n + 1
+    Implemented at:
+      Test.lean:1; follows Spec.one, Spec.two
+      Test.lean:3
 
   SHOW_001.second: tested
     The second thing is done.
     IF the second thing goes wrong, THEN THE SYSTEM SHALL report it
     Tested at:
       Test.lean:2; checks Spec.three, Spec.missing
+    Missing: no implementation names it with `implements`
 
   SHOW_001.third: proved
     The third thing holds.
     THE SYSTEM SHALL do the third thing
     Missing: no spec links to it with `formalizes`
+    Missing: no implementation names it with `implements`
 
 SHOW_003: withdrawn
   Replaced by SHOW_002.
 
 SHOW_002: Not tested
   Criteria: 1 untested
-  Missing links: 0
+  Missing links: 1
 
   The system shall do something that is not tested.
-
-  Implemented at: nothing
 
   SHOW_002.done: untested
     Something is done.
     WHILE システムが動いている, THE SYSTEM SHALL 何かをする
     Tested at:
       Test.lean:2; checks Spec.three, Spec.missing
+    Missing: no implementation names it with `implements`
 
 SHOW_004: A flag
   Criteria: 2 modelChecked
-  Missing links: 1
+  Missing links: 2
 
   The system shall keep a flag.
-
-  Implemented at: nothing
 
   SHOW_004.boolean: modelChecked
     The flag is a Boolean.
@@ -336,6 +336,7 @@ SHOW_004: A flag
         action set_flag {
           flag := true
         }
+    Missing: no implementation names it with `implements`
 
   SHOW_004.set: modelChecked
     The flag is set.
@@ -345,6 +346,8 @@ SHOW_004: A flag
         action set_flag {
           flag := true
         }
+    Implemented at:
+      Test.lean:1; follows Spec.one, Spec.two
     Missing: no property of a Veil model is linked to it inside its model
 "
 
@@ -381,10 +384,8 @@ run_cmd do
     "\x1b[36mWHERE\x1b[0m the first feature is included, \x1b[36mWHILE\x1b[0m the system is on",
     "\x1b[36mIF\x1b[0m the second thing goes wrong, \x1b[36mTHEN THE SYSTEM SHALL\x1b[0m report it",
     "  \x1b[1mCriteria:\x1b[0m 2 proved, 1 tested\n",
-    "  \x1b[1;31mMissing links:\x1b[0m \x1b[31m1\x1b[0m\n",
-    "  \x1b[1mMissing links:\x1b[0m 0\n",
-    "  \x1b[1mImplemented at:\x1b[0m\n",
-    "  \x1b[1mImplemented at:\x1b[0m nothing\n",
+    "  \x1b[1;31mMissing links:\x1b[0m \x1b[31m3\x1b[0m\n",
+    "    \x1b[1mImplemented at:\x1b[0m\n",
     "    \x1b[1mFormalized by:\x1b[0m\n",
     "    \x1b[1mTested at:\x1b[0m\n",
     "    \x1b[1;31mMissing:\x1b[0m \x1b[31mno spec links to it with `formalizes`\x1b[0m\n"]

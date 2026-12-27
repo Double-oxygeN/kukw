@@ -9,8 +9,8 @@ Specs link to criteria, and to the terms of the [glossary](formal-base.md#glossa
 
 ## What Kukw reads
 
-- The form of a `kukw:` comment is stated by `TRACE_004`: the marker `kukw:`, the kind `implements` or `tests` with its references, and, after a semicolon, `follows` or `checks` with the names of spec declarations.
-- Kukw reads the comments of the files that the setting `code` of `kukw.config.toml` names, each with its line comment, as `PROJ_002` states, and checks them as `TRACE_005` states.
+- The form of a `kukw:` comment is stated by `TRACE_004`: the marker `kukw:`, the kind `implements` with acceptance criteria or with terms, or `tests` with acceptance criteria, and, after a semicolon, `follows` or `checks` with the names of spec declarations.
+- Kukw reads the comments of the files that the setting `code` of `kukw.config.toml` names, each with its line comment, as `PROJ_002` states, and checks them as `TRACE_005` states. It also reports the criteria and the terms that no implementation is linked to, the declarations linked to a term that no implementation follows, and the terms that no criterion refers to, as `TRACE_007` states.
 - Kukw reads every line of these files whose text, after leading whitespace, starts with the line comment and the marker, also in a string or a block comment. A line of a fixture or an example that would start this way is written another way, such as in a string of its own.
 
 <a id="placement"></a>
@@ -52,7 +52,6 @@ Kukw does not check where a comment stands: review does.
 
 A comment has two sides. Before the semicolon, it names what the code is responsible for or what the test checks: criteria, and terms after `implements`. After the semicolon, it names the declarations of the specs that the code follows or whose claims the test checks, if there are any.
 A criterion is written `<ID>.<name>`, and a term by its reference name, so that the two are told apart by their form. A comment names criteria or terms, not both.
-See the [interim arrangements](../ROADMAP.md#interim-arrangements) for what Kukw does not read or report yet.
 
 A criterion refers to terms, and the proposition that formalizes the criterion uses the definitions that its spec links to these terms ([docs/formal-base.md](formal-base.md#other-treatment)).
 A link to a term shows how the system treats what the term names, such as the type that represents it, and not that the code can decide what the term applies to ([docs/formal-base.md](formal-base.md#links-to-terms)). A comment of the implementation stays in one of these layers:
@@ -84,5 +83,6 @@ What the implementation names depends on what the code does:
 - The implementation names the acceptance criteria or the terms of the [glossary](formal-base.md#glossary) that it implements, after `implements`, never a requirement alone, and the spec declarations linked to them that it follows, after `follows`: for a term, such as a type of a spec or an action of a Veil model, and for a criterion, such as a theorem or a property.
 - When code would name many criteria, choose what fits the case: name the criteria, name a term, split the code, or state a behavior that several requirements repeat only once. When neither a criterion nor a term fits, either the code needs no link, or a criterion or a term is missing.
 - A test names the acceptance criteria that it checks, after `tests`, and the theorems and properties of a spec whose claims it checks with representative values, after `checks`; this holds also for a test that runs the program as a user does. A test may name a criterion at any verification level, such as one at `proved` whose spec it checks in this way.
-- A declaration after `follows` is linked to one of the criteria or the terms that the comment names. Kukw reports one that is not as an error, and so a comment that names both a criterion and a term. A declaration after `checks` does not have to be linked to anything.
+- A declaration after `follows` is linked to one of the criteria or the terms that the comment names. Kukw reports one that is not as an error, and so a comment that names a requirement alone, or both a criterion and a term. A declaration after `checks` does not have to be linked to anything.
+- Every criterion, at every verification level, and every term has an implementation that names it. Until it has, `kukw check-links` fails, also when the specs and the proofs are complete: the requirement is not met yet.
 - When a requirement is withdrawn, the comments that link to it are removed with it.

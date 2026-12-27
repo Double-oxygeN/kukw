@@ -20,7 +20,7 @@ namespace Kukw.VeilDeclarations
 
 open Lean Elab Command
 
--- kukw: implements TRACE_001
+-- kukw: implements TRACE_001.no_lost_declaration
 /--
 The actions and transitions that the source declares in the Veil model `mod`, but
 that the model does not have. Veil keeps the model in the scope of the command, so
@@ -46,6 +46,7 @@ def lostActions (env : Environment) (mod : Veil.Module) : Array Name :=
 def lostActionsMessage (mod : Veil.Module) (lost : Array Name) : MessageData :=
   m!"Veil has left {", ".intercalate (lost.map (s!"'{·}'")).toList} out of the model {mod.name}, because the scope in which it is declared has ended: declare it directly in the model, not below `set_option … in` or `open … in`, or in a `section` or a `namespace`"
 
+-- kukw: implements TRACE_001.no_program
 /--
 Whether the Veil model `mod` has a `program`. From it, Veil writes the plain commands
 that make the model, such as `ghost relation halted (n : node)`, in the scope of the
@@ -67,7 +68,7 @@ def problem? (mod : Veil.Module) : CommandElabM (Option MessageData) := do
   unless hasProgram mod do return none
   return some m!"the Veil model {mod.name} has a `program`, and Veil writes declarations for it that the source does not have, so that the model may say something else than it seems to: put `#desugar_program` after the `program`, and replace its `network`, `message`, `var` and `program` by the plain commands that Veil prints"
 
--- kukw: implements TRACE_001
+-- kukw: implements TRACE_001.no_lost_declaration
 /-- Reports, at `#gen_spec`, the actions that the model has lost. -/
 def veilDeclarationsLinter : Linter where
   run stx := do

@@ -215,7 +215,7 @@ run_cmd do
 #guard [Linked.theorem, .modelTheorem, .property, .temporal, .modelDeclaration].all fun k => allows .tested k && allows .untested k
 
 -- The report names each criterion and each link that the check finds, then
--- the report of the comments follows.
+-- the reports of the comments and of the implementation follow.
 -- kukw: tests TRACE_003.reported, TRACE_003.no_property, TRACE_003.outside_model, TRACE_003.not_proof
 run_cmd do
   let env ← Lean.getEnv
@@ -226,7 +226,8 @@ run_cmd do
     unlinked := unlinkedCriteria criteria links
     withoutProperty := criteriaWithoutProperty criteria links
     disallowed := disallowedLinks criteria links
-    comments := TraceCommentCheck.check env (some #[testFile]) }
+    comments := TraceCommentCheck.check env (some #[testFile])
+    implementation := { criterionCount := 8, criteria := #[COVER_001.second] } }
   let expected := "\n".intercalate [
     "Checked the links to 3 criteria at proved and 4 criteria at modelChecked.",
     "error: COVER_001.third is at proved, but no spec links to it with `formalizes`",
@@ -234,28 +235,34 @@ run_cmd do
     "error: COVER_003.nothing_linked is at modelChecked, but no property of a Veil model is linked to it inside its model",
     "error: COVER_001.fourth is at proved, but it links CoverTest.turn_on, which is neither a theorem nor a temporal property of a Veil model linked inside its model with its formula",
     "error: COVER_003.with_theorem is at modelChecked, but it links cover_first, which is not a declaration of a Veil model linked inside that model",
-    "Checked 1 trace link comment in 1 file, and the tests of 1 criterion at tested."] ++ "\n"
+    "Checked 1 trace link comment in 1 file, and the tests of 1 criterion at tested.",
+    "Checked the implementation of 8 criteria and 0 terms.",
+    "error: COVER_001.second has no implementation: no comment names it with `implements`"] ++ "\n"
   unless result.report == expected do
     Lean.throwError m!"unexpected report:\n{result.report}"
 
--- The check fails when it finds anything, or when the check of the comments
--- reports something, and passes only when neither finds anything.
+-- The check fails when it finds anything, or when the check of the comments or
+-- that of the implementation reports something, and passes only when none finds
+-- anything. Without comments, every criterion lacks an implementation.
 -- kukw: tests TRACE_003.exit_status, TRACE_005.exit_status
 run_cmd do
   let env ← Lean.getEnv
   let withoutTest := check env (some #[])
-  unless !withoutTest.isOk && withoutTest.comments.problems.contains (.missingTest `COVER_001.second) do
+  unless !withoutTest.isOk && withoutTest.comments.problems.contains (.missingTest `COVER_001.second) &&
+      withoutTest.implementation.criteria.contains COVER_001.second do
     Lean.throwError m!"unexpected result: {repr withoutTest.comments.problems}"
   let notConfigured := check env none
-  unless !notConfigured.isOk && notConfigured.comments.problems.contains (.missingTest `COVER_001.second) do
+  unless !notConfigured.isOk && notConfigured.comments.problems.contains (.missingTest `COVER_001.second) &&
+      notConfigured.implementation.criteria.size == notConfigured.implementation.criterionCount do
     Lean.throwError m!"unexpected result: {repr notConfigured.comments.problems}"
 
 #guard (({ comments := { fileCount := some 0 } } : Result).report) ==
-  "Checked the links to 0 criteria at proved and 0 criteria at modelChecked.\nChecked 0 trace link comments in 0 files, and the tests of 0 criteria at tested.\nNo problems found.\n"
+  "Checked the links to 0 criteria at proved and 0 criteria at modelChecked.\nChecked 0 trace link comments in 0 files, and the tests of 0 criteria at tested.\nChecked the implementation of 0 criteria and 0 terms.\nNo problems found.\n"
 #guard (({ provedCount := 1, modelCheckedCount := 1, comments := { fileCount := some 0 } } : Result).report) ==
-  "Checked the links to 1 criterion at proved and 1 criterion at modelChecked.\nChecked 0 trace link comments in 0 files, and the tests of 0 criteria at tested.\nNo problems found.\n"
+  "Checked the links to 1 criterion at proved and 1 criterion at modelChecked.\nChecked 0 trace link comments in 0 files, and the tests of 0 criteria at tested.\nChecked the implementation of 0 criteria and 0 terms.\nNo problems found.\n"
 -- kukw: tests TRACE_003.exit_status, TRACE_005.exit_status
 #guard !({ comments := { problems := #[.missingTest `COVER_001.second] } } : Result).isOk &&
   !({ unlinked := #[COVER_001.third] } : Result).isOk &&
   !({ withoutProperty := #[COVER_003.only_action] } : Result).isOk &&
-  !({ disallowed := #[(COVER_001.fourth, default)] } : Result).isOk && ({} : Result).isOk
+  !({ disallowed := #[(COVER_001.fourth, default)] } : Result).isOk &&
+  !({ implementation := { criteria := #[COVER_001.second] } } : Result).isOk && ({} : Result).isOk
