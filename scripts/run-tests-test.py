@@ -126,12 +126,12 @@ class RunTestsTest(unittest.TestCase):
         result = self.run_tests(empty=PASSING.replace("unittest.TestCase", "object"), single=PASSING)
         self.assertEqual((result.returncode, result.stderr), (1, "scripts/test-empty.py has no case\n"))
 
-    # Python can color the output of unittest, from which the cases are counted.
+    # Python can color the last line of unittest, from which the skipped cases are counted.
     def test_colored_output(self) -> None:
         with unittest.mock.patch.dict(os.environ, {"FORCE_COLOR": "1"}):
             result = self.run_tests(single=PASSING)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Ran 3 of 3 cases", result.stderr)
+        self.assertIn("1 skipped\nOK\n", result.stderr)
 
     # A file that does not call `unittest.main` runs nothing, and exits with status 0.
     def test_a_process_runs_fewer_cases(self) -> None:
