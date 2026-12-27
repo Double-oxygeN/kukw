@@ -124,17 +124,17 @@ These are guidelines for writing criteria, not rules that every criterion has to
 
 The verification level of a criterion is how strongly it is guaranteed. The levels are ordered from the weakest to the strongest:
 
-| Level | Meaning | What links to the criterion |
+| Level | Meaning | What links to the criterion, besides its implementation |
 | --- | --- | --- |
 | `untested` | Clarified, and not tested. | Theorems and declarations of Veil models, as below, or nothing. |
 | `tested` | Tests check it. | Tests, with `tests` comments ([docs/trace-links.md](trace-links.md)); a spec may link theorems and declarations of Veil models, as below. |
 | `modelChecked` | Properties of a Veil model formalize it, and model checking checks them. | Only declarations of Veil models, each linked inside its model, at least one of them a property. |
 | `proved` | A spec formalizes it, and its proofs are complete. | Theorems with their propositions, and temporal properties of Veil models linked inside their models with their formulas ([Propositions in Veil's temporal logic](#temporal-propositions)), whose proofs are complete. |
 
-At every level, a spec links to a criterion only theorems, with their propositions, and declarations of a Veil model inside that model, as `TRACE_001` states. A definition is linked to a term of the [glossary](#glossary) instead.
+At every level, the implementation links to the criterion, with `implements` comments ([docs/trace-links.md](trace-links.md#what-a-comment-names)), and a spec links to it only theorems, with their propositions, and declarations of a Veil model inside that model, as `TRACE_001` states. A definition is linked to a term of the [glossary](#glossary) instead.
 
 - The level of each criterion is decided during clarification, for each criterion on its own: the project chooses how strongly each criterion is to be guaranteed (see [docs/vision.md](vision.md#formalize-what-matters)). A criterion is decided at `modelChecked` or `proved` only when a spec can formalize it.
-- `kukw check-links` reports a criterion at `proved` that no spec links to, a criterion at `modelChecked` to which no property of a Veil model is linked, and every link that the level of its criterion does not allow, as `TRACE_003` states, and a criterion at `tested` that no test names, as `TRACE_005` states.
+- `kukw check-links` reports a criterion at `proved` that no spec links to, a criterion at `modelChecked` to which no property of a Veil model is linked, and every link that the level of its criterion does not allow, as `TRACE_003` states, a criterion at `tested` that no test names, as `TRACE_005` states, and a criterion at any level that no implementation names, as `TRACE_007` states.
 - `kukw check-axioms` checks that the proofs of what is linked to a criterion at `proved` are complete, as `TRACE_002` and `CHECK_001` state. Below `proved`, a proof may depend on `sorryAx`.
 
 <a id="ears-and-veil"></a>

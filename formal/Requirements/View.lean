@@ -25,7 +25,7 @@ requirements of its formal base whose IDs are given, or every requirement with
 - the links of each criterion, from the specs, the implementation and the
   tests, and the links that are missing;
 - the declarations that formalize each criterion, as the specs write them;
-- the terms of the glossary that its criteria refer to, with their definitions
+- the terms of the glossary that its criteria refer to, with their definitions,
   the declarations of the specs that show how the specs treat what they name,
   the implementation that is linked to them, and the links that are missing.
 

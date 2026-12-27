@@ -413,7 +413,7 @@ display name, or its reference name when it has none, in a color of its own.
 def termText (style : Style) (terms : Array GlossaryTerm) (name : Name) : String :=
   style.magenta <| ((terms.find? (·.name == name)).map (·.shownName)).getD name.toString
 
--- kukw: implements VIEW_001.terms_shown
+-- kukw: implements VIEW_001.terms_shown, VIEW_001.missing_links
 /-- The lines that show the term of `e`: its reference name, its display name if it has one, its definition, with each reference to a term written with `term`, the declarations and the implementation that are linked to it, and the links that are missing. -/
 def TermEntry.lines (style : Style) (term : Name → String) (e : TermEntry) : Array String :=
   let t := e.term

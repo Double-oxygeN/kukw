@@ -186,8 +186,8 @@ theorem hidden : Hidden := never_set._proof
 end Wrong
 """
 
-# A link of a definition to a criterion, which does not build, and to a term,
-# which `kukw check-links` does not report.
+# A definition, which a case links to a criterion, which does not build, and to a
+# term, which `kukw check-links` reports until an implementation follows it.
 DEFINITION = "\npublic def fixDefinition : Nat := 0\n"
 CONFIG = '[[code]]\nfiles = ["src/*.py", "tests/*.py"]\nlineComment = "#"\n'
 

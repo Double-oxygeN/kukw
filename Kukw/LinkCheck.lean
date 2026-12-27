@@ -52,7 +52,7 @@ inductive Linked where
   | modelDeclaration
   deriving Repr, DecidableEq, Inhabited
 
--- kukw: implements TRACE_003.no_property, TRACE_003.outside_model, TRACE_003.not_proof
+-- kukw: implements TRACE_003.no_property, TRACE_003.outside_model, TRACE_003.not_proof, TRACE_003.model_theorem
 /--
 What the link `link` links, as `formalizes` recorded it, which accepts only
 theorems and declarations of a Veil model linked inside that model.
