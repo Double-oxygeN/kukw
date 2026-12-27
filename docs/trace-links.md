@@ -54,7 +54,7 @@ A comment has two sides. Before the semicolon, it names what the code is respons
 A criterion is written `<ID>.<name>`, and a term by its reference name, so that the two are told apart by their form. A comment names criteria or terms, not both.
 See the [interim arrangements](../ROADMAP.md#interim-arrangements) for what Kukw does not read or report yet.
 
-A criterion refers to terms, and the proposition that formalizes the criterion uses the definitions that are linked to these terms.
+A criterion refers to terms, and the proposition that formalizes the criterion uses the definitions that its spec links to these terms ([docs/formal-base.md](formal-base.md#other-treatment)).
 A link to a term shows how the system treats what the term names, such as the type that represents it, and not that the code can decide what the term applies to ([docs/formal-base.md](formal-base.md#links-to-terms)). A comment of the implementation stays in one of these layers:
 
 ```mermaid

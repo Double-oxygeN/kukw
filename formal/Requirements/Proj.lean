@@ -24,11 +24,11 @@ requirement PROJ_001 where
     /-- When `kukw.config.toml` sets `formalDir` to a valid path, the `kukw` commands read the formal base from that directory, relative to the root of the project. -/
     criterion reads_formal_dir proved
       when "a `kukw` command that reads the {formal_base} is run at the root of a project whose `kukw.config.toml` sets `formalDir` to a path that it accepts as the value of `formalDir`"
-      shall "read the {formal_base} from the directory that `formalDir` names, relative to the root of the project"
+      shall "take the directory that `formalDir` names, relative to the root of the project, as the {formal_base_dir}, and read the {formal_base} from it"
     /-- Without `kukw.config.toml`, or without `formalDir` in it, the `kukw` commands read the formal base from `formal/`. -/
     criterion default_dir proved
       when "a `kukw` command that reads the {formal_base} is run at the root of a project without `kukw.config.toml`, or without `formalDir` in it"
-      shall "read the {formal_base} from `formal/`"
+      shall "take `formal/` as the {formal_base_dir}, and read the {formal_base} from it"
     /-- `formalDir` is a relative path of one or more components separated by `/`, none of which is empty, `.` or `..`. -/
     criterion accepts_path proved
       shall "accept as the value of `formalDir` a string that is a {plain_path}"
@@ -46,18 +46,18 @@ requirement PROJ_001 where
       shall "print on standard error that it cannot read `kukw.config.toml` and why, print nothing on standard output, and exit with status 1"
     /-- Kukw reads the formal base only from a directory strictly below the root of the project. -/
     criterion inside_root proved
-      shall "read the {formal_base} only from a directory strictly below the root of the project"
+      shall "read the {formal_base} only from a {formal_base_dir} that is strictly below the root of the project"
     /-- Kukw does not read the formal base through a symbolic link, and a symbolic link that it reports is the first one on the way down from the root. -/
     criterion no_symlink proved
-      if "a `kukw` command that reads the {formal_base} is run, and the directory of the {formal_base}, or a directory between it and the root of the project, is a symbolic link"
+      if "a `kukw` command that reads the {formal_base} is run, and the {formal_base_dir}, or a directory between it and the root of the project, is a symbolic link"
       shall "not read the {formal_base}, and, when it reports a symbolic link, name the first such directory on the way down from the root"
     /-- When the way to the formal base goes through a symbolic link, a `kukw` command says so, naming the first symbolic link on the way down from the root, and exits with status 1. -/
     criterion symlink_rejected tested
-      if "a `kukw` command that reads the {formal_base} is run with arguments that it accepts, and the directory of the {formal_base}, or a directory between it and the root of the project, is a symbolic link"
+      if "a `kukw` command that reads the {formal_base} is run with arguments that it accepts, and the {formal_base_dir}, or a directory between it and the root of the project, is a symbolic link"
       shall "print on standard error that it does not read the {formal_base} through a symbolic link, naming the first such directory on the way down from the root, or the error that another criterion states, such as `PROJ_002.invalid_code`, when that applies too, print nothing on standard output, and exit with status 1"
     /-- If the directory that `formalDir` sets has no formal base, and no symbolic link lies on the way to it, a `kukw` command says so and exits with status 1. -/
     criterion no_formal_base tested
-      if "a `kukw` command that reads the {formal_base} is run with arguments that it accepts, `formalDir` is set, neither its directory nor a directory between it and the root of the project is a symbolic link, and its directory has no {formal_base}"
+      if "a `kukw` command that reads the {formal_base} is run with arguments that it accepts, `formalDir` is set, neither the {formal_base_dir} nor a directory between it and the root of the project is a symbolic link, and the {formal_base_dir} has no {formal_base}"
       shall "print on standard error that the directory set by `formalDir` in `kukw.config.toml` has no {formal_base}, or the error that another criterion states, such as `PROJ_002.invalid_code`, when that applies too, print nothing on standard output, and exit with status 1"
     /-- Run where `formalDir` is not set and `formal/` has no formal base, such as in `formal/` itself, a `kukw` command says that it is to be run at the root of the project, and exits with status 1. -/
     criterion no_default_base tested
@@ -66,7 +66,7 @@ requirement PROJ_001 where
     /-- Keys of `kukw.config.toml` other than `formalDir` do not change the directory of the formal base. -/
     criterion unknown_keys_ignored proved
       while "`kukw.config.toml` has a key other than `formalDir`"
-      shall "read the {formal_base} from the same directory as without that key"
+      shall "take the same directory as the {formal_base_dir} as without that key"
     /-- A `kukw` command warns on standard error about each key of `kukw.config.toml` that Kukw does not know, without changing its exit status. -/
     criterion unknown_keys_warned tested
       if "a `kukw` command reads `kukw.config.toml` and it has a key that Kukw does not know, such as a key other than `formalDir` and `code`"
@@ -74,7 +74,7 @@ requirement PROJ_001 where
     /-- Every `kukw` command that reads the formal base reads `kukw.config.toml` in the working directory only, reads the formal base from the directory it sets, and names that directory in its messages. -/
     criterion every_command tested
       when "a `kukw` command that reads the {formal_base} is run at the root of a project"
-      shall "read `kukw.config.toml` in the working directory only, without a command or an option of its own, read the {formal_base} from its directory, and name that directory in its messages"
+      shall "read `kukw.config.toml` in the working directory only, without a command or an option of its own, read the {formal_base} from the {formal_base_dir}, and name this directory in its messages"
 
 /--
 Kukw shall read the files of the implementation and the tests of a project, and
@@ -100,17 +100,17 @@ requirement PROJ_002 where
       shall "report an error"
     /-- In a pattern, `*` matches any characters within a component, a component `**` matches any number of components, and every other character matches itself. -/
     criterion matching proved
-      shall "match, in a component of a {code_pattern}, `*` with any sequence of characters other than `/`, a component that is exactly `**` with zero or more components, and every other character with itself, so that `?`, `[...]` and `\{...}` have no special meaning"
+      shall "match, in a {code_pattern_component}, `*` with any sequence of characters other than `/` and every other character with itself, but match a {code_pattern_component} that is exactly `**` with zero or more components of a path, so that `?`, `[...]` and `\{...}` have no special meaning"
     /-- `*` and `**` do not match a component that starts with `.`: only a component of a pattern that starts with `.` does. -/
     criterion hidden proved
-      shall "match a component that starts with `.` only with a component of a {code_pattern} that itself starts with `.`, so that `*` and `**` do not match it"
+      shall "match a component of a path that starts with `.` only with a {code_pattern_component} that itself starts with `.`, so that `*` and `**` do not match it"
     /-- An entry of `code` selects a file that one of its patterns without `!` matches and none of its patterns with `!` matches, whatever their order. -/
     criterion selects proved
       shall "select a file for an {code_entry} when its path matches a {code_pattern} of the entry that does not start with `!` and no {code_pattern} of the entry that starts with `!`, whatever their order"
     /-- Kukw reads the regular files below the root of the project that an entry of `code` selects, outside the formal base, each with the line comment of its entries. -/
     criterion matched_files proved
       when "a `kukw` command that reads the files of the implementation and the tests is run"
-      shall "read the regular files below the root of the project that an {code_entry} selects, except the files in the directory of the {formal_base}, each with the line comment of the entries that select it"
+      shall "read the regular files below the root of the project that an {code_entry} selects, except the files in the {formal_base_dir}, each with the line comment of the entries that select it"
     /-- A file that entries with different line comments select is an error. -/
     criterion one_line_comment proved
       if "more than one {code_entry} selects one file, and their line comments differ"
@@ -137,7 +137,7 @@ requirement PROJ_002 where
       shall "print on standard error what is wrong, naming `kukw.config.toml`, or the error that another criterion states, such as `PROJ_001.no_default_base`, when that applies too, print nothing on standard output, and exit with status 1"
     /-- If a directory in which a pattern of `code` may match a file, or that such a pattern matches itself, cannot be searched, a `kukw` command that reads the files says so, and why, and exits with status 1. -/
     criterion unsearchable_directory tested
-      if "a `kukw` command that reads the files of the implementation and the tests is run with arguments that it accepts, and a directory of the project outside the directory of the {formal_base}, in which or below which a {code_pattern} of `code` that does not start with `!` may match a file, or whose own path such a {code_pattern} matches, cannot be searched, such as one without the permission to read it"
+      if "a `kukw` command that reads the files of the implementation and the tests is run with arguments that it accepts, and a directory of the project outside the {formal_base_dir}, in which or below which a {code_pattern} of `code` that does not start with `!` may match a file, or whose own path such a {code_pattern} matches, cannot be searched, such as one without the permission to read it"
       shall "print on standard error that it cannot search the files that `code` in `kukw.config.toml` names and why, or the error that another criterion states, such as `PROJ_001.no_default_base`, when that applies too, print nothing on standard output, and exit with status 1"
     /-- A `kukw` command that reads the files warns about each pattern that matches no file, or that excludes no file of its entry, without changing its exit status. -/
     criterion no_match_warned tested
@@ -162,7 +162,7 @@ requirement PROJ_003 where
     /-- Before the formal base is built, a `kukw` command says that it is not built and that `lake build` in its directory builds it, and exits with status 1. -/
     criterion not_built tested
       if "a `kukw` command that reads the {formal_base} is run at the root of a project with arguments that it accepts, and a module that it reads has no build, such as before the first `lake build`"
-      shall "print on standard error, as its only error, that the {formal_base} is not built and that it is built with `lake build` in its directory, or the error that another criterion states, such as `lean_version` or `other_reason`, when that applies too, print nothing on standard output, and exit with status 1"
+      shall "print on standard error, as its only error, that the {formal_base} is not built and that it is built with `lake build` in the {formal_base_dir}, or the error that another criterion states, such as `lean_version` or `other_reason`, when that applies too, print nothing on standard output, and exit with status 1"
     /-- If the formal base was last built with another Lean version than `kukw`, a `kukw` command names both versions, as far as it can read them, says that they must match, and exits with status 1. -/
     criterion lean_version tested
       if "a `kukw` command that reads the {formal_base} is run at the root of a project with arguments that it accepts, and a module that it reads was last built with another Lean version than `kukw`"

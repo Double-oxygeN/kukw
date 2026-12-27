@@ -34,6 +34,9 @@ open FormalBaseDir (components allowed componentAllowed)
 
 /-! ## Matching a component -/
 
+/-- A component of a pattern, such as `*.lean`. The components of a path, which it matches, are plain strings. -/
+abbrev Pattern.Component := String
+
 /-- Whether a component of a path is hidden: it starts with `.`, such as `.git`. -/
 @[expose] def hidden (c : String) : Bool :=
   c.toList.head? == some '.'
@@ -58,20 +61,20 @@ Whether the component `c` of a path matches the component `p` of a pattern:
 `*` matches any sequence of characters, and a hidden component is matched only
 by a component of a pattern that is hidden too.
 -/
-@[expose] def componentMatches (p c : String) : Bool :=
+@[expose] def componentMatches (p : Pattern.Component) (c : String) : Bool :=
   (!hidden c || hidden p) && wild p.toList c.toList
 
 /-! ## Matching a path -/
 
 /-- The component of a pattern that matches zero or more components. -/
-@[expose] def doubleStar : String := "**"
+@[expose] def doubleStar : Pattern.Component := "**"
 
 /--
 Whether the path `cs` matches the components `ps` of a pattern: `**` matches
 zero or more components that are not hidden, and every other component of the
 pattern matches one component of the path.
 -/
-@[expose] def pathMatches : List String → List String → Bool
+@[expose] def pathMatches : List Pattern.Component → List String → Bool
   | [], cs => cs.isEmpty
   | p :: ps, cs =>
     if p = doubleStar then
@@ -90,7 +93,7 @@ structure Pattern where
   /-- Whether the pattern starts with `!`, so that it excludes the files it matches. -/
   exclude : Bool
   /-- The components of the pattern after `!`, such as `["Kukw", "**", "*.lean"]`. -/
-  components : List String
+  components : List Pattern.Component
   deriving DecidableEq
 
 /-- Whether the pattern `p` matches the path `path`. -/
@@ -219,7 +222,7 @@ theorem wild_star_nil (cs : List Char) : wild ['*'] cs = true :=
   (wild_star [] cs).mpr ⟨cs, [], by simp, by simp [wild]⟩
 
 /-- A component of a path matches a component of a pattern exactly when it is hidden only if the pattern component is, and its characters match. -/
-theorem componentMatches_iff (p c : String) :
+theorem componentMatches_iff (p : Pattern.Component) (c : String) :
     componentMatches p c = true ↔ (hidden c = true → hidden p = true) ∧ wild p.toList c.toList = true := by
   simp only [componentMatches, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true']
   constructor
@@ -233,7 +236,7 @@ theorem componentMatches_iff (p c : String) :
     · exact .inr (h hc)
 
 /-- A hidden component of a path is matched only by a hidden component of a pattern. -/
-theorem hidden_of_componentMatches {p c : String} (h : componentMatches p c = true) (hc : hidden c = true) :
+theorem hidden_of_componentMatches {p : Pattern.Component} {c : String} (h : componentMatches p c = true) (hc : hidden c = true) :
     hidden p = true :=
   ((componentMatches_iff p c).mp h).1 hc
 
@@ -247,7 +250,7 @@ theorem pathMatches_nil (cs : List String) : pathMatches [] cs = true ↔ cs = [
 `**` followed by `ps` matches a path exactly when the path is components that
 are not hidden followed by a path that matches `ps`.
 -/
-theorem pathMatches_doubleStar (ps cs : List String) :
+theorem pathMatches_doubleStar (ps : List Pattern.Component) (cs : List String) :
     pathMatches (doubleStar :: ps) cs = true ↔
       ∃ pre suf, cs = pre ++ suf ∧ (∀ c ∈ pre, hidden c = false) ∧ pathMatches ps suf = true := by
   induction cs with
@@ -282,7 +285,7 @@ theorem pathMatches_doubleStar (ps cs : List String) :
           fun y hy => hpre y (List.mem_cons_of_mem _ hy), hm⟩
 
 /-- A component of a pattern other than `**` matches one component of the path, followed by a path that matches the rest. -/
-theorem pathMatches_cons {p : String} (hp : p ≠ doubleStar) (ps cs : List String) :
+theorem pathMatches_cons {p : Pattern.Component} (hp : p ≠ doubleStar) (ps : List Pattern.Component) (cs : List String) :
     pathMatches (p :: ps) cs = true ↔
       ∃ c suf, cs = c :: suf ∧ componentMatches p c = true ∧ pathMatches ps suf = true := by
   cases cs with
@@ -598,6 +601,7 @@ open CodeFiles FormalBaseDir
 
 formalizes code_entry with Entry
 formalizes code_pattern with Pattern
+formalizes code_pattern_component with Pattern.Component
 
 formalizes PROJ_002.rejects_other_code
   as ∀ (files : List String) (lineComment : String) (e : Entry), readEntry files lineComment = some e →
@@ -649,23 +653,23 @@ formalizes PROJ_002.matching
 formalizes PROJ_002.matching as ∀ cs : List Char, wild ['*'] cs = true with wild_star_nil
 formalizes PROJ_002.matching as ∀ cs : List String, pathMatches [] cs = true ↔ cs = [] with pathMatches_nil
 formalizes PROJ_002.matching
-  as ∀ ps cs : List String, pathMatches (doubleStar :: ps) cs = true ↔
+  as ∀ (ps : List Pattern.Component) (cs : List String), pathMatches (doubleStar :: ps) cs = true ↔
     ∃ pre suf, cs = pre ++ suf ∧ (∀ c ∈ pre, hidden c = false) ∧ pathMatches ps suf = true
   with pathMatches_doubleStar
 formalizes PROJ_002.matching
-  as ∀ p : String, p ≠ doubleStar → ∀ ps cs : List String, pathMatches (p :: ps) cs = true ↔
+  as ∀ p : Pattern.Component, p ≠ doubleStar → ∀ (ps : List Pattern.Component) (cs : List String), pathMatches (p :: ps) cs = true ↔
     ∃ c suf, cs = c :: suf ∧ componentMatches p c = true ∧ pathMatches ps suf = true
   with pathMatches_cons
 
 formalizes PROJ_002.hidden
-  as ∀ p c : String,
+  as ∀ (p : Pattern.Component) (c : String),
     componentMatches p c = true ↔ (hidden c = true → hidden p = true) ∧ wild p.toList c.toList = true
   with componentMatches_iff
 formalizes PROJ_002.hidden
-  as ∀ p c : String, componentMatches p c = true → hidden c = true → hidden p = true
+  as ∀ (p : Pattern.Component) (c : String), componentMatches p c = true → hidden c = true → hidden p = true
   with hidden_of_componentMatches
 formalizes PROJ_002.hidden
-  as ∀ ps cs : List String, pathMatches (doubleStar :: ps) cs = true ↔
+  as ∀ (ps : List Pattern.Component) (cs : List String), pathMatches (doubleStar :: ps) cs = true ↔
     ∃ pre suf, cs = pre ++ suf ∧ (∀ c ∈ pre, hidden c = false) ∧ pathMatches ps suf = true
   with pathMatches_doubleStar
 

@@ -384,6 +384,7 @@ section
 open FormalBaseDir
 
 formalizes plain_path with components
+formalizes formal_base_dir with formalDir
 
 formalizes PROJ_001.default_dir as formalDir [] = some ["formal"] with formalDir_nil
 formalizes PROJ_001.default_dir

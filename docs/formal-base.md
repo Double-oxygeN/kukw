@@ -241,7 +241,7 @@ A criterion refers to it in a slot, such as `if "the {formal_base} is {not_built
 - The definition is worded as what a user of the system observes. It names no type of a spec and no function of the implementation: these link to the term.
 - A term has no verification level. Behavior that is to be tested or proved is stated in a criterion, which may refer to the term.
 - A criterion refers to a term in the text of its slots, and Lean resolves the reference when the formal base is built. Doc comments and the statement of a requirement hold no references: they name a term in plain words. A term written in plain words, without a reference, is not found by a machine: review checks it.
-- The proposition that formalizes a criterion uses the definitions linked to the terms that the criterion refers to, so that a term means the same in the criterion and in the spec. For a property of a Veil model, the actions that set the state that it speaks of count too: a property that states that a ghost flag is never set uses what the action that sets the flag uses. A formula of Veil's temporal logic names them itself. Review checks it.
+- Where a spec links declarations to a term, the proposition that formalizes a criterion that refers to the term uses them, or what they are made of, so that nothing that the term covers is left out of the claim ([When a proposition treats a term in another way](#other-treatment)). For a property of a Veil model, the actions that set the state that it speaks of count too: a property that states that a ghost flag is never set uses what the action that sets the flag uses. A formula of Veil's temporal logic names them itself. Review checks it.
 - A spec links to a term the declarations that show how it treats what the term names ([What a link to a term shows](#links-to-terms)), with `formalizes <term> with <decl>, …`, as `TRACE_006` states: definitions, types, constructors, and declarations of a Veil model such as actions and ghost relations. A theorem, or a property, a temporal property or a trusted invariant of a Veil model, states a claim, and is linked to a criterion. A `relation` or an `individual` of the state of a Veil model cannot be named: a `ghost relation` that is defined from it can. Not every term has a definition in a spec. `kukw show-requirements` shows the linked declarations under the term, as `VIEW_001` states.
 - The implementation names the terms that it treats ([docs/trace-links.md](trace-links.md#what-a-comment-names)). Kukw reports a spec definition linked to a term that no implementation follows, and a criterion that no implementation is linked to. Whether the treatment is adequate is judged by a person ([docs/vision.md](vision.md#validation)).
 
@@ -265,6 +265,20 @@ abbrev LastLoginDateTime := UInt64
 - What the system has to decide, such as whether it accepts a value, is stated in a requirement, by its criteria. The code that decides it names the criterion, not the term.
 - Several declarations may be linked to one term. When they treat it in different ways, review considers whether they should share code.
 - When nothing in the code treats a term, the requirements and the implementation may be drifting apart, or the term is too vague: ask what it consists of, and how it is used in practice.
+
+<a id="other-treatment"></a>
+
+#### When a proposition treats a term in another way
+
+A proposition may treat what a term names in another way than the declarations linked to the term do.
+First ask whether the criterion speaks of something else, which needs a term of its own.
+A term that stands for two things is easy to miss in the words of a requirement, and a spec shows it, because it has to say what it speaks of.
+
+For example, one spec treats the term "archive" as a list of documents, and the proposition of a criterion on where an archive is read from speaks of a path.
+The criterion is about the directory of the archive, not about the archive, so that directory becomes a term, and the criterion says which of the two it means.
+
+When it is the same thing, a proposition may use a part of what represents it, and another spec may treat it in another way.
+Whether that is adequate is judged in review.
 
 <a id="ids-and-areas"></a>
 

@@ -20,13 +20,17 @@ glossary_term formal_base where
   display := "formal base"
   definition := "the clarified requirements and the specs of a project, which are built as a Lean package of their own"
 
+glossary_term formal_base_dir where
+  display := "directory of the formal base"
+  definition := "the directory of a project in which its {formal_base} is looked for, such as `formal/`"
+
 glossary_term requirement_modules where
   display := "modules of the requirements"
   definition := "the root module `Requirements` of the {formal_base}, and every module that it imports, directly or through other modules"
 
 glossary_term spec_modules where
   display := "modules of the specs"
-  definition := "the root module `Specs` of the {formal_base}, and every module that it imports, directly or through other modules, when the directory of the {formal_base} has the file `Specs.lean`, and no module otherwise"
+  definition := "the root module `Specs` of the {formal_base}, and every module that it imports, directly or through other modules, when the {formal_base_dir} has the file `Specs.lean`, and no module otherwise"
 
 glossary_term used_id where
   display := "in use"
@@ -74,3 +78,7 @@ glossary_term code_entry where
 glossary_term code_pattern where
   display := "file pattern"
   definition := "a string in `files` of an {code_entry}, which names files relative to the root of the project, or, when it starts with `!`, excludes them"
+
+glossary_term code_pattern_component where
+  display := "component of a file pattern"
+  definition := "one of the parts of a {code_pattern}, without the `!` at its start, that `/` separates, such as `*.lean` in `src/*.lean`"
