@@ -302,7 +302,7 @@ formalizes LINK_002.greater with importedOne
 
 The terms `test_flag` and `test_set` are declared in `KukwTest.Requirement`. -/
 
--- A term is linked to what carries its meaning: definitions, also of an imported
+-- A term is linked to what shows how a spec treats it: definitions, also of an imported
 -- module, types, constructors, and declarations of a Veil model outside it.
 -- kukw: tests TRACE_006.accepts_link, TRACE_006.links
 formalizes test_flag with double, importedOne, Bool, Bool.true

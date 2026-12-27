@@ -34,7 +34,7 @@ requirement TRACE_001 where
       shall "link the declarations to the criterion `<ID>.<name>`"
     /-- A link that names a requirement instead of one of its criteria, names several declarations after `as`, states a formula in a namespace opened inside the model, or has another form is an error. -/
     criterion rejects_other_link tested
-      if "a {spec_link} names a requirement instead of one of its criteria, names more than one declaration after `as`, states a formula of Veil's linear temporal logic in a namespace opened inside the Veil model, or has another form"
+      if "a {spec_link} names a requirement instead of one of its criteria, names more than one declaration after `as`, states a formula of Veil's linear temporal logic in a namespace opened inside the Veil model, or has a form that neither this requirement nor `TRACE_006` accepts"
       shall "report an error"
     /-- A link to a criterion or a declaration that does not exist, or to a criterion of a withdrawn requirement, is an error. -/
     criterion unresolved tested
@@ -201,7 +201,7 @@ requirement TRACE_004 where
     /-- A trace link of another form is read into an error. -/
     criterion malformed proved
       if "the text after the marker of a {trace_link_comment} does not have the form that it accepts, such as an unknown kind, no reference, a reference that is not a requirement ID after `implements` or not a criterion after `tests`, `checks` after `implements` or `follows` after `tests`, or no declaration after `follows` or `checks`"
-      shall "read the trace link into an error"
+      shall "read the {trace_link_comment} into an error"
     /-- The error of a trace link of another form says what is wrong. -/
     criterion malformed_message tested
       if "the text after the marker of a {trace_link_comment} does not have the form that it accepts, such as an unknown kind, no reference, a reference that is not a requirement ID after `implements` or not a criterion after `tests`, `checks` after `implements` or `follows` after `tests`, or no declaration after `follows` or `checks`"
@@ -257,7 +257,7 @@ requirement TRACE_005 where
     /-- The report of `kukw check-links` names the file and the line of each reported comment, and counts the comments and the criteria at `tested` that it checked. -/
     criterion report tested
       when "`kukw check-links` is run at the root of a project"
-      shall "name in its report the file and the line of each {trace_link_comment} that it reports, and how many of these comments and how many criteria at `tested` it checked"
+      shall "name in its report the file and the line of each {trace_link_comment} that it reports, the number of comments of this kind that it checked, whether it reports them or not, and the number of criteria at `tested` that it checked"
     /-- `kukw check-links` exits with status 1 when it reports anything that this requirement states, and with status 0 when it reports nothing at all. -/
     criterion exit_status tested
       when "`kukw check-links` is run at the root of a project"

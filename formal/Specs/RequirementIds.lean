@@ -63,7 +63,7 @@ The invariants of the model support the proofs, and are linked to no criterion.
 The formulas speak of the infinite runs of the model. No state is left out,
 because every state has a next one: a link can always be removed.
 
-The ghost relations `declared` and `withdrawn` carry the meaning of the term
+The ghost relations `declared` and `withdrawn` show how the model treats the term
 `used_id` together: an ID is in use when it is `declared` or `withdrawn`.
 -/
 
@@ -377,7 +377,7 @@ prove_temporal_by [requirements_see_area]
   unveil_temporal
   grind
 
--- The definitions that carry the meaning of a term of the glossary.
+-- The definitions that show how the model treats what a term of the glossary names.
 formalizes used_id with declared, withdrawn
 
 -- The links. Kukw finds the proof of each property: its theorem, the theorem that

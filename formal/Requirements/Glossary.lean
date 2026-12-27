@@ -53,19 +53,19 @@ glossary_term verification_level where
   definition := "how strongly an acceptance criterion is guaranteed: `untested`, `tested`, `modelChecked` or `proved`"
 
 glossary_term area where
-  definition := "a group of the requirements of a project, with a description, whose prefix the IDs of these requirements start with"
+  definition := "a group of the requirements of a project, declared with a description and with a prefix, with which the IDs of these requirements start"
 
 glossary_term ears_pattern where
   display := "pattern of EARS"
-  definition := "the condition and the response that an acceptance criterion states, each in a slot of its own after a keyword of EARS"
+  definition := "the response that an acceptance criterion states, and the conditions under which it applies, if there are any, each in a slot of its own after a keyword of EARS"
 
 glossary_term trace_link_comment where
   display := "trace link comment"
-  definition := "a line comment of the implementation or the tests that starts with `kukw:` and links the code below it to the requirements and the specs"
+  definition := "a line comment of the implementation or the tests that starts with `kukw:`, in any case, and is meant to link the code below it to the requirements and the specs"
 
 glossary_term spec_link where
   display := "link of a spec"
-  definition := "what `formalizes` declares in a spec: that declarations belong to an acceptance criterion or to a term of the glossary"
+  definition := "what is written with `formalizes` in a spec, to say that declarations belong to an acceptance criterion or to a term of the glossary"
 
 glossary_term code_entry where
   display := "entry of `code`"

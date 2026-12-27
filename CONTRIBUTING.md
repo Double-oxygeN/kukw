@@ -273,7 +273,7 @@ A requirement does not link to its artifacts.
     formalizes semantic_version with Version
     ```
 
-- **Implementation** (`Kukw/`, `Main.lean`) and **tests** (`KukwTest/`, and the tests in `scripts/`) link with `kukw:` comments, as [docs/trace-links.md](docs/trace-links.md) describes: `--` in Lean and `#` in the Python tests in `scripts/`, as `kukw.config.toml` sets. This repository always writes the marker `kukw:` in lower case. A test that runs the `kukw` command as a user does names the theorems and properties whose claims it checks after `checks`, like any other test. `kukw check-links` checks the comments (`TRACE_005`). Review checks that a comment stands directly above the declaration or the command that it links, and that the implementation and the tests that relate to a spec name its declarations.
+- **Implementation** (`Kukw/`, `Main.lean`) and **tests** (`KukwTest/`, and the tests in `scripts/`) link with `kukw:` comments, as [docs/trace-links.md](docs/trace-links.md) describes: `--` in Lean and `#` in the Python tests in `scripts/`, as `kukw.config.toml` sets. This repository always writes the marker `kukw:` in lower case. A test that runs the `kukw` command as a user does names the theorems and properties whose claims it checks after `checks`, like any other test. `kukw check-links` checks the comments (`TRACE_005`). Review checks that a comment stands directly above what it links, as [docs/trace-links.md](docs/trace-links.md#placement) describes, and that the implementation and the tests that relate to a spec name its declarations.
 
 <a id="rules-for-specs-and-proofs"></a>
 
