@@ -87,6 +87,9 @@ abbrev Settings := List (String × Value)
 @[expose] def allowed (p : String) : Bool :=
   (components p).all componentAllowed
 
+/-- A plain path: one whose components are all allowed. -/
+abbrev PlainPath := { p : String // allowed p }
+
 /-! ## The file system -/
 
 /--
@@ -141,6 +144,9 @@ an allowed path, which is an error.
   | none => some ["formal"]
   | some (.string p) => if allowed p then some (components p) else none
   | some .other => none
+
+/-- A directory of the formal base, relative to the root of the project: one that some settings give, as its components. -/
+abbrev Dir := { d : List String // ∃ s, formalDir s = some d }
 
 /--
 The directory of the formal base that Kukw reads, given the settings `s` and
@@ -383,8 +389,8 @@ end
 section
 open FormalBaseDir
 
-formalizes plain_path with components
-formalizes formal_base_dir with formalDir
+formalizes plain_path with PlainPath
+formalizes formal_base_dir with Dir
 
 formalizes PROJ_001.default_dir as formalDir [] = some ["formal"] with formalDir_nil
 formalizes PROJ_001.default_dir

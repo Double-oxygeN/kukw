@@ -80,7 +80,7 @@ end LinkTest
 #guard_msgs in
 formalizes LINK_001.one_leader with LinkTest.single_leader
 -- kukw: tests TRACE_001.rejects_definition
-/-- error: 'LinkTest.elect' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and a definition to a term of the glossary, `formalizes <term> with LinkTest.elect` -/
+/-- error: 'LinkTest.elect' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and the type that represents a term of the glossary to the term, `formalizes <term> with <type>` -/
 #guard_msgs in
 formalizes LINK_001.one_leader with LinkTest.elect
 
@@ -290,11 +290,11 @@ formalizes LINK_002.greater as ∀ {a b : Prop}, (a ↔ b) → a = b with propex
 -- A definition is linked to no criterion, at any level: of this module, and of an
 -- imported module, where it is seen as an axiom when its value is not exported.
 -- kukw: tests TRACE_001.rejects_definition
-/-- error: 'double' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and a definition to a term of the glossary, `formalizes <term> with double` -/
+/-- error: 'double' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and the type that represents a term of the glossary to the term, `formalizes <term> with <type>` -/
 #guard_msgs in
 formalizes TEST_001.it_is_done with double
 -- kukw: tests TRACE_001.rejects_definition
-/-- error: 'importedOne' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and a definition to a term of the glossary, `formalizes <term> with importedOne` -/
+/-- error: 'importedOne' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and the type that represents a term of the glossary to the term, `formalizes <term> with <type>` -/
 #guard_msgs in
 formalizes LINK_002.greater with importedOne
 
@@ -309,13 +309,67 @@ public inductive Switch where
   /-- The other value. -/
   | off
 
--- A term is linked to what shows how a spec treats it: definitions, types,
--- constructors, and declarations of a Veil model outside it. A definition of
--- another module of the formal base is linked in `scripts/test-check-links.py`.
+/-- A structure with a parameter, which is a type for each type. -/
+structure Box (α : Type) where
+  /-- What is in it. -/
+  content : α
+
+/-- A proposition. -/
+inductive Holds : Prop where
+  | intro
+
+/-- A type whose values are some of those of another one. -/
+abbrev Small := { n : Nat // n < 3 }
+
+/-- A type of propositions, which is a type itself. -/
+abbrev Claim := Prop
+
+-- A type, with or without parameters, is what represents a term. A constructor,
+-- a function, a theorem, a proposition and a predicate are no types.
+-- kukw: tests TRACE_006.accepts_link, TRACE_006.rejects_other_declaration
+run_cmd do
+  let resolve (decl : Lean.Name) := Lean.Elab.Command.liftCoreM <| Lean.resolveGlobalConstNoOverloadCore decl
+  for decl in [`Switch, `Box, `Small, `Claim] do
+    unless ← isType (← resolve decl) do Lean.throwError "{decl} is no type"
+  for decl in [`Switch.on, `Box.content, `Holds, `double, `lt_succ', `LinkTest.elect, `LinkTest.has_leader, `LinkTest.single_leader] do
+    if ← isType (← resolve decl) then Lean.throwError "{decl} is a type"
+
+-- Only a type is linked to a term.
+-- kukw: tests TRACE_006.rejects_other_declaration
+/-- error: 'double' is not a type: link to the term 'test_flag' a type that represents it, such as `abbrev T := { x : α // p x }`, or, in a Veil model, a `ghost function` that gives a type -/
+#guard_msgs in
+formalizes test_flag with double
+-- kukw: tests TRACE_006.rejects_other_declaration
+/-- error: 'Switch.on' is not a type: link to the term 'test_flag' a type that represents it, such as `abbrev T := { x : α // p x }`, or, in a Veil model, a `ghost function` that gives a type -/
+#guard_msgs in
+formalizes test_flag with Switch.on
+-- kukw: tests TRACE_006.rejects_other_declaration
+/-- error: 'Holds' is not a type: link to the term 'test_flag' a type that represents it, such as `abbrev T := { x : α // p x }`, or, in a Veil model, a `ghost function` that gives a type -/
+#guard_msgs in
+formalizes test_flag with Holds
+-- kukw: tests TRACE_006.rejects_other_declaration
+/-- error: 'LinkTest.elect' is not a type: link to the term 'test_flag' a type that represents it, such as `abbrev T := { x : α // p x }`, or, in a Veil model, a `ghost function` that gives a type -/
+#guard_msgs in
+formalizes test_flag with LinkTest.elect
+
+-- A link names one type.
+-- kukw: tests TRACE_006.rejects_other_link
+/-- error: a link to a term names one type, which represents what the term names: when 'test_flag' stands for several things, define one type for them -/
+#guard_msgs in
+formalizes test_flag with Switch, Small
+
 -- kukw: tests TRACE_006.accepts_link, TRACE_006.links
-formalizes test_flag with double, Switch, Switch.on
--- kukw: tests TRACE_006.accepts_link, TRACE_006.links
-formalizes test_set with LinkTest.elect, LinkTest.has_leader
+formalizes test_flag with Switch
+
+-- A term has one type: a second link is an error, also to the same type.
+-- kukw: tests TRACE_006.rejects_second_link
+/-- error: the term 'test_flag' is already linked to 'Switch': one type represents a term in all specs -/
+#guard_msgs in
+formalizes test_flag with Small
+-- kukw: tests TRACE_006.rejects_second_link
+/-- error: the term 'test_flag' is already linked to 'Switch': one type represents a term in all specs -/
+#guard_msgs in
+formalizes test_flag with Switch
 
 veil module TermTest
 
@@ -324,6 +378,10 @@ individual flag : Bool
 #gen_state
 
 ghost relation is_set := flag = true
+
+  -- A comment before the type, which is not part of it.
+  ghost function SetFlag : Type :=
+    { b : Bool // b = true ∧ is_set }
 
 after_init {
   flag := false
@@ -337,36 +395,43 @@ safety [flag_bool] flag = true ∨ flag = false
 trusted invariant [flag_kept] flag = true ∨ flag = false
 
 -- A property or a trusted invariant is recognized also before `#gen_spec`.
--- kukw: tests TRACE_006.rejects_claim
-/-- error: 'TermTest.flag_bool' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_set' what shows how the spec treats it, such as a type or a definition -/
+-- kukw: tests TRACE_006.rejects_other_declaration
+/-- error: 'TermTest.flag_bool' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_set' the type that represents it -/
 #guard_msgs in
 formalizes test_set with flag_bool
 
 #guard_msgs (drop warning) in
 #gen_spec
 
--- kukw: tests TRACE_006.accepts_link, TRACE_006.links
-formalizes test_set with is_set, set_flag
+-- kukw: tests TRACE_006.rejects_other_declaration
+/-- error: 'TermTest.is_set' is not a type: link to the term 'test_set' a type that represents it, such as `abbrev T := { x : α // p x }`, or, in a Veil model, a `ghost function` that gives a type -/
+#guard_msgs in
+formalizes test_set with is_set
 
--- kukw: tests TRACE_006.rejects_claim
-/-- error: 'TermTest.flag_kept' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_set' what shows how the spec treats it, such as a type or a definition -/
+-- A `ghost function` gives a type that may speak of the state of the model.
+-- kukw: tests TRACE_006.accepts_link, TRACE_006.links
+formalizes test_set with SetFlag
+
+-- kukw: tests TRACE_006.rejects_other_declaration
+/-- error: 'TermTest.flag_kept' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_set' the type that represents it -/
 #guard_msgs in
 formalizes test_set with flag_kept
 
 end TermTest
 
 -- The links to terms are recorded apart from those to criteria, with the full
--- names of the declarations, and with the text of an action linked inside its
--- model.
+-- names of the types, and with their declarations as the source writes them,
+-- without their doc comments and the indentation of the first line.
 -- kukw: tests TRACE_006.links, VIEW_001.formal_definitions
 run_cmd do
   let env ← Lean.getEnv
   let recorded (term : Lean.Name) := ((termLinks env).filter (·.term == term)).map fun l => (l.decl, l.text)
-  unless recorded `test_flag == #[(`double, none), (`Switch, none), (`Switch.on, none)] do
-    Lean.throwError m!"the links to a term are not recorded: {recorded `test_flag}"
-  unless recorded `test_set == #[(`LinkTest.elect, none), (`LinkTest.has_leader, none), (`TermTest.is_set, none),
-      (`TermTest.set_flag, some "action set_flag {\n  flag := true\n}")] do
-    Lean.throwError m!"the links to a term are not recorded: {recorded `test_set}"
+  unless recorded `test_flag == #[(`Switch,
+      some "public inductive Switch where\n  /-- One value. -/\n  | on\n  /-- The other value. -/\n  | off")] do
+    Lean.throwError m!"the link to a term is not recorded: {recorded `test_flag}"
+  unless recorded `test_set == #[(`TermTest.SetFlag,
+      some "ghost function SetFlag : Type :=\n  { b : Bool // b = true ∧ is_set }")] do
+    Lean.throwError m!"the link to a term is not recorded: {recorded `test_set}"
   if (traceLinks env).any (·.criterion.isAtomic) then
     Lean.throwError "a link to a term is recorded as a link to a criterion"
 
@@ -381,7 +446,7 @@ formalizes greater as ∀ n : Nat, n < n + 1 with lt_succ'
 -- kukw: tests TRACE_006.unresolved
 /-- error: 'test_flg' is not a term of the glossary that is declared before it: declare it with `glossary_term test_flg` in the module Requirements.Glossary; an acceptance criterion is written `<ID>.<name>` -/
 #guard_msgs in
-in_glossary_module formalizes test_flg with double
+in_glossary_module formalizes test_flg with Switch
 
 -- kukw: tests TRACE_006.unresolved
 /-- error: Unknown constant `no_such_definition` -/
@@ -389,7 +454,7 @@ in_glossary_module formalizes test_flg with double
 formalizes test_flag with no_such_definition
 
 -- kukw: tests TRACE_006.rejects_other_link
-/-- error: a link to a term has no `as`: a term states no proposition, so write `formalizes test_flag with <declaration>` -/
+/-- error: a link to a term has no `as`: a term states no proposition, so write `formalizes test_flag with <type>` -/
 #guard_msgs in
 formalizes test_flag as ∀ n : Nat, n < n + 1 with lt_succ'
 
@@ -401,38 +466,35 @@ run_cmd do
     if (Lean.Parser.runParserCategory (← Lean.getEnv) `command src).toOption.isSome then
       Lean.throwError "'{src}' is parsed"
 
--- kukw: tests TRACE_006.rejects_claim
-/-- error: 'lt_succ'' is a theorem, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what shows how the spec treats it, such as a type or a definition -/
+-- kukw: tests TRACE_006.rejects_other_declaration
+/-- error: 'lt_succ'' is a theorem, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' the type that represents it -/
 #guard_msgs in
 formalizes test_flag with lt_succ'
--- kukw: tests TRACE_006.rejects_claim
-/-- error: 'importedLtSucc' is a theorem, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what shows how the spec treats it, such as a type or a definition -/
+-- kukw: tests TRACE_006.rejects_other_declaration
+/-- error: 'importedLtSucc' is a theorem, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' the type that represents it -/
 #guard_msgs in
 formalizes test_flag with importedLtSucc
--- kukw: tests TRACE_006.rejects_claim
-/-- error: 'LinkTest.single_leader' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what shows how the spec treats it, such as a type or a definition -/
+-- kukw: tests TRACE_006.rejects_other_declaration
+/-- error: 'LinkTest.single_leader' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' the type that represents it -/
 #guard_msgs in
 formalizes test_flag with LinkTest.single_leader
 
--- What represents a term is declared in the formal base, not in Lean or in
--- another module outside it, such as the implementation.
+-- A type is linked in the module that declares it: a type of Lean or of the
+-- implementation gets a name in the spec. A type of another spec is linked in
+-- `scripts/test-check-links.py`.
 -- kukw: tests TRACE_006.rejects_outside
-/-- error: 'Bool' is declared in Init.Prelude, which is not a module of the formal base: declare what represents 'test_flag' in a spec, such as with `abbrev`, and link that -/
+/-- error: 'Bool' is declared in Init.Prelude: a type is linked in the module that declares it, so link it there, or declare what represents 'test_flag' here, such as with `abbrev`, and link that -/
 #guard_msgs in
 formalizes test_flag with Bool
 -- kukw: tests TRACE_006.rejects_outside
-/-- error: 'Kukw.VerificationLevel' is declared in Kukw.Requirement.Basic, which is not a module of the formal base: declare what represents 'test_flag' in a spec, such as with `abbrev`, and link that -/
+/-- error: 'Kukw.VerificationLevel' is declared in Kukw.Requirement.Basic: a type is linked in the module that declares it, so link it there, or declare what represents 'test_flag' here, such as with `abbrev`, and link that -/
 #guard_msgs in
-formalizes test_flag with double, Kukw.VerificationLevel
--- kukw: tests TRACE_006.rejects_outside
-/-- error: 'importedOne' is declared in KukwTest.TraceLink.Imported, which is not a module of the formal base: declare what represents 'test_flag' in a spec, such as with `abbrev`, and link that -/
-#guard_msgs in
-formalizes test_flag with importedOne
+formalizes test_flag with Kukw.VerificationLevel
 
-/-- A definition whose name needs `«»`. -/
-def «最終ログイン» : Nat := 0
-/-- A definition whose namespace needs `«»`. -/
-def «two words».last : Nat := 0
+/-- A type whose name needs `«»`. -/
+abbrev «最終ログイン» := Nat
+/-- A type whose namespace needs `«»`. -/
+abbrev «two words».last := Nat
 -- kukw: tests TRACE_006.rejects_name
 /-- error: '«最終ログイン»' has a name that needs `«»`, which a `kukw:` comment cannot name, so that no implementation could follow it: give it a name of identifiers without `«»` -/
 #guard_msgs in
@@ -596,12 +658,12 @@ formalizes LINK_001.one_leader as □ ⌜ flag = true ∨ flag = false ⌝ with 
 formalizes LINK_002.greater as □ ⌜ flag = true ∨ flag = false ⌝ with flag_always, flag_always
 
 -- A temporal property states a claim, so it is not linked to a term.
--- kukw: tests TRACE_006.rejects_claim
-/-- error: 'FormulaTest.flag_always' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what shows how the spec treats it, such as a type or a definition -/
+-- kukw: tests TRACE_006.rejects_other_declaration
+/-- error: 'FormulaTest.flag_always' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' the type that represents it -/
 #guard_msgs in
 formalizes test_flag with flag_always
 -- kukw: tests TRACE_006.rejects_other_link
-/-- error: a link to a term has no `as`: a term states no proposition, so write `formalizes test_flag with <declaration>` -/
+/-- error: a link to a term has no `as`: a term states no proposition, so write `formalizes test_flag with <type>` -/
 #guard_msgs in
 formalizes test_flag as □ ⌜ flag = true ⌝ with is_set
 
@@ -612,8 +674,8 @@ end FormulaTest
 /-- error: 'FormulaTest.flag_always' is declared in Veil model FormulaTest: link it to a criterion inside the model -/
 #guard_msgs in
 formalizes LINK_001.one_leader with FormulaTest.flag_always
--- kukw: tests TRACE_006.rejects_claim
-/-- error: 'FormulaTest.flag_always' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' what shows how the spec treats it, such as a type or a definition -/
+-- kukw: tests TRACE_006.rejects_other_declaration
+/-- error: 'FormulaTest.flag_always' is a property or a trusted invariant of a Veil model, which states a claim: link it to an acceptance criterion, and to the term 'test_flag' the type that represents it -/
 #guard_msgs in
 formalizes test_flag with FormulaTest.flag_always
 

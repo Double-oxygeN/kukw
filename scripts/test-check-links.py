@@ -186,9 +186,14 @@ theorem hidden : Hidden := never_set._proof
 end Wrong
 """
 
-# A definition, which a case links to a criterion, which does not build, and to a
-# term, which `kukw check-links` reports until an implementation follows it.
+# A definition, which a case links to a criterion, which does not build.
 DEFINITION = "\npublic def fixDefinition : Nat := 0\n"
+
+# A type, and its link to the term `thing`, which `kukw check-links` reports until
+# an implementation follows it.
+TYPE = "\npublic abbrev FixThing := { n : Nat // n = 1 }\n"
+LINK_THING = "formalizes thing with FixThing\n"
+GLOSSARY = 'module\n\npublic import Kukw.Requirement\n\nglossary_term thing where\n  definition := "what is done"\n'
 CONFIG = '[[code]]\nfiles = ["src/*.py", "tests/*.py"]\nlineComment = "#"\n'
 
 # The implementation of the project, which links to every criterion of `FIX_001`,
@@ -383,58 +388,18 @@ class CheckLinksTest(unittest.TestCase):
             ],
         )
 
-    # A definition is linked to a term of the glossary, and the link is not
-    # counted as one to a criterion. Linked to a criterion, it does not build.
-    # The term needs an implementation, which follows the definition, and a
-    # criterion that refers to it.
-    # kukw: tests TRACE_001.rejects_definition, TRACE_006.accepts_link, TRACE_006.links, TRACE_006.rejects_outside, TRACE_003.reported, TRACE_007.unimplemented_term, TRACE_007.unfollowed_definition, TRACE_007.unreferenced_term, TRACE_007.report, TRACE_003.exit_status
-    def test_a_definition_is_linked_to_a_term(self) -> None:
-        (self.package / "Requirements" / "Glossary.lean").write_text(
-            "module\n\npublic import Kukw.Requirement\n\nglossary_term thing where\n  definition := \"what is done\"\n",
-            encoding="utf-8",
-        )
+    def write_glossary(self) -> str:
+        """Add a glossary with the term `thing`, which the spec imports. Returns the source of the spec."""
+        (self.package / "Requirements" / "Glossary.lean").write_text(GLOSSARY, encoding="utf-8")
         spec = self.package / "Specs" / "Fix.lean"
         source = spec.read_text(encoding="utf-8").replace(
             "public import Requirements.Fix", "public import Requirements.Fix\npublic import Requirements.Glossary"
         )
-        spec.write_text(source + DEFINITION + "formalizes FIX_001.third with fixDefinition\n", encoding="utf-8")
-        result = subprocess.run(
-            ["lake", "build", "Specs"], cwd=self.package, capture_output=True, text=True, env=clean_env()
-        )
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("'fixDefinition' is neither a theorem nor a declaration of the Veil model", result.stdout)
-        # The link may stand in another module than the definition, whose value it
-        # does not see, but both are modules of the formal base.
-        spec.write_text(source + DEFINITION, encoding="utf-8")
-        link = self.package / "Specs" / "Link.lean"
-        header = "module\n\npublic import Kukw.TraceLink\npublic import Specs.Fix\n\n"
-        root = self.package / "Specs.lean"
-        root.write_text(root.read_text(encoding="utf-8") + "public import Specs.Link\n", encoding="utf-8")
-        link.write_text(header + "formalizes thing with Nat\n", encoding="utf-8")
-        result = subprocess.run(
-            ["lake", "build", "Specs"], cwd=self.package, capture_output=True, text=True, env=clean_env()
-        )
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("'Nat' is declared in Init.Prelude, which is not a module of the formal base", result.stdout)
-        link.write_text(header + "formalizes thing with fixDefinition\n", encoding="utf-8")
-        self.build()
-        result = self.check_links()
-        errors = [line for line in result.stdout.splitlines() if line.startswith("error: ")]
-        third = "error: FIX_001.third is at proved, but no spec links to it with `formalizes`"
-        unreferenced = "error: no acceptance criterion refers to the term thing"
-        self.assertEqual(
-            errors,
-            [
-                third,
-                "error: the term thing has no implementation: no comment names it with `implements`",
-                "error: fixDefinition is linked to the term thing, but no implementation follows it with `follows`",
-                unreferenced,
-            ],
-        )
-        self.assertIn("Checked the implementation of 3 criteria and 1 term.", result.stdout)
-        self.implement("# kukw: implements thing; follows fixDefinition\ndef thing(): pass\n")
-        errors = [line for line in self.check_links().stdout.splitlines() if line.startswith("error: ")]
-        self.assertEqual(errors, [third, unreferenced])
+        spec.write_text(source, encoding="utf-8")
+        return source
+
+    def refer_to_thing(self) -> None:
+        """Let `FIX_001.first`, which is at `proved`, refer to the term `thing`."""
         requirement = self.package / "Requirements" / "Fix.lean"
         source = requirement.read_text(encoding="utf-8")
         requirement.write_text(
@@ -443,9 +408,99 @@ class CheckLinksTest(unittest.TestCase):
             ),
             encoding="utf-8",
         )
+
+    def add_spec(self, name: str, source: str) -> None:
+        """Write the module `Specs.<name>` with `source`, which the root module imports."""
+        (self.package / "Specs" / f"{name}.lean").write_text(source, encoding="utf-8")
+        root = self.package / "Specs.lean"
+        line = f"public import Specs.{name}\n"
+        if line not in root.read_text(encoding="utf-8"):
+            root.write_text(root.read_text(encoding="utf-8") + line, encoding="utf-8")
+
+    def assert_does_not_build(self, message: str) -> None:
+        """The specs do not build, and `message` says why."""
+        result = subprocess.run(
+            ["lake", "build", "Specs"], cwd=self.package, capture_output=True, text=True, env=clean_env()
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(message, result.stdout)
+
+    def errors(self) -> list[str]:
+        """What `kukw check-links` reports."""
+        return [line for line in self.check_links().stdout.splitlines() if line.startswith("error: ")]
+
+    # A type is linked to a term of the glossary, and the link is not counted as
+    # one to a criterion. A definition linked to a criterion does not build. The
+    # term needs an implementation, which follows the type, and a criterion that
+    # refers to it.
+    # kukw: tests TRACE_001.rejects_definition, TRACE_006.accepts_link, TRACE_006.links, TRACE_003.reported, TRACE_007.unimplemented_term, TRACE_007.unfollowed_definition, TRACE_007.unreferenced_term, TRACE_007.report, TRACE_003.exit_status
+    def test_a_type_is_linked_to_a_term(self) -> None:
+        source = self.write_glossary()
+        spec = self.package / "Specs" / "Fix.lean"
+        spec.write_text(source + DEFINITION + "formalizes FIX_001.third with fixDefinition\n", encoding="utf-8")
+        self.assert_does_not_build("'fixDefinition' is neither a theorem nor a declaration of the Veil model")
+        spec.write_text(source + TYPE + LINK_THING, encoding="utf-8")
         self.build()
-        errors = [line for line in self.check_links().stdout.splitlines() if line.startswith("error: ")]
-        self.assertEqual(errors, [third])
+        third = "error: FIX_001.third is at proved, but no spec links to it with `formalizes`"
+        unreferenced = "error: no acceptance criterion refers to the term thing"
+        self.assertEqual(
+            self.errors(),
+            [
+                third,
+                "error: the term thing has no implementation: no comment names it with `implements`",
+                "error: FixThing is linked to the term thing, but no implementation follows it with `follows`",
+                unreferenced,
+            ],
+        )
+        self.assertIn("Checked the implementation of 3 criteria and 1 term.", self.check_links().stdout)
+        self.implement("# kukw: implements thing; follows FixThing\ndef thing(): pass\n")
+        self.assertEqual(self.errors(), [third, unreferenced])
+        self.refer_to_thing()
+        self.build()
+        self.assertEqual(self.errors(), [third])
+
+    # A type is linked in the module that declares it, and a term once: a second
+    # link does not build where it sees the first, also through another module,
+    # and is reported where it does not.
+    # kukw: tests TRACE_006.rejects_outside, TRACE_006.rejects_second_link, TRACE_007.several_types, TRACE_007.report, TRACE_003.exit_status; checks MissingLinks.mem_severalTypes, MissingLinks.mem_linkedTypes
+    def test_a_term_has_one_type(self) -> None:
+        source = self.write_glossary()
+        self.refer_to_thing()
+        self.implement("# kukw: implements thing; follows FixThing, OtherThing\ndef thing(): pass\n")
+        spec = self.package / "Specs" / "Fix.lean"
+        header = "module\n\npublic import Kukw.TraceLink\npublic import Requirements.Glossary\n"
+        other = "\npublic abbrev OtherThing := Nat\nformalizes thing with OtherThing\n"
+        spec.write_text(source + LINK_THIRD + TYPE, encoding="utf-8")
+        self.add_spec("Link", header + "public import Specs.Fix\n\n" + LINK_THING)
+        self.assert_does_not_build("'FixThing' is declared in Specs.Fix: a type is linked in the module that declares it")
+        spec.write_text(source + LINK_THIRD + TYPE + LINK_THING, encoding="utf-8")
+        self.add_spec("Middle", header + "public import Specs.Fix\n")
+        self.add_spec("Link", header + "public import Specs.Middle\n" + other)
+        self.assert_does_not_build("the term 'thing' is already linked to 'FixThing'")
+        # `Specs.Middle` keeps its import to itself, so `Specs.Link` does not see the first link.
+        self.add_spec("Middle", header + "import Specs.Fix\n")
+        self.build()
+        self.assertEqual(
+            self.errors(),
+            ["error: the term thing is linked more than once, to FixThing, OtherThing: one type represents a term in all specs"],
+        )
+        self.assertEqual(self.check_links().returncode, 1)
+
+    # A term that a criterion at `proved` refers to needs a type.
+    # kukw: tests TRACE_007.untyped_term, TRACE_007.report, TRACE_003.exit_status; checks MissingLinks.mem_untypedTerms, MissingLinks.mem_formalCriteria
+    def test_a_term_of_a_proved_criterion_without_a_type(self) -> None:
+        source = self.write_glossary()
+        self.refer_to_thing()
+        self.implement("# kukw: implements thing\ndef thing(): pass\n")
+        (self.package / "Specs" / "Fix.lean").write_text(source + LINK_THIRD, encoding="utf-8")
+        self.build()
+        self.assertEqual(
+            self.errors(),
+            [
+                "error: no spec links a type to the term thing with `formalizes`, but criteria at modelChecked or proved refer to it: FIX_001.first"
+            ],
+        )
+        self.assertEqual(self.check_links().returncode, 1)
 
     # kukw: tests PROJ_003.reads_last_build, PROJ_003.not_built
     def test_does_not_build(self) -> None:

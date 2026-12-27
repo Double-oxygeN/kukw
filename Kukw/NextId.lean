@@ -32,7 +32,7 @@ def numberText (n : Nat) : String :=
 def idText (area : String) (n : Nat) : String :=
   area ++ "_" ++ numberText n
 
--- kukw: implements used_id; follows RequirementIds.declared, RequirementIds.withdrawn
+-- kukw: implements used_id; follows RequirementIds.UsedId
 /--
 The numbers of the IDs of the area `area` that are declared or withdrawn in `env`.
 -/

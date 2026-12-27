@@ -4,6 +4,7 @@ public import Kukw.TraceLink
 public import Requirements.View
 public import Specs.Glossary
 public import Specs.MissingLinks
+public import Specs.SpecLinks
 public import Specs.TraceComments
 
 /-!
@@ -25,7 +26,7 @@ another, the latest first. Which files and lines are read,
 how the formal base is read, that the references of a requirement are those of
 every slot of each of its criteria, to which criteria a property of a Veil model is
 linked inside its model (the criteria `properties` of `missing`, which
-`CriterionLinks.Linked.property` tells for each link), the text of the output, its
+`SpecLinks.Linked.property` tells for each link), the text of the output, its
 colors and the exit status are at the boundary of the spec.
 
 The links at the end of the module state, for each theorem, the proposition
@@ -36,7 +37,7 @@ public section
 
 namespace RequirementView
 
-open TraceComments
+open TraceComments SpecLinks
 
 /-! ## Which requirements are shown -/
 
@@ -72,25 +73,19 @@ structure Id where
 
 /-! ## Which links are shown -/
 
-/-- A link of a spec with `formalizes`: the criterion, as the ID of its requirement and its name, and the declaration. -/
-structure SpecLink where
-  criterion : String × String
-  declaration : String
-
-/-- A link of a spec with `formalizes` to a term: the reference name of the term, and the declaration. -/
-structure TermLink where
-  term : String
-  declaration : String
-
 variable {Loc : Type}
 
 /-- The declarations that are shown for the term `t`: those that a link among `links` links to it, in the order of the links. -/
-@[expose] def termLinks (links : List TermLink) (t : String) : List String :=
-  (links.filter (·.term = t)).map (·.declaration)
+@[expose] def termLinks (links : List SpecLink) (t : String) : List String :=
+  links.filterMap fun
+    | .term l => if l.term = t then some l.declaration else none
+    | .criterion _ => none
 
 /-- The declarations that are shown for the criterion `c`: those that a link among `links` links to it, in the order of the links. -/
 @[expose] def specLinks (links : List SpecLink) (c : String × String) : List String :=
-  (links.filter (·.criterion = c)).map (·.declaration)
+  links.filterMap fun
+    | .criterion l => if l.criterion = c then some l.declaration else none
+    | .term _ => none
 
 /-- The comments that are shown for the criterion `c`, with their locations and the names after `checks`: the well-formed `tests` comments among `comments` that name it, in their order. -/
 @[expose] def testComments (comments : List (Comment Loc)) (c : String × String) : List (Loc × List String) :=
@@ -234,13 +229,39 @@ theorem selectAll_pairwise (ids : List Id) :
 
 /-- The declarations shown for a criterion are exactly those that a spec links to it. -/
 theorem mem_specLinks {links : List SpecLink} {c : String × String} {d : String} :
-    d ∈ specLinks links c ↔ ∃ l ∈ links, l.criterion = c ∧ l.declaration = d := by
-  simp [specLinks, and_assoc]
+    d ∈ specLinks links c ↔ ∃ k, .criterion ⟨c, d, k⟩ ∈ links := by
+  simp only [specLinks, List.mem_filterMap]
+  constructor
+  · rintro ⟨l, hl, h⟩
+    split at h
+    · split at h
+      · rename_i l' hc
+        obtain ⟨c', d', k⟩ := l'
+        cases hc
+        cases h
+        exact ⟨k, hl⟩
+      · cases h
+    · cases h
+  · rintro ⟨k, h⟩
+    exact ⟨_, h, by simp⟩
 
 /-- The declarations shown for a term are exactly those that a spec links to it. -/
-theorem mem_termLinks {links : List TermLink} {t d : String} :
-    d ∈ termLinks links t ↔ ∃ l ∈ links, l.term = t ∧ l.declaration = d := by
-  simp [termLinks, and_assoc]
+theorem mem_termLinks {links : List SpecLink} {t d : String} :
+    d ∈ termLinks links t ↔ .term ⟨t, d⟩ ∈ links := by
+  simp only [termLinks, List.mem_filterMap]
+  constructor
+  · rintro ⟨l, hl, h⟩
+    split at h
+    · split at h
+      · rename_i l' ht
+        obtain ⟨t', d'⟩ := l'
+        cases ht
+        cases h
+        exact hl
+      · cases h
+    · cases h
+  · intro h
+    exact ⟨_, h, by simp⟩
 
 /-- The comments shown for a criterion are exactly the well-formed `tests` comments that name it, with the names after `checks`. -/
 theorem mem_testComments {comments : List (Comment Loc)} {c : String × String} {p : Loc × List String} :
@@ -338,9 +359,7 @@ end RequirementView
 end
 
 section
-open RequirementView TraceComments MissingLinks
-
-formalizes spec_link with SpecLink, TermLink
+open SpecLinks RequirementView TraceComments MissingLinks
 
 formalizes VIEW_001.given_requirements
   as ∀ (known args shown : List String),
@@ -363,12 +382,12 @@ formalizes VIEW_001.all_requirements
     a.area < b.area ∨ (a.area = b.area ∧ a.number ≤ b.number)
   with selectAll_pairwise
 formalizes VIEW_001.term_links
-  as ∀ (links : List TermLink) (t d : String),
-    d ∈ termLinks links t ↔ ∃ l ∈ links, l.term = t ∧ l.declaration = d
+  as ∀ (links : List SpecLink) (t d : String),
+    d ∈ termLinks links t ↔ .term ⟨t, d⟩ ∈ links
   with mem_termLinks
 formalizes VIEW_001.spec_links
   as ∀ (links : List SpecLink) (c : String × String) (d : String),
-    d ∈ specLinks links c ↔ ∃ l ∈ links, l.criterion = c ∧ l.declaration = d
+    d ∈ specLinks links c ↔ ∃ k, .criterion ⟨c, d, k⟩ ∈ links
   with mem_specLinks
 formalizes VIEW_001.test_links
   as ∀ (Loc : Type) (comments : List (Comment Loc)) (c : String × String) (p : Loc × List String),
@@ -419,6 +438,17 @@ formalizes VIEW_001.missing_links
       ∀ x ∈ comments, ∀ ds, ((∃ crs, x.read = some (.ok (.implements crs ds))) ∨
         ∃ ts, x.read = some (.ok (.implementsTerms ts ds))) → l.2 ∉ ds
   with mem_unfollowedDefinitions
+formalizes VIEW_001.missing_links
+  as ∀ (terms : List String) (links : List (String × String)) (criteria : List (Criterion × List String)) (t : String)
+      (cs : List Criterion),
+    (t, cs) ∈ untypedTerms terms links criteria ↔
+      t ∈ terms ∧ (∀ l ∈ links, l.1 ≠ t) ∧ cs ≠ [] ∧ cs = formalCriteria criteria t
+  with mem_untypedTerms
+formalizes VIEW_001.missing_links
+  as ∀ (criteria : List (Criterion × List String)) (t : String) (c : Criterion),
+    c ∈ formalCriteria criteria t ↔
+      (c.level = .modelChecked ∨ c.level = .proved) ∧ ∃ refs, (c, refs) ∈ criteria ∧ t ∈ refs
+  with mem_formalCriteria
 formalizes VIEW_001.malformed_comment
   as ∀ (Loc : Type) (comments : List (Comment Loc)) (x : Comment Loc) (e : String),
     x.read = some (.error e) →

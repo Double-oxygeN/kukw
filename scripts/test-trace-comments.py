@@ -17,7 +17,7 @@ The formal base declares `FIX_001`, with the criterion `holds` at `proved`,
 which a spec links to, `shown` and `printed` at `tested`, and `noted` at
 `untested`, and the withdrawn `FIX_002`. Its glossary declares the term `thing`,
 to which `noted` refers. Its spec declares the theorem `Fix.holds_thm`, the
-definition `Fix.isThing`, which it links to `thing`, and `Fix.helper`, which it
+type `Fix.Thing`, which it links to `thing`, and `Fix.helper`, which it
 links to nothing.
 
 The texts of the files of the project are written as lists of lines, so that
@@ -112,14 +112,14 @@ namespace Fix
 
 public theorem holds_thm : True := trivial
 
-public def isThing (n : Nat) : Bool := n == 1
+public abbrev Thing := { n : Nat // n = 1 }
 
 public def helper : Nat := 1
 
 end Fix
 
 formalizes FIX_001.holds as True with Fix.holds_thm
-formalizes thing with Fix.isThing
+formalizes thing with Fix.Thing
 """,
 }
 
@@ -139,7 +139,7 @@ MAIN = [
     "def main := 1",
     "-- kukw: implements FIX_001.printed, FIX_001.noted",
     "def print := 2",
-    "-- kukw: implements thing; follows Fix.isThing",
+    "-- kukw: implements thing; follows Fix.Thing",
     "def thing := 3",
 ]
 TESTS = ["# kukw: tests FIX_001.shown; checks Fix.holds_thm", "# kukw: tests FIX_001.printed", "def test(): pass"]
@@ -236,7 +236,7 @@ class TraceCommentsTest(unittest.TestCase):
                 "-- kukw: implements FIX_009.holds, FIX_002.shown",
                 "-- kukw: implements FIX_001",
                 "-- kukw: implements FIX_001.holds, thing",
-                "-- kukw: implements gone; follows Fix.isThing",
+                "-- kukw: implements gone; follows Fix.Thing",
             ],
         )
         self.write("tests/test_main.py", TESTS + ["# kukw: tests FIX_001.gone, FIX_002.shown", "def test_gone(): pass"])
@@ -320,7 +320,7 @@ class TraceCommentsTest(unittest.TestCase):
                 "error: FIX_001.printed has no implementation: no comment names it with `implements`",
                 "error: FIX_001.noted has no implementation: no comment names it with `implements`",
                 "error: the term thing has no implementation: no comment names it with `implements`",
-                "error: Fix.isThing is linked to the term thing, but no implementation follows it with `follows`",
+                "error: Fix.Thing is linked to the term thing, but no implementation follows it with `follows`",
             ],
         )
 
@@ -384,7 +384,7 @@ class TraceCommentsTest(unittest.TestCase):
                         "error: FIX_001.printed has no implementation: no comment names it with `implements`",
                         "error: FIX_001.noted has no implementation: no comment names it with `implements`",
                         "error: the term thing has no implementation: no comment names it with `implements`",
-                        "error: Fix.isThing is linked to the term thing, but no implementation follows it with `follows`",
+                        "error: Fix.Thing is linked to the term thing, but no implementation follows it with `follows`",
                     ],
                 )
 

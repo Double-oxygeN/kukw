@@ -27,7 +27,7 @@ namespace Kukw
 
 open Lean
 
--- kukw: implements spec_link; follows CriterionLinks.Link, RequirementView.SpecLink
+-- kukw: implements spec_link; follows SpecLinks.SpecLink
 /--
 A trace link from a declaration of a spec to the acceptance criterion that it
 formalizes: a theorem, linked with the proposition that it proves, or a
@@ -45,14 +45,14 @@ structure TraceLink where
   proposition of a theorem, or the formula of a temporal property of a Veil model.
   -/
   hasProposition : Bool := false
-  -- kukw: implements linked_property
+  -- kukw: implements linked_property; follows SpecLinks.LinkedProperty
   /--
   When the declaration is a property of a Veil model, the theorems of the
   verification conditions of the model that prove it: every verification
   condition that Veil generates, except the alternatives that it does not prove.
   -/
   modelProof : Option (Array Name) := none
-  -- kukw: implements linked_temporal_property
+  -- kukw: implements linked_temporal_property; follows SpecLinks.LinkedTemporalProperty
   /--
   When the link states the formula of a temporal property of a Veil model, the
   theorem that proves the property and the theorem that every state of the model
@@ -71,17 +71,16 @@ structure TraceLink where
   text : Option String := none
   deriving Repr, BEq, Inhabited
 
--- kukw: implements spec_link; follows RequirementView.TermLink
-/-- A trace link to a term of the glossary from a declaration that shows how a spec treats what the term names. -/
+-- kukw: implements spec_link; follows SpecLinks.SpecLink
+/-- A trace link to a term of the glossary from the type that represents what the term names in the specs. -/
 structure TermLink where
   /-- The reference name of the term, such as `veil_property`. -/
   term : Name
-  /-- The declaration that shows how the spec treats what the term names, such as a type or a definition. -/
+  /-- The type that represents what the term names. -/
   decl : Name
   /--
-  The declaration as the spec writes it, when it is an action, a transition, a
-  procedure, the initializer or an assumption of a Veil model linked inside its
-  model. It is `none` for any other declaration, such as a definition.
+  The declaration of the type as the spec writes it, without its doc comment, or
+  `none` when it has no place in the source.
   -/
   text : Option String := none
   deriving Repr, BEq, Inhabited
@@ -109,6 +108,10 @@ initialize termLinkExt : SimplePersistentEnvExtension TermLink (Array TermLink) 
 /-- The trace links to terms declared in `env`. -/
 def termLinks (env : Environment) : Array TermLink :=
   allEntries termLinkExt env
+
+/-- The texts of the declarations with `ghost function` of the module that is being elaborated, by their full names. -/
+initialize ghostFunctionTextExt : EnvExtension (NameMap String) ←
+  registerEnvExtension (pure {})
 
 /--
 The name of the conjunction of the properties and trusted invariants of a Veil

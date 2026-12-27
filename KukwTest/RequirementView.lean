@@ -202,19 +202,19 @@ meta def withTerms : Entry :=
                  response := { parts := [.text "use ", .term `a, .text " in `{}`"] } } }
   .declared { id := `SHOW_009, title := "Terms", statement := "It has terms." } #[{ criterion }]
     ((MissingLinks.reachedTerms glossary (MissingLinks.referencesOf #[criterion])).map fun term =>
-      { term, implementations := implementationComments comments term.name, unimplemented := term.name == `c
-        unfollowed := if term.name == `b then #[`B.set] else #[]
+      { term, implementations := implementationComments comments term.name, unimplemented := term.name == `c, untyped := term.name == `c
+        unfollowed := if term.name == `b then #[`Spec.B] else #[]
         specs := if term.name == `b then
-          #[{ name := `Spec.isB, doc := some "Whether it is b.", «module» := some `Specs.B },
-            { name := `B.set, text := some "action set {\n  b := true\n}", isDeclaration := true }] else #[] })
+          #[{ name := `Spec.B, doc := some "What is b.", «module» := some `Specs.B
+              text := some "structure B where\n  value : Nat", isDeclaration := true }] else #[] })
 
--- A term is shown with the declarations and the implementation that are linked
--- to it, if there are any, and with the links that are missing.
+-- A term is shown with the type and the implementation that are linked to it, if
+-- there are any, and with the links that are missing.
 -- kukw: tests VIEW_001.pattern_sentence, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.missing_links, VIEW_001.summary, VIEW_001.formal_definitions
 #guard render false true #[withTerms] == "\
 SHOW_009: Terms
   Criteria: 1 untested
-  Missing links: 2
+  Missing links: 3
 
   It has terms.
 
@@ -223,18 +223,17 @@ SHOW_009: Terms
       the first
     b, shown as term b
       after a
-      Linked declarations:
-        Spec.isB, in Specs.B
-          Whether it is b.
-        B.set
-          action set {
-            b := true
-          }
+      Represented by:
+        Spec.B, in Specs.B
+          What is b.
+          structure B where
+            value : Nat
       Implemented at:
         Test.lean:6; follows Spec.isB
-      Missing: no implementation follows B.set with `follows`
+      Missing: no implementation follows Spec.B with `follows`
     c, shown as term c
       after term b and term b
+      Missing: no spec links a type to it with `formalizes`
       Missing: no implementation names it with `implements`
 
   SHOW_009.one: untested

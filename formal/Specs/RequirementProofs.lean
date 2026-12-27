@@ -2,6 +2,7 @@ module
 
 public import Kukw.TraceLink
 public import Requirements.Trace
+public import Specs.SpecLinks
 public import Specs.VerificationLevels
 
 /-!
@@ -13,8 +14,9 @@ what the check sees of each declaration linked to it: a theorem and whether it
 depends on `sorryAx`, a temporal property of a Veil model linked inside the
 model with its formula, the theorems that prove it and the verification
 conditions of the model, or another declaration of a Veil model, which is not
-part of the proof. It formalizes `TRACE_002`. The tests of the implementation check the claim of
-each theorem with representative values.
+part of the proof. `SpecLinks` gives what is linked. It formalizes `TRACE_002`.
+The tests of the implementation check the claim of each theorem with
+representative values.
 
 What the check sees is at the boundary of the spec: which declaration is a
 theorem, which axioms Lean records for it, and which verification conditions
@@ -25,47 +27,25 @@ public section
 
 namespace RequirementProofs
 
-/-- A verification condition that Veil generates for a model. -/
-structure Condition where
-  /-- Whether it is an alternative that Veil does not prove, such as one in the style of transitions. -/
-  alternative : Bool
-  /-- Whether its theorem depends on `sorryAx`, or `none` when the theorem does not exist. -/
-  usesSorry : Option Bool
-  deriving DecidableEq
-
-/-- A declaration linked to an acceptance criterion. -/
-inductive Linked where
-  /-- A theorem, and whether it depends on `sorryAx`. -/
-  | theorem (usesSorry : Bool)
-  /--
-  A temporal property of a Veil model, linked inside the model with its formula.
-  `stated` is the theorem that proves the property, and `progress` the theorem
-  that every state of the model has a next one: whether each depends on
-  `sorryAx`, or `none` when it does not exist. `conditions` are the verification
-  conditions of the model.
-  -/
-  | temporal (stated progress : Option Bool) (conditions : List Condition)
-  /-- Another declaration of a Veil model, such as an action. -/
-  | other
+open SpecLinks
 
 /-- The verification conditions among `conditions` that Veil proves: those that are not alternatives. -/
 @[expose] def proved (conditions : List Condition) : List Condition :=
   conditions.filter (!·.alternative)
 
 /-- The proof of a temporal property: the theorem that proves it, the theorem that every state has a next one, and the verification conditions of its model that Veil proves. -/
-@[expose] def proof (stated progress : Option Bool) (conditions : List Condition) : List (Option Bool) :=
-  stated :: progress :: (proved conditions).map (·.usesSorry)
+@[expose] def proof (p : LinkedTemporalProperty) : List (Option Bool) :=
+  p.stated :: p.progress :: (proved p.conditions).map (·.usesSorry)
 
 /-- Whether a linked declaration is a complete proof. -/
 @[expose] def complete : Linked → Bool
-  | .theorem usesSorry => !usesSorry
-  | .temporal stated progress conditions =>
-    !(proved conditions).isEmpty && (proof stated progress conditions).all (· == some false)
-  | .other => false
+  | .theorem usesSorry | .modelTheorem usesSorry => !usesSorry
+  | .temporal p => !(proved p.conditions).isEmpty && (proof p).all (· == some false)
+  | .property | .modelDeclaration => false
 
 /-- Whether a linked declaration is part of the proof of its criterion: a theorem or a temporal property. -/
 @[expose] def isProof : Linked → Bool
-  | .other => false
+  | .property | .modelDeclaration => false
   | _ => true
 
 /--
@@ -79,15 +59,15 @@ declarations `links`, passes the check: below `proved`, always, and at
 /-! ## The proof of a temporal property -/
 
 /-- The proof of a temporal property has the theorem that proves it, the theorem that every state has a next one, and every verification condition of its model that is not an alternative, and nothing else. -/
-theorem mem_proof {stated progress : Option Bool} {conditions : List Condition} {t : Option Bool} :
-    t ∈ proof stated progress conditions ↔
-      t = stated ∨ t = progress ∨ ∃ c ∈ conditions, c.alternative = false ∧ c.usesSorry = t := by
+theorem mem_proof {p : LinkedTemporalProperty} {t : Option Bool} :
+    t ∈ proof p ↔
+      t = p.stated ∨ t = p.progress ∨ ∃ c ∈ p.conditions, c.alternative = false ∧ c.usesSorry = t := by
   simp [proof, proved, and_assoc]
 
 /-- A temporal property is proved completely exactly when its model has a verification condition that Veil proves, and every theorem of its proof exists and none depends on `sorryAx`. -/
-theorem complete_temporal {stated progress : Option Bool} {conditions : List Condition} :
-    complete (.temporal stated progress conditions) = true ↔
-      proved conditions ≠ [] ∧ ∀ t ∈ proof stated progress conditions, t = some false := by
+theorem complete_temporal {p : LinkedTemporalProperty} :
+    complete (.temporal p) = true ↔
+      proved p.conditions ≠ [] ∧ ∀ t ∈ proof p, t = some false := by
   simp [complete]
 
 /-! ## What fails the check -/
@@ -101,25 +81,25 @@ theorem passes_proved {links : List Linked} :
   cases isProof d <;> simp
 
 /-- A temporal property whose proof lacks a theorem is not a complete proof. -/
-theorem not_complete_of_missing {stated progress : Option Bool} {conditions : List Condition}
-    (h : none ∈ proof stated progress conditions) : complete (.temporal stated progress conditions) = false := by
-  cases hp : complete (.temporal stated progress conditions)
+theorem not_complete_of_missing {p : LinkedTemporalProperty}
+    (h : none ∈ proof p) : complete (.temporal p) = false := by
+  cases hp : complete (.temporal p)
   · rfl
   · cases complete_temporal.mp hp |>.2 none h
 
 /-- A temporal property of a model without verification conditions is not a complete proof. -/
-theorem not_complete_of_proved_nil {stated progress : Option Bool} {conditions : List Condition}
-    (h : proved conditions = []) : complete (.temporal stated progress conditions) = false := by
+theorem not_complete_of_proved_nil {p : LinkedTemporalProperty}
+    (h : proved p.conditions = []) : complete (.temporal p) = false := by
   simp [complete, h]
 
 /-- A linked theorem that depends on `sorryAx` is not a complete proof. -/
-theorem not_complete_theorem_sorry : complete (.theorem true) = false := rfl
+theorem not_complete_theorem_sorry : complete (.theorem true) = false ∧ complete (.modelTheorem true) = false := ⟨rfl, rfl⟩
 
 /-- A temporal property whose proof has a theorem that depends on `sorryAx` is not a complete proof. -/
-theorem not_complete_of_sorry {stated progress : Option Bool} {conditions : List Condition}
-    (h : some true ∈ proof stated progress conditions) :
-    complete (.temporal stated progress conditions) = false := by
-  cases hp : complete (.temporal stated progress conditions)
+theorem not_complete_of_sorry {p : LinkedTemporalProperty}
+    (h : some true ∈ proof p) :
+    complete (.temporal p) = false := by
+  cases hp : complete (.temporal p)
   · rfl
   · cases complete_temporal.mp hp |>.2 (some true) h
 
@@ -133,37 +113,35 @@ end RequirementProofs
 end
 
 section
-open RequirementProofs
-
-formalizes linked_temporal_property with Linked.temporal
+open SpecLinks RequirementProofs
 
 formalizes TRACE_002.veil_proof
-  as ∀ (stated progress : Option Bool) (conditions : List Condition) (t : Option Bool),
-    t ∈ proof stated progress conditions ↔
-      t = stated ∨ t = progress ∨ ∃ c ∈ conditions, c.alternative = false ∧ c.usesSorry = t
+  as ∀ (p : LinkedTemporalProperty) (t : Option Bool),
+    t ∈ proof p ↔
+      t = p.stated ∨ t = p.progress ∨ ∃ c ∈ p.conditions, c.alternative = false ∧ c.usesSorry = t
   with mem_proof
 formalizes TRACE_002.veil_proof
-  as ∀ (stated progress : Option Bool) (conditions : List Condition),
-    complete (.temporal stated progress conditions) = true ↔
-      proved conditions ≠ [] ∧ ∀ t ∈ proof stated progress conditions, t = some false
+  as ∀ (p : LinkedTemporalProperty),
+    complete (.temporal p) = true ↔
+      proved p.conditions ≠ [] ∧ ∀ t ∈ proof p, t = some false
   with complete_temporal
 
 formalizes TRACE_002.missing_proof
-  as ∀ (stated progress : Option Bool) (conditions : List Condition),
-    none ∈ proof stated progress conditions → complete (.temporal stated progress conditions) = false
+  as ∀ (p : LinkedTemporalProperty),
+    none ∈ proof p → complete (.temporal p) = false
   with not_complete_of_missing
 formalizes TRACE_002.missing_proof
-  as ∀ (stated progress : Option Bool) (conditions : List Condition),
-    proved conditions = [] → complete (.temporal stated progress conditions) = false
+  as ∀ (p : LinkedTemporalProperty),
+    proved p.conditions = [] → complete (.temporal p) = false
   with not_complete_of_proved_nil
 formalizes TRACE_002.missing_proof
   as ∀ links : List Linked, passes .proved links = true ↔ ∀ d ∈ links, isProof d = true → complete d = true
   with passes_proved
 
-formalizes TRACE_002.sorry_found as complete (.theorem true) = false with not_complete_theorem_sorry
+formalizes TRACE_002.sorry_found as complete (.theorem true) = false ∧ complete (.modelTheorem true) = false with not_complete_theorem_sorry
 formalizes TRACE_002.sorry_found
-  as ∀ (stated progress : Option Bool) (conditions : List Condition),
-    some true ∈ proof stated progress conditions → complete (.temporal stated progress conditions) = false
+  as ∀ (p : LinkedTemporalProperty),
+    some true ∈ proof p → complete (.temporal p) = false
   with not_complete_of_sorry
 formalizes TRACE_002.sorry_found
   as ∀ links : List Linked, passes .proved links = true ↔ ∀ d ∈ links, isProof d = true → complete d = true

@@ -50,6 +50,12 @@ inductive Declaration where
   | other
   deriving DecidableEq
 
+/-- A property of a Veil model, as the check sees it. -/
+abbrev VeilProperty := { d : Declaration // d = .property }
+
+/-- A temporal property of a Veil model, as the check sees it. -/
+abbrev TemporalProperty := { d : Declaration // d = .temporal }
+
 /-- What the check sees of the formal base of a project. -/
 structure FormalBase where
   /-- The IDs of the declared requirements. -/
@@ -487,8 +493,8 @@ open TraceComments
 
 formalizes formal_base with FormalBase
 formalizes trace_link_comment with Link
-formalizes veil_property with Declaration.property
-formalizes temporal_property with Declaration.temporal
+formalizes veil_property with VeilProperty
+formalizes temporal_property with TemporalProperty
 
 formalizes TRACE_005.malformed
   as ∀ (Loc : Type) (fb : FormalBase) (comments : List (Comment Loc)) (loc : Loc) (error : String),

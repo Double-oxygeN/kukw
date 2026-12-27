@@ -63,11 +63,11 @@ The invariants of the model support the proofs, and are linked to no criterion.
 The formulas speak of the infinite runs of the model. No state is left out,
 because every state has a next one: a link can always be removed.
 
-The ghost relations `declared` and `withdrawn` show how the model treats the term
-`used_id` together: an ID is in use when it is `declared` or `withdrawn`.
-`area_declared` and `declare_area` show how it treats the term `area`: an area is
-what is declared, once, and is told apart from the others. That its prefix does
-this is not in the model, whose areas have no prefix.
+Three ghost functions give the types that represent terms, which depend on the
+state or on the imports: `UsedId`, the IDs that are declared or withdrawn, `Area`,
+the areas that are declared, and `RequirementModules`, the modules that the root
+module sees. That an area is told apart from the others by its prefix is not in
+the model, whose areas have no prefix.
 -/
 
 veil module RequirementIds
@@ -106,6 +106,12 @@ assumption [root_sees_all] ∀ (x : file), sees root x
 ghost relation area_declared (a : area) := ∃ f, area_in a f
 ghost relation declared (a : area) (n : num) := ∃ f, decl_in a n f
 ghost relation withdrawn (a : area) (n : num) := ∃ f, wd_in a n f
+
+-- The types that represent terms of the glossary: an ID in use, an area, and a
+-- module of the requirements.
+ghost function UsedId : Type := { i : area × num // declared i.1 i.2 ∨ withdrawn i.1 i.2 }
+ghost function Area : Type := { a : area // area_declared a }
+theory ghost function RequirementModules : Type := { f : file // sees root f }
 
 after_init {
   area_in A F := false
@@ -380,9 +386,10 @@ prove_temporal_by [requirements_see_area]
   unveil_temporal
   grind
 
--- The definitions that show how the model treats what a term of the glossary names.
-formalizes used_id with declared, withdrawn
-formalizes area with area_declared, declare_area
+-- The types that represent what the terms of the glossary name.
+formalizes used_id with UsedId
+formalizes area with Area
+formalizes requirement_modules with RequirementModules
 
 -- The links. Kukw finds the proof of each property: its theorem, the theorem that
 -- every state has a next one, and every theorem that `#gen_theorems` adds for the

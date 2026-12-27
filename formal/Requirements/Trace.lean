@@ -269,54 +269,59 @@ requirement TRACE_005 where
       shall "exit with status 1 when it reports anything that this requirement states, and with status 0 when it reports nothing here and nothing that `TRACE_003` or `TRACE_007` states"
 
 /--
-Kukw shall let a spec link to a term of the glossary the declarations that show
-how the spec treats what the term names, such as the type that represents it, so
-that the ways in which several specs treat it are found from the term.
+Kukw shall let a spec link to a term of the glossary the one type that represents
+what the term names, so that every spec and the implementation treat the term in
+the same way, and so that what represents it is found from the term.
 -/
 requirement TRACE_006 where
-  title := "Link specs to the terms of the glossary"
+  title := "Link each term of the glossary to one type of the specs"
   acceptance
-    /-- A spec links declarations to a term with `formalizes <term> with <decl>, …`. -/
+    /-- A spec links a type to a term with `formalizes <term> with <type>`. A type may have parameters, and may be a `ghost function` of a Veil model that gives a type. -/
     criterion accepts_link tested
-      shall "accept as a {spec_link} to a term `formalizes` followed by the reference name of a term of the glossary, then `with` and one or more declarations separated by commas"
-    /-- `formalizes <term> with <decl>, …` links the declarations to the term. -/
+      shall "accept as a {spec_link} to a term `formalizes` followed by the reference name of a term of the glossary, then `with` and the name of one type that the module of the {spec_link} declares, with or without parameters, such as an `abbrev`, a `structure`, or a `ghost function` of a Veil model that gives a type"
+    /-- `formalizes <term> with <type>` links the type to the term. -/
     criterion links tested
-      when "a spec declares `formalizes <term> with <decl>, ...`"
-      shall "link the declarations to the term `<term>`"
+      when "a spec declares `formalizes <term> with <type>`"
+      shall "link the type to the term `<term>`"
     /-- One identifier after `formalizes` names a term, never a criterion. -/
     criterion one_identifier tested
       when "a {spec_link} names after `formalizes` one identifier that does not have the form of the ID of a requirement"
       shall "take it as the reference name of a term, and not as a criterion, also where the namespace of a requirement is open"
-    /-- A link to a term that states a proposition with `as`, or has another form, is an error. -/
+    /-- A link to a term that states a proposition with `as`, names more than one declaration, or has another form, is an error. -/
     criterion rejects_other_link tested
-      if "a {spec_link} to a term has `as` with a proposition, or has another form"
+      if "a {spec_link} to a term has `as`, names more than one declaration after `with`, or has another form"
       shall "report an error"
     /-- A link to a term or a declaration that does not exist is an error. -/
     criterion unresolved tested
       if "the term that a {spec_link} names is not declared in the glossary, or the spec does not import the glossary, or a declaration that the {spec_link} names does not exist"
       shall "report an error"
-    /-- What represents a term in a spec is declared in the formal base, so that `follows` can name it, and so that a change to what a library or the implementation provides stays in one place of the specs. -/
+    /-- Only a type represents what a term names, so a link of any other declaration to a term is an error. A proposition is not a type here. -/
+    criterion rejects_other_declaration tested
+      if "a {spec_link} to a term names a declaration that is not a type, such as a function, a constructor, a theorem, a proposition or a predicate, or an action, a `ghost relation` or a {veil_property}"
+      shall "report an error"
+    /-- A type is linked in the module that declares it, so that what represents a term has a name in the specs, and so that the spec that defines it says what it is for. -/
     criterion rejects_outside tested
-      if "a {spec_link} to a term names a declaration of a module that is neither the module of the link nor a module of the {formal_base}, such as a type of Lean or of the implementation"
+      if "a {spec_link} to a term names a type that another module declares, such as a type of Lean, of the implementation or of another spec"
       shall "report an error"
     /-- A trace link comment cannot name a declaration whose name needs `«»`, so no implementation could follow it, and a link of it to a term is an error. -/
     criterion rejects_name tested
       if "a {spec_link} to a term names a declaration whose full name has a part that is no identifier without `«»`, such as a name with a space or with a digit at its start"
       shall "report an error"
-    /-- A theorem, or a property, a temporal property or a trusted invariant of a Veil model, states a claim, so a link of it to a term is an error. -/
-    criterion rejects_claim tested
-      if "a {spec_link} to a term names a theorem, a {veil_property}, a {temporal_property}, or a trusted invariant of a Veil model"
-      shall "report an error"
+    /-- One type represents a term, so a second link to a term is an error where the first one is seen, also when it names the same type. `TRACE_007` states what is reported for the others. -/
+    criterion rejects_second_link tested
+      if "a {spec_link} names a term to which another {spec_link} in the same module, or in a module that it imports, directly or through the `public import` of other modules, already links a type"
+      shall "report an error that names the type that is already linked"
 
 /--
 Kukw shall report what the implementation of a project leaves out: every
 acceptance criterion and every term of the glossary that no implementation is
 linked to, and every declaration of a spec that is linked to a term and that no
 implementation follows. It shall also report every term that no acceptance
-criterion refers to.
+criterion refers to, every term to which the specs link more than once, and every
+term that a criterion to be formalized refers to and that no type represents.
 -/
 requirement TRACE_007 where
-  title := "Report criteria and terms whose links are missing"
+  title := "Report criteria and terms whose links are missing or repeated"
   acceptance
     /-- `kukw check-links` reports exactly the criteria that no well-formed `implements` comment names, at every verification level. -/
     criterion missing_implementation proved
@@ -334,6 +339,14 @@ requirement TRACE_007 where
     criterion unreferenced_term proved
       when "`kukw check-links` is run at the root of a project"
       shall "report as not referred to exactly the terms of the glossary that no acceptance criterion of a declared requirement refers to, directly or through the definitions of other terms"
+    /-- `kukw check-links` reports exactly the terms to which the specs link more than once, which a build does not find when no module sees both links. -/
+    criterion several_types proved
+      when "`kukw check-links` is run at the root of a project"
+      shall "report as linked more than once exactly the terms of the glossary to which more than one {spec_link} links, each with the types that are linked to it"
+    /-- `kukw check-links` reports exactly the terms that a criterion at `modelChecked` or `proved` refers to itself and to which no spec links a type. A term that only the definition of another term refers to is not reported. -/
+    criterion untyped_term proved
+      when "`kukw check-links` is run at the root of a project"
+      shall "report as represented by no type exactly the terms of the glossary to which no {spec_link} links a type and to which an acceptance criterion of a declared requirement whose decided {verification_level} is `modelChecked` or `proved` refers in its own text, each with these criteria"
     /-- The report of `kukw check-links` counts the criteria and the terms whose implementation it checked. -/
     criterion report tested
       when "`kukw check-links` is run at the root of a project"

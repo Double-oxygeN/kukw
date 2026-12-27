@@ -10,7 +10,7 @@ Specs link to criteria, and to the terms of the [glossary](formal-base.md#glossa
 ## What Kukw reads
 
 - The form of a `kukw:` comment is stated by `TRACE_004`: the marker `kukw:`, the kind `implements` with acceptance criteria or with terms, or `tests` with acceptance criteria, and, after a semicolon, `follows` or `checks` with the names of spec declarations.
-- Kukw reads the comments of the files that the setting `code` of `kukw.config.toml` names, each with its line comment, as `PROJ_002` states, and checks them as `TRACE_005` states. It also reports the criteria and the terms that no implementation is linked to, the declarations linked to a term that no implementation follows, and the terms that no criterion refers to, as `TRACE_007` states.
+- Kukw reads the comments of the files that the setting `code` of `kukw.config.toml` names, each with its line comment, as `PROJ_002` states, and checks them as `TRACE_005` states. It also reports the criteria and the terms that no implementation is linked to, the types linked to a term that no implementation follows, the terms that no criterion refers to, and the terms that have more than one type, or none although a criterion needs it, as `TRACE_007` states.
 - Kukw reads every line of these files whose text, after leading whitespace, starts with the line comment and the marker, also in a string or a block comment. A line of a fixture or an example that would start this way is written another way, such as in a string of its own.
 
 <a id="placement"></a>
@@ -53,26 +53,26 @@ Kukw does not check where a comment stands: review does.
 A comment has two sides. Before the semicolon, it names what the code is responsible for or what the test checks: criteria, and terms after `implements`. After the semicolon, it names the declarations of the specs that the code follows or whose claims the test checks, if there are any.
 A criterion is written `<ID>.<name>`, and a term by its reference name, so that the two are told apart by their form. A comment names criteria or terms, not both.
 
-A criterion refers to terms, and the proposition that formalizes the criterion uses the definitions that its spec links to these terms ([docs/formal-base.md](formal-base.md#other-treatment)).
+A criterion refers to terms, and the proposition that formalizes the criterion uses the types that the specs link to these terms, or what they are defined with ([docs/formal-base.md](formal-base.md#other-treatment)).
 A link to a term shows how the system treats what the term names, such as the type that represents it, and not that the code can decide what the term applies to ([docs/formal-base.md](formal-base.md#links-to-terms)). A comment of the implementation stays in one of these layers:
 
 ```mermaid
 flowchart LR
     criterion["Criterion"] -- "refers to" --> term["Term"]
-    claim["Theorem or property"] -- "uses" --> definition["Definition"]
+    claim["Theorem or property"] -- "uses" --> type["Type"]
     claim -- "formalizes" --> criterion
-    definition -- "treats" --> term
+    type -- "represents" --> term
     behavior["Code of the behavior"] -- "implements" --> criterion
     behavior -- "follows" --> claim
     meaning["Code of the term"] -- "implements" --> term
-    meaning -- "follows" --> definition
+    meaning -- "follows" --> type
 ```
 
 What the implementation names depends on what the code does:
 
 | The code | Names | Example |
 | --- | --- | --- |
-| represents or treats what a term names, and a spec does too | the term, and the declaration of the spec | `implements used_id; follows Ids.declared` |
+| represents or treats what a term names, and a spec does too | the term, and the type that the spec links to it | `implements used_id; follows Ids.UsedId` |
 | represents or treats what a term names, and no spec does | the term | `implements last_login` |
 | decides a behavior that a spec formalizes | the criterion, and the theorem or the property that formalizes it, or another declaration linked to the criterion where its verification level allows one ([docs/formal-base.md](formal-base.md#verification-levels)) | `implements CORE_001.semantic_version; follows Version.render_isSemVer` |
 | decides a behavior that no spec formalizes, such as what a command prints | the criterion | `implements CORE_001.prints_version` |

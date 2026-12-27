@@ -10,6 +10,7 @@ public import Specs.RequirementIds
 public import Specs.RequirementIdText
 public import Specs.RequirementProofs
 public import Specs.RequirementView
+public import Specs.SpecLinks
 public import Specs.TraceCommentText
 public import Specs.TraceComments
 public import Specs.VerificationLevels
