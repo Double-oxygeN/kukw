@@ -396,7 +396,7 @@ FIX_001: Two things
     # declarations of the Veil model that are linked to it inside the model,
     # such as an action, with its declaration as the model writes it. A term is
     # shown with the declaration of its type as the spec writes it.
-    # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.formal_definitions, VIEW_001.spec_links, VIEW_001.missing_links, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.pattern_sentence, REQ_007.accepts_term, REQ_007.readable, TRACE_006.links; checks RequirementView.mem_specLinks, RequirementView.mem_termLinks, RequirementView.mem_missing, RequirementView.mem_termComments, MissingLinks.mem_unimplementedTerms, MissingLinks.mem_unfollowedDefinitions, Glossary.mem_reachedTerms, Glossary.reachedTerms_nodup
+    # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.formal_definitions, VIEW_001.spec_links, VIEW_001.missing_links, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.pattern_sentence, REQ_007.accepts_term, REQ_007.readable, TRACE_006.links; checks RequirementView.mem_specLinks, RequirementView.mem_termLinks, RequirementView.mem_missing, RequirementView.mem_termComments, MissingLinks.mem_unimplementedTerms, MissingLinks.mem_unfollowedDefinitions, MissingLinks.mem_unusedTypes, Glossary.mem_reachedTerms, Glossary.reachedTerms_nodup
     def test_shows_the_declarations_of_a_model(self) -> None:
         result = show(self.project, "ALT_001")
         self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
@@ -405,7 +405,7 @@ FIX_001: Two things
             """\
 ALT_001: Something else
   Criteria: 1 modelChecked, 1 untested
-  Missing links: 2
+  Missing links: 3
 
   The system shall do something else.
 
@@ -452,6 +452,7 @@ ALT_001: Something else
         }
     Implemented at:
       src/impl.py:5
+    Missing: no proposition that formalizes it uses the type of a model
 """,
         )
 

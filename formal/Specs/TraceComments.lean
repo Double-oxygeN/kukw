@@ -2,7 +2,9 @@ module
 
 public import Kukw.TraceLink
 public import Requirements.Trace
-public import Specs.VerificationLevels
+public import Specs.DeclarationKinds
+public import Specs.FormalBases
+public import Specs.SpecLinks
 
 /-!
 # Spec: the check of the trace link comments of the implementation and the tests
@@ -17,9 +19,8 @@ A comment is the line comment at a location, such as a file and a line, as
 error, or a trace link with its references and spec declarations.
 `TraceCommentText` states how the text of a comment is read. Which files and
 lines are read, and how a comment is read, are at the boundary of this spec,
-and so are the report and the exit status. So is what a declaration of the
-formal base is: a theorem, a property or a temporal property of a Veil model, a
-trusted invariant of a Veil model, or another declaration.
+and so are the report and the exit status. `FormalBases` gives the formal base,
+its criteria and its declarations, and `DeclarationKinds` what a declaration is.
 
 The links at the end of the module state, for each theorem, the proposition
 that formalizes an acceptance criterion of `TRACE_005`.
@@ -29,57 +30,7 @@ public section
 
 namespace TraceComments
 
-/-- An acceptance criterion: the ID of its requirement, such as `CORE_001`, its name, such as `prints_version`, and its verification level. -/
-structure Criterion where
-  requirementId : String
-  name : String
-  level : VerificationLevels.Level
-  deriving DecidableEq
-
-/-- What a declaration of the formal base is, as the check sees it. -/
-inductive Declaration where
-  /-- A theorem. -/
-  | theorem
-  /-- A property of a Veil model. -/
-  | property
-  /-- A temporal property of a Veil model. -/
-  | temporal
-  /-- A trusted invariant of a Veil model, which `checks` accepts as it does a property. -/
-  | trustedInvariant
-  /-- Any other declaration, such as a definition or an action of a Veil model. -/
-  | other
-  deriving DecidableEq
-
-/-- A property of a Veil model, as the check sees it. -/
-abbrev VeilProperty := { d : Declaration // d = .property }
-
-/-- A temporal property of a Veil model, as the check sees it. -/
-abbrev TemporalProperty := { d : Declaration // d = .temporal }
-
-/-- What the check sees of the formal base of a project. -/
-structure FormalBase where
-  /-- The IDs of the declared requirements. -/
-  requirements : List String
-  /-- The IDs of the withdrawn requirements. -/
-  withdrawn : List String
-  /-- The criteria of the declared requirements. -/
-  criteria : List Criterion
-  /-- The reference names of the terms of the glossary. -/
-  terms : List String
-  /-- The links of the specs to criteria: the criterion, as the ID of its requirement and its name, and the full name of the declaration. -/
-  criterionLinks : List ((String × String) × String)
-  /-- The links of the specs to terms: the reference name of the term, and the full name of the declaration. -/
-  termLinks : List (String × String)
-  /-- What the declaration of a full name is, among the declarations of the modules of the formal base, or `none` when there is none. -/
-  declaration : String → Option Declaration
-
-/-- Whether `id.name` is a declared criterion of a declared requirement. -/
-@[expose] def FormalBase.declares (fb : FormalBase) (id name : String) : Prop :=
-  id ∈ fb.requirements ∧ ∃ c ∈ fb.criteria, c.requirementId = id ∧ c.name = name
-
-instance (fb : FormalBase) (id name : String) : Decidable (fb.declares id name) := by
-  unfold FormalBase.declares
-  infer_instance
+open DeclarationKinds FormalBases SpecLinks
 
 /-- A trace link comment of the right form. -/
 inductive Link where
@@ -159,12 +110,12 @@ one mistake is reported once.
   | some (.ok (.implements crs ds)) =>
     crs.flatMap (criterionProblems fb c.loc) ++ ds.flatMap (declarationProblems fb c.loc false) ++
       if ∀ r ∈ crs, r.1 ∉ fb.withdrawn ∧ fb.declares r.1 r.2 then
-        followProblems fb c.loc (fun d => decide (∃ r ∈ crs, (r, d) ∈ fb.criterionLinks)) ds
+        followProblems fb c.loc (fun d => decide (∃ l ∈ linksToCriteria fb.links, l.criterion ∈ crs ∧ l.declaration = d)) ds
       else []
   | some (.ok (.implementsTerms ts ds)) =>
     ts.flatMap (termProblems fb c.loc) ++ ds.flatMap (declarationProblems fb c.loc false) ++
       if ∀ t ∈ ts, t ∈ fb.terms then
-        followProblems fb c.loc (fun d => decide (∃ t ∈ ts, (t, d) ∈ fb.termLinks)) ds
+        followProblems fb c.loc (fun d => decide (∃ l ∈ linksToTerms fb.links, l.term ∈ ts ∧ l.declaration = d)) ds
       else []
   | some (.ok (.tests crs ds)) =>
     crs.flatMap (criterionProblems fb c.loc) ++ ds.flatMap (declarationProblems fb c.loc true)
@@ -240,11 +191,11 @@ theorem mem_commentProblems {fb : FormalBase} {c : Comment Loc} {p : Problem Loc
       (∃ crs ds, c.read = some (.ok (.implements crs ds)) ∧
         ((∃ r ∈ crs, p ∈ criterionProblems fb c.loc r) ∨ (∃ d ∈ ds, p ∈ declarationProblems fb c.loc false d) ∨
           ((∀ r ∈ crs, r.1 ∉ fb.withdrawn ∧ fb.declares r.1 r.2) ∧ ∃ d ∈ ds, p = .unlinkedDeclaration c.loc d ∧
-            fb.declaration d ≠ none ∧ ∀ r ∈ crs, (r, d) ∉ fb.criterionLinks))) ∨
+            fb.declaration d ≠ none ∧ ∀ l, .criterion l ∈ fb.links → l.criterion ∈ crs → l.declaration ≠ d))) ∨
       (∃ ts ds, c.read = some (.ok (.implementsTerms ts ds)) ∧
         ((∃ t ∈ ts, p ∈ termProblems fb c.loc t) ∨ (∃ d ∈ ds, p ∈ declarationProblems fb c.loc false d) ∨
           ((∀ t ∈ ts, t ∈ fb.terms) ∧ ∃ d ∈ ds, p = .unlinkedDeclaration c.loc d ∧
-            fb.declaration d ≠ none ∧ ∀ t ∈ ts, (t, d) ∉ fb.termLinks))) ∨
+            fb.declaration d ≠ none ∧ ∀ l, .term l ∈ fb.links → l.term ∈ ts → l.declaration ≠ d))) ∨
       (∃ crs ds, c.read = some (.ok (.tests crs ds)) ∧
         ((∃ r ∈ crs, p ∈ criterionProblems fb c.loc r) ∨ ∃ d ∈ ds, p ∈ declarationProblems fb c.loc true d)) := by
   have ite_nil {q : Prop} [Decidable q] {l : List (Problem Loc)} : p ∈ (if q then l else []) ↔ q ∧ p ∈ l := by
@@ -260,12 +211,12 @@ theorem mem_commentProblems {fb : FormalBase} {c : Comment Loc} {p : Problem Loc
       | implements crs ds =>
         simp only [commentProblems, List.mem_append, List.mem_flatMap, ite_nil, mem_followProblems, reduceCtorEq,
           false_and, exists_false, false_or, or_false, Option.some.injEq, Except.ok.injEq, Link.implements.injEq,
-          or_assoc, decide_eq_false_iff_not, not_exists, not_and]
+          or_assoc, decide_eq_false_iff_not, not_exists, not_and, mem_linksToCriteria, ne_eq]
         exact ⟨fun h => ⟨_, _, ⟨rfl, rfl⟩, h⟩, fun ⟨_, _, ⟨h₁, h₂⟩, h⟩ => h₁ ▸ h₂ ▸ h⟩
       | implementsTerms ts ds =>
         simp only [commentProblems, List.mem_append, List.mem_flatMap, ite_nil, mem_followProblems, reduceCtorEq,
           false_and, exists_false, false_or, or_false, Option.some.injEq, Except.ok.injEq,
-          Link.implementsTerms.injEq, or_assoc, decide_eq_false_iff_not, not_exists, not_and]
+          Link.implementsTerms.injEq, or_assoc, decide_eq_false_iff_not, not_exists, not_and, mem_linksToTerms, ne_eq]
         exact ⟨fun h => ⟨_, _, ⟨rfl, rfl⟩, h⟩, fun ⟨_, _, ⟨h₁, h₂⟩, h⟩ => h₁ ▸ h₂ ▸ h⟩
       | tests crs ds =>
         simp only [commentProblems, List.mem_append, List.mem_flatMap, reduceCtorEq, false_and, exists_false,
@@ -365,8 +316,10 @@ theorem notProposition_mem_problems {fb : FormalBase} {comments : List (Comment 
     {name : String} :
     .notProposition loc name ∈ problems fb comments ↔
       ∃ c ∈ comments, c.loc = loc ∧ (∃ crs ds, c.read = some (.ok (.tests crs ds)) ∧ name ∈ ds) ∧
-        ∃ d, fb.declaration name = some d ∧ d ≠ .theorem ∧ d ≠ .property ∧ d ≠ .temporal ∧ d ≠ .trustedInvariant := by
-  have other : (∃ d, fb.declaration name = some d ∧ d ≠ .theorem ∧ d ≠ .property ∧ d ≠ .temporal ∧ d ≠ .trustedInvariant) ↔
+        ∃ d, fb.declaration name = some d ∧ d ≠ .theorem ∧ (¬ ∃ p : VeilProperty, p.1 = d) ∧
+          (¬ ∃ p : TemporalProperty, p.1 = d) ∧ d ≠ .trustedInvariant := by
+  have other : (∃ d, fb.declaration name = some d ∧ d ≠ .theorem ∧ (¬ ∃ p : VeilProperty, p.1 = d) ∧
+          (¬ ∃ p : TemporalProperty, p.1 = d) ∧ d ≠ .trustedInvariant) ↔
       fb.declaration name = some .other := by
     cases fb.declaration name with
     | none => simp
@@ -389,9 +342,9 @@ theorem unlinkedDeclaration_mem_problems {fb : FormalBase} {comments : List (Com
     .unlinkedDeclaration loc name ∈ problems fb comments ↔
       ∃ c ∈ comments, c.loc = loc ∧ fb.declaration name ≠ none ∧
         ((∃ crs ds, c.read = some (.ok (.implements crs ds)) ∧ name ∈ ds ∧
-            (∀ r ∈ crs, r.1 ∉ fb.withdrawn ∧ fb.declares r.1 r.2) ∧ ∀ r ∈ crs, (r, name) ∉ fb.criterionLinks) ∨
+            (∀ r ∈ crs, r.1 ∉ fb.withdrawn ∧ fb.declares r.1 r.2) ∧ ∀ l, .criterion l ∈ fb.links → l.criterion ∈ crs → l.declaration ≠ name) ∨
           ∃ ts ds, c.read = some (.ok (.implementsTerms ts ds)) ∧ name ∈ ds ∧
-            (∀ t ∈ ts, t ∈ fb.terms) ∧ ∀ t ∈ ts, (t, name) ∉ fb.termLinks) := by
+            (∀ t ∈ ts, t ∈ fb.terms) ∧ ∀ l, .term l ∈ fb.links → l.term ∈ ts → l.declaration ≠ name) := by
   simp_problems
   constructor
   · rintro ⟨c, hc, ⟨xs, ds, hr, hall, d, hd, ⟨rfl, rfl⟩, hn, hl⟩ | ⟨xs, ds, hr, hall, d, hd, ⟨rfl, rfl⟩, hn, hl⟩⟩
@@ -429,7 +382,7 @@ theorem problems_cons_of_read_none {fb : FormalBase} {comments : List (Comment L
 theorem commentProblems_implements_eq_nil {fb : FormalBase} {c : Comment Loc} {crs : List (String × String)}
     {ds : List String} (h : c.read = some (.ok (.implements crs ds)))
     (hr : ∀ r ∈ crs, r.1 ∉ fb.withdrawn ∧ fb.declares r.1 r.2)
-    (hd : ∀ d ∈ ds, fb.declaration d ≠ none ∧ ∃ r ∈ crs, (r, d) ∈ fb.criterionLinks) :
+    (hd : ∀ d ∈ ds, fb.declaration d ≠ none ∧ ∃ l, .criterion l ∈ fb.links ∧ l.criterion ∈ crs ∧ l.declaration = d) :
     commentProblems fb c = [] := by
   rw [List.eq_nil_iff_forall_not_mem]
   intro p hp
@@ -443,13 +396,13 @@ theorem commentProblems_implements_eq_nil {fb : FormalBase} {c : Comment Loc} {c
   · rcases mem_declarationProblems.mp hp with ⟨_, hn⟩ | ⟨_, hf, _⟩
     · exact (hd d hdi).1 hn
     · cases hf
-  · obtain ⟨r, hi, hm⟩ := (hd d hdi).2
-    exact hl r hi hm
+  · obtain ⟨l, hm, hi, he⟩ := (hd d hdi).2
+    exact hl l hm hi he
 
 /-- A comment of `implements` whose terms are declared, and whose names after `follows` are declarations of the formal base that are linked to one of them, is not reported. -/
 theorem commentProblems_implementsTerms_eq_nil {fb : FormalBase} {c : Comment Loc} {ts ds : List String}
     (h : c.read = some (.ok (.implementsTerms ts ds))) (ht : ∀ t ∈ ts, t ∈ fb.terms)
-    (hd : ∀ d ∈ ds, fb.declaration d ≠ none ∧ ∃ t ∈ ts, (t, d) ∈ fb.termLinks) :
+    (hd : ∀ d ∈ ds, fb.declaration d ≠ none ∧ ∃ l, .term l ∈ fb.links ∧ l.term ∈ ts ∧ l.declaration = d) :
     commentProblems fb c = [] := by
   rw [List.eq_nil_iff_forall_not_mem]
   intro p hp
@@ -461,8 +414,8 @@ theorem commentProblems_implementsTerms_eq_nil {fb : FormalBase} {c : Comment Lo
   · rcases mem_declarationProblems.mp hp with ⟨_, hn⟩ | ⟨_, hf, _⟩
     · exact (hd d hdi).1 hn
     · cases hf
-  · obtain ⟨t, hi, hm⟩ := (hd d hdi).2
-    exact hl t hi hm
+  · obtain ⟨l, hm, hi, he⟩ := (hd d hdi).2
+    exact hl l hm hi he
 
 /-- A comment of `tests` whose references are declared criteria of requirements that are not withdrawn, and whose names after `checks` are theorems, properties, temporal properties or trusted invariants of the formal base, is not reported. -/
 theorem commentProblems_tests_eq_nil {fb : FormalBase} {c : Comment Loc} {crs : List (String × String)}
@@ -489,12 +442,9 @@ end TraceComments
 end
 
 section
-open TraceComments
+open DeclarationKinds FormalBases SpecLinks TraceComments
 
-formalizes formal_base with FormalBase
 formalizes trace_link_comment with Link
-formalizes veil_property with VeilProperty
-formalizes temporal_property with TemporalProperty
 
 formalizes TRACE_005.malformed
   as ∀ (Loc : Type) (fb : FormalBase) (comments : List (Comment Loc)) (loc : Loc) (error : String),
@@ -526,9 +476,9 @@ formalizes TRACE_005.follows_linked
     .unlinkedDeclaration loc name ∈ problems fb comments ↔
       ∃ c ∈ comments, c.loc = loc ∧ fb.declaration name ≠ none ∧
         ((∃ crs ds, c.read = some (.ok (.implements crs ds)) ∧ name ∈ ds ∧
-            (∀ r ∈ crs, r.1 ∉ fb.withdrawn ∧ fb.declares r.1 r.2) ∧ ∀ r ∈ crs, (r, name) ∉ fb.criterionLinks) ∨
+            (∀ r ∈ crs, r.1 ∉ fb.withdrawn ∧ fb.declares r.1 r.2) ∧ ∀ l, .criterion l ∈ fb.links → l.criterion ∈ crs → l.declaration ≠ name) ∨
           ∃ ts ds, c.read = some (.ok (.implementsTerms ts ds)) ∧ name ∈ ds ∧
-            (∀ t ∈ ts, t ∈ fb.terms) ∧ ∀ t ∈ ts, (t, name) ∉ fb.termLinks)
+            (∀ t ∈ ts, t ∈ fb.terms) ∧ ∀ l, .term l ∈ fb.links → l.term ∈ ts → l.declaration ≠ name)
   with unlinkedDeclaration_mem_problems
 
 formalizes TRACE_005.declaration_resolved
@@ -542,7 +492,8 @@ formalizes TRACE_005.checks_proposition
   as ∀ (Loc : Type) (fb : FormalBase) (comments : List (Comment Loc)) (loc : Loc) (name : String),
     .notProposition loc name ∈ problems fb comments ↔
       ∃ c ∈ comments, c.loc = loc ∧ (∃ crs ds, c.read = some (.ok (.tests crs ds)) ∧ name ∈ ds) ∧
-        ∃ d, fb.declaration name = some d ∧ d ≠ .theorem ∧ d ≠ .property ∧ d ≠ .temporal ∧ d ≠ .trustedInvariant
+        ∃ d, fb.declaration name = some d ∧ d ≠ .theorem ∧ (¬ ∃ p : VeilProperty, p.1 = d) ∧
+          (¬ ∃ p : TemporalProperty, p.1 = d) ∧ d ≠ .trustedInvariant
   with notProposition_mem_problems
 
 formalizes TRACE_005.missing_test
@@ -568,11 +519,11 @@ formalizes TRACE_005.nothing_else
       (∃ crs ds, c.read = some (.ok (.implements crs ds)) ∧
         ((∃ r ∈ crs, p ∈ criterionProblems fb c.loc r) ∨ (∃ d ∈ ds, p ∈ declarationProblems fb c.loc false d) ∨
           ((∀ r ∈ crs, r.1 ∉ fb.withdrawn ∧ fb.declares r.1 r.2) ∧ ∃ d ∈ ds, p = .unlinkedDeclaration c.loc d ∧
-            fb.declaration d ≠ none ∧ ∀ r ∈ crs, (r, d) ∉ fb.criterionLinks))) ∨
+            fb.declaration d ≠ none ∧ ∀ l, .criterion l ∈ fb.links → l.criterion ∈ crs → l.declaration ≠ d))) ∨
       (∃ ts ds, c.read = some (.ok (.implementsTerms ts ds)) ∧
         ((∃ t ∈ ts, p ∈ termProblems fb c.loc t) ∨ (∃ d ∈ ds, p ∈ declarationProblems fb c.loc false d) ∨
           ((∀ t ∈ ts, t ∈ fb.terms) ∧ ∃ d ∈ ds, p = .unlinkedDeclaration c.loc d ∧
-            fb.declaration d ≠ none ∧ ∀ t ∈ ts, (t, d) ∉ fb.termLinks))) ∨
+            fb.declaration d ≠ none ∧ ∀ l, .term l ∈ fb.links → l.term ∈ ts → l.declaration ≠ d))) ∨
       (∃ crs ds, c.read = some (.ok (.tests crs ds)) ∧
         ((∃ r ∈ crs, p ∈ criterionProblems fb c.loc r) ∨ ∃ d ∈ ds, p ∈ declarationProblems fb c.loc true d))
   with mem_commentProblems
@@ -599,12 +550,12 @@ formalizes TRACE_005.nothing_else
 formalizes TRACE_005.nothing_else
   as ∀ (Loc : Type) (fb : FormalBase) (c : Comment Loc) (crs : List (String × String)) (ds : List String),
     c.read = some (.ok (.implements crs ds)) → (∀ r ∈ crs, r.1 ∉ fb.withdrawn ∧ fb.declares r.1 r.2) →
-    (∀ d ∈ ds, fb.declaration d ≠ none ∧ ∃ r ∈ crs, (r, d) ∈ fb.criterionLinks) → commentProblems fb c = []
+    (∀ d ∈ ds, fb.declaration d ≠ none ∧ ∃ l, .criterion l ∈ fb.links ∧ l.criterion ∈ crs ∧ l.declaration = d) → commentProblems fb c = []
   with commentProblems_implements_eq_nil
 formalizes TRACE_005.nothing_else
   as ∀ (Loc : Type) (fb : FormalBase) (c : Comment Loc) (ts ds : List String),
     c.read = some (.ok (.implementsTerms ts ds)) → (∀ t ∈ ts, t ∈ fb.terms) →
-    (∀ d ∈ ds, fb.declaration d ≠ none ∧ ∃ t ∈ ts, (t, d) ∈ fb.termLinks) → commentProblems fb c = []
+    (∀ d ∈ ds, fb.declaration d ≠ none ∧ ∃ l, .term l ∈ fb.links ∧ l.term ∈ ts ∧ l.declaration = d) → commentProblems fb c = []
   with commentProblems_implementsTerms_eq_nil
 formalizes TRACE_005.nothing_else
   as ∀ (Loc : Type) (fb : FormalBase) (c : Comment Loc) (crs : List (String × String)) (ds : List String),

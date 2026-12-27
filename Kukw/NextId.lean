@@ -29,17 +29,14 @@ def numberText (n : Nat) : String :=
 
 -- kukw: implements REQ_004.accepts_id; follows RequirementIdText.readId_idText
 /-- An ID as text: the prefix of its area, an underscore and its number, such as `REQ_001`. -/
-def idText (area : String) (n : Nat) : String :=
-  area ++ "_" ++ numberText n
+def idText (area : AreaPrefix) (n : Nat) : String :=
+  area.text ++ "_" ++ numberText n
 
--- kukw: implements used_id; follows RequirementIds.UsedId
-/--
-The numbers of the IDs of the area `area` that are declared or withdrawn in `env`.
--/
-def usedNumbers (env : Environment) (area : String) : List Nat :=
-  ((requirementIds env).toList ++ (withdrawnRequirementIds env).toList).filterMap fun id =>
+/-- The numbers of the IDs of the area `area` that are in use in `env`. -/
+def usedNumbers (env : Environment) (area : AreaPrefix) : List Nat :=
+  (usedIds env).toList.filterMap fun id =>
     match splitRequirementId? id.toString with
-    | some (prefix_, number) => if prefix_ == area then some number.toNat! else none
+    | some (other, number) => if other == area then some number.toNat! else none
     | none => none
 
 -- kukw: implements REQ_001.shows_next, REQ_001.fresh, REQ_001.undeclared_no_id; follows RequirementIds.next_id_above_used, RequirementIds.next_id_least, RequirementIds.next_id_unused, RequirementIds.next_id_in_declared_area
@@ -48,10 +45,9 @@ The next ID of the area `area` among the requirements declared and withdrawn in
 `env`, or an error message if the area is not declared there.
 -/
 def nextId (env : Environment) (area : String) : Except String String :=
-  if isValidAreaPrefix area && (requirementAreas env).contains (.mkSimple area) then
-    .ok (idText area (nextNumber (usedNumbers env area)))
-  else
-    .error s!"requirement area '{area}' is not declared in the modules that the root module imports"
+  match (AreaPrefix.read? area).filter fun p => (requirementAreas env).contains p.name with
+  | some p => .ok (idText p (nextNumber (usedNumbers env p)))
+  | none => .error s!"requirement area '{area}' is not declared in the modules that the root module imports"
 
 end Kukw.NextId
 

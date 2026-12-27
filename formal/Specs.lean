@@ -3,7 +3,9 @@ module
 public import Specs.CodeFiles
 public import Specs.CriterionLinks
 public import Specs.DeclarationAxioms
+public import Specs.DeclarationKinds
 public import Specs.FormalBaseDir
+public import Specs.FormalBases
 public import Specs.Glossary
 public import Specs.MissingLinks
 public import Specs.RequirementIds

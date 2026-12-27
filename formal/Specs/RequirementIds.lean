@@ -210,28 +210,37 @@ prove_progress_by
 
 -- The number that `kukw next-id` shows is greater than every number in use in the area.
 temporal (only := verify) [next_id_above_used]
-  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∀ m, (declared a m ∨ withdrawn a m) → ¬ le n m ⌝))
+  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ (∃ x : Area, x.1 = a ∧ ∃ f : RequirementModules, area_in a f.1) ∧
+    ∀ i : UsedId, i.1.1 = a → ¬ le n i.1.2 ⌝))
 prove_temporal_by [next_id_above_used]
   tclear hInit hNext
   tmonotone
   -- It says the same as the first condition of `show_next`, which confuses Veil.
   clear declare_dec_0
+  simp only [UsedId, Area, RequirementModules, Subtype.exists, Subtype.forall, Prod.forall, exists_prop]
+  -- `unveil_temporal` splits a conjunction, and leaves its second part abstract.
+  have whole (p q : Prop) : (p ∧ q) = ¬ (p → ¬ q) := by simp
+  simp only [whole]
+  clear whole
   unveil_temporal
   have root_sees := hass.2.2
   have above := h.2.1
-  have least := h.2.2.1
   have le_antisymm := tot.le_antisymm
+  obtain ⟨g, seen, declared_in⟩ := h.1
   clear h hInv hass
-  grind
+  refine Classical.not_imp.mpr ⟨?_, ?_⟩
+  · simpa using ⟨_, ⟨g, declared_in⟩, rfl, g, seen, declared_in⟩
+  · grind
 
 -- It is the least such number, so it is one more than the highest number in use, and gaps are not filled.
 temporal (only := verify) [next_id_least]
-  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∀ k, (∀ m, (declared a m ∨ withdrawn a m) → ¬ le k m) → le n k ⌝))
+  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∀ k, (∀ i : UsedId, i.1.1 = a → ¬ le k i.1.2) → le n k ⌝))
 prove_temporal_by [next_id_least]
   tclear hInit hNext
   tmonotone
   -- It says the same as the first condition of `show_next`, which confuses Veil.
   clear declare_dec_0
+  simp only [UsedId, Subtype.forall, Prod.forall]
   unveil_temporal
   have root_sees := hass.2.2
   have above := h.2.1
@@ -245,34 +254,45 @@ prove_temporal_by [next_id_least]
 
 -- The ID that `kukw next-id` shows is not in use.
 temporal (only := verify) [next_id_unused]
-  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ¬ (declared a n ∨ withdrawn a n) ⌝))
+  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ (∃ x : Area, x.1 = a ∧ ∃ f : RequirementModules, area_in a f.1) ∧
+    ¬ ∃ i : UsedId, i.1 = (a, n) ⌝))
 prove_temporal_by [next_id_unused]
   tclear hInit hNext
   tmonotone
   -- It says the same as the first condition of `show_next`, which confuses Veil.
   clear declare_dec_0
+  simp only [UsedId, Area, RequirementModules, Subtype.exists, exists_prop, exists_eq_right]
+  -- `unveil_temporal` splits a conjunction, and leaves its second part abstract.
+  have whole (p q : Prop) : (p ∧ q) = ¬ (p → ¬ q) := by simp
+  simp only [whole]
+  clear whole
   unveil_temporal
   have root_sees := hass.2.2
   have above := h.2.1
+  obtain ⟨g, seen, declared_in⟩ := h.1
   clear h hInv hass
-  grind
+  refine Classical.not_imp.mpr ⟨?_, ?_⟩
+  · simpa using ⟨_, ⟨g, declared_in⟩, rfl, g, seen, declared_in⟩
+  · grind
 
 -- `kukw next-id` shows an ID only for an area that is declared.
 temporal (only := verify) [next_id_in_declared_area]
-  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ area_declared a ⌝))
+  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∃ x : Area, x.1 = a ∧ ∃ f : RequirementModules, area_in a f.1 ⌝))
 prove_temporal_by [next_id_in_declared_area]
   tclear hInit hNext
   tmonotone
   clear declare_dec_0
+  simp only [Area, RequirementModules, Subtype.exists, exists_prop]
   unveil_temporal
   grind
 
 -- A withdrawal is only in a module that declares its area.
 temporal (only := verify) [withdrawals_in_area_module]
-  □ ⌜ wd_in A N F → area_in A F ⌝
+  □ ⌜ wd_in A N F → ∃ x : Area, x.1 = A ∧ area_in x.1 F ⌝
 prove_temporal_by [withdrawals_in_area_module]
   tclear hInit hNext
   tmonotone
+  simp only [Area, Subtype.exists, exists_prop]
   unveil_temporal
   grind
 
@@ -287,10 +307,11 @@ prove_temporal_by [never_declared_and_withdrawn]
 
 -- A requirement is declared only with an ID that is not in use, in any module.
 temporal (only := verify) [never_redeclared]
-  □ (∀ a, ∀ n, ∀ f, (⟨ declare a n f ⟩ → ⌜ ¬ (declared a n ∨ withdrawn a n) ⌝))
+  □ (∀ a, ∀ n, ∀ f, (⟨ declare a n f ⟩ → ⌜ ¬ ∃ i : UsedId, i.1 = (a, n) ⌝))
 prove_temporal_by [never_redeclared]
   tclear hInit hNext
   tmonotone
+  simp only [UsedId, Subtype.exists, exists_prop, exists_eq_right]
   unveil_temporal
   all_goals
     have accepted := fun g => h.2.1 th.root g (hass.2.2 _) (hass.2.2 _)
@@ -299,11 +320,12 @@ prove_temporal_by [never_redeclared]
 
 -- An ID that is in use stays in use.
 temporal (only := verify) [used_stays_used]
-  ∀ a, ∀ n, □ (⌜ declared a n ∨ withdrawn a n ⌝ → ◯ ⌜ declared a n ∨ withdrawn a n ⌝)
+  ∀ a, ∀ n, □ (⌜ ∃ i : UsedId, i.1 = (a, n) ⌝ → ◯ ⌜ ∃ i : UsedId, i.1 = (a, n) ⌝)
 prove_temporal_by [used_stays_used]
   tclear hInit hInv
   tintro a n
   tmonotone
+  simp only [UsedId, Subtype.exists, exists_prop, exists_eq_right]
   unveil_temporal
   clear hass
   rcases hNext with ⟨x, y, h⟩ | ⟨x, y, z, h⟩ | ⟨x, y, z, h⟩ | ⟨x, y, h⟩ | ⟨x, y, h⟩ | ⟨x, y, h⟩
@@ -331,10 +353,11 @@ prove_temporal_by [withdrawn_once]
 
 -- An ID is withdrawn only when its area is declared.
 temporal (only := verify) [withdrawal_area_declared]
-  □ (∀ a, ∀ n, ∀ f, (⟨ withdraw a n f ⟩ → ⌜ area_declared a ⌝))
+  □ (∀ a, ∀ n, ∀ f, (⟨ withdraw a n f ⟩ → ⌜ ∃ x : Area, x.1 = a ⌝))
 prove_temporal_by [withdrawal_area_declared]
   tclear hInit hNext
   tmonotone
+  simp only [Area, Subtype.exists, exists_prop, exists_eq_right]
   unveil_temporal
   grind
 
@@ -358,10 +381,11 @@ prove_temporal_by [links_declared]
 
 -- An area is declared only when it is not declared yet, in any module.
 temporal (only := verify) [area_not_redeclared]
-  □ (∀ a, ∀ f, (⟨ declare_area a f ⟩ → ⌜ ¬ area_declared a ⌝))
+  □ (∀ a, ∀ f, (⟨ declare_area a f ⟩ → ⌜ ¬ ∃ x : Area, x.1 = a ⌝))
 prove_temporal_by [area_not_redeclared]
   tclear hInit hNext
   tmonotone
+  simp only [Area, Subtype.exists, exists_prop, exists_eq_right]
   unveil_temporal
   all_goals
     have accepted := fun g => h.1 th.root g (hass.2.2 _) (hass.2.2 _)
@@ -379,10 +403,11 @@ prove_temporal_by [areas_in_one_module]
 
 -- A module that declares a requirement sees the declaration of its area.
 temporal (only := verify) [requirements_see_area]
-  □ ⌜ decl_in A N F → ∃ G, sees F G ∧ area_in A G ⌝
+  □ ⌜ decl_in A N F → ∃ x : Area, x.1 = A ∧ ∃ G, sees F G ∧ area_in x.1 G ⌝
 prove_temporal_by [requirements_see_area]
   tclear hInit hNext
   tmonotone
+  simp only [Area, Subtype.exists, exists_prop]
   unveil_temporal
   grind
 
@@ -395,34 +420,36 @@ formalizes requirement_modules with RequirementModules
 -- every state has a next one, and every theorem that `#gen_theorems` adds for the
 -- verification conditions of the model, which prove its invariants.
 formalizes REQ_001.shows_next
-  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∀ m, (declared a m ∨ withdrawn a m) → ¬ le n m ⌝))
+  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ (∃ x : Area, x.1 = a ∧ ∃ f : RequirementModules, area_in a f.1) ∧
+    ∀ i : UsedId, i.1.1 = a → ¬ le n i.1.2 ⌝))
   with next_id_above_used
 formalizes REQ_001.shows_next
-  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∀ k, (∀ m, (declared a m ∨ withdrawn a m) → ¬ le k m) → le n k ⌝))
+  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∀ k, (∀ i : UsedId, i.1.1 = a → ¬ le k i.1.2) → le n k ⌝))
   with next_id_least
 formalizes REQ_001.fresh
-  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ¬ (declared a n ∨ withdrawn a n) ⌝))
+  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ (∃ x : Area, x.1 = a ∧ ∃ f : RequirementModules, area_in a f.1) ∧
+    ¬ ∃ i : UsedId, i.1 = (a, n) ⌝))
   with next_id_unused
 formalizes REQ_001.undeclared_no_id
-  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ area_declared a ⌝))
+  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∃ x : Area, x.1 = a ∧ ∃ f : RequirementModules, area_in a f.1 ⌝))
   with next_id_in_declared_area
 formalizes REQ_002.in_area_module
-  as □ ⌜ wd_in A N F → area_in A F ⌝
+  as □ ⌜ wd_in A N F → ∃ x : Area, x.1 = A ∧ area_in x.1 F ⌝
   with withdrawals_in_area_module
 formalizes REQ_002.not_declared
   as □ ⌜ ¬ (decl_in A N F ∧ wd_in A N G) ⌝
   with never_declared_and_withdrawn
 formalizes REQ_002.never_redeclared
-  as □ (∀ a, ∀ n, ∀ f, (⟨ declare a n f ⟩ → ⌜ ¬ (declared a n ∨ withdrawn a n) ⌝))
+  as □ (∀ a, ∀ n, ∀ f, (⟨ declare a n f ⟩ → ⌜ ¬ ∃ i : UsedId, i.1 = (a, n) ⌝))
   with never_redeclared
 formalizes REQ_002.never_redeclared
-  as ∀ a, ∀ n, □ (⌜ declared a n ∨ withdrawn a n ⌝ → ◯ ⌜ declared a n ∨ withdrawn a n ⌝)
+  as ∀ a, ∀ n, □ (⌜ ∃ i : UsedId, i.1 = (a, n) ⌝ → ◯ ⌜ ∃ i : UsedId, i.1 = (a, n) ⌝)
   with used_stays_used
 formalizes REQ_002.withdrawn_once
   as □ (∀ a, ∀ n, ∀ f, (⟨ withdraw a n f ⟩ → ⌜ ¬ withdrawn a n ⌝))
   with withdrawn_once
 formalizes REQ_002.declared_area
-  as □ (∀ a, ∀ n, ∀ f, (⟨ withdraw a n f ⟩ → ⌜ area_declared a ⌝))
+  as □ (∀ a, ∀ n, ∀ f, (⟨ withdraw a n f ⟩ → ⌜ ∃ x : Area, x.1 = a ⌝))
   with withdrawal_area_declared
 formalizes REQ_002.no_link_to_withdrawn
   as □ ⌜ linked A N → ¬ withdrawn A N ⌝
@@ -431,13 +458,13 @@ formalizes REQ_002.no_link_to_withdrawn
   as □ ⌜ linked A N → declared A N ⌝
   with links_declared
 formalizes REQ_004.declared_once
-  as □ (∀ a, ∀ f, (⟨ declare_area a f ⟩ → ⌜ ¬ area_declared a ⌝))
+  as □ (∀ a, ∀ f, (⟨ declare_area a f ⟩ → ⌜ ¬ ∃ x : Area, x.1 = a ⌝))
   with area_not_redeclared
 formalizes REQ_004.declared_once
   as □ ⌜ area_in A F ∧ area_in A G → F = G ⌝
   with areas_in_one_module
 formalizes REQ_004.declared_area
-  as □ ⌜ decl_in A N F → ∃ G, sees F G ∧ area_in A G ⌝
+  as □ ⌜ decl_in A N F → ∃ x : Area, x.1 = A ∧ ∃ G, sees F G ∧ area_in x.1 G ⌝
   with requirements_see_area
 
 end RequirementIds

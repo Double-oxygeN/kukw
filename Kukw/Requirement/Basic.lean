@@ -40,19 +40,43 @@ inductive VerificationLevel where
   | proved
   deriving Repr, DecidableEq, Inhabited
 
--- kukw: implements area
+-- kukw: implements area_prefix; follows RequirementIdText.AreaPrefix
+/--
+The prefix of the IDs of the requirements of an area, such as `CORE`, as
+`AreaPrefix.read?` reads it.
+-/
+structure AreaPrefix where
+  /-- The prefix as text. -/
+  text : String
+  deriving Repr, DecidableEq, Inhabited
+
+-- kukw: implements REQ_004.accepts_prefix, REQ_004.rejects_other_prefix; follows RequirementIdText.isAreaPrefix_of_form, RequirementIdText.form_of_isAreaPrefix
+/-- The prefix of an area written as `s`: an upper-case letter from `A` to `Z`, followed by such letters and the digits `0` to `9`. `none` for any other text. -/
+def AreaPrefix.read? (s : String) : Option AreaPrefix :=
+  match s.toList with
+  | c :: cs => if c.isUpper && cs.all fun c => c.isUpper || c.isDigit then some { text := s } else none
+  | [] => none
+
+/-- The prefix as a name, by which the areas are found. -/
+def AreaPrefix.name (p : AreaPrefix) : Name :=
+  .mkSimple p.text
+
+-- kukw: implements area; follows RequirementIds.Area
 /--
 A requirement area. It is declared with the `requirement_area` command, as
 `Kukw.RequirementArea.<prefix>`, so that Lean rejects an area that is declared
 in two modules when both are imported.
 -/
 structure RequirementArea where
-  -- kukw: implements area_prefix; follows RequirementIdText.AreaPrefix
   /-- The prefix of the IDs of the requirements of the area, such as `CORE`. -/
-  name : Name
+  areaPrefix : AreaPrefix
   /-- What the area covers. It is the doc comment of the declaration. -/
   description : String
   deriving Repr, Inhabited
+
+/-- The prefix of the area as a name. -/
+def RequirementArea.name (area : RequirementArea) : Name :=
+  area.areaPrefix.name
 
 -- kukw: implements REQ_007.accepts_reference, REQ_007.readable
 /-- A part of a text that may refer to terms of the glossary. -/
@@ -205,7 +229,7 @@ structure GlossaryTerm where
 def GlossaryTerm.shownName (t : GlossaryTerm) : String :=
   t.display.getD t.name.toString
 
--- kukw: implements CHECK_001.checked_declarations; follows DeclarationAxioms.isChecked_iff
+-- kukw: implements CHECK_001.checked_declarations; follows DeclarationAxioms.mem_declarations
 /-- Whether the module `module` belongs to the formal base: it is `Requirements` or `Specs`, or its name starts with one of them. -/
 def isFormalBaseModule (module : Name) : Bool :=
   (`Requirements).isPrefixOf module || (`Specs).isPrefixOf module
@@ -216,13 +240,6 @@ def glossaryModule : Name := `Requirements.Glossary
 /-- The namespace that the declarations of the terms are in. -/
 def glossaryNamespace : Name := `Kukw.Glossary
 
--- kukw: implements REQ_004.accepts_prefix, REQ_004.rejects_other_prefix; follows RequirementIdText.isAreaPrefix_of_form, RequirementIdText.form_of_isAreaPrefix
-/-- Whether `s` is a valid area prefix: an upper-case letter from `A` to `Z`, followed by such letters and the digits `0` to `9`. -/
-def isValidAreaPrefix (s : String) : Bool :=
-  match s.toList with
-  | c :: cs => c.isUpper && cs.all fun c => c.isUpper || c.isDigit
-  | [] => false
-
 -- kukw: implements REQ_004.accepts_id, REQ_004.rejects_other_id; follows RequirementIdText.readId_idText, RequirementIdText.idText_readId
 /--
 Splits a requirement ID such as `CORE_001` into its area prefix `CORE` and its number `001`.
@@ -230,13 +247,13 @@ Returns `none` if the ID does not have this form: the number must be padded with
 leading zeros to exactly three digits, or have more digits and no leading zero.
 Numbers start at `001`, so `000` is rejected.
 -/
-def splitRequirementId? (s : String) : Option (String × String) :=
+def splitRequirementId? (s : String) : Option (AreaPrefix × String) :=
   match s.splitOn "_" with
   | [area, number] =>
-    if isValidAreaPrefix area && number.all Char.isDigit
+    if number.all Char.isDigit
         && (number.length == 3 || (number.length > 3 && !number.startsWith "0"))
         && number != "000" then
-      some (area, number)
+      (AreaPrefix.read? area).map (·, number)
     else
       none
   | _ => none
@@ -258,7 +275,6 @@ def isPlainName (name : Name) : Bool :=
 def isValidTermName (s : String) : Bool :=
   isPlainIdent s && (splitRequirementId? s).isNone
 
--- kukw: implements area; follows RequirementIds.Area
 /-- The declared requirement areas, with their descriptions. -/
 initialize requirementAreaExt : SimplePersistentEnvExtension RequirementArea NameSet ←
   registerSimplePersistentEnvExtension {
@@ -319,8 +335,7 @@ def allEntries [Inhabited α] [Inhabited σ] (ext : SimplePersistentEnvExtension
 def declaredRequirementAreas (env : Environment) : Array RequirementArea :=
   allEntries requirementAreaExt env
 
--- kukw: implements area; follows RequirementIds.Area
-/-- The prefixes of the requirement areas declared in `env`. -/
+/-- The prefixes of the requirement areas declared in `env`, as names. -/
 def requirementAreas (env : Environment) : NameSet :=
   (declaredRequirementAreas env).foldl (fun set area => set.insert area.name) {}
 
@@ -333,7 +348,6 @@ gives.
 def declaredRequirements (env : Environment) : Array Requirement :=
   allEntries requirementExt env
 
--- kukw: implements used_id; follows RequirementIds.UsedId
 /-- The IDs of the requirements declared in `env`. -/
 def requirementIds (env : Environment) : NameSet :=
   (declaredRequirements env).foldl (fun set r => set.insert r.id) {}
@@ -348,10 +362,14 @@ def criteria (env : Environment) : Array Criterion :=
 def withdrawnRequirements (env : Environment) : Array WithdrawnRequirement :=
   allEntries withdrawnRequirementExt env
 
--- kukw: implements used_id; follows RequirementIds.UsedId
 /-- The IDs of the requirements withdrawn in `env`. -/
 def withdrawnRequirementIds (env : Environment) : NameSet :=
   (withdrawnRequirements env).foldl (fun set w => set.insert w.id) {}
+
+-- kukw: implements used_id; follows RequirementIds.UsedId
+/-- The IDs that are in use in `env`: those of the requirements that are declared or withdrawn. -/
+def usedIds (env : Environment) : NameSet :=
+  (withdrawnRequirementIds env).foldl NameSet.insert (requirementIds env)
 
 -- kukw: implements REQ_007.readable
 /-- The terms of the glossary declared in `env`, in the order they are declared, so that each comes after the terms that its definition refers to. -/

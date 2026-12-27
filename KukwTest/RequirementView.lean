@@ -200,7 +200,7 @@ meta def withTerms : Entry :=
     requirementId := `SHOW_009, name := `one, statement := "One.", level := .untested,
     pattern := { trigger := some (.unwanted { parts := [.term `c, .text " fails"] }),
                  response := { parts := [.text "use ", .term `a, .text " in `{}`"] } } }
-  .declared { id := `SHOW_009, title := "Terms", statement := "It has terms." } #[{ criterion }]
+  .declared { id := `SHOW_009, title := "Terms", statement := "It has terms." } #[{ criterion, unused := #[`c] }]
     ((MissingLinks.reachedTerms glossary (MissingLinks.referencesOf #[criterion])).map fun term =>
       { term, implementations := implementationComments comments term.name, unimplemented := term.name == `c, untyped := term.name == `c
         unfollowed := if term.name == `b then #[`Spec.B] else #[]
@@ -214,7 +214,7 @@ meta def withTerms : Entry :=
 #guard render false true #[withTerms] == "\
 SHOW_009: Terms
   Criteria: 1 untested
-  Missing links: 3
+  Missing links: 4
 
   It has terms.
 
@@ -239,6 +239,7 @@ SHOW_009: Terms
   SHOW_009.one: untested
     One.
     IF term c fails, THEN THE SYSTEM SHALL use a in `{}`
+    Missing: no proposition that formalizes it uses the type of term c
 "
 
 -- With colors, a term is in magenta, which nothing else in the sentence is.

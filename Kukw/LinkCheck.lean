@@ -36,41 +36,20 @@ namespace Kukw.LinkCheck
 
 open Lean
 
-/-- What a link of a spec links to a criterion, as the check sees it. -/
-inductive Linked where
-  /-- A theorem, linked with the proposition that it proves. -/
-  | theorem
-  /-- A theorem whose proposition is about the initial states, the transitions or the invariants of a Veil model. -/
-  | modelTheorem
-  -- kukw: implements linked_property; follows SpecLinks.LinkedProperty
-  /-- An `invariant` or a `safety` property of a Veil model, linked inside its model. -/
-  | property
-  -- kukw: implements linked_temporal_property; follows SpecLinks.LinkedTemporalProperty
-  /-- A temporal property of a Veil model, linked inside its model with its formula. -/
-  | temporal
-  /-- Another declaration of a Veil model, linked inside that model, such as an action or a ghost relation. -/
-  | modelDeclaration
-  deriving Repr, DecidableEq, Inhabited
-
--- kukw: implements TRACE_003.no_property, TRACE_003.outside_model, TRACE_003.not_proof, TRACE_003.model_theorem
+-- kukw: implements TRACE_003.model_theorem
 /--
-What the link `link` links, as `formalizes` recorded it, which accepts only
-theorems and declarations of a Veil model linked inside that model.
-`modelTheorems` are the linked theorems about a Veil model, as `modelTheorems`
-finds them.
+What the link `link` links, as the check sees it: as `formalizes` recorded it, but
+a theorem about a Veil model, one of `modelTheorems`, as such. `modelTheorems` finds
+them.
 -/
 def linkedOf (link : TraceLink) (modelTheorems : NameSet := {}) : Linked :=
-  if link.temporalProof.isSome then .temporal
-  else if link.hasProposition then
-    if modelTheorems.contains link.decl then .modelTheorem else .theorem
-  else if link.modelProof.isSome then .property
-  else .modelDeclaration
+  if link.linked matches .theorem && modelTheorems.contains link.decl then .modelTheorem else link.linked
 
--- kukw: implements TRACE_003.outside_model, TRACE_003.not_proof, TRACE_003.model_theorem; follows CriterionLinks.allows_modelChecked, CriterionLinks.allows_proved, CriterionLinks.not_allows_proved_modelTheorem
+-- kukw: implements TRACE_003.outside_model, TRACE_003.not_proof, TRACE_003.model_theorem; follows CriterionLinks.allows_modelChecked, CriterionLinks.allows_proved, CriterionLinks.not_allows_proved_property, CriterionLinks.not_allows_proved_modelTheorem
 /-- Whether a criterion at the level `level` allows a link of what `linked` is. -/
 def allows : VerificationLevel → Linked → Bool
-  | .modelChecked, linked => linked == .property || linked == .modelDeclaration
-  | .proved, linked => linked == .theorem || linked == .temporal
+  | .modelChecked, linked => (linked matches .property _ | .modelDeclaration)
+  | .proved, linked => (linked matches .theorem | .temporal ..)
   | _, _ => true
 
 -- kukw: implements TRACE_003.reported; follows CriterionLinks.mem_unlinked
@@ -85,7 +64,7 @@ a property of a Veil model inside its model, in the order of `criteria`.
 -/
 def criteriaWithoutProperty (criteria : Array Criterion) (links : Array TraceLink) : Array Criterion :=
   criteria.filter fun c =>
-    c.level == .modelChecked && links.all fun l => l.criterion != c.fullName || linkedOf l != .property
+    c.level == .modelChecked && links.all fun l => l.criterion != c.fullName || !(l.linked matches .property _)
 
 -- kukw: implements TRACE_003.outside_model, TRACE_003.not_proof, TRACE_003.model_theorem; follows CriterionLinks.mem_disallowed
 /--
@@ -150,7 +129,7 @@ those that their modules do not export.
 def modelTheorems (env : Environment) (links : Array TraceLink) : NameSet :=
   let env := env.setExporting false
   let find : StateM NameSet NameSet := links.foldlM (init := {}) fun found link => do
-    if link.hasProposition && link.temporalProof.isNone && (← isAboutModel env link.decl) then
+    if link.linked matches .theorem && (← isAboutModel env link.decl) then
       return found.insert link.decl
     return found
   find.run' {}
@@ -202,7 +181,7 @@ def disallowedMessage (c : Criterion) (link : TraceLink) : String :=
   | .modelChecked =>
     s!"error: {c.fullName} is at modelChecked, but it links {decl}, which is not a declaration of a Veil model linked inside that model"
   | _ =>
-    if link.hasProposition then
+    if link.linked matches .theorem then
       s!"error: {c.fullName} is at proved, but it links {decl}, a theorem about a Veil model, whose proof may rest on invariants that nothing proves: link a temporal property of the model with its formula, inside the model"
     else
       s!"error: {c.fullName} is at proved, but it links {decl}, which is neither a theorem nor a temporal property of a Veil model linked inside its model with its formula"

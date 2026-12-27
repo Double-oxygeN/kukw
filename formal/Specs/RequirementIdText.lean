@@ -34,13 +34,6 @@ namespace RequirementIdText
 @[expose] def numberText (n : Nat) : String :=
   .ofList (numberDigits n)
 
-/-- The prefix of an area, such as `REQ`. The variables of this type are named `area`, because the prefix stands for its area in an ID. -/
-abbrev AreaPrefix := String
-
-/-- An ID as text: the prefix of its area, an underscore and its number, such as `REQ_001`. -/
-@[expose] def idText (area : AreaPrefix) (n : Nat) : String :=
-  area ++ "_" ++ numberText n
-
 /-- The number of the next ID of an area whose IDs have the numbers `used`. -/
 @[expose] def nextNumber (used : List Nat) : Nat :=
   used.foldr max 0 + 1
@@ -59,6 +52,13 @@ abbrev AreaPrefix := String
   | c :: cs => isPrefixLetter c && cs.all fun d => isPrefixLetter d || isPrefixDigit d
   | [] => false
 
+/-- The prefix of an area, such as `REQ`. The variables of this type are named `area`, because the prefix stands for its area in an ID. -/
+abbrev AreaPrefix := { area : String // isAreaPrefix area = true }
+
+/-- An ID as text: the prefix of its area, an underscore and its number, such as `REQ_001`. -/
+@[expose] def idText (area : AreaPrefix) (n : Nat) : String :=
+  area.1 ++ "_" ++ numberText n
+
 /--
 Reads the ID `s`: its area and its number. The text up to the first underscore
 is the prefix of the area, and the text after it is the number, which is read
@@ -69,8 +69,8 @@ only if it is written as `numberText` writes it, from `1`.
   match s.toList.dropWhile (· != '_') with
   | '_' :: digits =>
     let n := Nat.ofDigitChars 10 digits 0
-    if isAreaPrefix (.ofList area) && numberText n == .ofList digits && 1 ≤ n then
-      some (.ofList area, n)
+    if h : isAreaPrefix (.ofList area) = true then
+      if numberText n == .ofList digits && 1 ≤ n then some (⟨.ofList area, h⟩, n) else none
     else
       none
   | _ => none
@@ -151,11 +151,11 @@ theorem numberText_1000 : numberText 1000 = "1000" := by
 /-! ## IDs -/
 
 /-- The first ID of an area is numbered `001`. -/
-theorem idText_nextNumber_nil (area : AreaPrefix) : idText area (nextNumber []) = area ++ "_001" := by
+theorem idText_nextNumber_nil (area : AreaPrefix) : idText area (nextNumber []) = area.1 ++ "_001" := by
   simp [idText, nextNumber_nil, numberText_one, String.append_assoc]
 
 /-- An ID is the prefix of its area, an underscore and its number. -/
-theorem idText_eq (area : AreaPrefix) (n : Nat) : idText area n = area ++ "_" ++ numberText n := rfl
+theorem idText_eq (area : AreaPrefix) (n : Nat) : idText area n = area.1 ++ "_" ++ numberText n := rfl
 
 /-- Different numbers of the same area give different IDs. -/
 theorem idText_injective {area : AreaPrefix} {n m : Nat} (h : idText area n = idText area m) : n = m := by
@@ -216,43 +216,45 @@ theorem isAreaPrefix_iff (area : String) :
 theorem isAreaPrefix_of_form {area : String}
     (h : ∃ c cs, area.toList = c :: cs ∧ ('A' ≤ c ∧ c ≤ 'Z') ∧
       ∀ d ∈ cs, ('A' ≤ d ∧ d ≤ 'Z') ∨ ('0' ≤ d ∧ d ≤ '9')) :
-    isAreaPrefix area = true :=
-  (isAreaPrefix_iff area).mpr h
+    ∃ p : AreaPrefix, p.1 = area :=
+  ⟨⟨area, (isAreaPrefix_iff area).mpr h⟩, rfl⟩
 
 /-- A prefix is an upper-case letter from `A` to `Z`, followed by such letters and the digits `0` to `9`: any other text is not a prefix. -/
-theorem form_of_isAreaPrefix {area : String} (h : isAreaPrefix area = true) :
-    ∃ c cs, area.toList = c :: cs ∧ ('A' ≤ c ∧ c ≤ 'Z') ∧
+theorem form_of_isAreaPrefix (area : AreaPrefix) :
+    ∃ c cs, area.1.toList = c :: cs ∧ ('A' ≤ c ∧ c ≤ 'Z') ∧
       ∀ d ∈ cs, ('A' ≤ d ∧ d ≤ 'Z') ∨ ('0' ≤ d ∧ d ≤ '9') :=
-  (isAreaPrefix_iff area).mp h
+  (isAreaPrefix_iff area.1).mp area.2
 
 /-- The ID of a number from `1` of an area with a prefix is read as its area and its number: `requirement` accepts the ID that `kukw next-id` shows. -/
-theorem readId_idText {area : AreaPrefix} {n : Nat} (ha : isAreaPrefix area = true) (hn : 1 ≤ n) :
+theorem readId_idText {area : AreaPrefix} {n : Nat} (hn : 1 ≤ n) :
     readId (idText area n) = some (area, n) := by
-  have hl : (idText area n).toList = area.toList ++ '_' :: (numberText n).toList := by
+  have hl : (idText area n).toList = area.1.toList ++ '_' :: (numberText n).toList := by
     simp [idText]
   obtain ⟨ht, hd⟩ := takeWhile_dropWhile_underscore (l₂ := (numberText n).toList)
-    (ne_underscore_of_isAreaPrefix ha)
-  simp only [readId, hl, ht, hd, ofDigitChars_numberText, String.ofList_toList, ha, hn]
+    (ne_underscore_of_isAreaPrefix area.2)
+  simp only [readId, hl, ht, hd, ofDigitChars_numberText, String.ofList_toList, area.2, hn]
   simp
 
-/-- A text that is read as an area and a number is the ID of that number of that area, the prefix is a prefix, and the number is from `1`. -/
+/-- A text that is read as an area and a number is the ID of that number of that area, and the number is from `1`. -/
 theorem idText_readId {s : String} {area : AreaPrefix} {n : Nat} (h : readId s = some (area, n)) :
-    s = idText area n ∧ isAreaPrefix area = true ∧ 1 ≤ n := by
+    s = idText area n ∧ 1 ≤ n := by
   unfold readId at h
   split at h
   · rename_i digits hd
     simp only at h
     split at h
-    · rename_i hc
-      simp only [Option.some.injEq, Prod.mk.injEq] at h
-      obtain ⟨rfl, rfl⟩ := h
-      simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
-      obtain ⟨⟨hp, hnum⟩, hn⟩ := hc
-      refine ⟨?_, hp, hn⟩
-      rw [← String.toList_inj]
-      have := List.takeWhile_append_dropWhile (p := (· != '_')) (l := s.toList)
-      rw [hd] at this
-      simp [idText, hnum, this]
+    · split at h
+      · rename_i hc
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        obtain ⟨rfl, rfl⟩ := h
+        simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
+        obtain ⟨hnum, hn⟩ := hc
+        refine ⟨?_, hn⟩
+        rw [← String.toList_inj]
+        have := List.takeWhile_append_dropWhile (p := (· != '_')) (l := s.toList)
+        rw [hd] at this
+        simp [idText, hnum, this]
+      · simp at h
     · simp at h
   · simp at h
 
@@ -264,11 +266,11 @@ theorem readId_eq {s t : String} {p : AreaPrefix × Nat} (hs : readId s = some p
 
 /-- The ID of a number from `1` of an area with a prefix differs from every text that is read as another area or another number: an ID shown for an unused number is not the text of a used one. -/
 theorem idText_ne_of_readId {s : String} {area a : AreaPrefix} {n m : Nat} (hs : readId s = some (a, m))
-    (ha : isAreaPrefix area = true) (hn : 1 ≤ n) (hne : (area, n) ≠ (a, m)) :
+    (hn : 1 ≤ n) (hne : (area, n) ≠ (a, m)) :
     idText area n ≠ s := by
   intro h
   subst h
-  rw [readId_idText ha hn] at hs
+  rw [readId_idText hn] at hs
   exact hne (Option.some.inj hs)
 
 end RequirementIdText
@@ -288,31 +290,31 @@ formalizes REQ_001.shows_next
   with nextNumber_le
 formalizes REQ_001.shows_next as nextNumber [] = 1 with nextNumber_nil
 formalizes REQ_001.shows_next
-  as ∀ area : AreaPrefix, idText area (nextNumber []) = area ++ "_001"
+  as ∀ area : AreaPrefix, idText area (nextNumber []) = area.1 ++ "_001"
   with idText_nextNumber_nil
 formalizes REQ_001.shows_next
-  as ∀ (area : AreaPrefix) (n : Nat), isAreaPrefix area = true → 1 ≤ n → readId (idText area n) = some (area, n)
+  as ∀ (area : AreaPrefix) (n : Nat), 1 ≤ n → readId (idText area n) = some (area, n)
   with readId_idText
 
 formalizes REQ_001.fresh
   as ∀ (area : AreaPrefix) (n m : Nat), idText area n = idText area m → n = m
   with idText_injective
 formalizes REQ_001.fresh
-  as ∀ (s : String) (area a : AreaPrefix) (n m : Nat), readId s = some (a, m) → isAreaPrefix area = true → 1 ≤ n →
+  as ∀ (s : String) (area a : AreaPrefix) (n m : Nat), readId s = some (a, m) → 1 ≤ n →
     (area, n) ≠ (a, m) → idText area n ≠ s
   with idText_ne_of_readId
 
 formalizes REQ_004.accepts_prefix
   as ∀ area : String, (∃ c cs, area.toList = c :: cs ∧ ('A' ≤ c ∧ c ≤ 'Z') ∧
-    ∀ d ∈ cs, ('A' ≤ d ∧ d ≤ 'Z') ∨ ('0' ≤ d ∧ d ≤ '9')) → isAreaPrefix area = true
+    ∀ d ∈ cs, ('A' ≤ d ∧ d ≤ 'Z') ∨ ('0' ≤ d ∧ d ≤ '9')) → ∃ p : AreaPrefix, p.1 = area
   with isAreaPrefix_of_form
 formalizes REQ_004.rejects_other_prefix
-  as ∀ area : String, isAreaPrefix area = true → ∃ c cs, area.toList = c :: cs ∧ ('A' ≤ c ∧ c ≤ 'Z') ∧
+  as ∀ area : AreaPrefix, ∃ c cs, area.1.toList = c :: cs ∧ ('A' ≤ c ∧ c ≤ 'Z') ∧
     ∀ d ∈ cs, ('A' ≤ d ∧ d ≤ 'Z') ∨ ('0' ≤ d ∧ d ≤ '9')
   with form_of_isAreaPrefix
 
 formalizes REQ_004.accepts_id
-  as ∀ (area : AreaPrefix) (n : Nat), isAreaPrefix area = true → 1 ≤ n → readId (idText area n) = some (area, n)
+  as ∀ (area : AreaPrefix) (n : Nat), 1 ≤ n → readId (idText area n) = some (area, n)
   with readId_idText
 formalizes REQ_004.accepts_id as numberText 1 = "001" with numberText_one
 formalizes REQ_004.accepts_id
@@ -331,7 +333,7 @@ formalizes REQ_004.accepts_id as ∀ n : Nat, 100 ≤ n → numberText n = toStr
 formalizes REQ_004.accepts_id as numberText 999 = "999" with numberText_999
 formalizes REQ_004.accepts_id as numberText 1000 = "1000" with numberText_1000
 formalizes REQ_004.rejects_other_id
-  as ∀ (s : String) (area : AreaPrefix) (n : Nat), readId s = some (area, n) → s = idText area n ∧ isAreaPrefix area = true ∧ 1 ≤ n
+  as ∀ (s : String) (area : AreaPrefix) (n : Nat), readId s = some (area, n) → s = idText area n ∧ 1 ≤ n
   with idText_readId
 formalizes REQ_004.rejects_other_id
   as ∀ (s t : String) (p : AreaPrefix × Nat), readId s = some p → readId t = some p → s = t

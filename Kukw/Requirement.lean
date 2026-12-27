@@ -179,8 +179,8 @@ meta def elabRequirementArea : CommandElab := fun stx => do
   let `($[$doc?:docComment]? requirement_area $area:ident) := stx
     | throwUnsupportedSyntax
   let name := area.getId
-  unless name.isAtomic && isValidAreaPrefix name.toString do
-    throwErrorAt area "invalid area prefix '{name}': use an upper-case letter from A to Z followed by such letters and digits 0 to 9, such as CORE"
+  let some areaPrefix := if name.isAtomic then AreaPrefix.read? name.toString else none
+    | throwErrorAt area "invalid area prefix '{name}': use an upper-case letter from A to Z followed by such letters and digits 0 to 9, such as CORE"
   if (requirementAreas (← getEnv)).contains name then
     throwErrorAt area "requirement area '{name}' is already declared"
   let (doc, description) ← requireDocComment doc? area "a requirement area needs its description in the doc comment"
@@ -188,8 +188,8 @@ meta def elabRequirementArea : CommandElab := fun stx => do
   elabCommand (← `(
     $doc:docComment
     @[expose] public def $declId : Kukw.RequirementArea :=
-      { name := $(quote name), description := $(quote description) }))
-  modifyEnv (requirementAreaExt.addEntry · { name, description })
+      { areaPrefix := { text := $(quote areaPrefix.text) }, description := $(quote description) }))
+  modifyEnv (requirementAreaExt.addEntry · { areaPrefix, description })
 
 /-- The identifier `stx` as the source writes it, with `«»` if it is written with them, which its name does not keep. -/
 meta def writtenIdent (stx : Syntax) : String :=
@@ -354,8 +354,8 @@ meta def elabRequirement : CommandElab := fun stx => do
   let some (area, _) := (if name.isAtomic then splitRequirementId? name.toString else none)
     | throwErrorAt id "invalid requirement ID '{name}': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000"
   let env ← getEnv
-  unless (requirementAreas env).contains (.mkSimple area) do
-    throwErrorAt id "requirement area '{area}' is not declared: declare it with `requirement_area {area}`"
+  unless (requirementAreas env).contains area.name do
+    throwErrorAt id "requirement area '{area.text}' is not declared: declare it with `requirement_area {area.text}`"
   if (requirementIds env).contains name then
     throwErrorAt id "requirement '{name}' is already declared"
   if (withdrawnRequirementIds env).contains name then
@@ -423,10 +423,10 @@ meta def elabWithdrawnRequirement : CommandElab := fun stx => do
   let some (area, _) := (if name.isAtomic then splitRequirementId? name.toString else none)
     | throwErrorAt id "invalid requirement ID '{name}': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000"
   let env ← getEnv
-  unless (requirementAreas env).contains (.mkSimple area) do
-    throwErrorAt id "requirement area '{area}' is not declared: declare it with `requirement_area {area}`"
-  if let some idx := env.getModuleIdxFor? (`Kukw.RequirementArea ++ .mkSimple area) then
-    throwErrorAt id "requirement '{name}' must be withdrawn in the module that declares its area '{area}', {env.header.moduleNames[idx.toNat]!}"
+  unless (requirementAreas env).contains area.name do
+    throwErrorAt id "requirement area '{area.text}' is not declared: declare it with `requirement_area {area.text}`"
+  if let some idx := env.getModuleIdxFor? (`Kukw.RequirementArea ++ area.name) then
+    throwErrorAt id "requirement '{name}' must be withdrawn in the module that declares its area '{area.text}', {env.header.moduleNames[idx.toNat]!}"
   if (withdrawnRequirementIds env).contains name then
     throwErrorAt id "requirement '{name}' is already withdrawn"
   if (requirementIds env).contains name then

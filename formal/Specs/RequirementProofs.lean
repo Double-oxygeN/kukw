@@ -64,11 +64,17 @@ theorem mem_proof {p : TemporalProof} {t : Option Bool} :
       t = p.stated ∨ t = p.progress ∨ ∃ c ∈ p.conditions, c.alternative = false ∧ c.usesSorry = t := by
   simp [proof, proved, and_assoc]
 
-/-- A temporal property is proved completely exactly when its model has a verification condition that Veil proves, and every theorem of its proof exists and none depends on `sorryAx`. -/
-theorem complete_temporal {p : TemporalProof} :
-    complete (.temporal p) = true ↔
-      proved p.conditions ≠ [] ∧ ∀ t ∈ proof p, t = some false := by
+/-- A linked temporal property is a complete proof exactly when its model has a verification condition that Veil proves, and every theorem of its proof exists and none depends on `sorryAx`. -/
+theorem complete_iff {p : TemporalProof} :
+    complete (.temporal p) = true ↔ proved p.conditions ≠ [] ∧ ∀ t ∈ proof p, t = some false := by
   simp [complete]
+
+/-- A criterion to be proved passes the check with a linked temporal property exactly when the model of the property has a verification condition that Veil proves, and every theorem of its proof exists and none depends on `sorryAx`. -/
+theorem complete_temporal {l : LinkedTemporalProperty} {p : TemporalProof} (h : l.1.linked = .temporal p) :
+    passes .proved [l.1.linked] = true ↔
+      proved p.conditions ≠ [] ∧ ∀ t ∈ proof p, t = some false := by
+  rw [← complete_iff]
+  simp [h, passes, isProof]
 
 /-! ## What fails the check -/
 
@@ -81,32 +87,39 @@ theorem passes_proved {links : List Linked} :
   cases isProof d <;> simp
 
 /-- A temporal property whose proof lacks a theorem is not a complete proof. -/
-theorem not_complete_of_missing {p : TemporalProof}
-    (h : none ∈ proof p) : complete (.temporal p) = false := by
+theorem not_complete_of_missing {l : LinkedTemporalProperty} {p : TemporalProof} (hl : l.1.linked = .temporal p)
+    (h : none ∈ proof p) : complete l.1.linked = false := by
+  rw [hl]
   cases hp : complete (.temporal p)
   · rfl
-  · cases complete_temporal.mp hp |>.2 none h
+  · cases complete_iff.mp hp |>.2 none h
 
 /-- A temporal property of a model without verification conditions is not a complete proof. -/
-theorem not_complete_of_proved_nil {p : TemporalProof}
-    (h : proved p.conditions = []) : complete (.temporal p) = false := by
-  simp [complete, h]
+theorem not_complete_of_proved_nil {l : LinkedTemporalProperty} {p : TemporalProof} (hl : l.1.linked = .temporal p)
+    (h : proved p.conditions = []) : complete l.1.linked = false := by
+  simp [hl, complete, h]
 
 /-- A linked theorem that depends on `sorryAx` is not a complete proof. -/
 theorem not_complete_theorem_sorry : complete (.theorem true) = false ∧ complete (.modelTheorem true) = false := ⟨rfl, rfl⟩
 
 /-- A temporal property whose proof has a theorem that depends on `sorryAx` is not a complete proof. -/
-theorem not_complete_of_sorry {p : TemporalProof}
+theorem not_complete_of_sorry {l : LinkedTemporalProperty} {p : TemporalProof} (hl : l.1.linked = .temporal p)
     (h : some true ∈ proof p) :
-    complete (.temporal p) = false := by
+    complete l.1.linked = false := by
+  rw [hl]
   cases hp : complete (.temporal p)
   · rfl
-  · cases complete_temporal.mp hp |>.2 (some true) h
+  · cases complete_iff.mp hp |>.2 (some true) h
 
 /-- Below the level `proved`, every criterion passes the check, whatever its proofs depend on. -/
 theorem passes_of_ne_proved {level : VerificationLevels.Level} (h : level ≠ .proved) (links : List Linked) :
     passes level links = true := by
   simp [passes, h]
+
+/-- Below the level `proved`, a linked `invariant` or `safety` property does not make a criterion fail the check, and at `proved` it is no part of the proof. -/
+theorem passes_property (level : VerificationLevels.Level) (p : LinkedProperty) (links : List Linked) :
+    passes level (p.1.linked :: links) = passes level links := by
+  simp [p.2, passes, isProof]
 
 end RequirementProofs
 
@@ -121,18 +134,18 @@ formalizes TRACE_002.veil_proof
       t = p.stated ∨ t = p.progress ∨ ∃ c ∈ p.conditions, c.alternative = false ∧ c.usesSorry = t
   with mem_proof
 formalizes TRACE_002.veil_proof
-  as ∀ (p : TemporalProof),
-    complete (.temporal p) = true ↔
-      proved p.conditions ≠ [] ∧ ∀ t ∈ proof p, t = some false
+  as ∀ (l : LinkedTemporalProperty) (p : TemporalProof), l.1.linked = .temporal p →
+    (passes .proved [l.1.linked] = true ↔
+      proved p.conditions ≠ [] ∧ ∀ t ∈ proof p, t = some false)
   with complete_temporal
 
 formalizes TRACE_002.missing_proof
-  as ∀ (p : TemporalProof),
-    none ∈ proof p → complete (.temporal p) = false
+  as ∀ (l : LinkedTemporalProperty) (p : TemporalProof), l.1.linked = .temporal p →
+    none ∈ proof p → complete l.1.linked = false
   with not_complete_of_missing
 formalizes TRACE_002.missing_proof
-  as ∀ (p : TemporalProof),
-    proved p.conditions = [] → complete (.temporal p) = false
+  as ∀ (l : LinkedTemporalProperty) (p : TemporalProof), l.1.linked = .temporal p →
+    proved p.conditions = [] → complete l.1.linked = false
   with not_complete_of_proved_nil
 formalizes TRACE_002.missing_proof
   as ∀ links : List Linked, passes .proved links = true ↔ ∀ d ∈ links, isProof d = true → complete d = true
@@ -140,8 +153,8 @@ formalizes TRACE_002.missing_proof
 
 formalizes TRACE_002.sorry_found as complete (.theorem true) = false ∧ complete (.modelTheorem true) = false with not_complete_theorem_sorry
 formalizes TRACE_002.sorry_found
-  as ∀ (p : TemporalProof),
-    some true ∈ proof p → complete (.temporal p) = false
+  as ∀ (l : LinkedTemporalProperty) (p : TemporalProof), l.1.linked = .temporal p →
+    some true ∈ proof p → complete l.1.linked = false
   with not_complete_of_sorry
 formalizes TRACE_002.sorry_found
   as ∀ links : List Linked, passes .proved links = true ↔ ∀ d ∈ links, isProof d = true → complete d = true
@@ -150,5 +163,9 @@ formalizes TRACE_002.sorry_found
 formalizes TRACE_002.below_proved
   as ∀ level : VerificationLevels.Level, level ≠ .proved → ∀ links, passes level links = true
   with passes_of_ne_proved
+formalizes TRACE_002.below_proved
+  as ∀ (level : VerificationLevels.Level) (p : LinkedProperty) (links : List Linked),
+    passes level (p.1.linked :: links) = passes level links
+  with passes_property
 
 end

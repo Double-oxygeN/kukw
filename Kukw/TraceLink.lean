@@ -360,7 +360,7 @@ meta def elabTermLink (termStx : Ident) (proposition? : Option Syntax) (declStxs
     throwErrorAt declStx "'{name}' has a name that needs `«»`, which a `kukw:` comment cannot name, so that no implementation could follow it: give it a name of identifiers without `«»`"
   if let some other := (termLinks (← getEnv)).find? (·.term == term) then
     throwErrorAt declStx "the term '{term}' is already linked to '{privateToUserName other.decl}': one type represents a term in all specs"
-  modifyEnv (termLinkExt.addEntry · { term, decl, text := ← typeText? decl })
+  modifyEnv (specLinkExt.addEntry · (.term { term, decl, text := ← typeText? decl }))
 
 /-! ## The proof of a temporal property -/
 
@@ -487,13 +487,13 @@ meta def formulaName : Name := `__kukw_formula
 -- kukw: implements TRACE_001.formula_checked
 open scoped Veil in
 /--
-Whether the formula `formula` is the one of the temporal property `property` of
-the Veil model `mod`. Veil reads the formula as it reads that of `temporal`: its
+The definition that Veil gives to the formula `formula`, when it is the one of the
+temporal property `property` of the Veil model `mod`. Veil reads the formula as it reads that of `temporal`: its
 definition is made with that command, and removed again. The two definitions are
 compared, unfolding only reducible definitions.
 -/
-meta def isFormulaOf (mod : Veil.Module) (property : Name) (formula : TSyntax `tlfml) :
-    CommandElabM Bool := do
+meta def formulaOf? (mod : Veil.Module) (property : Name) (formula : TSyntax `tlfml) :
+    CommandElabM (Option Expr) := do
   let env ← getEnv
   try
     abortOnError do
@@ -502,9 +502,9 @@ meta def isFormulaOf (mod : Veil.Module) (property : Name) (formula : TSyntax `t
       withRef formula <| elabCommand (← `(command| temporal (only := $target) [$name:ident] $formula))
     let some written := (← getEnv).find? (mod.name ++ formulaName)
       | throwErrorAt formula "Veil gives this formula no definition"
-    let some own := (← getEnv).find? property | return false
-    let (some written, some own) := (written.value?, own.value?) | return false
-    liftTermElabM <| Meta.withReducible <| Meta.isDefEq own written
+    let some own := (← getEnv).find? property | return none
+    let (some written, some own) := (written.value?, own.value?) | return none
+    return if ← liftTermElabM <| Meta.withReducible <| Meta.isDefEq own written then some written else none
   finally
     setEnv env
 
@@ -528,8 +528,8 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
   unless mod.trustedInvariants.isEmpty do
     let trusted := ", ".intercalate (mod.trustedInvariants.map (toString ·.name)).toList
     throwErrorAt declStx "Veil assumes the trusted invariant {trusted} of the model without a proof, so '{name}' is not proved: declare it with `invariant`"
-  unless ← isFormulaOf mod decl formula do
-    throwErrorAt formula "the formula is not that of the temporal property '{name}': write it as the property states it"
+  let some written ← formulaOf? mod decl formula
+    | throwErrorAt formula "the formula is not that of the temporal property '{name}': write it as the property states it"
   if let some name := ambiguousParameter? mod then
     throwErrorAt declStx "the Veil model {mod.name} has a parameter '{name}' and a definition of the same name, so that a statement of the model may say something else than it seems to: give one of them another name"
   let proof := decl ++ `_proof
@@ -548,9 +548,9 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
     throwErrorAt declStx "the invariants of the model are not proved{if missing.isEmpty then "" else s!": nothing proves the verification conditions {names}"}: run `#gen_theorems` before the link"
   if let some problem := VeilNames.problem? mod then throwErrorAt declStx problem
   if let some problem := ← VeilState.problem? mod then throwErrorAt declStx problem
-  modifyEnv (traceLinkExt.addEntry · { link with
-    decl, hasProposition := true, modelProof := some conditions
-    temporalProof := some #[proof, progress], text := ← writtenText formula })
+  modifyEnv (specLinkExt.addEntry · (.criterion { link with
+    decl, linked := .temporal #[proof, progress] conditions, text := ← writtenText formula
+    names := statedNames written mod.name }))
 
 /-! ## The links -/
 
@@ -615,7 +615,7 @@ meta def elabFormalizes : CommandElab := fun stx => do
         if ← isVeilClaim decl then
           throwErrorAt declStx "'{privateToUserName decl}' is a property of a Veil model: `as` states the formula of a temporal property, such as `□ ⌜ … ⌝`, in a link to a criterion to be proved"
         throwErrorAt declStx "'{privateToUserName decl}' is not a theorem: `as` states the proposition that a theorem proves"
-      liftTermElabM do
+      let names ← liftTermElabM do
         let expected ← Term.elabType proposition
         Term.synthesizeSyntheticMVarsNoPostponing
         let expected ← instantiateMVars expected
@@ -626,8 +626,9 @@ meta def elabFormalizes : CommandElab := fun stx => do
         -- the proposition states what the theorem states, not what it computes to.
         unless ← Meta.withReducible (Meta.isDefEq type expected) do
           throwErrorAt proposition "theorem '{privateToUserName decl}' does not prove the proposition: it proves{indentExpr type}"
+        return statedNames expected
       let text ← writtenText proposition
-      modifyEnv (traceLinkExt.addEntry · { link with decl, hasProposition := true, text })
+      modifyEnv (specLinkExt.addEntry · (.criterion { link with decl, linked := .theorem, text, names }))
     else
       throwErrorAt stx[4] "a link with `as` names one theorem, which proves the proposition: write one link for each proposition"
   | none =>
@@ -644,7 +645,11 @@ meta def elabFormalizes : CommandElab := fun stx => do
           throwErrorAt declStx "'{privateToUserName decl}' is declared in Veil model {privateToUserName model}: link it to a criterion inside the model"
         throwErrorAt declStx "'{privateToUserName decl}' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and the type that represents a term of the glossary to the term, `formalizes <term> with <type>`"
       let text ← if modelProof.isSome then veilPropertyText? decl else veilDeclarationText? decl
-      modifyEnv (traceLinkExt.addEntry · { link with decl, modelProof, text })
+      -- A property states a claim, and any other declaration of a model none.
+      let env ← getEnv
+      let claim? := if modelProof.isSome then (env.find? decl).bind (·.value?) else none
+      let names := claim?.elim #[] (statedNames · decl.getPrefix)
+      modifyEnv (specLinkExt.addEntry · (.criterion { link with decl, linked := modelProof.elim .modelDeclaration .property, text, names }))
 
 end Kukw
 

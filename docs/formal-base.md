@@ -134,7 +134,7 @@ The verification level of a criterion is how strongly it is guaranteed. The leve
 At every level, the implementation links to the criterion, with `implements` comments ([docs/trace-links.md](trace-links.md#what-a-comment-names)), and a spec links to it only theorems, with their propositions, and declarations of a Veil model inside that model, as `TRACE_001` states. A type that represents what a term of the [glossary](#glossary) names is linked to the term instead.
 
 - The level of each criterion is decided during clarification, for each criterion on its own: the project chooses how strongly each criterion is to be guaranteed (see [docs/vision.md](vision.md#formalize-what-matters)). A criterion is decided at `modelChecked` or `proved` only when a spec can formalize it.
-- `kukw check-links` reports a criterion at `proved` that no spec links to, a criterion at `modelChecked` to which no property of a Veil model is linked, and every link that the level of its criterion does not allow, as `TRACE_003` states, a criterion at `tested` that no test names, as `TRACE_005` states, and a criterion at any level that no implementation names, as `TRACE_007` states.
+- `kukw check-links` reports a criterion at `proved` that no spec links to, a criterion at `modelChecked` to which no property of a Veil model is linked, and every link that the level of its criterion does not allow, as `TRACE_003` states, a criterion at `tested` that no test names, as `TRACE_005` states, and a criterion at any level that no implementation names, or, at `modelChecked` or `proved`, whose propositions do not use the type of a term that it refers to ([below](#use-of-types)), as `TRACE_007` states.
 - `kukw check-axioms` checks that the proofs of what is linked to a criterion at `proved` are complete, as `TRACE_002` and `CHECK_001` state. Below `proved`, a proof may depend on `sorryAx`.
 
 <a id="ears-and-veil"></a>
@@ -240,11 +240,11 @@ A criterion refers to it in a slot, such as `if "the {formal_base} is {not_built
 - The definition is worded as what a user of the system observes. It names no type of a spec and no function of the implementation: these link to the term.
 - A term has no verification level. Behavior that is to be tested or proved is stated in a criterion, which may refer to the term.
 - A criterion refers to a term in the text of its slots, and Lean resolves the reference when the formal base is built. Doc comments and the statement of a requirement hold no references: they name a term in plain words. A term written in plain words, without a reference, is not found by a machine: review checks it.
-- Where a spec links a type to a term, the proposition that formalizes a criterion that refers to the term uses the type, or what it is made of, so that nothing that the term covers is left out of the claim ([When a proposition treats a term in another way](#other-treatment)). For a property of a Veil model, the actions that set the state that it speaks of count too: a property that states that a ghost flag is never set uses what the action that sets the flag uses. A formula of Veil's temporal logic names them itself. Review checks it.
+- For each term that a criterion at `modelChecked` or `proved` refers to in its own text, a proposition that formalizes the criterion uses the type that represents the term, so that nothing that the criterion speaks of is left out of the claim. `kukw check-links` reports a term whose type is not used ([The use of the types of terms](#use-of-types)).
 - A spec links to a term the one type that represents what the term names ([What a link to a term shows](#links-to-terms)), with `formalizes <term> with <type>`, as `TRACE_006` states. Nothing else is linked to a term: a theorem or a property states a claim, and is linked to a criterion, and a function, a constructor or a ghost relation is what a type is defined with.
 - A type is linked in the module that declares it. A type of Lean, of a library or of the implementation is not linked itself, but gets a name in the spec, such as `abbrev LastLogin := Nat`. So the spec says in one place what represents the term, and when an implementation detail changes, the change stays there. A type whose name needs `«»` is an error too, because no `kukw:` comment could follow it.
 - A term has one type in all specs. A second link does not build where it sees the first one, and `kukw check-links` reports the others, as `TRACE_007` states. When several specs treat a term, the type is declared in a module that they import.
-- A term that a criterion at `modelChecked` or `proved` refers to in its own text needs a type, and `kukw check-links` reports it when it has none. Another term may have no type. `kukw show-requirements` shows the type under the term, as the spec writes it, and says when a type that is needed is missing, as `VIEW_001` states.
+- A term that a criterion at `modelChecked` or `proved` refers to in its own text needs a type, and `kukw check-links` reports it when it has none. Another term may have no type. `kukw show-requirements` shows the type under the term, as the spec writes it, and says when a type that is needed is missing or not used, as `VIEW_001` states.
 - The implementation names the terms that it treats ([docs/trace-links.md](trace-links.md#what-a-comment-names)). Kukw reports a term that no implementation is linked to, a type linked to a term that no implementation follows, and a term that no criterion refers to, directly or through the definitions of other terms, as `TRACE_007` states. Whether the treatment is adequate is judged by a person ([docs/vision.md](vision.md#validation)).
 
 <a id="links-to-terms"></a>
@@ -301,9 +301,29 @@ A term that stands for two things is easy to miss in the words of a requirement,
 For example, the type linked to the term "archive" is a list of documents, and the proposition of a criterion on where an archive is read from speaks of a path.
 The criterion is about the directory of the archive, not about the archive, so that directory becomes a term, and the criterion says which of the two it means.
 
-When it is the same thing, a proposition may use a part of what represents it, or what the type is defined with, such as the function of its constraint.
-Whether that is adequate is judged in review.
+When it is the same thing, the proposition uses the type.
 When two specs need different views of the same thing, the type holds what both need, and each spec uses its part.
+
+<a id="use-of-types"></a>
+
+#### The use of the types of terms
+
+`TRACE_007` states when a proposition uses a type: it names the type, or it names a declaration in whose own type the type occurs, such as a field of a structure, a constructor or a function.
+For example, the type linked to the term "in use" is `UsedId`:
+
+| Proposition | Uses `UsedId` |
+| --- | --- |
+| `¬ ∃ i : UsedId, i.1 = next` | Yes: it names the type. |
+| `(registry.lookup next).isNone`, with `lookup : Id → Option UsedId` | Yes: the type of `lookup` names it. |
+| `¬ (declared next ∨ withdrawn next)` | No: it uses what the type is defined with. |
+| `isFree next`, with `def isFree (n : Id) : Prop := ¬ ∃ i : UsedId, i.1 = n` | No: only the definition of `isFree` names the type. |
+
+- The definitions of what a proposition names are not looked into, so that the terms of a criterion are seen in the proposition itself, and so that a proposition about a large function does not count as using every type in it. For the same reason, a structure that has a field of the type is no use of it, unless the proposition names the field.
+- One of the propositions of a criterion has to use the type of a term, not each of them. The others may state only a part of the criterion, such as how a number is written.
+- A term in a condition of the criterion counts as one in its response. The condition enters the proposition. When it cannot, such as for an assumption of a Veil model that no formula can name, the criterion is worded without the term.
+- Of a formula or a property of a Veil model, what it names itself counts, and not what an action that it names requires or does. A formula with a type that a `ghost function` gives is proved by unfolding the type before `unveil_temporal`, such as with `simp only [UsedId, Subtype.exists]`. Veil cannot generate a proof of a verification condition for every action or property that uses such a type itself.
+- When a proposition is written over a type with a constraint, such as `∀ p : PlainPath, …`, the constraint need not be repeated as a hypothesis, and that a value has the constraint is stated as `∃ p : PlainPath, p.1 = s`.
+- Whether the proposition says the right thing of the type is judged in review, such as whether the type stands only in a hypothesis that nothing needs.
 
 <a id="ids-and-areas"></a>
 

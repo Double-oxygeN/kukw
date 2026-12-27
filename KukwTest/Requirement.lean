@@ -136,16 +136,16 @@ run_cmd do
 
 -- The prefix of an area.
 -- kukw: tests REQ_004.accepts_prefix; checks RequirementIdText.isAreaPrefix_of_form
-#guard isValidAreaPrefix "CORE" && isValidAreaPrefix "A2" && isValidAreaPrefix "Z" && isValidAreaPrefix "A0Z9"
+#guard (AreaPrefix.read? "CORE").isSome && (AreaPrefix.read? "A2").isSome && (AreaPrefix.read? "Z").isSome && (AreaPrefix.read? "A0Z9").isSome
 -- kukw: tests REQ_004.rejects_other_prefix; checks RequirementIdText.form_of_isAreaPrefix
-#guard !isValidAreaPrefix "" && !isValidAreaPrefix "Core" && !isValidAreaPrefix "2CORE" &&
-  !isValidAreaPrefix "CO_RE" && !isValidAreaPrefix "CO-RE" && !isValidAreaPrefix "ÄB" && !isValidAreaPrefix "AÄ"
+#guard (AreaPrefix.read? "").isNone && (AreaPrefix.read? "Core").isNone && (AreaPrefix.read? "2CORE").isNone &&
+  (AreaPrefix.read? "CO_RE").isNone && (AreaPrefix.read? "CO-RE").isNone && (AreaPrefix.read? "ÄB").isNone && (AreaPrefix.read? "AÄ").isNone
 
 -- ID parsing: an ID of the form is read as its area and its number.
 -- kukw: tests REQ_004.accepts_id; checks RequirementIdText.readId_idText
-#guard splitRequirementId? "CORE_001" == some ("CORE", "001")
+#guard splitRequirementId? "CORE_001" == some ({ text := "CORE" }, "001")
 -- kukw: tests REQ_004.accepts_id; checks RequirementIdText.readId_idText
-#guard splitRequirementId? "A2_1234" == some ("A2", "1234")
+#guard splitRequirementId? "A2_1234" == some ({ text := "A2" }, "1234")
 -- Another text is not an ID.
 -- kukw: tests REQ_004.rejects_other_id; checks RequirementIdText.idText_readId
 #guard splitRequirementId? "CORE_01" == none && splitRequirementId? "CORE_000" == none &&

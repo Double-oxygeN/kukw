@@ -193,6 +193,9 @@ DEFINITION = "\npublic def fixDefinition : Nat := 0\n"
 # an implementation follows it.
 TYPE = "\npublic abbrev FixThing := { n : Nat // n = 1 }\n"
 LINK_THING = "formalizes thing with FixThing\n"
+
+# A proposition of `FIX_001.first` that uses the type of `thing`.
+USE_THING = "public theorem thing_is_one (t : FixThing) : t.1 = 1 := t.2\nformalizes FIX_001.first as ∀ t : FixThing, t.1 = 1 with thing_is_one\n"
 GLOSSARY = 'module\n\npublic import Kukw.Requirement\n\nglossary_term thing where\n  definition := "what is done"\n'
 CONFIG = '[[code]]\nfiles = ["src/*.py", "tests/*.py"]\nlineComment = "#"\n'
 
@@ -433,7 +436,7 @@ class CheckLinksTest(unittest.TestCase):
     # one to a criterion. A definition linked to a criterion does not build. The
     # term needs an implementation, which follows the type, and a criterion that
     # refers to it.
-    # kukw: tests TRACE_001.rejects_definition, TRACE_006.accepts_link, TRACE_006.links, TRACE_003.reported, TRACE_007.unimplemented_term, TRACE_007.unfollowed_definition, TRACE_007.unreferenced_term, TRACE_007.report, TRACE_003.exit_status
+    # kukw: tests TRACE_001.rejects_definition, TRACE_006.accepts_link, TRACE_006.links, TRACE_003.reported, TRACE_007.unimplemented_term, TRACE_007.unfollowed_definition, TRACE_007.unreferenced_term, TRACE_007.unused_type, TRACE_007.type_use, TRACE_007.report, TRACE_003.exit_status; checks MissingLinks.mem_unusedTypes, MissingLinks.mem_unusingCriteria
     def test_a_type_is_linked_to_a_term(self) -> None:
         source = self.write_glossary()
         spec = self.package / "Specs" / "Fix.lean"
@@ -457,6 +460,17 @@ class CheckLinksTest(unittest.TestCase):
         self.assertEqual(self.errors(), [third, unreferenced])
         self.refer_to_thing()
         self.build()
+        # `FIX_001.first` is at `proved`, and its proposition does not use the type.
+        self.assertEqual(
+            self.errors(),
+            [
+                third,
+                "error: no proposition that formalizes these criteria uses the type of the term thing, to which they refer: FIX_001.first",
+            ],
+        )
+        self.assertEqual(self.check_links().returncode, 1)
+        spec.write_text(source + TYPE + LINK_THING + USE_THING, encoding="utf-8")
+        self.build()
         self.assertEqual(self.errors(), [third])
 
     # A type is linked in the module that declares it, and a term once: a second
@@ -473,7 +487,7 @@ class CheckLinksTest(unittest.TestCase):
         spec.write_text(source + LINK_THIRD + TYPE, encoding="utf-8")
         self.add_spec("Link", header + "public import Specs.Fix\n\n" + LINK_THING)
         self.assert_does_not_build("'FixThing' is declared in Specs.Fix: a type is linked in the module that declares it")
-        spec.write_text(source + LINK_THIRD + TYPE + LINK_THING, encoding="utf-8")
+        spec.write_text(source + LINK_THIRD + TYPE + LINK_THING + USE_THING, encoding="utf-8")
         self.add_spec("Middle", header + "public import Specs.Fix\n")
         self.add_spec("Link", header + "public import Specs.Middle\n" + other)
         self.assert_does_not_build("the term 'thing' is already linked to 'FixThing'")

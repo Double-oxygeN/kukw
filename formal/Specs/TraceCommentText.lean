@@ -269,8 +269,8 @@ theorem eq_of_not_isPlain {c : Char} (h : isPlain c = false) :
 theorem isPlain_of_readId {s : String} (h : (RequirementIdText.readId s).isSome) :
     ∀ c ∈ s.toList, isPlain c = true := by
   obtain ⟨⟨area, n⟩, hp⟩ := Option.isSome_iff_exists.mp h
-  obtain ⟨rfl, ha, -⟩ := RequirementIdText.idText_readId hp
-  obtain ⟨c₀, cs, hcs, h₀, hcs'⟩ := RequirementIdText.form_of_isAreaPrefix ha
+  obtain ⟨rfl, -⟩ := RequirementIdText.idText_readId hp
+  obtain ⟨c₀, cs, hcs, h₀, hcs'⟩ := RequirementIdText.form_of_isAreaPrefix area
   intro c hc
   have hc' : c = '_' ∨ ('A' ≤ c ∧ c ≤ 'Z') ∨ ('0' ≤ c ∧ c ≤ '9') ∨ c.isDigit := by
     simp only [RequirementIdText.idText, String.toList_append, List.mem_append, hcs,

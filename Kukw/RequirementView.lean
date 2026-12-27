@@ -96,7 +96,7 @@ def selectGiven (known : NameSet) (args : Array Name) : Except (Array Name) (Arr
 /-- The prefix of the area and the number of the requirement ID `id`, such as `("REQ", 1)` for `REQ_001`. An ID of another form is taken as a prefix with the number 0. -/
 def idKey (id : Name) : String × Nat :=
   match splitRequirementId? id.toString with
-  | some (area, number) => (area, number.toNat!)
+  | some (area, number) => (area.text, number.toNat!)
   | none => (id.toString, 0)
 
 -- kukw: implements VIEW_001.all_requirements; follows RequirementView.selectAll_pairwise
@@ -195,6 +195,8 @@ structure CriterionEntry where
   missing : Bool := false
   /-- Whether no implementation is linked to it. -/
   unimplemented : Bool := false
+  /-- The terms that it refers to and whose type none of the propositions that formalize it uses. -/
+  unused : Array Name := #[]
   deriving Repr, BEq, Inhabited
 
 /-- A term of the glossary, as it is shown. -/
@@ -250,6 +252,7 @@ def entries (env : Environment) (ids : Array Name) (comments : Array Comment) : 
   let unimplementedTerms := (MissingLinks.unimplementedTerms glossary comments).map (·.name)
   let unfollowed := MissingLinks.unfollowedDefinitions termLinks comments
   let untyped := (MissingLinks.untypedTerms glossary termLinks criteria).map (·.1.name)
+  let unused := MissingLinks.unusedTypes (MissingLinks.signatures env) glossary termLinks criteria links
   let mut shown := #[]
   for id in ids do
     if let some r := requirements.find? (·.id == id) then
@@ -257,11 +260,12 @@ def entries (env : Environment) (ids : Array Name) (comments : Array Comment) : 
       let ownCriteria := criteria.filter (·.requirementId == id)
       for c in ownCriteria do
         let specs ← (specLinks links c.fullName).mapM fun link =>
-          declaration env link.decl link.text (!link.hasProposition && link.modelProof.isNone)
+          declaration env link.decl link.text (link.linked matches .modelDeclaration)
         entries := entries.push
           { criterion := c, specs, tests := testComments comments c.fullName,
             implementations := implementationComments comments c.fullName,
-            missing := missingNames.contains c.fullName, unimplemented := unimplementedCriteria.contains c.fullName }
+            missing := missingNames.contains c.fullName, unimplemented := unimplementedCriteria.contains c.fullName
+            unused := (unused.filter (·.2.contains c)).map (·.1.name) }
       let terms ← (MissingLinks.reachedTerms glossary (MissingLinks.referencesOf ownCriteria)).mapM fun term => do
         let specs ← (linksOfTerm termLinks term.name).mapM fun link => declaration env link.decl link.text true
         return {
@@ -405,6 +409,8 @@ def CriterionEntry.lines (style : Style) (term : Name → String) (e : Criterion
       | .modelChecked => "no property of a Veil model is linked to it inside its model"
       | _ => "no test names it with `tests`"
     lines := lines.push (missingLine style 4 what)
+  for t in e.unused do
+    lines := lines.push (missingLine style 4 s!"no proposition that formalizes it uses the type of {term t}")
   if e.unimplemented then
     lines := lines.push (missingLine style 4 noImplementation)
   return lines
@@ -443,6 +449,7 @@ def Entry.lines (style : Style) : Entry → Array String
       ((criteria.filter (·.criterion.level == level)).size, levelText level)
     let levels := (levels.filter (·.1 > 0)).map fun (n, word) => s!"{n} {word}"
     let missingCount := (criteria.filter (·.missing)).size + (criteria.filter (·.unimplemented)).size +
+      (criteria.map (·.unused.size)).sum +
       (terms.filter (·.untyped)).size + (terms.filter (·.unimplemented)).size + (terms.map (·.unfollowed.size)).sum
     let missingText := if missingCount > 0 then
         s!"{style.boldRed "Missing links:"} {style.red (toString missingCount)}"

@@ -47,13 +47,13 @@ meta def expectError (input : String) (parts : List String) (unknownKeys : Array
 
 /-- The settings with the directory of the formal base `path`, set by `formalDir`. -/
 meta def formalDirSet (path : List String) : Settings :=
-  { formalBase := { path, set := true } }
+  { formalBase := { path := { components := path }, set := true } }
 
 /-! ## The settings -/
 
 -- Without the file, or without a setting, every setting is its default.
 -- kukw: tests PROJ_001.default_dir; checks FormalBaseDir.formalDir_nil, FormalBaseDir.formalDir_of_lookup_none
-#guard ({} : Config).settings matches .ok { formalBase := { path := ["formal"], set := false }, code := #[] }
+#guard ({} : Config).settings matches .ok { formalBase := { path := { components := ["formal"] }, set := false }, code := #[] }
 run_cmd do
   expectSettings "" {}
   expectSettings "# no settings\n" {}
@@ -83,7 +83,7 @@ run_cmd do
   expectSettings "[[code]]\nfiles = [\"Kukw/**/*.lean\", \"Main.lean\"]\nlineComment = \"--\"\n\n[[code]]\nfiles = [\"src/**/*.py\", \"!src/vendor/**\"]\nlineComment = \"#\"\n"
     { code := #[codeEntry ["Kukw/**/*.lean", "Main.lean"] "--", codeEntry ["src/**/*.py", "!src/vendor/**"] "#"] }
   expectSettings "code = [{ files = [\"a/*.lean\"], lineComment = \"--\" }]\nformalDir = \"spec\""
-    { formalBase := { path := ["spec"], set := true }, code := #[codeEntry ["a/*.lean"] "--"] }
+    { formalBase := { path := { components := ["spec"] }, set := true }, code := #[codeEntry ["a/*.lean"] "--"] }
   expectSettings "code = []\n" {}
 
 /-! ## Errors -/

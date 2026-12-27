@@ -4,6 +4,8 @@ public import Veil
 public import Kukw.TraceLink
 public import KukwTest.Requirement
 public import KukwTest.TraceLink.Imported
+public import Kukw.MissingLinks
+meta import Kukw.MissingLinks
 meta import Kukw.TraceLink
 
 /-!
@@ -147,25 +149,26 @@ run_cmd do
       | Lean.throwError m!"trace link from {decl} to {criterion} is not recorded"
     return link
   let link : TraceLink ← find `LINK_001.one_leader `LinkTest.single_leader
-  let proof := (link.modelProof.getD #[]).qsort Lean.Name.lt
+  let .property conditions := link.linked | Lean.throwError m!"the link to a property is not recorded as one: {repr link}"
+  let proof := conditions.qsort Lean.Name.lt
   let expected := #[`LinkTest.elect_doesNotThrow, `LinkTest.elect_single_leader,
     `LinkTest.initializer_doesNotThrow, `LinkTest.initializer_single_leader].qsort Lean.Name.lt
   unless link.requirementId == `LINK_001 && proof == expected do
     Lean.throwError m!"the link to a property does not record its proof: {repr link}"
   let early : TraceLink ← find `LINK_001.elect_without_leader `LinkTest.single_leader
-  unless early.modelProof == some #[] do
+  unless early.linked == .property #[] do
     Lean.throwError m!"a link before `#gen_spec` records a proof: {repr early}"
   let actionLink : TraceLink ← find `LINK_001.elect_without_leader `LinkTest.elect
-  unless actionLink.modelProof.isNone && !actionLink.hasProposition do
+  unless actionLink.linked == .modelDeclaration && actionLink.names.isEmpty do
     Lean.throwError m!"a link to an action records a proof: {repr actionLink}"
   let imported : TraceLink ← find `TEST_001.it_is_done `LinkTest.elect
   unless imported.requirementId == `TEST_001 do
     Lean.throwError m!"the link to an imported criterion is not recorded: {repr imported}"
   let theorem_ : TraceLink ← find `LINK_002.greater `lt_succ'
-  unless theorem_.hasProposition && theorem_.modelProof.isNone do
+  unless theorem_.linked == .theorem do
     Lean.throwError m!"the link to a theorem is not recorded with its proposition: {repr theorem_}"
   let imported : TraceLink ← find `LINK_002.greater `importedLtSucc
-  unless imported.hasProposition do
+  unless imported.linked == .theorem do
     Lean.throwError m!"the link to an imported theorem is not recorded with its proposition: {repr imported}"
 
 -- A link records what it formalizes as the spec writes it: the proposition after
@@ -687,12 +690,155 @@ run_cmd do
   let links := (traceLinks env).filter (·.decl == `FormulaTest.flag_always)
   unless links.map (·.text) == #[some "□ ⌜ flag = true ∨ flag = false ⌝", some "(□ (⌜ (flag = true) ∨ flag = false ⌝))"] do
     Lean.throwError m!"unexpected links: {repr links}"
-  unless links.all fun l => l.criterion == `LINK_002.greater && l.hasProposition &&
-      l.temporalProof == some #[`FormulaTest.flag_always._proof, `FormulaTest.progress._proof] &&
-      (l.modelProof.getD #[]).size == 4 do
+  unless links.all fun l => l.criterion == `LINK_002.greater &&
+      match l.linked with
+      | .temporal theorems conditions =>
+        theorems == #[`FormulaTest.flag_always._proof, `FormulaTest.progress._proof] && conditions.size == 4
+      | _ => false do
     Lean.throwError m!"unexpected proofs: {repr links}"
   if env.contains (`FormulaTest ++ formulaName) then
     Lean.throwError "the definition of the formula after `as` is left behind"
+
+/-! ## What a claim names -/
+
+/-- A structure, one of whose fields has a type that no other declaration names. -/
+public structure Named where
+  number : Nat
+  flag : Option Nat
+
+/-- A predicate whose definition names what its own type does not. -/
+@[expose] public def isSmall (n : Nat) : Prop := (⟨n, none⟩ : Named).number < 10
+
+public theorem named_number (x : Named) : x.number = x.number := rfl
+public theorem small_zero : isSmall 0 := by simp [isSmall]
+public theorem named_flag (n : Nat) : (Named.mk n none).flag = none := rfl
+
+-- kukw: tests TRACE_007.type_use
+formalizes LINK_002.greater as ∀ x : Named, x.number = x.number with named_number
+formalizes LINK_002.greater as isSmall 0 with small_zero
+formalizes LINK_002.greater as ∀ n : Nat, (Named.mk n none).flag = none with named_flag
+
+-- A proposition uses a type that it names, or that occurs in the type of what it
+-- names, such as of a field, but not one that only a definition or another field of a
+-- structure names.
+-- kukw: tests TRACE_007.type_use; checks MissingLinks.uses_iff
+run_cmd do
+  let env ← Lean.getEnv
+  let signature := MissingLinks.signatures env
+  let used (decl name : Lean.Name) : Lean.Elab.Command.CommandElabM Bool := do
+    let some link := (traceLinks env).find? (·.decl == decl) | Lean.throwError m!"no link of {decl}"
+    return MissingLinks.uses signature link name
+  for (decl, name, expected) in [(`named_number, `Named, true), (`named_number, `Option, false),
+      (`named_flag, `Option, true), (`small_zero, `Named, false), (`small_zero, `Nat, true)] do
+    unless (← used decl name) == expected do
+      Lean.throwError m!"{decl} is seen to {if expected then "not " else ""}use {name}"
+
+/-- A type of a component of the state. -/
+public abbrev Colour := Nat
+
+-- A model with a guard that uses the type `Lit`, which only one of its formulas names.
+veil module NamesTest
+
+type node
+
+relation lit : node → Bool
+
+#gen_state
+
+ghost relation shining (n : node) := lit n
+ghost function Lit : Type := { n : node // shining n }
+
+after_init {
+  lit N := false
+}
+
+action light (n : node) {
+  require ∀ l : Lit, l.1 ≠ n
+  lit n := true
+}
+
+action rest {
+  pure ()
+}
+
+#guard_msgs (drop warning) in
+#gen_spec
+
+#gen_theorems
+
+prove_progress_by
+  unfold NextStep
+  rw [exists_comm]
+  refine ⟨Label.rest, ?_⟩
+  simp only [NextTr, rest.ext.tr]
+  exact ⟨_, rfl⟩
+
+temporal (only := verify) [always_boolean] □ (∀ n, (⟨ light n ⟩ → ⌜ shining n ∨ ¬ shining n ⌝))
+prove_temporal_by [always_boolean]
+  tclear hInit hInv hNext
+  tmonotone
+  unveil_temporal
+  grind
+temporal (only := verify) [always_lit] □ (∀ n, (⟨ light n ⟩ → ⌜ ∀ l : Lit, shining l.1 ⌝))
+prove_temporal_by [always_lit]
+  tclear hInit hInv hNext
+  tmonotone
+  simp only [Lit, Subtype.forall]
+  unveil_temporal
+  grind
+
+formalizes LINK_001.one_leader with light
+formalizes LINK_002.greater as □ (∀ n, (⟨ light n ⟩ → ⌜ shining n ∨ ¬ shining n ⌝)) with always_boolean
+formalizes LINK_002.greater as □ (∀ n, (⟨ light n ⟩ → ⌜ ∀ l : Lit, shining l.1 ⌝)) with always_lit
+
+end NamesTest
+
+-- A model whose state has a component with the type `Colour`.
+veil module NamesOfProperty
+
+type node
+
+relation lit : node → Bool
+relation painted : node → Colour → Bool
+
+#gen_state
+
+ghost relation shining (n : node) := lit n
+ghost function Lit : Type := { n : node // shining n }
+
+after_init {
+  lit N := false
+  painted N C := false
+}
+
+safety [boolean] shining N ∨ ¬ shining N
+safety [any_colour] painted N C ∨ ¬ painted N C
+#guard_msgs (drop warning) in
+safety [lit_shines] ∀ l : Lit, shining l.1
+
+#guard_msgs (drop warning) in
+#gen_spec
+
+formalizes LINK_001.one_leader with boolean, any_colour, lit_shines
+
+end NamesOfProperty
+
+-- A claim of a model names what its text names. What Veil adds is left out: the
+-- parameters that the guard of `light` needs, which name `Lit`, the transition of
+-- `light`, also when the formula names the action, and the theory and the state,
+-- also when a ghost relation is given them. Only a claim that uses a component of the
+-- state names its type.
+-- kukw: tests TRACE_007.type_use
+run_cmd do
+  let env ← Lean.getEnv
+  for (decl, expected) in [(`NamesTest.always_boolean, #[`NamesTest.shining]),
+      (`NamesTest.always_lit, #[`NamesTest.Lit, `NamesTest.shining]), (`NamesTest.light, #[]),
+      (`NamesOfProperty.boolean, #[`NamesOfProperty.shining]), (`NamesOfProperty.any_colour, #[`Colour]),
+      (`NamesOfProperty.lit_shines, #[`NamesOfProperty.Lit, `NamesOfProperty.shining])] do
+    let some link := (traceLinks env).find? (·.decl == decl) | Lean.throwError m!"no link of {decl}"
+    let named := link.names.filter fun n => (`NamesTest).isPrefixOf n || (`NamesOfProperty).isPrefixOf n || n == `Colour
+    unless named.qsort Lean.Name.lt == expected do
+      Lean.throwError m!"{decl} is seen to name {named}"
 
 -- In a model that gets stuck, a formula holds although a reachable state violates
 -- it: here, `flag` becomes `true`. Its property cannot be linked.
