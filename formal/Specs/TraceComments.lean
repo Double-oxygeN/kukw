@@ -396,6 +396,8 @@ end
 section
 open TraceComments
 
+formalizes formal_base with FormalBase
+formalizes trace_link_comment with Link
 formalizes veil_property with Declaration.property
 formalizes temporal_property with Declaration.temporal
 

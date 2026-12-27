@@ -26,7 +26,7 @@ requirements of its formal base whose IDs are given, or every requirement with
   tests, and the links that are missing;
 - the declarations that formalize each criterion, as the specs write them;
 - the terms of the glossary that its criteria refer to, with their definitions
-  and the declarations of the specs that carry their meaning.
+  and the declarations of the specs that show how the specs treat what they name.
 
 It shows, and does not check: checking is the task of `kukw check-links`.
 -/
@@ -38,7 +38,7 @@ requirement VIEW_001 where
       shall "accept as the arguments of `kukw show-requirements` one or more IDs of requirements, or `--all`, together with at most one of `--color` and `--no-color`, and take an option that is given more than once as given once"
     /-- With other arguments, `kukw show-requirements` prints its usage and exits with status 1. -/
     criterion rejects_other_arguments tested
-      if "`kukw show-requirements` is run with arguments of another form, such as neither an ID nor `--all`, `--all` with an ID, both `--color` and `--no-color`, an area prefix or a criterion"
+      if "`kukw show-requirements` is run with arguments of another form, such as neither an ID nor `--all`, `--all` with an ID, both `--color` and `--no-color`, an {area} prefix or a criterion"
       shall "print its usage on standard error, print nothing on standard output, and exit with status 1"
     /-- Given IDs, it shows those requirements, each once, in the order they are first given. -/
     criterion given_requirements proved
@@ -47,7 +47,7 @@ requirement VIEW_001 where
     /-- With `--all`, it shows every declared and withdrawn requirement, in the order of their IDs. -/
     criterion all_requirements proved
       when "`kukw show-requirements` is run at the root of a project with `--all`, and arguments that it accepts"
-      shall "show every declared and every withdrawn requirement, in the order of their IDs: by the prefix of their area, then by their number"
+      shall "show every declared and every withdrawn requirement, in the order of their IDs: by the prefix of their {area}, then by their number"
     /-- An ID that is neither declared nor withdrawn is reported, and nothing is shown. -/
     criterion undeclared_id tested
       if "`kukw show-requirements` is run at the root of a project with arguments that it accepts and an ID that is given is not {used_id}"
@@ -55,20 +55,20 @@ requirement VIEW_001 where
     /-- Each declared requirement is shown with its ID, title and statement, and the numbers of its criteria at each verification level and of its missing links. -/
     criterion summary tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each declared requirement that it shows its ID, its title, its statement, the number of its criteria at each verification level, and the number of its missing links"
+      shall "show for each declared requirement that it shows its ID, its title, its statement, the number of its criteria at each {verification_level}, and the number of its missing links"
     /-- Each criterion is shown with its name, doc comment, pattern of EARS and verification level. -/
     criterion criterion_shown tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each criterion that it shows its name, its doc comment, its pattern of EARS and its verification level"
+      shall "show for each criterion that it shows its name, its doc comment, its {ears_pattern} and its {verification_level}"
     /-- The pattern of a criterion is written out as one English sentence in upper case, with the subject `THE SYSTEM`. -/
     criterion pattern_sentence tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "write out the pattern of each criterion that it shows as one sentence: the clauses of its slots in the order `WHERE`, `WHILE`, `WHEN` or `IF`, then `THE SYSTEM SHALL`, separated by commas, with `THEN` before `THE SYSTEM SHALL` after a clause of `IF`, the keywords in upper case and the text of each slot as written, whatever its language, except that a reference to a term is shown as its display name, or as its reference name when it has none, and `\\\{` as `\{`"
+      shall "write out the {ears_pattern} of each criterion that it shows as one sentence: the clauses of its slots in the order `WHERE`, `WHILE`, `WHEN` or `IF`, then `THE SYSTEM SHALL`, separated by commas, with `THEN` before `THE SYSTEM SHALL` after a clause of `IF`, the keywords in upper case and the text of each slot as written, whatever its language, except that a reference to a term is shown as its display name, or as its reference name when it has none, and `\\\{` as `\{`"
     /-- With colors, a reference to a term has a color of its own in the sentence. -/
     criterion term_color tested
       while "the output has colors"
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show each reference to a term in the pattern of a criterion in a color that nothing else in the sentence has"
+      shall "show each reference to a term in the {ears_pattern} of a criterion in a color that nothing else in the sentence has"
     /-- Each declared requirement is shown with exactly the terms that its criteria refer to, directly or through definitions, with their names and definitions. -/
     criterion terms_shown proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
@@ -92,10 +92,10 @@ requirement VIEW_001 where
     /-- The missing links are exactly those of a criterion at `proved` without a spec, at `modelChecked` without a property of a Veil model, or at `tested` without a test. -/
     criterion missing_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show as missing exactly the criteria that it shows whose decided verification level is `proved` and that no `formalizes` links to, those at `modelChecked` that have no {linked_property}, and those at `tested` that no well-formed `tests` comment names"
+      shall "show as missing exactly the criteria that it shows whose decided {verification_level} is `proved` and that no `formalizes` links to, those at `modelChecked` that have no {linked_property}, and those at `tested` that no well-formed `tests` comment names"
     /-- A trace link comment of a wrong form is neither shown nor reported. -/
     criterion malformed_comment proved
-      if "`kukw show-requirements` is run at the root of a project with arguments that it accepts and reads a trace link comment into an error"
+      if "`kukw show-requirements` is run at the root of a project with arguments that it accepts and reads a {trace_link_comment} into an error"
       shall "not show the comment, and not report it"
     /-- Each declaration linked to a criterion or a term is shown with its name, doc comment and module, and, as the spec writes it, the proposition of a theorem, the formula of a temporal property of a Veil model linked with it, the expression of another property, or the declaration of an action or another declaration of a Veil model whose text Veil keeps. -/
     criterion formal_definitions tested
@@ -112,7 +112,7 @@ requirement VIEW_001 where
     /-- It reads the trace link comments of the files that `code` names, as `kukw check-links` reads them. -/
     criterion reads_comments tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "read the trace link comments of the files that the setting `code` of `kukw.config.toml` names, as `kukw check-links` reads them"
+      shall "read each {trace_link_comment} of the files that the setting `code` of `kukw.config.toml` names, as `kukw check-links` reads it"
     /-- On a terminal, without `NO_COLOR` and without a color option, the output has colors. -/
     criterion colors_on_terminal tested
       while "standard output is a terminal and the environment variable `NO_COLOR` is not set to a non-empty value"

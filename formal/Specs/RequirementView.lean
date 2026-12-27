@@ -426,6 +426,8 @@ end
 section
 open RequirementView TraceComments
 
+formalizes spec_link with SpecLink, TermLink
+
 formalizes VIEW_001.given_requirements
   as ∀ (known args shown : List String),
     selectGiven known args = .ok shown ↔ (∀ x ∈ args, x ∈ known) ∧ shown = firstOccurrences args

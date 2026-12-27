@@ -11,9 +11,9 @@ public import Kukw.LinkCheck
 
 What `kukw show-requirements` shows: the requirements of the formal base of a
 project whose IDs are given, or all of them, each with its acceptance criteria,
-the terms that these refer to, with the declarations of the specs that carry
-their meaning, the links to the criteria from the specs, the implementation and
-the tests, the links that are missing, and the declarations that formalize the
+the terms that these refer to, with the declarations of the specs that are linked
+to them, the links to the criteria from the specs, the implementation and the
+tests, the links that are missing, and the declarations that formalize the
 criteria, as the specs write them.
 
 `Kukw.RequirementView.Arguments.parse` reads the arguments of the command,

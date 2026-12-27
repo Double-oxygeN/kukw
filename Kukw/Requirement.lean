@@ -157,17 +157,21 @@ syntax (name := requirementCmd) (docComment)? "requirement " ident " where"
   ppIndent(ppLine &"title" " := " str
     (ppLine &"acceptance" ppIndent((ppLine atomic(criterionDecl))+))?) : command
 
--- kukw: implements REQ_002, REQ_003
+-- kukw: implements REQ_002, REQ_003, REQ_004
 /--
-The doc comment `doc?` of a command and its text. The commands take the doc
-comment as optional in their syntax, so that a declaration without one is
-reported with `message` at `ref` instead of failing to parse.
+The doc comment `doc?` of a command and its text, without the whitespace around
+it. The commands take the doc comment as optional in their syntax, so that a
+declaration without one is reported with `message` at `ref` instead of failing
+to parse. One that is empty or blank is reported with `message` too.
 -/
 meta def requireDocComment (doc? : Option (TSyntax ``Parser.Command.docComment)) (ref : Syntax)
     (message : MessageData) : CommandElabM (TSyntax ``Parser.Command.docComment × String) := do
   let some doc := doc?
     | throwErrorAt ref message
-  return (doc, ← getDocStringText doc)
+  let text := (← getDocStringText doc).trimAscii.toString
+  if text.isEmpty then
+    throwErrorAt doc message
+  return (doc, text)
 
 -- kukw: implements REQ_004; follows RequirementIds.declare_area
 @[command_elab requirementAreaCmd, inherit_doc requirementAreaCmd]
@@ -179,11 +183,7 @@ meta def elabRequirementArea : CommandElab := fun stx => do
     throwErrorAt area "invalid area prefix '{name}': use an upper-case letter from A to Z followed by such letters and digits 0 to 9, such as CORE"
   if (requirementAreas (← getEnv)).contains name then
     throwErrorAt area "requirement area '{name}' is already declared"
-  let message := "a requirement area needs its description in the doc comment"
-  let (doc, text) ← requireDocComment doc? area message
-  let description := text.trimAscii.toString
-  if description.isEmpty then
-    throwErrorAt doc message
+  let (doc, description) ← requireDocComment doc? area "a requirement area needs its description in the doc comment"
   let declId := mkIdentFrom area (`_root_.Kukw.RequirementArea ++ name)
   elabCommand (← `(
     $doc:docComment
@@ -336,13 +336,10 @@ meta def readCriterion (id : Name) (stx : Syntax) : CommandElabM (Ident × Crite
     throwErrorAt nameStx "invalid criterion name '{name}': the name of a criterion is one identifier, such as `prints_version`"
   if requirementFieldNames.contains name then
     throwErrorAt nameStx "invalid criterion name '{name}': it is the name of a field of a requirement"
-  let message := "a criterion needs its statement in the doc comment"
-  let (doc, text) ← requireDocComment (stx[0].getOptional?.map (⟨·⟩)) nameStx message
+  let (_, text) ← requireDocComment (stx[0].getOptional?.map (⟨·⟩)) nameStx "a criterion needs its statement in the doc comment"
   -- The doc comment is indented in the requirement: its lines are joined without that indentation.
   let lines := (text.splitOn "\n").map (·.trimAscii.toString)
   let statement := "\n".intercalate (lines.filter (!·.isEmpty))
-  if statement.isEmpty then
-    throwErrorAt doc message
   let level ← readLevel stx[3]
   let pattern ← readPattern name stx[4]
   return (nameStx, { requirementId := id, name, statement, pattern, level })
@@ -363,11 +360,7 @@ meta def elabRequirement : CommandElab := fun stx => do
     throwErrorAt id "requirement '{name}' is already declared"
   if (withdrawnRequirementIds env).contains name then
     throwErrorAt id "requirement '{name}' is withdrawn: its ID is never declared again"
-  let message := "a requirement needs its statement in the doc comment"
-  let (doc, text) ← requireDocComment (stx[0].getOptional?.map (⟨·⟩)) id message
-  let statement := text.trimAscii.toString
-  if statement.isEmpty then
-    throwErrorAt doc message
+  let (doc, statement) ← requireDocComment (stx[0].getOptional?.map (⟨·⟩)) id "a requirement needs its statement in the doc comment"
   let mut criteria : Array (Ident × Criterion) := #[]
   for criterionStx in criterionStxs do
     let (nameStx, criterion) ← readCriterion name criterionStx
@@ -438,11 +431,7 @@ meta def elabWithdrawnRequirement : CommandElab := fun stx => do
     throwErrorAt id "requirement '{name}' is already withdrawn"
   if (requirementIds env).contains name then
     throwErrorAt id "requirement '{name}' is declared: replace its declaration with the withdrawal"
-  let message := "a withdrawn requirement needs the reason in the doc comment"
-  let (doc, text) ← requireDocComment doc? id message
-  let reason := text.trimAscii.toString
-  if reason.isEmpty then
-    throwErrorAt doc message
+  let (doc, reason) ← requireDocComment doc? id "a withdrawn requirement needs the reason in the doc comment"
   let declId := mkIdentFrom id (`_root_ ++ name)
   elabCommand (← `(
     $doc:docComment

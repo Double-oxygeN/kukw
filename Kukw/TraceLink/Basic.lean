@@ -70,11 +70,11 @@ structure TraceLink where
   deriving Repr, BEq, Inhabited
 
 -- kukw: implements TRACE_006, VIEW_001
-/-- A trace link from a declaration of a spec to the term of the glossary whose meaning it carries. -/
+/-- A trace link to a term of the glossary from a declaration that shows how a spec treats what the term names. -/
 structure TermLink where
   /-- The reference name of the term, such as `veil_property`. -/
   term : Name
-  /-- The declaration that carries the meaning of the term, such as a definition. -/
+  /-- The declaration that shows how the spec treats what the term names, such as a type or a definition. -/
   decl : Name
   /--
   The declaration as the spec writes it, when it is an action, a transition, a

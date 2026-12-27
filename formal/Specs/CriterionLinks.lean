@@ -148,6 +148,7 @@ end
 section
 open CriterionLinks
 
+formalizes spec_link with Link
 formalizes linked_property with Linked.property
 formalizes linked_temporal_property with Linked.temporal
 

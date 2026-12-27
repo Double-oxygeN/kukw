@@ -383,7 +383,7 @@ end
 section
 open FormalBaseDir
 
-formalizes plain_path with allowed
+formalizes plain_path with components
 
 formalizes PROJ_001.default_dir as formalDir [] = some ["formal"] with formalDir_nil
 formalizes PROJ_001.default_dir

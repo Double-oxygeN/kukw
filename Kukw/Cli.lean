@@ -347,6 +347,18 @@ def checkAxioms : IO UInt32 := do
   IO.print result.report
   return if result.isOk then 0 else 1
 
+-- kukw: implements VIEW_001
+/--
+Whether the output of `kukw show-requirements` has colors: what `option` says,
+the option `--color` or `--no-color` if one is given, and otherwise when standard
+output is a terminal and `NO_COLOR` is not set to a non-empty value.
+-/
+def usesColor (option : Option Bool) : IO Bool := do
+  if let some color := option then
+    return color
+  let noColor := (← IO.getEnv "NO_COLOR").any (!·.isEmpty)
+  return (← (← IO.getStdout).isTty) && !noColor
+
 -- kukw: implements VIEW_001, PROJ_001, PROJ_002
 /--
 Shows, with `Kukw.RequirementView`, the requirements of the formal base whose
@@ -354,11 +366,10 @@ IDs the arguments `args` give, or every requirement with `--all`, among the
 requirements and the specs that the root modules `rootModules` of the formal
 base import, as they were last built, with the trace link comments of the files
 of the implementation and the tests that `code` in `kukw.config.toml` names.
-Run at the root of the project. The output has colors with `--color`, and,
-without `--color` and `--no-color`, when standard output is a terminal and
-`NO_COLOR` is not set to a non-empty value. It reads the files after the formal
-base and after it checks the IDs, so that a formal base that cannot be read, or
-an ID that is not declared, is reported alone. Returns the exit code.
+Run at the root of the project. The output has colors as `usesColor` says. It
+reads the files after the formal base and after it checks the IDs, so that a
+formal base that cannot be read, or an ID that is not declared, is reported
+alone. Returns the exit code.
 -/
 def showRequirements (args : List String) : IO UInt32 := do
   let some parsed := Kukw.RequirementView.Arguments.parse args
@@ -392,11 +403,7 @@ def showRequirements (args : List String) : IO UInt32 := do
     | .error code => return code
   let comments := files.flatMap fun f => Kukw.TraceCommentCheck.read f.path f.lineComment f.text
   let entries ← Kukw.RequirementView.entries env ids comments
-  let color ← match parsed.color with
-    | some color => pure color
-    | none => do
-      let noColor := (← IO.getEnv "NO_COLOR").any (!·.isEmpty)
-      pure ((← (← IO.getStdout).isTty) && !noColor)
+  let color ← usesColor parsed.color
   IO.print (Kukw.RequirementView.render color (!settings.code.isEmpty) entries)
   return 0
 

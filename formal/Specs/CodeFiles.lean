@@ -596,6 +596,9 @@ end
 section
 open CodeFiles FormalBaseDir
 
+formalizes code_entry with Entry
+formalizes code_pattern with Pattern
+
 formalizes PROJ_002.rejects_other_code
   as ∀ (files : List String) (lineComment : String) (e : Entry), readEntry files lineComment = some e →
     (∃ p ∈ e.patterns, p.exclude = false) ∧ lineCommentAllowed lineComment = true ∧ e.lineComment = lineComment

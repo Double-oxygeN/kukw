@@ -62,7 +62,7 @@ This record supersedes 0086.
 ### Consequences
 
 * Good, because a change to code asks only for the judgments of the criteria or the terms that it names, and of any other criterion that a declaration that it follows is linked to.
-* Good, because the definitions of several specs that carry one term, and the code that decides it, are shown side by side.
+* Good, because the definitions of several specs that carry one term, and the code that carries it, are shown side by side.
 * Good, because code that matches no criterion shows either a link that is not needed or a behavior that no criterion states.
 * Good, because a definition stays linked to the same term when the level of a criterion changes. A theorem or a declaration of a Veil model stays linked to its criterion only as far as the new level allows it.
 * Bad, because a definition that helps to read a criterion, and that carries no term, cannot be linked to it.

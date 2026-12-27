@@ -47,3 +47,30 @@ glossary_term linked_temporal_property where
 glossary_term linked_property where
   display := "linked property"
   definition := "said of an acceptance criterion: a {veil_property} that a spec links to the criterion with `formalizes`, inside the Veil model"
+
+glossary_term verification_level where
+  display := "verification level"
+  definition := "how strongly an acceptance criterion is guaranteed: `untested`, `tested`, `modelChecked` or `proved`"
+
+glossary_term area where
+  definition := "a group of the requirements of a project, with a description, whose prefix the IDs of these requirements start with"
+
+glossary_term ears_pattern where
+  display := "pattern of EARS"
+  definition := "the condition and the response that an acceptance criterion states, each in a slot of its own after a keyword of EARS"
+
+glossary_term trace_link_comment where
+  display := "trace link comment"
+  definition := "a line comment of the implementation or the tests that starts with `kukw:` and links the code below it to the requirements and the specs"
+
+glossary_term spec_link where
+  display := "link of a spec"
+  definition := "what `formalizes` declares in a spec: that declarations belong to an acceptance criterion or to a term of the glossary"
+
+glossary_term code_entry where
+  display := "entry of `code`"
+  definition := "a table of the setting `code` of `kukw.config.toml`, which names files of the implementation or the tests and gives their line comment"
+
+glossary_term code_pattern where
+  display := "file pattern"
+  definition := "a string in `files` of an {code_entry}, which names files relative to the root of the project, or, when it starts with `!`, excludes them"
