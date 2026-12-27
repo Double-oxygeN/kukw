@@ -60,39 +60,29 @@ structure AxiomUse where
   axioms : Array Name
   deriving Repr, BEq, Inhabited
 
-/-- What a declaration linked to a criterion to be proved is, as the check sees it. -/
-inductive LinkedDecl where
-  /-- A theorem, and whether it depends on `sorryAx`. -/
-  | theorem (usesSorry : Bool)
-  -- kukw: implements linked_temporal_property; follows SpecLinks.LinkedTemporalProperty
-  /--
-  A temporal property of a Veil model, with the theorem that proves it and the
-  theorem that every state of the model has a next one, and with the theorems of
-  the verification conditions of the model: for each, whether it depends on
-  `sorryAx`, or `none` when it does not exist as a theorem.
-  -/
-  | temporal (theorems conditions : Array (Name × Option Bool))
-  /-- Any other declaration, which is not part of the proof. -/
-  | other
-  deriving Repr, BEq, Inhabited
+/--
+What the check sees of a theorem: whether it depends on `sorryAx`, or `none` when
+it does not exist as a theorem.
+-/
+abbrev Status := Name → Option Bool
 
 -- kukw: implements TRACE_002.missing_proof, TRACE_002.sorry_found; follows RequirementProofs.passes_proved
-/-- Whether a linked declaration is part of the proof of its criterion: a theorem or a temporal property. -/
-def LinkedDecl.isProof : LinkedDecl → Bool
-  | .other => false
-  | _ => true
+/-- Whether the declaration that `link` links is part of the proof of its criterion: a theorem or a temporal property. -/
+def isProof (link : TraceLink) : Bool :=
+  !(link.linked matches .property _ | .modelDeclaration)
 
--- kukw: implements TRACE_002.missing_proof, TRACE_002.sorry_found; follows RequirementProofs.not_complete_of_missing, RequirementProofs.not_complete_of_proved_nil, RequirementProofs.not_complete_theorem_sorry, RequirementProofs.not_complete_of_sorry
-/-- Whether a linked declaration is a complete proof: it is a theorem, or a temporal property whose model has at least one verification condition, and every theorem of its proof exists and none depends on `sorryAx`. -/
-def LinkedDecl.isCompleteProof : LinkedDecl → Bool
-  | .theorem usesSorry => !usesSorry
-  | .temporal theorems conditions => !conditions.isEmpty && (theorems ++ conditions).all (·.2 == some false)
-  | .other => false
+-- kukw: implements TRACE_002.veil_proof, TRACE_002.missing_proof, TRACE_002.sorry_found; follows RequirementProofs.complete_temporal, RequirementProofs.not_complete_of_missing, RequirementProofs.not_complete_of_proved_nil, RequirementProofs.not_complete_theorem_sorry, RequirementProofs.not_complete_of_sorry
+/-- Whether the declaration that `link` links is a complete proof: it is a theorem, or a temporal property whose model has at least one verification condition, and every theorem of its proof exists and none depends on `sorryAx`. -/
+def isCompleteProof (status : Status) (link : TraceLink) : Bool :=
+  match link.linked with
+  | .theorem | .modelTheorem => status link.decl == some false
+  | .temporal theorems conditions => !conditions.isEmpty && (theorems ++ conditions).all (status · == some false)
+  | .property _ | .modelDeclaration => false
 
--- kukw: implements TRACE_002.missing_proof, TRACE_002.sorry_found, TRACE_002.below_proved; follows RequirementProofs.passes_proved, RequirementProofs.passes_of_ne_proved
-/-- Whether a criterion at the level `level`, linked to the declarations `links`, passes the check of its proofs. -/
-def proofsPass (level : VerificationLevel) (links : List LinkedDecl) : Bool :=
-  level != .proved || links.all fun d => !d.isProof || d.isCompleteProof
+-- kukw: implements TRACE_002.missing_proof, TRACE_002.sorry_found, TRACE_002.below_proved; follows RequirementProofs.passes_proved, RequirementProofs.passes_of_ne_proved, RequirementProofs.passes_property
+/-- Whether a criterion at the level `level`, with the links `links`, passes the check of its proofs. -/
+def proofsPass (status : Status) (level : VerificationLevel) (links : List TraceLink) : Bool :=
+  level != .proved || links.all fun l => !isProof l || isCompleteProof status l
 
 /-- A criterion to be proved, and the declarations that show it has no complete proof. -/
 structure UnprovedCriterion where
@@ -146,7 +136,7 @@ private instance : MonadEnv EnvM where
 def axiomsOf (env : Environment) (decl : Name) : Array Name :=
   (collectAxioms decl : EnvM (Array Name)).run' env
 
--- kukw: implements CHECK_001.checked_declarations; follows DeclarationAxioms.mem_checked
+-- kukw: implements CHECK_001.checked_declarations; follows DeclarationAxioms.mem_checked, DeclarationAxioms.mem_declarations
 /-- Whether the declaration `decl` of `env` is declared in a module of the formal base. -/
 def isInFormalBase (env : Environment) (decl : Name) : Bool :=
   match env.getModuleIdxFor? decl with
@@ -225,16 +215,10 @@ def check (env : Environment) (isChecked : Name → Bool) : Result := Id.run do
       disallowedAxioms := disallowedAxioms.push ({ decl, axioms := sortByUserName own } : AxiomUse)
   disallowedAxioms := disallowedAxioms.qsort (userNameLt ·.decl ·.decl)
   let links := traceLinks env
-  let usesSorry (thm : Name) : Bool :=
-    ((axioms.find? thm).getD (.ofList (axiomsOf env thm).toList)).contains ``sorryAx
-  let isTheorem (decl : Name) : Bool := (env.find? decl).any (·.isTheorem)
-  let classify (link : TraceLink) : LinkedDecl :=
-    if isTheorem link.decl then .theorem (usesSorry link.decl)
-    else match link.temporalProof with
-      | some proof =>
-        let statuses := Array.map fun thm => (thm, if isTheorem thm then some (usesSorry thm) else none)
-        .temporal (statuses proof) (statuses (link.modelProof.getD #[]))
-      | none => .other
+  let status : Status := fun thm =>
+    if (env.find? thm).any (·.isTheorem) then
+      some (((axioms.find? thm).getD (.ofList (axiomsOf env thm).toList)).contains ``sorryAx)
+    else none
   let mut proved := #[]
   let mut unproved := #[]
   for c in Kukw.criteria env do
@@ -242,27 +226,29 @@ def check (env : Environment) (isChecked : Name → Bool) : Result := Id.run do
     let criterion := c.fullName
     let linked := links.filter (·.criterion == criterion)
     if linked.isEmpty then continue
-    -- Every link is checked, also when a declaration is linked more than once.
-    let decls := linked.map classify
     let mut entry : UnprovedCriterion := { criterion }
     -- The parts of the proof, each declaration once, in the order of its name.
     let mut parts : NameMap ProofPart := {}
-    for (link, decl) in linked.zip decls do
-      match decl with
-      | .theorem usesSorry =>
-        if usesSorry then entry := { entry with withSorry := entry.withSorry.push link.decl }
+    -- Every link is checked, also when a declaration is linked more than once.
+    for link in linked do
+      match link.linked with
+      | .theorem | .modelTheorem =>
+        match status link.decl with
+        | none => entry := { entry with missingTheorems := entry.missingTheorems.push link.decl }
+        | some true => entry := { entry with withSorry := entry.withSorry.push link.decl }
+        | some false => pure ()
         parts := parts.insert link.decl (.theorem link.decl)
       | .temporal theorems conditions =>
         let proof := theorems ++ conditions
         if conditions.isEmpty then entry := { entry with withoutConditions := entry.withoutConditions.push link.decl }
-        for (thm, status) in proof do
-          match status with
+        for thm in proof do
+          match status thm with
           | none => entry := { entry with missingTheorems := entry.missingTheorems.push thm }
           | some true => entry := { entry with withSorry := entry.withSorry.push thm }
           | some false => pure ()
         parts := parts.insert link.decl (.property link.decl proof.size)
-      | .other => pure ()
-    if proofsPass c.level decls.toList then
+      | .property _ | .modelDeclaration => pure ()
+    if proofsPass status c.level linked.toList then
       unless parts.isEmpty do
         proved := proved.push (criterion, (parts.toArray.qsort (userNameLt ·.1 ·.1)).map (·.2))
     else

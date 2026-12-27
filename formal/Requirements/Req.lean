@@ -72,7 +72,7 @@ requirement REQ_002 where
       shall "report an error"
     /-- As long as no withdrawal is removed, and requirements leave their module only by being withdrawn, an ID that is declared or withdrawn is never declared again, in any module. -/
     criterion never_redeclared proved
-      while "no withdrawal has been removed, and every requirement that left the module of its {area} was withdrawn"
+      while "no withdrawal has been removed, and every requirement that left its module was withdrawn"
       if "a requirement is declared with an ID that is {used_id}, in the same module or in another one"
       shall "report an error"
     /-- Withdrawing an ID that is already withdrawn is an error. -/

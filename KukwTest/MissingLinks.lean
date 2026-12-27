@@ -107,6 +107,45 @@ meta def referringCriteria : Array Criterion :=
 #guard (untypedTerms missingGlossary #[{ term := `c, decl := `Spec.C }] referringCriteria).map (·.1.name) == #[`a] &&
   (untypedTerms missingGlossary #[] (referringCriteria.extract 0 2)).isEmpty
 
+/-! ## The use of the types -/
+
+/-- A link of the declaration `decl` to the criterion `name`, whose claim names `names`. -/
+meta def claim (name decl : Name) (linked : Linked) (names : Array Name := #[]) : TraceLink :=
+  { requirementId := `MISS_001, criterion := `MISS_001 ++ name, decl, linked, names }
+
+/-- The names in the types of fictional declarations: `Spec.field` is a field of the type `Spec.A`. -/
+meta def signature : Name → Array Name
+  | `Spec.field => #[`Spec.S, `Spec.A]
+  | _ => #[]
+
+-- The claims of a criterion at `proved` are those of theorems and temporal
+-- properties, and those of one at `modelChecked` those of properties.
+-- kukw: tests TRACE_007.type_use, TRACE_007.unused_type; checks MissingLinks.mem_claimsOf
+#guard
+  let links := #[claim `d `thm .theorem, claim `d `about .modelTheorem, claim `d `prop (.property #[]), claim `d `always (.temporal #[] #[]),
+    claim `d `act .modelDeclaration, claim `c `thm .theorem, claim `c `prop (.property #[]), claim `c `act .modelDeclaration,
+    claim `b `prop (.property #[]), claim `b `thm .theorem]
+  missingCriteria.map (fun c => (claimsOf links c).map (·.decl)) == #[#[], #[], #[`prop], #[`thm, `about, `always]]
+
+-- A claim uses a type that it names, or that occurs in the type of what it names.
+-- kukw: tests TRACE_007.type_use; checks MissingLinks.uses_iff
+#guard uses signature (claim `d `thm .theorem #[`Spec.A]) `Spec.A && uses signature (claim `d `thm .theorem #[`Spec.field]) `Spec.A &&
+  !uses signature (claim `d `thm .theorem #[`Spec.S]) `Spec.A && !uses signature (claim `d `thm .theorem) `Spec.A
+
+-- `s` and `t` refer to `c`, and `t` also to `a`, in a condition. One claim that uses
+-- the type is enough. A criterion without a claim is not reported, such as `r`, and
+-- neither is a term without a type.
+-- kukw: tests TRACE_007.unused_type, VIEW_001.missing_links; checks MissingLinks.mem_unusedTypes, MissingLinks.mem_unusingCriteria
+#guard
+  let types : Array TermLink := #[{ term := `a, decl := `Spec.A }, { term := `c, decl := `Spec.C }]
+  let unused (types : Array TermLink) (links : Array TraceLink) :=
+    (unusedTypes signature missingGlossary types referringCriteria links).map fun (t, cs) => (t.name, cs.map (·.name))
+  let other := claim `s `other .theorem #[`Spec.S]
+  unused types #[other, claim `t `thm .theorem #[`Spec.C]] == #[(`a, #[`t]), (`c, #[`s])] &&
+    unused types #[other, claim `s `thm .theorem #[`Spec.C], claim `t `thm .theorem #[`Spec.field, `Spec.C]] == #[] &&
+    unused types #[claim `r `prop (.property #[]) #[`Spec.S], claim `q `thm .theorem] == #[(`c, #[`r])] &&
+    unused types #[claim `r `act .modelDeclaration] == #[] && unused #[] #[other] == #[]
+
 /-! ## Comments of a wrong form -/
 
 -- A comment of a wrong form names nothing.
@@ -122,14 +161,16 @@ meta def referringCriteria : Array Criterion :=
 #guard ({
     criterionCount := 4, termCount := 1, criteria := #[missingCrit `b .tested], terms := #[missingGlossary[0]!]
     definitions := #[{ term := `a, decl := `Spec.a }], unreferenced := #[missingGlossary[0]!]
-    repeated := #[(missingGlossary[1]!, #[`Spec.B, `Spec.B'])], untyped := #[(missingGlossary[0]!, #[missingCrit `d .proved, missingCrit `c .modelChecked])] } : Result).lines == #[
+    repeated := #[(missingGlossary[1]!, #[`Spec.B, `Spec.B'])], untyped := #[(missingGlossary[0]!, #[missingCrit `d .proved, missingCrit `c .modelChecked])]
+    unused := #[(missingGlossary[1]!, #[missingCrit `d .proved, missingCrit `c .modelChecked])] } : Result).lines == #[
   "Checked the implementation of 4 criteria and 1 term.",
   "error: MISS_001.b has no implementation: no comment names it with `implements`",
   "error: the term a has no implementation: no comment names it with `implements`",
   "error: Spec.a is linked to the term a, but no implementation follows it with `follows`",
   "error: no acceptance criterion refers to the term a",
   "error: the term b is linked more than once, to Spec.B, Spec.B': one type represents a term in all specs",
-  "error: no spec links a type to the term a with `formalizes`, but criteria at modelChecked or proved refer to it: MISS_001.d, MISS_001.c"]
+  "error: no spec links a type to the term a with `formalizes`, but criteria at modelChecked or proved refer to it: MISS_001.d, MISS_001.c",
+  "error: no proposition that formalizes these criteria uses the type of the term b, to which they refer: MISS_001.d, MISS_001.c"]
 
 -- The check passes only when it finds nothing.
 -- kukw: tests TRACE_003.exit_status, TRACE_005.exit_status
@@ -138,4 +179,5 @@ meta def referringCriteria : Array Criterion :=
   !({ definitions := #[{ term := `a, decl := `Spec.a }] } : Result).isOk &&
   !({ unreferenced := #[missingGlossary[0]!] } : Result).isOk &&
   !({ repeated := #[(missingGlossary[0]!, #[`Spec.A, `Spec.A])] } : Result).isOk &&
-  !({ untyped := #[(missingGlossary[0]!, #[missingCrit `d .proved])] } : Result).isOk
+  !({ untyped := #[(missingGlossary[0]!, #[missingCrit `d .proved])] } : Result).isOk &&
+  !({ unused := #[(missingGlossary[0]!, #[missingCrit `d .proved])] } : Result).isOk

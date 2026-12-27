@@ -2,6 +2,7 @@ module
 
 public import Kukw.TraceLink
 public import Requirements.Trace
+public import Specs.DeclarationKinds
 
 /-!
 # Spec: the links of the specs
@@ -20,6 +21,8 @@ depend on `sorryAx`, are at the boundary of the specs.
 public section
 
 namespace SpecLinks
+
+open DeclarationKinds
 
 /-- A verification condition that Veil generates for a model. -/
 structure Condition where
@@ -53,6 +56,13 @@ inductive Linked where
   | modelDeclaration
   deriving DecidableEq
 
+/-- What the linked declaration is, or `none` for another declaration of a Veil model, which the link does not tell apart further. -/
+@[expose] def Linked.kind? : Linked → Option Kind
+  | .theorem _ | .modelTheorem _ => some .theorem
+  | .property => some .property
+  | .temporal _ => some .temporal
+  | .modelDeclaration => none
+
 /-- A link to a criterion: the ID of its requirement and its name, the declaration, and what it is. -/
 structure CriterionLink where
   criterion : String × String
@@ -71,6 +81,36 @@ inductive SpecLink where
   | criterion (l : CriterionLink)
   | term (l : TermLink)
   deriving DecidableEq
+
+/-- The links to criteria among `links`. -/
+@[expose] def linksToCriteria (links : List SpecLink) : List CriterionLink :=
+  links.filterMap fun
+    | .criterion l => some l
+    | .term _ => none
+
+/-- The links to terms among `links`. -/
+@[expose] def linksToTerms (links : List SpecLink) : List TermLink :=
+  links.filterMap fun
+    | .term l => some l
+    | .criterion _ => none
+
+/-- A link to a criterion is among the links to criteria exactly when it is a link. -/
+theorem mem_linksToCriteria {links : List SpecLink} {l : CriterionLink} :
+    l ∈ linksToCriteria links ↔ .criterion l ∈ links := by
+  simp only [linksToCriteria, List.mem_filterMap]
+  constructor
+  · rintro ⟨x, hx, h⟩
+    cases x <;> simp_all
+  · exact fun h => ⟨_, h, rfl⟩
+
+/-- A link to a term is among the links to terms exactly when it is a link. -/
+theorem mem_linksToTerms {links : List SpecLink} {l : TermLink} :
+    l ∈ linksToTerms links ↔ .term l ∈ links := by
+  simp only [linksToTerms, List.mem_filterMap]
+  constructor
+  · rintro ⟨x, hx, h⟩
+    cases x <;> simp_all
+  · exact fun h => ⟨_, h, rfl⟩
 
 /-- A link of a property of a Veil model. -/
 abbrev LinkedProperty := { l : CriterionLink // l.linked = .property }

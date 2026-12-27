@@ -6,14 +6,13 @@ public import Kukw.Requirement.Basic
 /-!
 # Trace links from specs: data
 
-The structures of the trace links and the environment extensions that record the
+The structures of the trace links and the environment extension that records the
 links declared with `formalizes`, from declarations of specs to the acceptance
 criteria of requirements and to the terms of the glossary. The command is in
 `Kukw.TraceLink`.
 
-The links to criteria and those to terms are recorded apart, because a term has
-no verification level: the checks of the levels and the proofs read only the
-links to criteria.
+A term has no verification level, so the checks of the levels and the proofs read
+only the links to criteria, with `traceLinks`.
 
 The extensions and the functions that read them are not `meta`, so that a program
 such as the `kukw` command can read them from an imported environment.
@@ -27,7 +26,38 @@ namespace Kukw
 
 open Lean
 
--- kukw: implements spec_link; follows SpecLinks.SpecLink
+/-- What a link of a spec links to a criterion. -/
+inductive Linked where
+  /-- A theorem, linked with the proposition that it proves. -/
+  | theorem
+  /--
+  A theorem whose proposition is about the initial states, the transitions or the
+  invariants of a Veil model. `formalizes` records it as a theorem, and
+  `kukw check-links` finds it.
+  -/
+  | modelTheorem
+  -- kukw: implements linked_property; follows SpecLinks.LinkedProperty
+  /--
+  An `invariant` or a `safety` property of a Veil model, linked inside its model,
+  with the theorems of the verification conditions of the model that prove it: every
+  verification condition that Veil generates, except the alternatives that it does
+  not prove.
+  -/
+  | property (conditions : Array Name)
+  -- kukw: implements linked_temporal_property; follows SpecLinks.LinkedTemporalProperty
+  /--
+  A temporal property of a Veil model, linked inside its model with its formula,
+  with its proof: the theorem that proves the property and the theorem that every
+  state of the model has a next one, in `theorems`, because Veil states the first for
+  the infinite runs of the model in which its invariants always hold, and the
+  theorems of the verification conditions of the model, in `conditions`, as for a
+  property.
+  -/
+  | temporal (theorems conditions : Array Name)
+  /-- Another declaration of a Veil model, linked inside that model, such as an action or a ghost relation. -/
+  | modelDeclaration
+  deriving Repr, BEq, Inhabited
+
 /--
 A trace link from a declaration of a spec to the acceptance criterion that it
 formalizes: a theorem, linked with the proposition that it proves, or a
@@ -40,26 +70,8 @@ structure TraceLink where
   criterion : Name
   /-- The declaration that formalizes the criterion, such as a property of a Veil model or a theorem. -/
   decl : Name
-  /--
-  Whether the link states, with `as`, what the declaration proves: the
-  proposition of a theorem, or the formula of a temporal property of a Veil model.
-  -/
-  hasProposition : Bool := false
-  -- kukw: implements linked_property; follows SpecLinks.LinkedProperty
-  /--
-  When the declaration is a property of a Veil model, the theorems of the
-  verification conditions of the model that prove it: every verification
-  condition that Veil generates, except the alternatives that it does not prove.
-  -/
-  modelProof : Option (Array Name) := none
-  -- kukw: implements linked_temporal_property; follows SpecLinks.LinkedTemporalProperty
-  /--
-  When the link states the formula of a temporal property of a Veil model, the
-  theorem that proves the property and the theorem that every state of the model
-  has a next one, which are its proof together with `modelProof`: Veil states the
-  first for the infinite runs of the model in which its invariants always hold.
-  -/
-  temporalProof : Option (Array Name) := none
+  /-- What the declaration is, with what proves it. -/
+  linked : Linked := .modelDeclaration
   /--
   The text of what the declaration formalizes, as the spec writes it: the
   proposition or the formula after `as`, the expression of a property of a Veil
@@ -69,9 +81,14 @@ structure TraceLink where
   does not keep.
   -/
   text : Option String := none
+  /--
+  The declarations that the claim names, as `statedNames` gives them: the
+  proposition or the formula after `as`, or the expression of a property of a Veil
+  model. It is empty for any other declaration, which states no claim.
+  -/
+  names : Array Name := #[]
   deriving Repr, BEq, Inhabited
 
--- kukw: implements spec_link; follows SpecLinks.SpecLink
 /-- A trace link to a term of the glossary from the type that represents what the term names in the specs. -/
 structure TermLink where
   /-- The reference name of the term, such as `veil_property`. -/
@@ -85,29 +102,34 @@ structure TermLink where
   text : Option String := none
   deriving Repr, BEq, Inhabited
 
-/-- The trace links to criteria declared with `formalizes`, collected across imported modules. -/
-initialize traceLinkExt : SimplePersistentEnvExtension TraceLink (Array TraceLink) ←
+-- kukw: implements spec_link; follows SpecLinks.SpecLink
+/-- What is written with `formalizes` in a spec: a link to a criterion or to a term. -/
+inductive SpecLink where
+  /-- A link to a criterion. -/
+  | criterion (link : TraceLink)
+  /-- A link to a term. -/
+  | term (link : TermLink)
+  deriving Repr, BEq, Inhabited
+
+/-- The trace links declared with `formalizes`, collected across imported modules. -/
+initialize specLinkExt : SimplePersistentEnvExtension SpecLink (Array SpecLink) ←
   registerSimplePersistentEnvExtension {
-    name := `Kukw.traceLinkExt
+    name := `Kukw.specLinkExt
     addEntryFn := Array.push
     addImportedFn := fun modules => modules.foldl (· ++ ·) #[]
   }
 
 /-- The trace links to criteria declared in `env`. -/
 def traceLinks (env : Environment) : Array TraceLink :=
-  allEntries traceLinkExt env
-
-/-- The trace links to terms declared with `formalizes`, collected across imported modules. -/
-initialize termLinkExt : SimplePersistentEnvExtension TermLink (Array TermLink) ←
-  registerSimplePersistentEnvExtension {
-    name := `Kukw.termLinkExt
-    addEntryFn := Array.push
-    addImportedFn := fun modules => modules.foldl (· ++ ·) #[]
-  }
+  (allEntries specLinkExt env).filterMap fun
+    | .criterion link => some link
+    | .term _ => none
 
 /-- The trace links to terms declared in `env`. -/
 def termLinks (env : Environment) : Array TermLink :=
-  allEntries termLinkExt env
+  (allEntries specLinkExt env).filterMap fun
+    | .term link => some link
+    | .criterion _ => none
 
 /-- The texts of the declarations with `ghost function` of the module that is being elaborated, by their full names. -/
 initialize ghostFunctionTextExt : EnvExtension (NameMap String) ←
@@ -123,6 +145,70 @@ def veilInvariantsName : Name := `Invariants
 
 /-- The name of the theorem of `prove_progress_by`, below the name of the model. -/
 def progressTheoremName : Name := `progress ++ `_proof
+
+/-! ## What a claim names -/
+
+/--
+Adds to `names` the constants of `e`, a part of a property or a formula of a Veil
+model whose local definitions are unfolded. Where `isOpened` holds for `casesOn`
+of the theory or the state, Veil binds every component of it with its type, and
+only the components that are used count.
+-/
+private partial def namesOfPart (isOpened : Name → Bool) (names : NameSet) (e : Expr) : NameSet :=
+  match e with
+  | .const name _ => names.insert name
+  | .lam _ type body _ | .forallE _ type body _ => namesOfPart isOpened (namesOfPart isOpened names type) body
+  | .letE _ type value body _ => [type, value, body].foldl (namesOfPart isOpened) names
+  | .mdata _ e | .proj _ _ e => namesOfPart isOpened names e
+  | .app .. =>
+    let args := e.getAppArgs
+    if e.getAppFn.constName?.any isOpened then components names args.back!
+    else args.foldl (namesOfPart isOpened) (namesOfPart isOpened names e.getAppFn)
+  | _ => names
+where
+  /-- `namesOfPart` for the last argument of such a `casesOn`, a function of the components. -/
+  components (names : NameSet) : Expr → NameSet
+    | .lam _ type body _ =>
+      components (if body.hasLooseBVar 0 then namesOfPart isOpened names type else names) body
+    | e => namesOfPart isOpened names e
+
+/-- `e` with its local definitions unfolded, so that those that it does not use are gone. -/
+private partial def unfoldLocal (e : Expr) : Expr :=
+  e.replace fun
+    | .letE _ _ value body _ => some (unfoldLocal (body.instantiate1 value))
+    | _ => none
+
+-- kukw: implements TRACE_007.type_use
+/--
+The declarations that `claim` names: a proposition, or, with the name `model` of a
+Veil model, the definition that Veil gives to a property or a formula of it.
+
+Such a definition is not only what the source writes. Its parameters hold what the
+guards of all actions need, and it defines the transition of every action, also
+when the formula names none. It also puts the theory and the state together for
+each ghost relation, from all components of the model. This is left out, and so are
+the transitions of the actions that the formula names, because what an action does
+is not a part of the claim.
+
+The names below the name of the model are Veil's, and are written here so that this
+module does not import Veil; the tests check that they agree.
+-/
+def statedNames (claim : Expr) (model? : Option Name := none) : Array Name :=
+  match model? with
+  | none => claim.getUsedConstants
+  | some model =>
+    let records := [model ++ `Theory, model ++ `State]
+    let isBelow (last : Name) (name : Name) := records.any fun record => privateToUserName name == record ++ last
+    let isPart (name : Name) := records.any (·.isPrefixOf (privateToUserName name))
+    let isTransition (name : Name) := model.isPrefixOf (privateToUserName name) && name matches .str (.str _ "ext") "tr"
+    let written := unfoldLocal <| (belowParameters claim).replace fun e =>
+      if e.getAppFn.constName?.any (isBelow `mk) then some (.sort .zero) else none
+    (namesOfPart (isBelow `casesOn) {} written).toArray.filter fun name => !isPart name && !isTransition name
+where
+  /-- The body of a definition, without its parameters. -/
+  belowParameters : Expr → Expr
+    | .lam _ _ body _ => belowParameters body
+    | e => e
 
 -- kukw: implements veil_property
 /--

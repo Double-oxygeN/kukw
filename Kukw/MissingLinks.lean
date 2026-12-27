@@ -20,7 +20,9 @@ public import Kukw.TraceCommentCheck
 * the terms to which the specs link more than once, which `formalizes` rejects
   only where it sees the other link;
 * the terms without a type that a criterion at `modelChecked` or `proved` refers
-  to in its own text.
+  to in its own text;
+* the terms that such a criterion refers to and whose type none of the propositions
+  that formalize it uses.
 
 `kukw check-links` reports them, and `kukw show-requirements` shows them for the
 requirements that it shows. A comment of a wrong form names nothing.
@@ -113,6 +115,54 @@ def untypedTerms (terms : Array GlossaryTerm) (links : Array TermLink) (criteria
     let needing := formal.filter fun c => (referencesOf #[c]).contains t.name
     if needing.isEmpty || links.any (·.term == t.name) then none else some (t, needing)
 
+-- kukw: implements TRACE_007.unused_type, TRACE_007.type_use; follows MissingLinks.mem_claimsOf
+/--
+The links among `links` whose claims formalize the criterion `c`: at `proved`, those
+that state what they prove after `as`, and at `modelChecked`, those of the
+properties of a Veil model that are linked inside their model.
+-/
+def claimsOf (links : Array TraceLink) (c : Criterion) : Array TraceLink :=
+  links.filter fun l => l.criterion == c.fullName &&
+    match c.level, l.linked with
+    | .proved, .theorem | .proved, .modelTheorem | .proved, .temporal .. => true
+    | .modelChecked, .property _ => true
+    | _, _ => false
+
+-- kukw: implements TRACE_007.unused_type, TRACE_007.type_use; follows MissingLinks.uses_iff
+/--
+Whether the claim of the link `link` uses the type `type`: it names the type, or a
+declaration in whose own type, as `signature` gives the names in it, the type occurs.
+-/
+def uses (signature : Name → Array Name) (link : TraceLink) (type : Name) : Bool :=
+  link.names.any fun name => name == type || (signature name).contains type
+
+-- kukw: implements TRACE_007.unused_type, VIEW_001.missing_links; follows MissingLinks.mem_unusedTypes, MissingLinks.mem_unusingCriteria
+/--
+The terms among `terms` to which one of `termLinks` links a type, each with the
+criteria among `criteria` that refer to the term in their own text and of whose
+claims among `links` none uses a type of the term. A criterion without a claim is
+not among them, and neither is one below `modelChecked`.
+-/
+def unusedTypes (signature : Name → Array Name) (terms : Array GlossaryTerm) (termLinks : Array TermLink)
+    (criteria : Array Criterion) (links : Array TraceLink) : Array (GlossaryTerm × Array Criterion) :=
+  let claimed := criteria.filterMap fun c =>
+    let claims := claimsOf links c
+    if claims.isEmpty then none else some (c, referencesOf #[c], claims)
+  terms.filterMap fun t =>
+    let types := (termLinks.filter (·.term == t.name)).map (·.decl)
+    let unusing := claimed.filter fun (_, references, claims) =>
+      references.contains t.name && !claims.any fun l => types.any (uses signature l)
+    if types.isEmpty || unusing.isEmpty then none else some (t, unusing.map (·.1))
+
+-- kukw: implements TRACE_007.type_use
+/--
+The names in the type of each declaration of `env`. The environment is read with
+the declarations that their modules do not export.
+-/
+def signatures (env : Environment) : Name → Array Name :=
+  let env := env.setExporting false
+  fun name => (env.find? name).elim #[] (·.type.getUsedConstants)
+
 /-! ## The check -/
 
 /-- What `check` found. -/
@@ -133,14 +183,16 @@ structure Result where
   repeated : Array (GlossaryTerm × Array Name) := #[]
   /-- The terms without a type that criteria at `modelChecked` or `proved` refer to, with these criteria. -/
   untyped : Array (GlossaryTerm × Array Criterion) := #[]
+  /-- The terms whose type no claim of a criterion that refers to them uses, with these criteria. -/
+  unused : Array (GlossaryTerm × Array Criterion) := #[]
   deriving Repr, Inhabited
 
 /-- Whether the check passed. -/
 def Result.isOk (result : Result) : Bool :=
   result.criteria.isEmpty && result.terms.isEmpty && result.definitions.isEmpty && result.unreferenced.isEmpty &&
-    result.repeated.isEmpty && result.untyped.isEmpty
+    result.repeated.isEmpty && result.untyped.isEmpty && result.unused.isEmpty
 
-/-- Finds the links that the comments `comments` leave out, for the criteria, the terms and the links of the specs of `env`, the terms that no criterion refers to, and those with several types or without one that they need. -/
+/-- Finds the links that the comments `comments` leave out, for the criteria, the terms and the links of the specs of `env`, the terms that no criterion refers to, those with several types or without one that they need, and those whose type is not used. -/
 def check (env : Environment) (comments : Array Comment) : Result :=
   let criteria := Kukw.criteria env
   let glossary := glossaryTerms env
@@ -152,7 +204,8 @@ def check (env : Environment) (comments : Array Comment) : Result :=
     definitions := unfollowedDefinitions links comments
     unreferenced := unreferencedTerms glossary criteria
     repeated := severalTypes glossary links
-    untyped := untypedTerms glossary links criteria }
+    untyped := untypedTerms glossary links criteria
+    unused := unusedTypes (signatures env) glossary links criteria (traceLinks env) }
 
 /-- `names`, separated by commas. -/
 private def commaSeparated (names : Array Name) : String :=
@@ -171,7 +224,8 @@ def Result.lines (result : Result) : Array String :=
     result.definitions.map (fun l => s!"error: {privateToUserName l.decl} is linked to the term {l.term}, but no implementation follows it with `follows`") ++
     result.unreferenced.map (s!"error: no acceptance criterion refers to the term {·.name}") ++
     result.repeated.map (fun (t, types) => s!"error: the term {t.name} is linked more than once, to {commaSeparated (types.map privateToUserName)}: one type represents a term in all specs") ++
-    result.untyped.map (fun (t, criteria) => s!"error: no spec links a type to the term {t.name} with `formalizes`, but criteria at modelChecked or proved refer to it: {commaSeparated (criteria.map (·.fullName))}")
+    result.untyped.map (fun (t, criteria) => s!"error: no spec links a type to the term {t.name} with `formalizes`, but criteria at modelChecked or proved refer to it: {commaSeparated (criteria.map (·.fullName))}") ++
+    result.unused.map (fun (t, criteria) => s!"error: no proposition that formalizes these criteria uses the type of the term {t.name}, to which they refer: {commaSeparated (criteria.map (·.fullName))}")
 
 end Kukw.MissingLinks
 

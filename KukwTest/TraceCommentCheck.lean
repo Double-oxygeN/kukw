@@ -49,7 +49,8 @@ meta def fb : FormalBase where
     |>.insert `REQ_001.a (.ofList [`Spec.thm]) |>.insert `REQ_003.e (.ofList [`Spec.prop])
     |>.insert `thing (.ofList [`Spec.Thing])
   declarations := (∅ : NameMap DeclarationKind)
-    |>.insert `Spec.thm .theorem |>.insert `Spec.prop .property |>.insert `Spec.Thing .other |>.insert `Spec.helper .other
+    |>.insert `Spec.thm .theorem |>.insert `Spec.prop .property |>.insert `Spec.temporal .temporal
+    |>.insert `Spec.Thing .other |>.insert `Spec.helper .other
 
 /-- What the check reports for the lines `lines` of the file `a.lean`, whose line comment is `--`. -/
 meta def check (lines : List String) : Array Problem :=
@@ -178,7 +179,7 @@ meta def at_ (line : Nat) : Location := { file := "a.lean", line }
 public theorem localTheorem : True := trivial
 
 -- A theorem, a property, a trusted invariant and a temporal property of a Veil
--- model of an imported module, of which the last three are not told apart, an action of the model and a definition.
+-- model of an imported module, of which the property and the trusted invariant are not told apart, an action of the model and a definition.
 -- kukw: tests TRACE_005.checks_proposition
 run_cmd do
   let env := (← getEnv).setExporting false
@@ -186,7 +187,7 @@ run_cmd do
     let some info := env.find? name | throwError "{name} is not declared"
     return declarationKind env name info
   for (name, expected) in [(`localTheorem, DeclarationKind.theorem), (`LinkTest.single_leader, .property),
-      (`TextTest.kept, .property), (`FormulaTest.flag_always, .property),
+      (`TextTest.kept, .property), (`FormulaTest.flag_always, .temporal),
       (`LinkTest.elect, .other), (`Kukw.traceLinks, .other)] do
     unless (← kind name) == expected do
       throwError "{name} is seen as {repr (← kind name)}, not {repr expected}"

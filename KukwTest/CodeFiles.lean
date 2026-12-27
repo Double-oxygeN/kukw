@@ -142,7 +142,7 @@ meta def commentOf (entries : Array Entry) (f : String) : String :=
 -- Without entries, no file is searched or read.
 -- kukw: tests PROJ_002.not_set; checks CodeFiles.codeFiles_nil
 run_cmd do
-  let found ← (find "." #[] ["formal"] : IO _)
+  let found ← (find "." #[] { components := ["formal"] } : IO _)
   unless found matches .ok { files := #[], unmatched := #[] } do
     throwError "expected no files without entries"
 
@@ -175,7 +175,7 @@ run_cmd do
       IO.FS.createDirAll (file.parent.getD root)
       IO.FS.writeFile file ""
     find root #[entry ["**/*.lean", "!src/vendor/**", "!scripts/**", "!nope/**"], entry ["src/vendor/*.lean"] "//",
-      entry ["scripts/*.py", "!nope/**", "!src/**"] "#"] ["formal"] : IO _)
+      entry ["scripts/*.py", "!nope/**", "!src/**"] "#"] { components := ["formal"] } : IO _)
   match result with
   | .ok found =>
     let expected := #[(path "scripts/a.py", "#"), (path "src/Main.lean", "--"), (path "src/vendor/Lib.lean", "//")]

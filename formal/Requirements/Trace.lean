@@ -318,10 +318,11 @@ acceptance criterion and every term of the glossary that no implementation is
 linked to, and every declaration of a spec that is linked to a term and that no
 implementation follows. It shall also report every term that no acceptance
 criterion refers to, every term to which the specs link more than once, and every
-term that a criterion to be formalized refers to and that no type represents.
+term that a criterion to be formalized refers to and that no type represents, or whose type
+none of the propositions that formalize the criterion uses.
 -/
 requirement TRACE_007 where
-  title := "Report criteria and terms whose links are missing or repeated"
+  title := "Report criteria and terms whose links are missing, repeated or not used"
   acceptance
     /-- `kukw check-links` reports exactly the criteria that no well-formed `implements` comment names, at every verification level. -/
     criterion missing_implementation proved
@@ -347,6 +348,14 @@ requirement TRACE_007 where
     criterion untyped_term proved
       when "`kukw check-links` is run at the root of a project"
       shall "report as represented by no type exactly the terms of the glossary to which no {spec_link} links a type and to which an acceptance criterion of a declared requirement whose decided {verification_level} is `modelChecked` or `proved` refers in its own text, each with these criteria"
+    /-- `kukw check-links` reports exactly the pairs of a criterion at `modelChecked` or `proved` and a term of its own text whose type none of its propositions uses. A criterion without a proposition, and a term without a type, are reported by `TRACE_003` and `untyped_term` instead. -/
+    criterion unused_type proved
+      when "`kukw check-links` is run at the root of a project"
+      shall "report as not used in a proposition exactly the terms of the glossary to which a {spec_link} links a type and to which an acceptance criterion of a declared requirement whose decided {verification_level} is `modelChecked` or `proved` refers in its own text, when a proposition formalizes the criterion and none of its propositions uses a type that is linked to the term, each with the criterion"
+    /-- A proposition uses a type when it names the type, or a declaration in whose own type it occurs, such as a field of a structure or a function. What only the definition of a declaration contains, or another field of a structure, is not a use, and neither is what an action of a Veil model contains, or a component of its state that the proposition does not name. -/
+    criterion type_use tested
+      when "`kukw check-links` finds the types that a proposition uses"
+      shall "take as the propositions of a criterion at `proved` what the links to it state after `as`, and as those of a criterion at `modelChecked` the expression of each {linked_property}, and take a type as used by a proposition when the proposition names the type, or names a declaration in whose own type the type occurs, such as a field of a structure, a constructor or a function, but not when the type occurs only in the definition of a declaration that the proposition names, in a field of a structure that the proposition does not name, in an action of a Veil model, or in a component of its state that the proposition does not name"
     /-- The report of `kukw check-links` counts the criteria and the terms whose implementation it checked. -/
     criterion report tested
       when "`kukw check-links` is run at the root of a project"

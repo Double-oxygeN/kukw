@@ -147,7 +147,7 @@ end WrongTest
 run_cmd do
   let env ← Lean.getEnv
   let link (decl : Lean.Name) : TraceLink :=
-    { requirementId := `COVER_001, criterion := `COVER_001.first, decl, hasProposition := true }
+    { requirementId := `COVER_001, criterion := `COVER_001.first, decl, linked := .theorem }
   let about := #[`WrongTest.never_set._proof, `WrongTest.hidden, `WrongTest.wrapped, `WrongTest.safeties]
   let links := (#[`WrongTest.plain, `cover_first] ++ about ++ #[`WrongTest.plain]).map link
   let found := modelTheorems env links
@@ -205,14 +205,14 @@ run_cmd do
 
 -- What a level allows, checked with every kind of link.
 -- kukw: tests TRACE_003.outside_model; checks CriterionLinks.allows_modelChecked
-#guard allows .modelChecked .property && allows .modelChecked .modelDeclaration &&
+#guard allows .modelChecked (.property #[]) && allows .modelChecked .modelDeclaration &&
   !allows .modelChecked .theorem && !allows .modelChecked .modelTheorem
--- kukw: tests TRACE_003.not_proof; checks CriterionLinks.allows_proved
-#guard allows .proved .theorem && allows .proved .temporal && !allows .proved .property &&
+-- kukw: tests TRACE_003.not_proof; checks CriterionLinks.allows_proved, CriterionLinks.not_allows_proved_property
+#guard allows .proved .theorem && allows .proved (.temporal #[] #[]) && !allows .proved (.property #[]) &&
   !allows .proved .modelDeclaration
 -- kukw: tests TRACE_003.model_theorem; checks CriterionLinks.not_allows_proved_modelTheorem
 #guard !allows .proved .modelTheorem
-#guard [Linked.theorem, .modelTheorem, .property, .temporal, .modelDeclaration].all fun k => allows .tested k && allows .untested k
+#guard [Linked.theorem, .modelTheorem, .property #[], .temporal #[] #[], .modelDeclaration].all fun k => allows .tested k && allows .untested k
 
 -- The report names each criterion and each link that the check finds, then
 -- the reports of the comments and of the implementation follow.

@@ -94,7 +94,7 @@ meta def unprovedNames (result : Result) : Array (Name × Array Name × Array Na
       userNames entry.withSorry)
 
 /-- What `kukw check-links` sees of the links to the criterion `criterion`: each declaration, as written, and what it links. -/
-meta def linkedKinds (criterion : Name) : CommandElabM (Array (Name × LinkCheck.Linked)) := do
+meta def linkedKinds (criterion : Name) : CommandElabM (Array (Name × Linked)) := do
   return ((traceLinks (← getEnv)).filter (·.criterion == criterion)).map fun l =>
     (privateToUserName l.decl, LinkCheck.linkedOf l)
 
@@ -199,10 +199,10 @@ invariant [r_excluded] r N ∨ ¬ r N
 run_cmd withoutModifyingEnv do
   declareProved "AXIOM_008"
   let some mod := (Veil.localEnv.getState (← getEnv)).currentModule | throwError "no model"
-  modifyEnv (traceLinkExt.addEntry · {
-    requirementId := `AXIOM_008, criterion := `AXIOM_008.c, decl := `UnprovenTest.always, hasProposition := true
-    modelProof := some (← veilConditionTheorems mod)
-    temporalProof := some #[`UnprovenTest.always._proof, `UnprovenTest.progress._proof] })
+  let conditions ← veilConditionTheorems mod
+  modifyEnv (specLinkExt.addEntry · (.criterion {
+    requirementId := `AXIOM_008, criterion := `AXIOM_008.c, decl := `UnprovenTest.always
+    linked := .temporal #[`UnprovenTest.always._proof, `UnprovenTest.progress._proof] conditions }))
   let result ← checkThisModule
   let missing := userNames #[`UnprovenTest.initializer_doesNotThrow, `UnprovenTest.initializer_r_excluded,
     `UnprovenTest.keep_doesNotThrow, `UnprovenTest.keep_r_excluded,
@@ -356,8 +356,9 @@ run_cmd withoutModifyingEnv do
   let some complete := (traceLinks (← getEnv)).find? (·.criterion == `AXIOM_001.one_leader)
     | throwError "the link of AXIOM_001.one_leader is not recorded"
   let link : TraceLink := { complete with requirementId := `AXIOM_011, criterion := `AXIOM_011.c }
-  modifyEnv (traceLinkExt.addEntry · { link with modelProof := some #[] })
-  modifyEnv (traceLinkExt.addEntry · link)
+  let .temporal theorems _ := link.linked | throwError "the link of AXIOM_001.one_leader has no temporal proof"
+  modifyEnv (specLinkExt.addEntry · (.criterion { link with linked := .temporal theorems #[] }))
+  modifyEnv (specLinkExt.addEntry · (.criterion link))
   let result ← checkThisModule
   unless unprovedNames result == #[(`AXIOM_011.c, #[`AxiomTest.one_leader_always], #[], #[])] do
     throwError "unexpected result: {repr result}"
@@ -389,34 +390,46 @@ formalizes AXIOM_003.it_is_done with UnprovenTest.State
 #guard_msgs in
 formalizes AXIOM_003.it_is_done with UnprovenTest.Theory
 
+/-- A link to a declaration `decl` that is what `linked` says. -/
+meta def linkOf (linked : Linked) (decl : Name := `done) : TraceLink :=
+  { requirementId := `AXIOM_001, criterion := `AXIOM_001.c, decl, linked }
+
+/-- What the check sees of fictional theorems: `sorried` depends on `sorryAx`, `missing` does not exist, and the others are complete. -/
+meta def statusOf : Status
+  | `missing => none
+  | name => some (name == `sorried)
+
+/-- Whether a temporal property with the proof `theorems` and `conditions` is a complete proof. -/
+meta def temporalIsComplete (theorems conditions : Array Name) : Bool :=
+  isCompleteProof statusOf (linkOf (.temporal theorems conditions))
+
 -- The decision for each criterion, checked with representative values.
 -- kukw: tests TRACE_002.veil_proof; checks RequirementProofs.complete_temporal
-#guard (LinkedDecl.temporal #[(`p, some false)] #[(`a, some false), (`b, some false)]).isCompleteProof
+#guard temporalIsComplete #[`p] #[`a, `b] && proofsPass statusOf .proved [linkOf (.temporal #[`p] #[`a, `b])]
 -- kukw: tests TRACE_002.missing_proof; checks RequirementProofs.not_complete_of_proved_nil, RequirementProofs.not_complete_of_missing
-#guard !(LinkedDecl.temporal #[(`p, some false)] #[]).isCompleteProof &&
-  !(LinkedDecl.temporal #[(`p, some false)] #[(`a, some false), (`b, none)]).isCompleteProof &&
-  !(LinkedDecl.temporal #[(`p, some false), (`q, none)] #[(`a, some false)]).isCompleteProof
+#guard !temporalIsComplete #[`p] #[] && !temporalIsComplete #[`p] #[`a, `missing] &&
+  !temporalIsComplete #[`p, `missing] #[`a]
 -- kukw: tests TRACE_002.sorry_found; checks RequirementProofs.not_complete_theorem_sorry, RequirementProofs.not_complete_of_sorry, RequirementProofs.passes_proved
-#guard !(LinkedDecl.theorem true).isCompleteProof &&
-  !(LinkedDecl.temporal #[(`p, some false)] #[(`a, some true)]).isCompleteProof &&
-  !(LinkedDecl.temporal #[(`p, some true)] #[(`a, some false)]).isCompleteProof &&
-  !proofsPass .proved [.theorem false, .theorem true]
+#guard !isCompleteProof statusOf (linkOf .theorem `sorried) && !isCompleteProof statusOf (linkOf .modelTheorem `sorried) &&
+  !temporalIsComplete #[`p] #[`sorried] && !temporalIsComplete #[`sorried] #[`a] &&
+  !proofsPass statusOf .proved [linkOf .theorem, linkOf .theorem `sorried]
 -- A declaration that is not a theorem or a temporal property is not part of the proof.
--- kukw: tests TRACE_002.missing_proof, TRACE_002.sorry_found; checks RequirementProofs.passes_proved
-#guard !LinkedDecl.other.isProof && proofsPass .proved [.theorem false, .other] &&
-  !proofsPass .proved [.other, .theorem true]
--- kukw: tests TRACE_002.below_proved; checks RequirementProofs.passes_of_ne_proved
-#guard proofsPass .modelChecked [.other, .theorem true, .temporal #[] #[]] && proofsPass .tested [.theorem true] &&
-  proofsPass .untested [.temporal #[] #[]]
+-- kukw: tests TRACE_002.missing_proof, TRACE_002.sorry_found; checks RequirementProofs.passes_proved, RequirementProofs.passes_property
+#guard [Linked.modelDeclaration, .property #[`sorried]].all fun linked =>
+  !isProof (linkOf linked) && proofsPass statusOf .proved [linkOf .theorem, linkOf linked] &&
+    !proofsPass statusOf .proved [linkOf linked, linkOf .theorem `sorried]
+-- kukw: tests TRACE_002.below_proved; checks RequirementProofs.passes_of_ne_proved, RequirementProofs.passes_property
+#guard proofsPass statusOf .modelChecked [linkOf (.property #[`sorried]), linkOf .theorem `sorried, linkOf (.temporal #[] #[])] &&
+  proofsPass statusOf .tested [linkOf .theorem `sorried] && proofsPass statusOf .untested [linkOf (.temporal #[] #[])]
 -- A criterion to be proved whose linked theorems and properties are all complete proofs passes.
 -- kukw: tests TRACE_002.missing_proof, TRACE_002.sorry_found; checks RequirementProofs.passes_proved
-#guard proofsPass .proved [] && proofsPass .proved [.theorem false, .temporal #[(`p, some false)] #[(`a, some false)]]
+#guard proofsPass statusOf .proved [] && proofsPass statusOf .proved [linkOf .theorem, linkOf (.temporal #[`p] #[`a])]
 
 -- The modules of the formal base, whose declarations are checked.
--- kukw: tests CHECK_001.checked_declarations; checks DeclarationAxioms.isChecked_iff
+-- kukw: tests CHECK_001.checked_declarations; checks DeclarationAxioms.mem_declarations
 #guard isFormalBaseModule `Requirements && isFormalBaseModule `Requirements.Trace &&
   isFormalBaseModule `Specs && isFormalBaseModule `Specs.Foo.Bar
--- kukw: tests CHECK_001.checked_declarations; checks DeclarationAxioms.isChecked_iff
+-- kukw: tests CHECK_001.checked_declarations; checks DeclarationAxioms.mem_declarations
 #guard !isFormalBaseModule `Kukw.Requirement && !isFormalBaseModule `Veil &&
   !isFormalBaseModule `RequirementsX && !isFormalBaseModule `SpecsX.Foo &&
   !isFormalBaseModule `Foo.Specs && !isFormalBaseModule .anonymous

@@ -30,7 +30,7 @@ public section
 
 namespace CodeFiles
 
-open FormalBaseDir (components allowed componentAllowed)
+open FormalBaseDir (Dir PlainPath components allowed componentAllowed not_plainPath_iff)
 
 /-! ## Matching a component -/
 
@@ -150,8 +150,8 @@ directory of the formal base `formalDir`: `some (some c)` when it reads the file
 with the line comment `c`, `some none` when it does not read the file, and
 `none` when entries with different line comments select it, which is an error.
 -/
-@[expose] def lineCommentOf (entries : List Entry) (formalDir path : List String) : Option (Option String) :=
-  if formalDir.isPrefixOf path then some none
+@[expose] def lineCommentOf (entries : List Entry) (formalDir : Dir) (path : List String) : Option (Option String) :=
+  if formalDir.1.isPrefixOf path then some none
   else match (entries.filter (·.selects path)).map (·.lineComment) with
     | [] => some none
     | c :: cs => if cs.all (· == c) then some (some c) else none
@@ -162,7 +162,7 @@ of the project, given the entries `entries` and the directory of the formal
 base `formalDir`, or `none` when entries with different line comments select a
 file.
 -/
-@[expose] def codeFiles (entries : List Entry) (formalDir : List String) :
+@[expose] def codeFiles (entries : List Entry) (formalDir : Dir) :
     List (List String) → Option (List (List String × String))
   | [] => some []
   | f :: fs => do
@@ -315,29 +315,29 @@ theorem readPattern_exclude (s : String) :
     readPattern ("!" ++ s) = if allowed s then some { exclude := true, components := components s } else none := by
   simp [readPattern, String.toList_append]
 
-/-- A text that does not start with `!` and is an allowed path is read as a pattern that includes files. -/
-theorem readPattern_of_allowed {s : String} (h : s.toList.head? ≠ some '!') (ha : allowed s = true) :
-    readPattern s = some { exclude := false, components := components s } := by
+/-- A text that does not start with `!` and is a plain path is read as a pattern that includes files. -/
+theorem readPattern_of_allowed {p : PlainPath} (h : p.1.toList.head? ≠ some '!') :
+    readPattern p.1 = some { exclude := false, components := components p.1 } := by
   rw [readPattern_of_not_exclude h]
-  simp [ha]
+  simp [p.2]
 
-/-- A text that does not start with `!` and is not an allowed path is not a pattern. -/
-theorem readPattern_of_not_allowed {s : String} (h : s.toList.head? ≠ some '!') (ha : allowed s = false) :
+/-- A text that does not start with `!` and is no plain path is not a pattern. -/
+theorem readPattern_of_not_allowed {s : String} (h : s.toList.head? ≠ some '!') (hp : ¬ ∃ p : PlainPath, p.1 = s) :
     readPattern s = none := by
   rw [readPattern_of_not_exclude h]
-  simp [ha]
+  simp [not_plainPath_iff.mp hp]
 
-/-- `!` followed by an allowed path is read as a pattern that excludes files. -/
-theorem readPattern_exclude_of_allowed {s : String} (ha : allowed s = true) :
-    readPattern ("!" ++ s) = some { exclude := true, components := components s } := by
+/-- `!` followed by a plain path is read as a pattern that excludes files. -/
+theorem readPattern_exclude_of_allowed (p : PlainPath) :
+    readPattern ("!" ++ p.1) = some { exclude := true, components := components p.1 } := by
   rw [readPattern_exclude]
-  simp [ha]
+  simp [p.2]
 
-/-- `!` followed by a text that is not an allowed path is not a pattern. -/
-theorem readPattern_exclude_of_not_allowed {s : String} (ha : allowed s = false) :
+/-- `!` followed by a text that is no plain path is not a pattern. -/
+theorem readPattern_exclude_of_not_allowed {s : String} (hp : ¬ ∃ p : PlainPath, p.1 = s) :
     readPattern ("!" ++ s) = none := by
   rw [readPattern_exclude]
-  simp [ha]
+  simp [not_plainPath_iff.mp hp]
 
 /-- A pattern that is read has one or more components, none of which is empty, `.` or `..`. -/
 theorem components_of_readPattern {s : String} {p : Pattern} (h : readPattern s = some p) :
@@ -422,16 +422,16 @@ theorem selects_perm {e : Entry} {ps : List Pattern} (h : e.patterns.Perm ps) (p
 /-! ## Theorems on the files that Kukw reads -/
 
 /-- Without entries, such as when `code` is missing, Kukw reads no files. -/
-theorem codeFiles_nil (formalDir : List String) (files : List (List String)) :
+theorem codeFiles_nil (formalDir : Dir) (files : List (List String)) :
     codeFiles [] formalDir files = some [] := by
   induction files with
   | nil => rfl
   | cons f fs ih => simp [codeFiles, ih, lineCommentOf]
 
 /-- How a file is read, when it is not an error: with the line comment of every entry that selects it, unless it is in the directory of the formal base. -/
-theorem lineCommentOf_some {entries : List Entry} {formalDir path : List String} {r : Option String}
+theorem lineCommentOf_some {entries : List Entry} {formalDir : Dir} {path : List String} {r : Option String}
     (h : lineCommentOf entries formalDir path = some r) (c : String) :
-    r = some c ↔ formalDir.isPrefixOf path = false ∧ ∃ e ∈ entries, e.selects path = true ∧ e.lineComment = c := by
+    r = some c ↔ formalDir.1.isPrefixOf path = false ∧ ∃ e ∈ entries, e.selects path = true ∧ e.lineComment = c := by
   unfold lineCommentOf at h
   split at h
   · rename_i hf
@@ -474,9 +474,9 @@ theorem lineCommentOf_some {entries : List Entry} {formalDir path : List String}
       · cases h
 
 /-- Reading a file is an error exactly when it is outside the directory of the formal base and entries with different line comments select it. -/
-theorem lineCommentOf_none {entries : List Entry} {formalDir path : List String} :
+theorem lineCommentOf_none {entries : List Entry} {formalDir : Dir} {path : List String} :
     lineCommentOf entries formalDir path = none ↔
-      formalDir.isPrefixOf path = false ∧
+      formalDir.1.isPrefixOf path = false ∧
         ∃ e₁ ∈ entries, ∃ e₂ ∈ entries, e₁.selects path = true ∧ e₂.selects path = true ∧
           e₁.lineComment ≠ e₂.lineComment := by
   unfold lineCommentOf
@@ -535,10 +535,10 @@ The files that Kukw reads, when it is not an error, are exactly the files of
 the project outside the directory of the formal base that an entry selects,
 each with the line comment of the entries that select it.
 -/
-theorem mem_codeFiles {entries : List Entry} {formalDir : List String} {files : List (List String)}
+theorem mem_codeFiles {entries : List Entry} {formalDir : Dir} {files : List (List String)}
     {r : List (List String × String)} (h : codeFiles entries formalDir files = some r)
     (path : List String) (c : String) :
-    (path, c) ∈ r ↔ path ∈ files ∧ formalDir.isPrefixOf path = false ∧
+    (path, c) ∈ r ↔ path ∈ files ∧ formalDir.1.isPrefixOf path = false ∧
       ∃ e ∈ entries, e.selects path = true ∧ e.lineComment = c := by
   induction files generalizing r with
   | nil =>
@@ -575,7 +575,7 @@ theorem mem_codeFiles {entries : List Entry} {formalDir : List String} {files : 
         · exact .inr ⟨hm, hrest⟩
 
 /-- Reading the files is an error exactly when entries with different line comments select a file of the project outside the directory of the formal base. -/
-theorem codeFiles_eq_none {entries : List Entry} {formalDir : List String} {files : List (List String)} :
+theorem codeFiles_eq_none {entries : List Entry} {formalDir : Dir} {files : List (List String)} :
     codeFiles entries formalDir files = none ↔
       ∃ path ∈ files, lineCommentOf entries formalDir path = none := by
   induction files with
@@ -626,17 +626,17 @@ formalizes PROJ_002.accepts_code
   with readEntry_of_allowed
 
 formalizes PROJ_002.accepts_pattern
-  as ∀ s : String, s.toList.head? ≠ some '!' → allowed s = true →
-    readPattern s = some { exclude := false, components := components s }
+  as ∀ p : PlainPath, p.1.toList.head? ≠ some '!' →
+    readPattern p.1 = some { exclude := false, components := components p.1 }
   with readPattern_of_allowed
 formalizes PROJ_002.accepts_pattern
-  as ∀ s : String, allowed s = true → readPattern ("!" ++ s) = some { exclude := true, components := components s }
+  as ∀ p : PlainPath, readPattern ("!" ++ p.1) = some { exclude := true, components := components p.1 }
   with readPattern_exclude_of_allowed
 formalizes PROJ_002.rejects_other_pattern
-  as ∀ s : String, s.toList.head? ≠ some '!' → allowed s = false → readPattern s = none
+  as ∀ s : String, s.toList.head? ≠ some '!' → (¬ ∃ p : PlainPath, p.1 = s) → readPattern s = none
   with readPattern_of_not_allowed
 formalizes PROJ_002.rejects_other_pattern
-  as ∀ s : String, allowed s = false → readPattern ("!" ++ s) = none
+  as ∀ s : String, (¬ ∃ p : PlainPath, p.1 = s) → readPattern ("!" ++ s) = none
   with readPattern_exclude_of_not_allowed
 formalizes PROJ_002.rejects_other_pattern
   as ∀ (s : String) (p : Pattern), readPattern s = some p →
@@ -684,31 +684,31 @@ formalizes PROJ_002.selects
   with selects_perm
 
 formalizes PROJ_002.matched_files
-  as ∀ (entries : List Entry) (formalDir : List String) (files : List (List String))
+  as ∀ (entries : List Entry) (formalDir : Dir) (files : List (List String))
     (r : List (List String × String)), codeFiles entries formalDir files = some r →
-    ∀ (path : List String) (c : String), (path, c) ∈ r ↔ path ∈ files ∧ formalDir.isPrefixOf path = false ∧
+    ∀ (path : List String) (c : String), (path, c) ∈ r ↔ path ∈ files ∧ formalDir.1.isPrefixOf path = false ∧
       ∃ e ∈ entries, e.selects path = true ∧ e.lineComment = c
   with mem_codeFiles
 formalizes PROJ_002.matched_files
-  as ∀ (entries : List Entry) (formalDir path : List String) (r : Option String),
+  as ∀ (entries : List Entry) (formalDir : Dir) (path : List String) (r : Option String),
     lineCommentOf entries formalDir path = some r → ∀ c : String,
-    (r = some c ↔ formalDir.isPrefixOf path = false ∧ ∃ e ∈ entries, e.selects path = true ∧ e.lineComment = c)
+    (r = some c ↔ formalDir.1.isPrefixOf path = false ∧ ∃ e ∈ entries, e.selects path = true ∧ e.lineComment = c)
   with lineCommentOf_some
 
 formalizes PROJ_002.one_line_comment
-  as ∀ (entries : List Entry) (formalDir path : List String),
+  as ∀ (entries : List Entry) (formalDir : Dir) (path : List String),
     lineCommentOf entries formalDir path = none ↔
-      formalDir.isPrefixOf path = false ∧
+      formalDir.1.isPrefixOf path = false ∧
         ∃ e₁ ∈ entries, ∃ e₂ ∈ entries, e₁.selects path = true ∧ e₂.selects path = true ∧
           e₁.lineComment ≠ e₂.lineComment
   with lineCommentOf_none
 formalizes PROJ_002.one_line_comment
-  as ∀ (entries : List Entry) (formalDir : List String) (files : List (List String)),
+  as ∀ (entries : List Entry) (formalDir : Dir) (files : List (List String)),
     codeFiles entries formalDir files = none ↔ ∃ path ∈ files, lineCommentOf entries formalDir path = none
   with codeFiles_eq_none
 
 formalizes PROJ_002.not_set
-  as ∀ (formalDir : List String) (files : List (List String)), codeFiles [] formalDir files = some []
+  as ∀ (formalDir : Dir) (files : List (List String)), codeFiles [] formalDir files = some []
   with codeFiles_nil
 
 end

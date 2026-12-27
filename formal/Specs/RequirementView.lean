@@ -24,9 +24,7 @@ criteria a comment names after `tests` is `TraceComments.testedBy`, as for
 glossary is a glossary of `Glossary`, whose terms were declared one after
 another, the latest first. Which files and lines are read,
 how the formal base is read, that the references of a requirement are those of
-every slot of each of its criteria, to which criteria a property of a Veil model is
-linked inside its model (the criteria `properties` of `missing`, which
-`SpecLinks.Linked.property` tells for each link), the text of the output, its
+every slot of each of its criteria, what a link links, the text of the output, its
 colors and the exit status are at the boundary of the spec.
 
 The links at the end of the module state, for each theorem, the proposition
@@ -37,7 +35,7 @@ public section
 
 namespace RequirementView
 
-open TraceComments SpecLinks
+open FormalBases SpecLinks TraceComments
 
 /-! ## Which requirements are shown -/
 
@@ -65,7 +63,7 @@ structure Id where
 
 /-- Whether the ID `a` comes before `b`, or is `b`: by the prefix of the area, then by the number. -/
 @[expose] def Id.le (a b : Id) : Bool :=
-  decide (a.area < b.area) || (decide (a.area = b.area) && decide (a.number ≤ b.number))
+  decide (a.area.1 < b.area.1) || (decide (a.area = b.area) && decide (a.number ≤ b.number))
 
 /-- The requirements that `--all` shows, among the IDs `ids` of the declared and withdrawn requirements: all of them, in the order of `Id.le`. -/
 @[expose] def selectAll (ids : List Id) : List Id :=
@@ -112,16 +110,15 @@ variable {Loc : Type}
 /--
 The criteria among `criteria` that are shown as missing the link that their
 level asks for: those at
-`proved` that no spec links to, among the criteria `linked` that the specs link
-to, those at `modelChecked` to which no property of a Veil model is linked
-inside its model, among the criteria `properties` to which one is, and those at
+`proved` that none of the links `links` of the specs links to, those at
+`modelChecked` to which none links a property of a Veil model inside its model, and those at
 `tested` that no well-formed `tests` comment among `comments` names.
 -/
-@[expose] def missing (criteria : List Criterion) (linked properties : List (String × String))
+@[expose] def missing (criteria : List Criterion) (links : List SpecLink)
     (comments : List (Comment Loc)) : List Criterion :=
   criteria.filter fun c =>
-    (c.level = .proved ∧ (c.requirementId, c.name) ∉ linked) ∨
-      (c.level = .modelChecked ∧ (c.requirementId, c.name) ∉ properties) ∨
+    (c.level = .proved ∧ ∀ l ∈ linksToCriteria links, l.criterion ≠ (c.requirementId, c.name)) ∨
+      (c.level = .modelChecked ∧ ∀ l ∈ linksToCriteria links, l.criterion = (c.requirementId, c.name) → l.linked ≠ .property) ∨
       (c.level = .tested ∧ ∀ x ∈ comments, (c.requirementId, c.name) ∉ testedBy x)
 
 /-! ## Which requirements are shown -/
@@ -205,11 +202,11 @@ theorem Id.le_trans (a b c : Id) : Id.le a b → Id.le b c → Id.le a c := by
 /-- Any two IDs are ordered, one way or the other. -/
 theorem Id.le_total (a b : Id) : Id.le a b || Id.le b a := by
   simp only [Id.le, Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true]
-  by_cases hab : a.area < b.area
+  by_cases hab : a.area.1 < b.area.1
   · exact .inl (.inl hab)
-  by_cases hba : b.area < a.area
+  by_cases hba : b.area.1 < a.area.1
   · exact .inr (.inl hba)
-  have h : a.area = b.area := String.le_antisymm (String.not_lt.mp hba) (String.not_lt.mp hab)
+  have h : a.area = b.area := Subtype.ext <| String.le_antisymm (String.not_lt.mp hba) (String.not_lt.mp hab)
   rcases Nat.le_total a.number b.number with h' | h'
   · exact .inl (.inr ⟨h, h'⟩)
   · exact .inr (.inr ⟨h.symm, h'⟩)
@@ -221,7 +218,7 @@ theorem selectAll_perm (ids : List Id) : (selectAll ids).Perm ids :=
 /-- With `--all`, the requirements are shown in the order of their IDs: by the prefix of their area, then by their number. -/
 theorem selectAll_pairwise (ids : List Id) :
     (selectAll ids).Pairwise fun a b =>
-      a.area < b.area ∨ (a.area = b.area ∧ a.number ≤ b.number) := by
+      a.area.1 < b.area.1 ∨ (a.area = b.area ∧ a.number ≤ b.number) := by
   have := List.pairwise_mergeSort (le := Id.le) Id.le_trans Id.le_total ids
   exact this.imp fun h => by simpa [Id.le] using h
 
@@ -317,18 +314,22 @@ spec links to it, at `modelChecked` and no property of a Veil model is linked
 to it inside its model, or at `tested` and no well-formed `tests` comment names
 it.
 -/
-theorem mem_missing {criteria : List Criterion} {linked properties : List (String × String)}
+theorem mem_missing {criteria : List Criterion} {links : List SpecLink}
     {comments : List (Comment Loc)} {c : Criterion} :
-    c ∈ missing criteria linked properties comments ↔ c ∈ criteria ∧
-      ((c.level = .proved ∧ (c.requirementId, c.name) ∉ linked) ∨
-        (c.level = .modelChecked ∧ (c.requirementId, c.name) ∉ properties) ∨
+    c ∈ missing criteria links comments ↔ c ∈ criteria ∧
+      ((c.level = .proved ∧ ∀ l, .criterion l ∈ links → l.criterion ≠ (c.requirementId, c.name)) ∨
+        (c.level = .modelChecked ∧
+          ¬ ∃ p : LinkedProperty, .criterion p.1 ∈ links ∧ p.1.criterion = (c.requirementId, c.name)) ∨
         (c.level = .tested ∧ ∀ x ∈ comments, (c.requirementId, c.name) ∉ testedBy x)) := by
-  simp [missing]
+  have property_iff : (∀ l, .criterion l ∈ links → l.criterion = (c.requirementId, c.name) → l.linked ≠ .property) ↔
+      ¬ ∃ p : LinkedProperty, .criterion p.1 ∈ links ∧ p.1.criterion = (c.requirementId, c.name) :=
+    ⟨fun h ⟨p, hm, he⟩ => h p.1 hm he p.2, fun h l hm he hp => h ⟨⟨l, hp⟩, hm, he⟩⟩
+  simp only [missing, List.mem_filter, decide_eq_true_eq, mem_linksToCriteria, property_iff]
 
 /-- A criterion at `tested` is shown as missing a test exactly when `kukw check-links` reports it as missing a test. -/
-theorem mem_missing_of_tested {fb : FormalBase} {linked properties : List (String × String)}
+theorem mem_missing_of_tested {fb : FormalBase} {links : List SpecLink}
     {comments : List (Comment Loc)} {c : Criterion} (h : c.level = .tested) :
-    c ∈ missing fb.criteria linked properties comments ↔ c ∈ missingTests fb comments := by
+    c ∈ missing fb.criteria links comments ↔ c ∈ missingTests fb comments := by
   simp [missing, missingTests, h]
 
 /-- A comment of a wrong form changes none of the comments that are shown for a criterion. -/
@@ -345,9 +346,9 @@ theorem implementationComments_malformed {comments : List (Comment Loc)} {x : Co
   simp [implementationComments, termComments, h]
 
 /-- A comment of a wrong form changes none of the criteria that are shown as missing a link. -/
-theorem missing_malformed {criteria : List Criterion} {linked properties : List (String × String)}
+theorem missing_malformed {criteria : List Criterion} {links : List SpecLink}
     {comments : List (Comment Loc)} {x : Comment Loc} {e : String} (h : x.read = some (.error e)) :
-    missing criteria linked properties (x :: comments) = missing criteria linked properties comments := by
+    missing criteria links (x :: comments) = missing criteria links comments := by
   unfold missing
   congr 1
   funext c
@@ -359,7 +360,7 @@ end RequirementView
 end
 
 section
-open SpecLinks RequirementView TraceComments MissingLinks
+open FormalBases SpecLinks RequirementView TraceComments MissingLinks
 
 formalizes VIEW_001.given_requirements
   as ∀ (known args shown : List String),
@@ -379,7 +380,7 @@ formalizes VIEW_001.all_requirements
   with selectAll_perm
 formalizes VIEW_001.all_requirements
   as ∀ (ids : List Id), (selectAll ids).Pairwise fun a b =>
-    a.area < b.area ∨ (a.area = b.area ∧ a.number ≤ b.number)
+    a.area.1 < b.area.1 ∨ (a.area = b.area ∧ a.number ≤ b.number)
   with selectAll_pairwise
 formalizes VIEW_001.term_links
   as ∀ (links : List SpecLink) (t d : String),
@@ -405,17 +406,18 @@ formalizes VIEW_001.term_implementations
       ∃ x ∈ comments, ∃ ts ds, x.read = some (.ok (.implementsTerms ts ds)) ∧ t ∈ ts ∧ p = (x.loc, ds)
   with mem_termComments
 formalizes VIEW_001.missing_links
-  as ∀ (Loc : Type) (criteria : List Criterion) (linked properties : List (String × String))
+  as ∀ (Loc : Type) (criteria : List Criterion) (links : List SpecLink)
       (comments : List (Comment Loc)) (c : Criterion),
-    c ∈ missing criteria linked properties comments ↔ c ∈ criteria ∧
-      ((c.level = .proved ∧ (c.requirementId, c.name) ∉ linked) ∨
-        (c.level = .modelChecked ∧ (c.requirementId, c.name) ∉ properties) ∨
+    c ∈ missing criteria links comments ↔ c ∈ criteria ∧
+      ((c.level = .proved ∧ ∀ l, .criterion l ∈ links → l.criterion ≠ (c.requirementId, c.name)) ∨
+        (c.level = .modelChecked ∧
+          ¬ ∃ p : LinkedProperty, .criterion p.1 ∈ links ∧ p.1.criterion = (c.requirementId, c.name)) ∨
         (c.level = .tested ∧ ∀ x ∈ comments, (c.requirementId, c.name) ∉ testedBy x))
   with mem_missing
 formalizes VIEW_001.missing_links
-  as ∀ (Loc : Type) (fb : FormalBase) (linked properties : List (String × String))
+  as ∀ (Loc : Type) (fb : FormalBase) (links : List SpecLink)
       (comments : List (Comment Loc)) (c : Criterion),
-    c.level = .tested → (c ∈ missing fb.criteria linked properties comments ↔ c ∈ missingTests fb comments)
+    c.level = .tested → (c ∈ missing fb.criteria links comments ↔ c ∈ missingTests fb comments)
   with mem_missing_of_tested
 formalizes VIEW_001.malformed_comment
   as ∀ (Loc : Type) (comments : List (Comment Loc)) (x : Comment Loc) (e : String),
@@ -423,9 +425,10 @@ formalizes VIEW_001.malformed_comment
       testComments (x :: comments) c = testComments comments c
   with testComments_malformed
 formalizes VIEW_001.missing_links
-  as ∀ (Loc : Type) (criteria : List Criterion) (comments : List (Comment Loc)) (c : Criterion),
-    c ∈ missingImplementations criteria comments ↔ c ∈ criteria ∧
-      ∀ x ∈ comments, ∀ crs ds, x.read = some (.ok (.implements crs ds)) → (c.requirementId, c.name) ∉ crs
+  as ∀ (Loc : Type) (criteria : List Criterion) (comments : List (Comment Loc)) (id name : String)
+      (level : VerificationLevels.Level),
+    ⟨id, name, level⟩ ∈ missingImplementations criteria comments ↔ ⟨id, name, level⟩ ∈ criteria ∧
+      ∀ x ∈ comments, ∀ crs ds, x.read = some (.ok (.implements crs ds)) → (id, name) ∉ crs
   with mem_missingImplementations
 formalizes VIEW_001.missing_links
   as ∀ (Loc : Type) (terms : List String) (comments : List (Comment Loc)) (t : String),
@@ -433,22 +436,35 @@ formalizes VIEW_001.missing_links
       ∀ x ∈ comments, ∀ ts ds, x.read = some (.ok (.implementsTerms ts ds)) → t ∉ ts
   with mem_unimplementedTerms
 formalizes VIEW_001.missing_links
-  as ∀ (Loc : Type) (links : List (String × String)) (comments : List (Comment Loc)) (l : String × String),
-    l ∈ unfollowedDefinitions links comments ↔ l ∈ links ∧
+  as ∀ (Loc : Type) (links : List SpecLink) (comments : List (Comment Loc)) (l : TermLink),
+    l ∈ unfollowedDefinitions links comments ↔ .term l ∈ links ∧
       ∀ x ∈ comments, ∀ ds, ((∃ crs, x.read = some (.ok (.implements crs ds))) ∨
-        ∃ ts, x.read = some (.ok (.implementsTerms ts ds))) → l.2 ∉ ds
+        ∃ ts, x.read = some (.ok (.implementsTerms ts ds))) → l.declaration ∉ ds
   with mem_unfollowedDefinitions
 formalizes VIEW_001.missing_links
-  as ∀ (terms : List String) (links : List (String × String)) (criteria : List (Criterion × List String)) (t : String)
+  as ∀ (terms : List String) (links : List SpecLink) (criteria : List (Criterion × List String)) (t : String)
       (cs : List Criterion),
     (t, cs) ∈ untypedTerms terms links criteria ↔
-      t ∈ terms ∧ (∀ l ∈ links, l.1 ≠ t) ∧ cs ≠ [] ∧ cs = formalCriteria criteria t
+      t ∈ terms ∧ (∀ d, .term ⟨t, d⟩ ∉ links) ∧ cs ≠ [] ∧ cs = formalCriteria criteria t
   with mem_untypedTerms
 formalizes VIEW_001.missing_links
   as ∀ (criteria : List (Criterion × List String)) (t : String) (c : Criterion),
     c ∈ formalCriteria criteria t ↔
       (c.level = .modelChecked ∨ c.level = .proved) ∧ ∃ refs, (c, refs) ∈ criteria ∧ t ∈ refs
   with mem_formalCriteria
+formalizes VIEW_001.missing_links
+  as ∀ (names : CriterionLink → List String) (signature : String → List String) (terms : List String)
+      (links : List SpecLink) (criteria : List (Criterion × List String)) (t : String) (cs : List Criterion),
+    (t, cs) ∈ unusedTypes names signature terms links criteria ↔
+      t ∈ terms ∧ (∃ d, .term ⟨t, d⟩ ∈ links) ∧ cs ≠ [] ∧ cs = unusingCriteria names signature links criteria t
+  with mem_unusedTypes
+formalizes VIEW_001.missing_links
+  as ∀ (names : CriterionLink → List String) (signature : String → List String) (links : List SpecLink)
+      (criteria : List (Criterion × List String)) (t : String) (c : Criterion),
+    c ∈ unusingCriteria names signature links criteria t ↔
+      (∃ refs, (c, refs) ∈ criteria ∧ t ∈ refs) ∧ claimsOf links c ≠ [] ∧
+        ∀ l ∈ claimsOf links c, ∀ d, .term ⟨t, d⟩ ∈ links → uses names signature l d = false
+  with mem_unusingCriteria
 formalizes VIEW_001.malformed_comment
   as ∀ (Loc : Type) (comments : List (Comment Loc)) (x : Comment Loc) (e : String),
     x.read = some (.error e) →
@@ -456,13 +472,13 @@ formalizes VIEW_001.malformed_comment
         ∀ t, termComments (x :: comments) t = termComments comments t
   with implementationComments_malformed
 formalizes VIEW_001.malformed_comment
-  as ∀ (Loc : Type) (criteria : List Criterion) (linked properties : List (String × String))
+  as ∀ (Loc : Type) (criteria : List Criterion) (links : List SpecLink)
       (comments : List (Comment Loc)) (x : Comment Loc) (e : String),
     x.read = some (.error e) →
-      missing criteria linked properties (x :: comments) = missing criteria linked properties comments
+      missing criteria links (x :: comments) = missing criteria links comments
   with RequirementView.missing_malformed
 formalizes VIEW_001.malformed_comment
-  as ∀ (Loc : Type) (criteria : List Criterion) (terms : List String) (links : List (String × String))
+  as ∀ (Loc : Type) (criteria : List Criterion) (terms : List String) (links : List SpecLink)
       (comments : List (Comment Loc)) (x : Comment Loc) (e : String),
     x.read = some (.error e) →
       missingImplementations criteria (x :: comments) = missingImplementations criteria comments ∧

@@ -237,7 +237,7 @@ class CheckAxiomsTest(unittest.TestCase):
         result = self.check_axioms()
         self.assertEqual((result.returncode, result.stdout, result.stderr), (1, "", stderr))
 
-    # kukw: tests CHECK_001.run_at_root, CHECK_001.report, CHECK_001.exit_status, CHECK_001.checked_declarations; checks DeclarationAxioms.isChecked_iff, DeclarationAxioms.reported_eq_nil_iff
+    # kukw: tests CHECK_001.run_at_root, CHECK_001.report, CHECK_001.exit_status, CHECK_001.checked_declarations; checks DeclarationAxioms.mem_declarations, DeclarationAxioms.reported_eq_nil_iff
     def test_no_problems(self) -> None:
         # The theorem of `Extra`, which is not in the formal base, is not checked.
         self.build()

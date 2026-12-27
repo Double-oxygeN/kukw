@@ -214,7 +214,7 @@ class FormalDirTest(unittest.TestCase):
 
     # The fixture is in `spec/formal/`, a nested directory below the root, and
     # nothing else in the project is a formal base.
-    # kukw: tests PROJ_001.every_command, PROJ_001.reads_formal_dir, PROJ_001.inside_root; checks FormalBaseDir.formalDir_of_allowed, FormalBaseDir.inside_root
+    # kukw: tests PROJ_001.every_command, PROJ_001.reads_formal_dir, PROJ_001.inside_root; checks FormalBaseDir.formalDir_of_allowed, FormalBaseDir.readBase_of_formalDir, FormalBaseDir.inside_root
     def test_reads_the_directory_that_formal_dir_sets(self) -> None:
         self.write_config(CONFIG)
         for args in COMMANDS:
@@ -359,7 +359,7 @@ class FormalDirTest(unittest.TestCase):
                         "must be a path relative to the root",
                     )
 
-    # kukw: tests PROJ_001.symlink_rejected, PROJ_001.no_symlink, PROJ_001.inside_root; checks FormalBaseDir.readDir_eq_some_iff, FormalBaseDir.firstLink_eq_some, FormalBaseDir.inside_root
+    # kukw: tests PROJ_001.symlink_rejected, PROJ_001.no_symlink, PROJ_001.inside_root; checks FormalBaseDir.readDir_eq_some_iff, FormalBaseDir.readBase_of_isLink, FormalBaseDir.firstLink_eq_some, FormalBaseDir.inside_root
     def test_rejects_a_symbolic_link_on_the_way(self) -> None:
         # Each case is the setting, the symbolic link with its target, and the
         # directory of the formal base. A link is rejected whether its target
@@ -393,7 +393,7 @@ class FormalDirTest(unittest.TestCase):
                 path.unlink()
                 self.config_file.unlink(missing_ok=True)
 
-    # kukw: tests PROJ_001.no_symlink, PROJ_001.inside_root; checks FormalBaseDir.readDir_eq_some_iff, FormalBaseDir.inside_root
+    # kukw: tests PROJ_001.no_symlink, PROJ_001.inside_root; checks FormalBaseDir.readDir_eq_some_iff, FormalBaseDir.readBase_of_formalDir, FormalBaseDir.inside_root
     def test_reads_the_directory_beside_a_symbolic_link(self) -> None:
         # Symbolic links that are not on the way to the directory, also to it
         # and inside it, do not keep Kukw from reading it.

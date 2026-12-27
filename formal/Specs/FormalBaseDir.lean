@@ -2,6 +2,7 @@ module
 
 public import Kukw.TraceLink
 public import Requirements.Proj
+public import Specs.FormalBases
 
 /-!
 # Spec: the directory of the formal base
@@ -34,15 +35,16 @@ Assumptions, which Kukw cannot detect when they are broken:
   read.
 
 The files and directories inside the directory of the formal base are read by
-Lake, which Kukw does not control, and the spec says nothing about them.
+Lake, which Kukw does not control. The spec takes from the file system only which
+formal base each directory has, if it has one (`readBase`).
 
 ## Acceptance criteria
 
 The links at the end of the module state, for each theorem that formalizes an
 acceptance criterion of `PROJ_001`, the proposition that it proves. The other
 theorems, `splitSlash_ne_nil`, `resolve_of_firstLink`,
-`componentAllowed_of_formalDir`, `ne_nil_of_formalDir`, `formalDir_of_readDir`
-and `allowed_iff`, are lemmas of these proofs. The tests of the
+`componentAllowed_of_formalDir`, `ne_nil_of_formalDir`, `formalDir_of_readDir`,
+`allowed_iff` and `not_plainPath_iff`, are lemmas of these proofs. The tests of the
 implementation check the claim of each linked theorem with representative
 values; the lemmas are checked only through the theorems whose proofs use them.
 -/
@@ -50,6 +52,8 @@ values; the lemmas are checked only through the theorems whose proofs use them.
 public section
 
 namespace FormalBaseDir
+
+open FormalBases
 
 /-- A value of a setting: a string, or another TOML value, which the spec does not tell apart. -/
 inductive Value where
@@ -159,6 +163,15 @@ directory on the way to it from the root is a symbolic link, which is an error.
   | none => none
   | some cs => if (firstLink isLink [] cs).isSome then none else some cs
 
+/--
+The formal base that a command reads, given the settings `s`, `isLink` as for
+`readDir`, and the formal base `bases d` that each directory `d`, relative to the
+root of the project, has, if it has one: that of the directory of the formal base.
+-/
+@[expose] def readBase (s : Settings) (isLink : List String → Bool) (bases : List String → Option FormalBase) :
+    Option FormalBase :=
+  (readDir s isLink).bind bases
+
 /-! ## Theorems on paths -/
 
 /-- Splitting gives at least one group. -/
@@ -180,15 +193,18 @@ theorem allowed_iff (p : String) :
     allowed p = true ↔ ∀ c ∈ components p, c ≠ "" ∧ c ≠ "." ∧ c ≠ ".." := by
   simp [allowed, componentAllowed, and_assoc]
 
-/-- A path whose components are none of empty, `.` and `..` is allowed. -/
+/-- A path whose components are none of empty, `.` and `..` is a plain path. -/
 theorem allowed_of_components {p : String} (h : ∀ c ∈ components p, c ≠ "" ∧ c ≠ "." ∧ c ≠ "..") :
-    allowed p = true :=
-  (allowed_iff p).mpr h
+    ∃ q : PlainPath, q.1 = p :=
+  ⟨⟨p, (allowed_iff p).mpr h⟩, rfl⟩
 
-/-- An allowed path has no component that is empty, `.` or `..`: any other path is not allowed. -/
-theorem components_of_allowed {p : String} (h : allowed p = true) :
-    ∀ c ∈ components p, c ≠ "" ∧ c ≠ "." ∧ c ≠ ".." :=
-  (allowed_iff p).mp h
+/-- A plain path has no component that is empty, `.` or `..`: any other path is no plain path. -/
+theorem components_of_allowed (p : PlainPath) : ∀ c ∈ components p.1, c ≠ "" ∧ c ≠ "." ∧ c ≠ ".." :=
+  (allowed_iff p.1).mp p.2
+
+/-- A text is no plain path exactly when it is not allowed. -/
+theorem not_plainPath_iff {p : String} : (¬ ∃ q : PlainPath, q.1 = p) ↔ allowed p = false := by
+  simp
 
 /-- An absolute path, which starts with `/`, is not allowed: its first component is empty. -/
 theorem allowed_slash_append (p : String) : allowed ("/" ++ p) = false := by
@@ -286,15 +302,16 @@ theorem formalDir_of_lookup_none {s : Settings} (h : s.lookup key = none) :
     formalDir s = some ["formal"] := by
   simp [formalDir, h]
 
-/-- With an allowed path in `formalDir`, the directory of the formal base is that path. -/
-theorem formalDir_of_allowed {s : Settings} {p : String} (h : s.lookup key = some (.string p))
-    (hp : allowed p = true) : formalDir s = some (components p) := by
-  simp [formalDir, h, hp]
+/-- With a plain path in `formalDir`, the directory of the formal base is that path. -/
+theorem formalDir_of_allowed {s : Settings} {p : PlainPath} (h : s.lookup key = some (.string p.1)) :
+    ∃ d : Dir, formalDir s = some d.1 ∧ d.1 = components p.1 := by
+  have hd : formalDir s = some (components p.1) := by simp [formalDir, h, p.2]
+  exact ⟨⟨_, s, hd⟩, hd, rfl⟩
 
-/-- A path in `formalDir` that is not allowed is an error. -/
+/-- A string in `formalDir` that is no plain path is an error. -/
 theorem formalDir_of_not_allowed {s : Settings} {p : String} (h : s.lookup key = some (.string p))
-    (hp : allowed p = false) : formalDir s = none := by
-  simp [formalDir, h, hp]
+    (hp : ¬ ∃ q : PlainPath, q.1 = p) : formalDir s = none := by
+  simp [formalDir, h, not_plainPath_iff.mp hp]
 
 /-- A value of `formalDir` that is not a string is an error. -/
 theorem formalDir_of_other {s : Settings} (h : s.lookup key = some .other) : formalDir s = none := by
@@ -359,16 +376,50 @@ theorem readDir_eq_some_iff {s : Settings} {isLink : List String → Bool} {cs :
     simp [readDir, hdir, hl]
 
 /--
-The directory of the formal base that Kukw reads, given which directories below
-the root of the project are symbolic links in a file system, resolves in the
-root strictly below it, also when the file system follows symbolic links: to
-the root followed by one or more names.
+Kukw reads the formal base of the directory that `formalDir` gives, when neither
+it nor a directory between it and the root of the project is a symbolic link.
 -/
-theorem inside_root {s : Settings} {links : Links} {root cs : List String}
-    (h : readDir s (fun p => (links (root ++ p)).isSome) = some cs) (n : Nat) :
-    ∃ rest, rest ≠ [] ∧ resolve links n root cs = some (root ++ rest) := by
-  obtain ⟨hdir, hl⟩ := formalDir_of_readDir h
-  refine ⟨cs, ne_nil_of_formalDir hdir, ?_⟩
+theorem readBase_of_formalDir {s : Settings} {isLink : List String → Bool}
+    {bases : List String → Option FormalBase} {d : Dir} (h : formalDir s = some d.1)
+    (hl : ∀ k < d.1.length, isLink (d.1.take (k + 1)) = false) : readBase s isLink bases = bases d.1 := by
+  simp [readBase, readDir_eq_some_iff.mpr ⟨h, hl⟩]
+
+/-- Without the setting `formalDir`, Kukw reads the formal base of `formal`, when it is no symbolic link. -/
+theorem readBase_of_lookup_none {s : Settings} {isLink : List String → Bool}
+    {bases : List String → Option FormalBase} (h : s.lookup key = none) (hl : isLink ["formal"] = false) :
+    ∃ d : Dir, d.1 = ["formal"] ∧ readBase s isLink bases = bases d.1 := by
+  have hd := formalDir_of_lookup_none h
+  exact ⟨⟨_, s, hd⟩, rfl, readBase_of_formalDir (d := ⟨_, s, hd⟩) hd (by simpa using hl)⟩
+
+/--
+Kukw reads no formal base when the directory of the formal base, or a directory
+between it and the root of the project, is a symbolic link.
+-/
+theorem readBase_of_isLink {s : Settings} {isLink : List String → Bool}
+    {bases : List String → Option FormalBase} {d : Dir} (h : formalDir s = some d.1)
+    (hl : ∃ k < d.1.length, isLink (d.1.take (k + 1)) = true) : readBase s isLink bases = none := by
+  have : readDir s isLink = none := by
+    rw [Option.eq_none_iff_forall_ne_some]
+    intro cs hc
+    obtain ⟨hf, ha⟩ := readDir_eq_some_iff.mp hc
+    obtain ⟨k, hk, ht⟩ := hl
+    rw [h] at hf
+    cases hf
+    simp [ha k hk] at ht
+  simp [readBase, this]
+
+/--
+The formal base that Kukw reads, given which directories below the root of the
+project are symbolic links in a file system, is that of a directory that resolves
+in the root strictly below it, also when the file system follows symbolic links:
+to the root followed by one or more names.
+-/
+theorem inside_root {s : Settings} {links : Links} {root : List String} {bases : List String → Option FormalBase}
+    {fb : FormalBase} (h : readBase s (fun p => (links (root ++ p)).isSome) bases = some fb) (n : Nat) :
+    ∃ d : Dir, bases d.1 = some fb ∧ ∃ rest, rest ≠ [] ∧ resolve links n root d.1 = some (root ++ rest) := by
+  obtain ⟨cs, hr, hb⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨hdir, hl⟩ := formalDir_of_readDir hr
+  refine ⟨⟨cs, s, hdir⟩, hb, cs, ne_nil_of_formalDir hdir, ?_⟩
   simpa using resolve_of_firstLink (d := []) (componentAllowed_of_formalDir hdir) hl n
 
 /-- Settings that give `formalDir` the same value give the same directory of the formal base: other keys do not change it. -/
@@ -376,18 +427,17 @@ theorem formalDir_congr {s t : Settings} (h : s.lookup key = t.lookup key) : for
   simp [formalDir, h]
 
 /-- A key other than `formalDir` does not change the directory of the formal base. -/
-theorem formalDir_cons {k : String} (hk : k ≠ key) (v : Value) (s : Settings) :
-    formalDir ((k, v) :: s) = formalDir s := by
-  apply formalDir_congr
+theorem formalDir_cons {k : String} (hk : k ≠ key) (v : Value) (s : Settings) (d : Dir) :
+    formalDir ((k, v) :: s) = some d.1 ↔ formalDir s = some d.1 := by
   have : (key == k) = false := beq_eq_false_iff_ne.mpr (Ne.symm hk)
-  simp [List.lookup, this]
+  rw [formalDir_congr (s := (k, v) :: s) (t := s) (by simp [List.lookup, this])]
 
 end FormalBaseDir
 
 end
 
 section
-open FormalBaseDir
+open FormalBases FormalBaseDir
 
 formalizes plain_path with PlainPath
 formalizes formal_base_dir with Dir
@@ -396,27 +446,41 @@ formalizes PROJ_001.default_dir as formalDir [] = some ["formal"] with formalDir
 formalizes PROJ_001.default_dir
   as ∀ s : Settings, s.lookup key = none → formalDir s = some ["formal"]
   with formalDir_of_lookup_none
+formalizes PROJ_001.default_dir
+  as ∀ (s : Settings) (isLink : List String → Bool) (bases : List String → Option FormalBase),
+    s.lookup key = none → isLink ["formal"] = false →
+    ∃ d : Dir, d.1 = ["formal"] ∧ readBase s isLink bases = bases d.1
+  with readBase_of_lookup_none
 formalizes PROJ_001.reads_formal_dir
   as ∀ (s : Settings) (isLink : List String → Bool) (cs : List String),
     readDir s isLink = some cs ↔
       formalDir s = some cs ∧ ∀ k < cs.length, isLink (cs.take (k + 1)) = false
   with readDir_eq_some_iff
 formalizes PROJ_001.reads_formal_dir
-  as ∀ (s : Settings) (p : String), s.lookup key = some (.string p) → allowed p = true →
-    formalDir s = some (components p)
+  as ∀ (s : Settings) (p : PlainPath), s.lookup key = some (.string p.1) →
+    ∃ d : Dir, formalDir s = some d.1 ∧ d.1 = components p.1
   with formalDir_of_allowed
+formalizes PROJ_001.reads_formal_dir
+  as ∀ (s : Settings) (isLink : List String → Bool) (bases : List String → Option FormalBase) (d : Dir),
+    formalDir s = some d.1 → (∀ k < d.1.length, isLink (d.1.take (k + 1)) = false) →
+    readBase s isLink bases = bases d.1
+  with readBase_of_formalDir
 
 formalizes PROJ_001.accepts_path
-  as ∀ p : String, (∀ c ∈ components p, c ≠ "" ∧ c ≠ "." ∧ c ≠ "..") → allowed p = true
+  as ∀ p : String, (∀ c ∈ components p, c ≠ "" ∧ c ≠ "." ∧ c ≠ "..") → ∃ q : PlainPath, q.1 = p
   with allowed_of_components
+formalizes PROJ_001.accepts_path
+  as ∀ (s : Settings) (p : PlainPath), s.lookup key = some (.string p.1) →
+    ∃ d : Dir, formalDir s = some d.1 ∧ d.1 = components p.1
+  with formalDir_of_allowed
 formalizes PROJ_001.accepts_path as ∀ p : String, components p ≠ [] with components_ne_nil
 formalizes PROJ_001.rejects_other_path
-  as ∀ p : String, allowed p = true → ∀ c ∈ components p, c ≠ "" ∧ c ≠ "." ∧ c ≠ ".."
+  as ∀ p : PlainPath, ∀ c ∈ components p.1, c ≠ "" ∧ c ≠ "." ∧ c ≠ ".."
   with components_of_allowed
 formalizes PROJ_001.rejects_other_path as ∀ p : String, allowed ("/" ++ p) = false with allowed_slash_append
 formalizes PROJ_001.rejects_other_path as allowed "" = false with allowed_empty
 formalizes PROJ_001.rejects_other_path
-  as ∀ (s : Settings) (p : String), s.lookup key = some (.string p) → allowed p = false →
+  as ∀ (s : Settings) (p : String), s.lookup key = some (.string p) → (¬ ∃ q : PlainPath, q.1 = p) →
     formalDir s = none
   with formalDir_of_not_allowed
 
@@ -439,17 +503,25 @@ formalizes PROJ_001.no_symlink
       ∀ j < k, isLink (d ++ cs.take (j + 1)) = false
   with firstLink_eq_some
 
+formalizes PROJ_001.no_symlink
+  as ∀ (s : Settings) (isLink : List String → Bool) (bases : List String → Option FormalBase) (d : Dir),
+    formalDir s = some d.1 → (∃ k < d.1.length, isLink (d.1.take (k + 1)) = true) →
+    readBase s isLink bases = none
+  with readBase_of_isLink
+
 formalizes PROJ_001.inside_root
-  as ∀ (s : Settings) (links : Links) (root cs : List String),
-    readDir s (fun p => (links (root ++ p)).isSome) = some cs →
-    ∀ n : Nat, ∃ rest, rest ≠ [] ∧ resolve links n root cs = some (root ++ rest)
+  as ∀ (s : Settings) (links : Links) (root : List String) (bases : List String → Option FormalBase) (fb : FormalBase),
+    readBase s (fun p => (links (root ++ p)).isSome) bases = some fb →
+    ∀ n : Nat, ∃ d : Dir, bases d.1 = some fb ∧
+      ∃ rest, rest ≠ [] ∧ resolve links n root d.1 = some (root ++ rest)
   with inside_root
 
 formalizes PROJ_001.unknown_keys_ignored
   as ∀ s t : Settings, s.lookup key = t.lookup key → formalDir s = formalDir t
   with formalDir_congr
 formalizes PROJ_001.unknown_keys_ignored
-  as ∀ (k : String), k ≠ key → ∀ (v : Value) (s : Settings), formalDir ((k, v) :: s) = formalDir s
+  as ∀ (k : String), k ≠ key → ∀ (v : Value) (s : Settings) (d : Dir),
+    formalDir ((k, v) :: s) = some d.1 ↔ formalDir s = some d.1
   with formalDir_cons
 
 end

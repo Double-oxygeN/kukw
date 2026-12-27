@@ -74,15 +74,23 @@ def read (file lineComment text : String) : Array Comment := Id.run do
 inductive DeclarationKind where
   /-- A theorem. -/
   | theorem
-  -- kukw: implements veil_property, temporal_property; follows TraceComments.VeilProperty, TraceComments.TemporalProperty
-  /-- A property, a temporal property or a trusted invariant of a Veil model, as `veilPropertyModel?` and `veilTemporalModel?` find it. `checks` accepts all of them. -/
+  -- kukw: implements veil_property; follows DeclarationKinds.VeilProperty
+  /-- A property or a trusted invariant of a Veil model, which `veilPropertyModel?` does not tell apart. `checks` accepts both. -/
   | property
+  -- kukw: implements temporal_property; follows DeclarationKinds.TemporalProperty
+  /-- A temporal property of a Veil model, as `veilTemporalModel?` finds it. -/
+  | temporal
   /-- Any other declaration, such as a definition or an action of a Veil model. -/
   | other
   deriving BEq, Repr, Inhabited
 
--- kukw: implements formal_base; follows TraceComments.FormalBase
-/-- What the check sees of the formal base of a project. -/
+-- kukw: implements formal_base; follows FormalBases.FormalBase
+/--
+What the check sees of the formal base of a project: the part of it that the
+comments are checked against, prepared for lookup by name. The other commands read
+the rest from the environment, such as the links with `traceLinks` and `termLinks`,
+and which declarations belong to the formal base with `AxiomCheck.isInFormalBase`.
+-/
 structure FormalBase where
   /-- The IDs of the declared requirements. -/
   requirements : NameSet := {}
@@ -114,7 +122,8 @@ model, or another declaration.
 -/
 def declarationKind (env : Environment) (name : Name) (info : ConstantInfo) : DeclarationKind :=
   if info.isTheorem then .theorem
-  else if (veilPropertyModel? env name).isSome || (veilTemporalModel? env name).isSome then .property
+  else if (veilPropertyModel? env name).isSome then .property
+  else if (veilTemporalModel? env name).isSome then .temporal
   else .other
 
 -- kukw: implements TRACE_005.declaration_resolved

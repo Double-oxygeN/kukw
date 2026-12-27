@@ -131,8 +131,7 @@ def readPattern (s : String) : Option Pattern :=
   let (exclude, rest) := match s.toList with
     | '!' :: cs => (true, String.ofList cs)
     | _ => (false, s)
-  let cs := FormalBaseDir.components rest
-  if cs.all FormalBaseDir.componentAllowed then some { text := s, exclude, components := cs } else none
+  (FormalBaseDir.PlainPath.read? rest).map fun path => { text := s, exclude, components := path.components }
 
 -- kukw: implements PROJ_002.accepts_code, PROJ_002.rejects_other_code; follows CodeFiles.readEntry_of_lineComment
 /-- Whether `c` may be the line comment of an entry: it is not empty and has no whitespace. -/
@@ -262,13 +261,13 @@ without `!`. It does not follow symbolic links, does not search the directory of
 the formal base `formalDir`, and searches only the directories below which a
 pattern may match.
 -/
-private partial def search (root : System.FilePath) (patterns : Array Pattern) (formalDir dir : List String)
+private partial def search (root : System.FilePath) (patterns : Array Pattern) (formalDir : FormalBaseDir.PlainPath) (dir : List String)
     (found : Array (List String)) : IO (Array (List String)) := do
   let names := ((← (pathOf root dir).readDir).map (·.fileName)).qsort (· < ·)
   let mut found := found
   for name in names do
     let path := dir ++ [name]
-    if formalDir.isPrefixOf path then
+    if formalDir.components.isPrefixOf path then
       continue
     match (← (pathOf root path).symlinkMetadata).type with
     | .dir =>
@@ -288,7 +287,7 @@ base `formalDir`, and the patterns that are not used. Returns an error that
 says which file entries with different line comments select, without naming
 `kukw.config.toml`, and an error of the file system as it is thrown.
 -/
-def find (root : System.FilePath) (entries : Array Entry) (formalDir : List String) :
+def find (root : System.FilePath) (entries : Array Entry) (formalDir : FormalBaseDir.PlainPath) :
     IO (Except String Found) := do
   let included := (entries.flatMap (·.patterns)).filter (!·.exclude)
   if included.isEmpty then

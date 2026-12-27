@@ -50,7 +50,7 @@ run_cmd do
 withdrawn_requirement TEST_006
 
 -- The form of requirement IDs, read by the `kukw` command as well as by the commands.
-#guard isValidAreaPrefix "CORE" && isValidAreaPrefix "A2" && !isValidAreaPrefix "Core" && !isValidAreaPrefix ""
+#guard (AreaPrefix.read? "CORE").isSome && (AreaPrefix.read? "A2").isSome && (AreaPrefix.read? "Core").isNone && (AreaPrefix.read? "").isNone
 
 -- The terms of an imported module are read, with the terms that they refer to.
 -- kukw: tests REQ_007.readable
