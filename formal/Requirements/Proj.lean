@@ -66,7 +66,7 @@ requirement PROJ_001 where
     /-- Keys of `kukw.config.toml` other than `formalDir` do not change the directory of the formal base. -/
     criterion unknown_keys_ignored proved
       while "`kukw.config.toml` has a key other than `formalDir`"
-      shall "take the same directory as the {formal_base_dir} as without that key"
+      shall "take as the {formal_base_dir} the same directory as without that key"
     /-- A `kukw` command warns on standard error about each key of `kukw.config.toml` that Kukw does not know, without changing its exit status. -/
     criterion unknown_keys_warned tested
       if "a `kukw` command reads `kukw.config.toml` and it has a key that Kukw does not know, such as a key other than `formalDir` and `code`"
