@@ -9,7 +9,7 @@ public import Kukw.Requirement.Basic
 The implementation and the tests of a project link to acceptance criteria, terms
 of the glossary and spec declarations with `kukw:` line comments, such as
 `kukw: implements REQ_001.shows_next; follows RequirementIdText.lt_nextNumber`,
-`kukw: implements used_id; follows RequirementIds.declared` or
+`kukw: implements used_id; follows RequirementIds.UsedId` or
 `kukw: tests REQ_001.shows_next; checks RequirementIdText.lt_nextNumber`
 after `--` in Lean.
 

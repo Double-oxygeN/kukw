@@ -73,7 +73,7 @@ glossary_term trace_link_comment where
 
 glossary_term spec_link where
   display := "link of a spec"
-  definition := "what is written with `formalizes` in a spec, to say that declarations belong to an acceptance criterion or to a term of the glossary"
+  definition := "what is written with `formalizes` in a spec, to say that declarations formalize an acceptance criterion, or that a type represents what a term of the glossary names"
 
 glossary_term code_entry where
   display := "entry of `code`"

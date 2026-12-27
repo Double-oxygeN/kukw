@@ -42,10 +42,10 @@ inductive Linked where
   | theorem
   /-- A theorem whose proposition is about the initial states, the transitions or the invariants of a Veil model. -/
   | modelTheorem
-  -- kukw: implements linked_property; follows CriterionLinks.Linked.property
+  -- kukw: implements linked_property; follows SpecLinks.LinkedProperty
   /-- An `invariant` or a `safety` property of a Veil model, linked inside its model. -/
   | property
-  -- kukw: implements linked_temporal_property; follows CriterionLinks.Linked.temporal
+  -- kukw: implements linked_temporal_property; follows SpecLinks.LinkedTemporalProperty
   /-- A temporal property of a Veil model, linked inside its model with its formula. -/
   | temporal
   /-- Another declaration of a Veil model, linked inside that model, such as an action or a ghost relation. -/

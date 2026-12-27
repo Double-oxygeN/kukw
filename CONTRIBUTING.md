@@ -251,7 +251,7 @@ Clarified requirements are written as [docs/formal-base.md](docs/formal-base.md#
 ### Writing trace links
 
 Specs, implementations and tests link to the requirements they serve: specs and tests link to the individual acceptance criteria (`TRACE_001`, `TRACE_004`), and the implementation and the tests also name the spec declarations they follow and check ([docs/trace-links.md](docs/trace-links.md)).
-Specs also link to the terms of the glossary that they treat, and the implementation links to criteria and terms, never to a requirement alone ([docs/trace-links.md](docs/trace-links.md#what-a-comment-names)).
+Specs also link to each term of the glossary that they treat the one type that represents it, and the implementation links to criteria and terms, never to a requirement alone ([docs/trace-links.md](docs/trace-links.md#what-a-comment-names)).
 A requirement does not link to its artifacts.
 
 - **Specs** link the declarations that formalize an acceptance criterion with the `formalizes` command of `Kukw.TraceLink`, written after the declarations it names. It names a criterion or a term, never the requirement alone. Lean checks the criterion or the term, and the declarations, when `formal/` is built.
@@ -268,7 +268,7 @@ A requirement does not link to its artifacts.
     ```
 
   - The other declarations of a Veil model, such as its actions, are linked inside the model too, to a criterion at any level but `proved`, and a theorem to a criterion at any level but `modelChecked` ([docs/formal-base.md](docs/formal-base.md#verification-levels)). `kukw check-links` checks this (`TRACE_003`).
-  - Nothing else is linked to a criterion. A definition that shows how the spec treats what a term names, such as a type, is linked to the term, by its reference name (`TRACE_006`, [docs/formal-base.md](docs/formal-base.md#links-to-terms)):
+  - Nothing else is linked to a criterion. The one type that represents what a term names is linked to the term, by its reference name, in the module that declares the type (`TRACE_006`, [docs/formal-base.md](docs/formal-base.md#links-to-terms)):
 
     ```lean
     formalizes semantic_version with Version

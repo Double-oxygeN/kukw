@@ -26,7 +26,7 @@ requirements of its formal base whose IDs are given, or every requirement with
   tests, and the links that are missing;
 - the declarations that formalize each criterion, as the specs write them;
 - the terms of the glossary that its criteria refer to, with their definitions,
-  the declarations of the specs that show how the specs treat what they name,
+  the type of the specs that represents what each of them names,
   the implementation that is linked to them, and the links that are missing.
 
 It shows, and does not check: checking is the task of `kukw check-links`.
@@ -94,18 +94,18 @@ requirement VIEW_001 where
     criterion term_implementations proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
       shall "show for each term that it shows the file and the line of exactly the well-formed `implements` comments that name it, each with the names after `follows` as written"
-    /-- The missing links are exactly those of a criterion at `proved` without a spec, at `modelChecked` without a property of a Veil model, or at `tested` without a test, of a criterion or a term without an implementation, and of a declaration linked to a term that no implementation follows. -/
+    /-- The missing links are exactly those of a criterion at `proved` without a spec, at `modelChecked` without a property of a Veil model, or at `tested` without a test, of a criterion or a term without an implementation, of a declaration linked to a term that no implementation follows, and of a term without a type that a criterion at `modelChecked` or `proved` refers to itself. -/
     criterion missing_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show as missing exactly the criteria that it shows whose decided {verification_level} is `proved` and that no `formalizes` links to, those at `modelChecked` that have no {linked_property}, those at `tested` that no well-formed `tests` comment names, the criteria and the terms that it shows that no well-formed `implements` comment names, and the declarations linked to a term that it shows that no well-formed `implements` comment names after `follows`"
+      shall "show as missing exactly the criteria that it shows whose decided {verification_level} is `proved` and that no `formalizes` links to, those at `modelChecked` that have no {linked_property}, those at `tested` that no well-formed `tests` comment names, the criteria and the terms that it shows that no well-formed `implements` comment names, the declarations linked to a term that it shows that no well-formed `implements` comment names after `follows`, and the terms that it shows to which no {spec_link} links a type and to which an acceptance criterion of a declared requirement whose decided {verification_level} is `modelChecked` or `proved` refers in its own text"
     /-- A trace link comment of a wrong form is neither shown nor reported. -/
     criterion malformed_comment proved
       if "`kukw show-requirements` is run at the root of a project with arguments that it accepts and reads a {trace_link_comment} into an error"
       shall "not show the comment, and not report it"
-    /-- Each declaration linked to a criterion or a term is shown with its name, doc comment and module, and, as the spec writes it, the proposition of a theorem, the formula of a temporal property of a Veil model linked with it, the expression of another property, or the declaration of an action or another declaration of a Veil model whose text Veil keeps. -/
+    /-- Each declaration linked to a criterion or a term is shown with its name, doc comment and module, and, as the spec writes it, the proposition of a theorem, the formula of a temporal property of a Veil model linked with it, the expression of another property, the declaration of a type linked to a term, or the declaration of an action or another declaration of a Veil model whose text Veil keeps. -/
     criterion formal_definitions tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each declaration that links with `formalizes` to a criterion or to a term that it shows its name, its doc comment and its module, and, as written in the spec, the proposition after `as` of a theorem, the formula after `as` of a {linked_temporal_property}, the expression of a {linked_property}, or the text of the declaration of an action, a transition, a procedure, the initializer, an assumption or a trusted invariant of a Veil model linked inside its model, and only its name, its doc comment and its module for any other declaration, such as a definition or a ghost relation of a Veil model"
+      shall "show for each declaration that links with `formalizes` to a criterion or to a term that it shows its name, its doc comment if it has one, and its module, and, as written in the spec, the proposition after `as` of a theorem, the formula after `as` of a {linked_temporal_property}, the expression of a {linked_property}, the declaration of a type that is linked to a term, without its doc comment, or the text of the declaration of an action, a transition, a procedure, the initializer, an assumption or a trusted invariant of a Veil model linked inside its model, and only its name, its doc comment and its module for any other declaration, such as a ghost relation of a Veil model"
     /-- A withdrawn requirement is shown as withdrawn, with the reason. -/
     criterion withdrawn tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"

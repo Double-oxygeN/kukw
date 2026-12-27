@@ -258,7 +258,7 @@ def isPlainName (name : Name) : Bool :=
 def isValidTermName (s : String) : Bool :=
   isPlainIdent s && (splitRequirementId? s).isNone
 
--- kukw: implements area; follows RequirementIds.declare_area
+-- kukw: implements area; follows RequirementIds.Area
 /-- The declared requirement areas, with their descriptions. -/
 initialize requirementAreaExt : SimplePersistentEnvExtension RequirementArea NameSet ←
   registerSimplePersistentEnvExtension {
@@ -319,7 +319,7 @@ def allEntries [Inhabited α] [Inhabited σ] (ext : SimplePersistentEnvExtension
 def declaredRequirementAreas (env : Environment) : Array RequirementArea :=
   allEntries requirementAreaExt env
 
--- kukw: implements area; follows RequirementIds.area_declared
+-- kukw: implements area; follows RequirementIds.Area
 /-- The prefixes of the requirement areas declared in `env`. -/
 def requirementAreas (env : Environment) : NameSet :=
   (declaredRequirementAreas env).foldl (fun set area => set.insert area.name) {}
@@ -333,7 +333,7 @@ gives.
 def declaredRequirements (env : Environment) : Array Requirement :=
   allEntries requirementExt env
 
--- kukw: implements used_id; follows RequirementIds.declared
+-- kukw: implements used_id; follows RequirementIds.UsedId
 /-- The IDs of the requirements declared in `env`. -/
 def requirementIds (env : Environment) : NameSet :=
   (declaredRequirements env).foldl (fun set r => set.insert r.id) {}
@@ -348,7 +348,7 @@ def criteria (env : Environment) : Array Criterion :=
 def withdrawnRequirements (env : Environment) : Array WithdrawnRequirement :=
   allEntries withdrawnRequirementExt env
 
--- kukw: implements used_id; follows RequirementIds.withdrawn
+-- kukw: implements used_id; follows RequirementIds.UsedId
 /-- The IDs of the requirements withdrawn in `env`. -/
 def withdrawnRequirementIds (env : Environment) : NameSet :=
   (withdrawnRequirements env).foldl (fun set w => set.insert w.id) {}

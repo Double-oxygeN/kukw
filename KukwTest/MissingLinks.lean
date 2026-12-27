@@ -53,9 +53,9 @@ meta def missingComments (lines : List String) : Array TraceCommentCheck.Comment
 #guard (unimplementedTerms missingGlossary (missingComments ["-- kukw: implements a, c", "-- kukw: implements b; follows Spec.b",
     "-- kukw: implements MISS_001.last"])).map (·.name) == #[`other, `last]
 
-/-! ## Definitions that no implementation follows -/
+/-! ## Types that no implementation follows -/
 
--- A definition linked to two terms is followed when a comment names it for one
+-- A type linked to two terms is followed when a comment names it for one
 -- of them. A name after `checks` does not count.
 -- kukw: tests TRACE_007.unfollowed_definition; checks MissingLinks.mem_unfollowedDefinitions
 #guard (unfollowedDefinitions #[{ term := `a, decl := `Spec.a }, { term := `b, decl := `Spec.a }, { term := `b, decl := `Spec.b },
@@ -79,6 +79,34 @@ meta def missingComments (lines : List String) : Array TraceCommentCheck.Comment
 -- kukw: tests TRACE_007.unreferenced_term; checks MissingLinks.mem_unreferencedTerms
 #guard (unreferencedTerms missingGlossary missingCriteria).size == 5
 
+/-! ## The types of terms -/
+
+-- A term with more than one link is reported with all its types, also when both
+-- links name the same type.
+-- kukw: tests TRACE_007.several_types; checks MissingLinks.mem_severalTypes, MissingLinks.mem_linkedTypes
+#guard (severalTypes missingGlossary #[{ term := `b, decl := `Spec.B }, { term := `a, decl := `Spec.A }, { term := `b, decl := `Spec.B' },
+      { term := `c, decl := `Spec.C }, { term := `c, decl := `Spec.C }]).map (fun (t, types) => (t.name, types)) ==
+    #[(`b, #[`Spec.B, `Spec.B']), (`c, #[`Spec.C, `Spec.C])]
+-- kukw: tests TRACE_007.several_types; checks MissingLinks.mem_severalTypes
+#guard (severalTypes missingGlossary #[]).isEmpty
+
+/-- Criteria at every verification level that refer to `c`, whose definition refers to `b`, and one at `proved` that also refers to `a`. -/
+meta def referringCriteria : Array Criterion :=
+  let useC : TermText := { parts := [.text "use ", .term `c] }
+  #[missingCrit `p .untested useC, missingCrit `q .tested useC, missingCrit `r .modelChecked useC, missingCrit `s .proved useC,
+    { missingCrit `t .proved with pattern := {
+        state := some { parts := [.term `a, .text " holds"] }, response := { parts := [.text "use ", .term `c, .term `c] } } }]
+
+-- A criterion at `modelChecked` or `proved` needs a type for each term that one
+-- of its slots refers to, but not for one that only a definition refers to.
+-- kukw: tests TRACE_007.untyped_term, VIEW_001.missing_links; checks MissingLinks.mem_untypedTerms, MissingLinks.mem_formalCriteria
+#guard (untypedTerms missingGlossary #[] referringCriteria).map (fun (t, cs) => (t.name, cs.map (·.name))) ==
+    #[(`a, #[`t]), (`c, #[`r, `s, `t])]
+-- A link of any spec is enough, and a criterion below these levels needs no type.
+-- kukw: tests TRACE_007.untyped_term, VIEW_001.missing_links; checks MissingLinks.mem_untypedTerms, MissingLinks.mem_formalCriteria
+#guard (untypedTerms missingGlossary #[{ term := `c, decl := `Spec.C }] referringCriteria).map (·.1.name) == #[`a] &&
+  (untypedTerms missingGlossary #[] (referringCriteria.extract 0 2)).isEmpty
+
 /-! ## Comments of a wrong form -/
 
 -- A comment of a wrong form names nothing.
@@ -93,16 +121,21 @@ meta def missingComments (lines : List String) : Array TraceCommentCheck.Comment
 -- kukw: tests TRACE_007.report
 #guard ({
     criterionCount := 4, termCount := 1, criteria := #[missingCrit `b .tested], terms := #[missingGlossary[0]!]
-    definitions := #[{ term := `a, decl := `Spec.a }], unreferenced := #[missingGlossary[0]!] } : Result).lines == #[
+    definitions := #[{ term := `a, decl := `Spec.a }], unreferenced := #[missingGlossary[0]!]
+    repeated := #[(missingGlossary[1]!, #[`Spec.B, `Spec.B'])], untyped := #[(missingGlossary[0]!, #[missingCrit `d .proved, missingCrit `c .modelChecked])] } : Result).lines == #[
   "Checked the implementation of 4 criteria and 1 term.",
   "error: MISS_001.b has no implementation: no comment names it with `implements`",
   "error: the term a has no implementation: no comment names it with `implements`",
   "error: Spec.a is linked to the term a, but no implementation follows it with `follows`",
-  "error: no acceptance criterion refers to the term a"]
+  "error: no acceptance criterion refers to the term a",
+  "error: the term b is linked more than once, to Spec.B, Spec.B': one type represents a term in all specs",
+  "error: no spec links a type to the term a with `formalizes`, but criteria at modelChecked or proved refer to it: MISS_001.d, MISS_001.c"]
 
 -- The check passes only when it finds nothing.
 -- kukw: tests TRACE_003.exit_status, TRACE_005.exit_status
 #guard ({} : Result).isOk && !({ criteria := #[missingCrit `b .tested] } : Result).isOk &&
   !({ terms := #[missingGlossary[0]!] } : Result).isOk &&
   !({ definitions := #[{ term := `a, decl := `Spec.a }] } : Result).isOk &&
-  !({ unreferenced := #[missingGlossary[0]!] } : Result).isOk
+  !({ unreferenced := #[missingGlossary[0]!] } : Result).isOk &&
+  !({ repeated := #[(missingGlossary[0]!, #[`Spec.A, `Spec.A])] } : Result).isOk &&
+  !({ untyped := #[(missingGlossary[0]!, #[missingCrit `d .proved])] } : Result).isOk

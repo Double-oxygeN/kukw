@@ -10,10 +10,13 @@ The fixture declares the area `FIX`, with `FIX_001`, whose criterion `first`
 is at `proved` and `second` at `tested`, and the withdrawn `FIX_002`, and then
 the area `ALT`, with `ALT_001`, whose criterion `done` is at `untested` and
 `checked` at `modelChecked`, so that the order of the IDs differs from the
-order of the declarations. The glossary has four terms: `done` refers to one,
-whose definition refers to another, and `checked` to a third, to which the spec with the model links an action. A spec links a theorem to `first`. The project has a test that
-links to `second` and an implementation that links to `FIX_001`, which
-`kukw.config.toml` names, and a comment of a wrong form.
+order of the declarations. The glossary has four terms: `done` refers to
+`other_thing`, whose definition refers to `thing`, `checked` refers to
+`a_model`, and nothing refers to `unused`. The spec with the model links a type
+to `other_thing` and to `a_model`, and no spec links one to `thing`. A spec links
+a theorem to `first`. The project has a test that links to `second` and an
+implementation that links to `FIX_001`, which `kukw.config.toml` names, and a
+comment of a wrong form.
 
 The cases that only read the project share one project, built once, whose specs
 also have a Veil model with a property linked to `first`, and the property and
@@ -169,6 +172,9 @@ relation leader : node → Bool
 
 #gen_state
 
+-- A leader, which is not shown with this comment.
+ghost function Leaders : Type := { n : node // leader n }
+
 after_init {
   leader N := false
 }
@@ -202,13 +208,16 @@ prove_progress_by
 
 formalizes FIX_001.first as □ (∀ n, (⟨ elect n ⟩ → ⌜ ¬ leader n ⌝)) with elected_once
 formalizes ALT_001.checked with single_leader, elect
-formalizes a_model with elect
+formalizes a_model with Leaders
 
 end Leader
 
 /-- What is not the first two. -/
-public def isOther (n : Nat) : Bool := n > 2
-formalizes other_thing with isOther
+public structure Other where
+  /-- Its number. -/
+  number : Nat
+  other : number > 2
+formalizes other_thing with Other
 """,
 }
 
@@ -223,7 +232,7 @@ IMPLEMENTATION = "\n".join([
     "def second(): pass",
     "# kukw: implements ALT_001.done, ALT_001.checked",
     "def something_else(): pass",
-    "# kukw: implements a_model; follows Leader.elect",
+    "# kukw: implements a_model; follows Leader.Leaders",
     "def model(): pass",
     "# kukw: implements thing",
     "class Thing: pass",
@@ -385,7 +394,8 @@ FIX_001: Two things
 
     # A criterion at `modelChecked` is shown with the properties and the other
     # declarations of the Veil model that are linked to it inside the model,
-    # such as an action, with its declaration as the model writes it.
+    # such as an action, with its declaration as the model writes it. A term is
+    # shown with the declaration of its type as the spec writes it.
     # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.formal_definitions, VIEW_001.spec_links, VIEW_001.missing_links, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.pattern_sentence, REQ_007.accepts_term, REQ_007.readable, TRACE_006.links; checks RequirementView.mem_specLinks, RequirementView.mem_termLinks, RequirementView.mem_missing, RequirementView.mem_termComments, MissingLinks.mem_unimplementedTerms, MissingLinks.mem_unfollowedDefinitions, Glossary.mem_reachedTerms, Glossary.reachedTerms_nodup
     def test_shows_the_declarations_of_a_model(self) -> None:
         result = show(self.project, "ALT_001")
@@ -406,21 +416,22 @@ ALT_001: Something else
         src/impl.py:9
     other_thing, shown as something else
       a thing other than the first two
-      Linked declarations:
-        isOther, in Specs.Leader
+      Represented by:
+        Other, in Specs.Leader
           What is not the first two.
+          public structure Other where
+            /-- Its number. -/
+            number : Nat
+            other : number > 2
       Missing: no implementation names it with `implements`
-      Missing: no implementation follows isOther with `follows`
+      Missing: no implementation follows Other with `follows`
     a_model, shown as a model
       what a spec states
-      Linked declarations:
-        Leader.elect, in Specs.Leader
-          action elect (n : node) {
-            require ∀ m, ¬ leader m
-            leader n := true
-          }
+      Represented by:
+        Leader.Leaders, in Specs.Leader
+          ghost function Leaders : Type := { n : node // leader n }
       Implemented at:
-        src/impl.py:7; follows Leader.elect
+        src/impl.py:7; follows Leader.Leaders
 
   ALT_001.done: untested
     Something else is done.
@@ -572,6 +583,33 @@ class OwnProjectTest(unittest.TestCase):
         )
         self.assertIn("    Missing: no spec links to it with `formalizes`\n", result.stdout)
         self.assertIn("    Missing: no test names it with `tests`\n", result.stdout)
+
+    # A term without a type is missing it when a criterion at `modelChecked` or
+    # `proved` refers to it, also one of a requirement that is not shown. A term
+    # that only a definition refers to, such as `thing`, needs none.
+    # kukw: tests VIEW_001.missing_links, VIEW_001.summary; checks MissingLinks.mem_untypedTerms, MissingLinks.mem_formalCriteria
+    def test_a_term_without_a_type(self) -> None:
+        requirement = self.package / "Requirements" / "Fix.lean"
+        source = requirement.read_text(encoding="utf-8")
+        self.build()
+        untyped = "      Missing: no spec links a type to it with `formalizes`\n"
+        other_thing = "    other_thing, shown as something else\n      a thing other than the first two\n"
+        # `ALT_001` refers to `other_thing` at `untested`, and to `a_model` at `modelChecked`.
+        before = show(self.project, "ALT_001").stdout
+        self.assertNotIn(other_thing + untyped, before)
+        self.assertEqual(before.count(untyped), 1, before)
+        requirement.write_text(
+            source.replace(
+                "public import Kukw.Requirement\n", "public import Kukw.Requirement\npublic import Requirements.Glossary\n"
+            ).replace('shall "do the first thing"', 'shall "do {other_thing}"'),
+            encoding="utf-8",
+        )
+        self.build()
+        after = show(self.project, "ALT_001").stdout
+        self.assertIn(other_thing + untyped, after)
+        self.assertEqual(after.count(untyped), 2, after)
+        missing = [int(text.split("  Missing links: ")[1].split("\n")[0]) for text in (before, after)]
+        self.assertEqual(missing[1], missing[0] + 1)
 
     # kukw: tests PROJ_002.not_set_reported, VIEW_001.missing_links
     def test_without_code(self) -> None:

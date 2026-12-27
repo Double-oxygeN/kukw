@@ -74,7 +74,7 @@ def read (file lineComment text : String) : Array Comment := Id.run do
 inductive DeclarationKind where
   /-- A theorem. -/
   | theorem
-  -- kukw: implements veil_property, temporal_property; follows TraceComments.Declaration.property, TraceComments.Declaration.temporal
+  -- kukw: implements veil_property, temporal_property; follows TraceComments.VeilProperty, TraceComments.TemporalProperty
   /-- A property, a temporal property or a trusted invariant of a Veil model, as `veilPropertyModel?` and `veilTemporalModel?` find it. `checks` accepts all of them. -/
   | property
   /-- Any other declaration, such as a definition or an action of a Veil model. -/

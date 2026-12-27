@@ -225,7 +225,7 @@ def nextId (area : String) : IO UInt32 := do
     IO.eprintln s!"kukw next-id: {message}"
     return 1
 
--- kukw: implements requirement_modules, spec_modules
+-- kukw: implements requirement_modules, spec_modules; follows RequirementIds.RequirementModules
 /--
 The root modules of the formal base in the directory `dir` that
 `kukw check-links`, `kukw check-axioms` and `kukw show-requirements` read: `Requirements`, and `Specs`

@@ -64,7 +64,7 @@ structure AxiomUse where
 inductive LinkedDecl where
   /-- A theorem, and whether it depends on `sorryAx`. -/
   | theorem (usesSorry : Bool)
-  -- kukw: implements linked_temporal_property; follows RequirementProofs.Linked.temporal
+  -- kukw: implements linked_temporal_property; follows SpecLinks.LinkedTemporalProperty
   /--
   A temporal property of a Veil model, with the theorem that proves it and the
   theorem that every state of the model has a next one, and with the theorems of

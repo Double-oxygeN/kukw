@@ -6,17 +6,21 @@ public import Kukw.TraceLink.Basic
 public import Kukw.TraceCommentCheck
 
 /-!
-# Finding the links that the implementation leaves out
+# Finding the links that are missing or repeated
 
 `Kukw.MissingLinks.check` finds, from the formal base of a project and the
 `kukw:` comments of its implementation:
 
 * the acceptance criteria, at every verification level, and the terms of the
   glossary that no comment names after `implements`;
-* the declarations that a spec links to a term and that no comment names after
+* the types that a spec links to a term and that no comment names after
   `follows`;
 * the terms that no acceptance criterion refers to, directly or through the
-  definitions of other terms.
+  definitions of other terms;
+* the terms to which the specs link more than once, which `formalizes` rejects
+  only where it sees the other link;
+* the terms without a type that a criterion at `modelChecked` or `proved` refers
+  to in its own text.
 
 `kukw check-links` reports them, and `kukw show-requirements` shows them for the
 requirements that it shows. A comment of a wrong form names nothing.
@@ -87,6 +91,28 @@ def unfollowedDefinitions (links : Array TermLink) (comments : Array Comment) : 
   let named := followed comments
   links.filter fun l => !named.contains (privateToUserName l.decl)
 
+/-! ## The types of terms -/
+
+-- kukw: implements TRACE_007.several_types; follows MissingLinks.mem_severalTypes, MissingLinks.mem_linkedTypes
+/-- The terms among `terms` to which more than one of `links` links, each with the types that are linked to it. -/
+def severalTypes (terms : Array GlossaryTerm) (links : Array TermLink) : Array (GlossaryTerm × Array Name) :=
+  terms.filterMap fun t =>
+    let types := (links.filter (·.term == t.name)).map (·.decl)
+    if types.size > 1 then some (t, types) else none
+
+-- kukw: implements TRACE_007.untyped_term, VIEW_001.missing_links; follows MissingLinks.mem_untypedTerms, MissingLinks.mem_formalCriteria
+/--
+The terms among `terms` to which none of `links` links a type and to which a
+criterion among `criteria` at `modelChecked` or `proved` refers in its own text,
+each with these criteria.
+-/
+def untypedTerms (terms : Array GlossaryTerm) (links : Array TermLink) (criteria : Array Criterion) :
+    Array (GlossaryTerm × Array Criterion) :=
+  let formal := criteria.filter (·.level matches .modelChecked | .proved)
+  terms.filterMap fun t =>
+    let needing := formal.filter fun c => (referencesOf #[c]).contains t.name
+    if needing.isEmpty || links.any (·.term == t.name) then none else some (t, needing)
+
 /-! ## The check -/
 
 /-- What `check` found. -/
@@ -99,26 +125,38 @@ structure Result where
   criteria : Array Criterion := #[]
   /-- The terms that no implementation is linked to. -/
   terms : Array GlossaryTerm := #[]
-  /-- The links to terms whose declaration no implementation follows. -/
+  /-- The links to terms whose type no implementation follows. -/
   definitions : Array TermLink := #[]
   /-- The terms that no criterion refers to. -/
   unreferenced : Array GlossaryTerm := #[]
+  /-- The terms to which the specs link more than once, with the types that are linked to them. -/
+  repeated : Array (GlossaryTerm × Array Name) := #[]
+  /-- The terms without a type that criteria at `modelChecked` or `proved` refer to, with these criteria. -/
+  untyped : Array (GlossaryTerm × Array Criterion) := #[]
   deriving Repr, Inhabited
 
 /-- Whether the check passed. -/
 def Result.isOk (result : Result) : Bool :=
-  result.criteria.isEmpty && result.terms.isEmpty && result.definitions.isEmpty && result.unreferenced.isEmpty
+  result.criteria.isEmpty && result.terms.isEmpty && result.definitions.isEmpty && result.unreferenced.isEmpty &&
+    result.repeated.isEmpty && result.untyped.isEmpty
 
-/-- Finds the links that the comments `comments` leave out, for the criteria, the terms and the links of the specs of `env`, and the terms that no criterion refers to. -/
+/-- Finds the links that the comments `comments` leave out, for the criteria, the terms and the links of the specs of `env`, the terms that no criterion refers to, and those with several types or without one that they need. -/
 def check (env : Environment) (comments : Array Comment) : Result :=
   let criteria := Kukw.criteria env
   let glossary := glossaryTerms env
+  let links := termLinks env
   { criterionCount := criteria.size
     termCount := glossary.size
     criteria := missingImplementations criteria comments
     terms := unimplementedTerms glossary comments
-    definitions := unfollowedDefinitions (termLinks env) comments
-    unreferenced := unreferencedTerms glossary criteria }
+    definitions := unfollowedDefinitions links comments
+    unreferenced := unreferencedTerms glossary criteria
+    repeated := severalTypes glossary links
+    untyped := untypedTerms glossary links criteria }
+
+/-- `names`, separated by commas. -/
+private def commaSeparated (names : Array Name) : String :=
+  ", ".intercalate (names.map toString).toList
 
 /-- `n` followed by `singular` when `n` is 1 and by `plural` otherwise. -/
 private def count (n : Nat) (singular plural : String) : String :=
@@ -131,7 +169,9 @@ def Result.lines (result : Result) : Array String :=
     result.criteria.map (s!"error: {·.fullName} has no implementation: no comment names it with `implements`") ++
     result.terms.map (s!"error: the term {·.name} has no implementation: no comment names it with `implements`") ++
     result.definitions.map (fun l => s!"error: {privateToUserName l.decl} is linked to the term {l.term}, but no implementation follows it with `follows`") ++
-    result.unreferenced.map (s!"error: no acceptance criterion refers to the term {·.name}")
+    result.unreferenced.map (s!"error: no acceptance criterion refers to the term {·.name}") ++
+    result.repeated.map (fun (t, types) => s!"error: the term {t.name} is linked more than once, to {commaSeparated (types.map privateToUserName)}: one type represents a term in all specs") ++
+    result.untyped.map (fun (t, criteria) => s!"error: no spec links a type to the term {t.name} with `formalizes`, but criteria at modelChecked or proved refer to it: {commaSeparated (criteria.map (·.fullName))}")
 
 end Kukw.MissingLinks
 

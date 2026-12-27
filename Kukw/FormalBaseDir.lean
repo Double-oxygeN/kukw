@@ -20,7 +20,7 @@ open Lean
 /-- The key of the setting that names the directory of the formal base. -/
 def key : Name := `formalDir
 
--- kukw: implements plain_path; follows FormalBaseDir.components
+-- kukw: implements plain_path; follows FormalBaseDir.PlainPath
 /-- The components of a path: its text split at each `/`, such as `["spec", "formal"]` for `spec/formal`. -/
 def components (p : String) : List String :=
   p.splitOn "/"
@@ -37,7 +37,7 @@ def allowed (p : String) : Bool :=
 
 /-- The directory of the formal base that `kukw.config.toml` sets, or the default. -/
 structure Setting where
-  -- kukw: implements formal_base_dir; follows FormalBaseDir.formalDir
+  -- kukw: implements formal_base_dir; follows FormalBaseDir.Dir
   /-- The components of the directory of the formal base, relative to the root of the project. -/
   path : List String := ["formal"]
   /-- Whether `formalDir` is set in `kukw.config.toml`. -/

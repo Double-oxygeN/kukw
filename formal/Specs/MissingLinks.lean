@@ -9,8 +9,8 @@ public import Specs.TraceComments
 # Spec: the links that the implementation leaves out
 
 Which criteria and which terms no implementation is linked to, which
-declarations linked to a term no implementation follows, and which terms no
-criterion refers to, as Lean functions on what `kukw check-links` sees of the
+declarations linked to a term no implementation follows, which terms no
+criterion refers to, and which terms have more than one type or lack one, as Lean functions on what `kukw check-links` sees of the
 formal base, on the comments that it reads and on the glossary. It formalizes
 `TRACE_007`, and what `kukw show-requirements` shows as missing (`VIEW_001`)
 for the criteria and the terms that it shows. The tests of the implementation
@@ -18,8 +18,8 @@ check the claim of each theorem with representative values.
 
 The formal base and the comments are those of `TraceComments`, and the glossary
 is that of `Glossary`. That the references of the criteria are those of every
-slot of each criterion of a declared requirement, and the report, are at the
-boundary of the spec.
+slot of each criterion of a declared requirement, that a link to a term links a
+type, as `formalizes` checks, and the report, are at the boundary of the spec.
 
 The links at the end of the module state, for each theorem, the proposition
 that formalizes an acceptance criterion of `TRACE_007`.
@@ -68,6 +68,24 @@ variable {Loc : Type}
 /-- The terms of `glossary` that `refs`, the references of the criteria, do not reach. -/
 @[expose] def unreferencedTerms (glossary : List Glossary.Term) (refs : List String) : List Glossary.Term :=
   glossary.filter fun t => t.name ∉ Glossary.names (Glossary.reachedTerms glossary refs)
+
+/-- The types that `links` link to the term `t`, in the order of the links. -/
+@[expose] def linkedTypes (links : List (String × String)) (t : String) : List String :=
+  (links.filter (·.1 = t)).map (·.2)
+
+/-- The terms among `terms` to which more than one of `links` links, each with the types that are linked to it. -/
+@[expose] def severalTypes (terms : List String) (links : List (String × String)) : List (String × List String) :=
+  (terms.filter fun t => 1 < (linkedTypes links t).length).map fun t => (t, linkedTypes links t)
+
+/-- The criteria at `modelChecked` or `proved` among `criteria`, each with the terms that its own text refers to, that refer to the term `t`. -/
+@[expose] def formalCriteria (criteria : List (Criterion × List String)) (t : String) : List Criterion :=
+  (criteria.filter fun c => (c.1.level = .modelChecked ∨ c.1.level = .proved) ∧ t ∈ c.2).map (·.1)
+
+/-- The terms among `terms` to which none of `links` links a type and to which a criterion at `modelChecked` or `proved` refers, each with these criteria. -/
+@[expose] def untypedTerms (terms : List String) (links : List (String × String))
+    (criteria : List (Criterion × List String)) : List (String × List Criterion) :=
+  (terms.filter fun t => linkedTypes links t = [] ∧ formalCriteria criteria t ≠ []).map fun t =>
+    (t, formalCriteria criteria t)
 
 /-! ## What a comment names -/
 
@@ -121,6 +139,49 @@ theorem mem_unreferencedTerms {ic : TraceCommentText.IdentChars} {glossary : Lis
   · exact hn t ((Glossary.mem_reachedTerms h).mpr ⟨ht, hr⟩) rfl
   · exact hn (he ▸ ((Glossary.mem_reachedTerms h).mp hs).2)
 
+/-! ## The types of terms -/
+
+/-- The types that are linked to a term are those of the links to it. -/
+theorem mem_linkedTypes {links : List (String × String)} {t d : String} :
+    d ∈ linkedTypes links t ↔ (t, d) ∈ links := by
+  simp [linkedTypes]
+
+/-- A term is reported with its types exactly when more than one link links to it. -/
+theorem mem_severalTypes {terms : List String} {links : List (String × String)} {t : String} {ds : List String} :
+    (t, ds) ∈ severalTypes terms links ↔
+      t ∈ terms ∧ 1 < links.countP (·.1 = t) ∧ ds = linkedTypes links t := by
+  simp only [severalTypes, linkedTypes, List.mem_map, List.mem_filter, decide_eq_true_eq, Prod.mk.injEq,
+    List.length_map, List.countP_eq_length_filter]
+  constructor
+  · rintro ⟨_, ⟨h, h'⟩, rfl, rfl⟩
+    exact ⟨h, h', rfl⟩
+  · rintro ⟨h, h', rfl⟩
+    exact ⟨t, ⟨h, h'⟩, rfl, rfl⟩
+
+/-- The criteria that need a type of a term are those at `modelChecked` or `proved` whose own text refers to it. -/
+theorem mem_formalCriteria {criteria : List (Criterion × List String)} {t : String} {c : Criterion} :
+    c ∈ formalCriteria criteria t ↔
+      (c.level = .modelChecked ∨ c.level = .proved) ∧ ∃ refs, (c, refs) ∈ criteria ∧ t ∈ refs := by
+  simp only [formalCriteria, List.mem_map, List.mem_filter, decide_eq_true_eq]
+  constructor
+  · rintro ⟨⟨_, refs⟩, ⟨h, hl, ht⟩, rfl⟩
+    exact ⟨hl, refs, h, ht⟩
+  · rintro ⟨hl, refs, h, ht⟩
+    exact ⟨(c, refs), ⟨h, hl, ht⟩, rfl⟩
+
+/-- A term is reported as represented by no type exactly when no link links to it and a criterion needs its type, with these criteria. -/
+theorem mem_untypedTerms {terms : List String} {links : List (String × String)}
+    {criteria : List (Criterion × List String)} {t : String} {cs : List Criterion} :
+    (t, cs) ∈ untypedTerms terms links criteria ↔
+      t ∈ terms ∧ (∀ l ∈ links, l.1 ≠ t) ∧ cs ≠ [] ∧ cs = formalCriteria criteria t := by
+  have none_iff : linkedTypes links t = [] ↔ ∀ l ∈ links, l.1 ≠ t := by simp [linkedTypes]
+  simp only [untypedTerms, List.mem_map, List.mem_filter, decide_eq_true_eq, Prod.mk.injEq]
+  constructor
+  · rintro ⟨_, ⟨h, hn, hc⟩, rfl, rfl⟩
+    exact ⟨h, none_iff.mp hn, hc, rfl⟩
+  · rintro ⟨h, hn, hc, rfl⟩
+    exact ⟨t, ⟨h, none_iff.mpr hn, hc⟩, rfl, rfl⟩
+
 /-! ## Comments of a wrong form -/
 
 /-- A comment of a wrong form names nothing after `implements` and `follows`. -/
@@ -165,5 +226,24 @@ formalizes TRACE_007.unreferenced_term
     ∀ (refs : List String) (t : Glossary.Term),
       t ∈ unreferencedTerms glossary refs ↔ t ∈ glossary ∧ ¬ Glossary.Refers glossary refs t.name
   with mem_unreferencedTerms
+formalizes TRACE_007.several_types
+  as ∀ (terms : List String) (links : List (String × String)) (t : String) (ds : List String),
+    (t, ds) ∈ severalTypes terms links ↔
+      t ∈ terms ∧ 1 < links.countP (·.1 = t) ∧ ds = linkedTypes links t
+  with mem_severalTypes
+formalizes TRACE_007.several_types
+  as ∀ (links : List (String × String)) (t d : String), d ∈ linkedTypes links t ↔ (t, d) ∈ links
+  with mem_linkedTypes
+formalizes TRACE_007.untyped_term
+  as ∀ (terms : List String) (links : List (String × String)) (criteria : List (Criterion × List String)) (t : String)
+      (cs : List Criterion),
+    (t, cs) ∈ untypedTerms terms links criteria ↔
+      t ∈ terms ∧ (∀ l ∈ links, l.1 ≠ t) ∧ cs ≠ [] ∧ cs = formalCriteria criteria t
+  with mem_untypedTerms
+formalizes TRACE_007.untyped_term
+  as ∀ (criteria : List (Criterion × List String)) (t : String) (c : Criterion),
+    c ∈ formalCriteria criteria t ↔
+      (c.level = .modelChecked ∨ c.level = .proved) ∧ ∃ refs, (c, refs) ∈ criteria ∧ t ∈ refs
+  with mem_formalCriteria
 
 end
