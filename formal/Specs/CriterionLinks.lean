@@ -2,6 +2,7 @@ module
 
 public import Kukw.TraceLink
 public import Requirements.Trace
+public import Specs.VerificationLevels
 
 /-!
 # Spec: the links of the specs to the criteria to be formalized
@@ -42,7 +43,7 @@ inductive Linked where
 /-- An acceptance criterion: its full name, such as `CORE_001.prints_version`, and its verification level. -/
 structure Criterion where
   name : String
-  level : Kukw.VerificationLevel
+  level : VerificationLevels.Level
   deriving DecidableEq
 
 /-- A link of a spec with `formalizes`: the full name of its criterion, its declaration, and what the declaration is. -/
@@ -67,7 +68,7 @@ Whether a criterion at the level `level` allows a link of what `linked` is: at
 at `proved`, only theorems that are not about a Veil model, and temporal
 properties of a Veil model linked inside its model with their formulas.
 -/
-@[expose] def allows : Kukw.VerificationLevel → Linked → Bool
+@[expose] def allows : VerificationLevels.Level → Linked → Bool
   | .modelChecked, linked => linked == .property || linked == .modelDeclaration
   | .proved, linked => linked == .theorem || linked == .temporal
   | _, _ => true

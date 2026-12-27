@@ -11,6 +11,7 @@ public import Specs.RequirementProofs
 public import Specs.RequirementView
 public import Specs.TraceCommentText
 public import Specs.TraceComments
+public import Specs.VerificationLevels
 
 /-!
 # Kukw's own specs

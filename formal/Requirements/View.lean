@@ -38,7 +38,7 @@ requirement VIEW_001 where
       shall "accept as the arguments of `kukw show-requirements` one or more IDs of requirements, or `--all`, together with at most one of `--color` and `--no-color`, and take an option that is given more than once as given once"
     /-- With other arguments, `kukw show-requirements` prints its usage and exits with status 1. -/
     criterion rejects_other_arguments tested
-      if "`kukw show-requirements` is run with arguments of another form, such as neither an ID nor `--all`, `--all` with an ID, both `--color` and `--no-color`, an {area} prefix or a criterion"
+      if "`kukw show-requirements` is run with arguments of another form, such as neither an ID nor `--all`, `--all` with an ID, both `--color` and `--no-color`, a {area_prefix} or a criterion"
       shall "print its usage on standard error, print nothing on standard output, and exit with status 1"
     /-- Given IDs, it shows those requirements, each once, in the order they are first given. -/
     criterion given_requirements proved
@@ -47,7 +47,7 @@ requirement VIEW_001 where
     /-- With `--all`, it shows every declared and withdrawn requirement, in the order of their IDs. -/
     criterion all_requirements proved
       when "`kukw show-requirements` is run at the root of a project with `--all`, and arguments that it accepts"
-      shall "show every declared and every withdrawn requirement, in the order of their IDs: by the prefix of their {area}, then by their number"
+      shall "show every declared and every withdrawn requirement, in the order of their IDs: by the {area_prefix} with which they start, then by their number"
     /-- An ID that is neither declared nor withdrawn is reported, and nothing is shown. -/
     criterion undeclared_id tested
       if "`kukw show-requirements` is run at the root of a project with arguments that it accepts and an ID that is given is not {used_id}"

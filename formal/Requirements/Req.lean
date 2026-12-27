@@ -40,11 +40,11 @@ requirement REQ_001 where
       shall "read the {requirement_modules}, and no other module"
     /-- `kukw next-id` shows no ID for an area that the requirements it reads do not declare. -/
     criterion undeclared_no_id proved
-      if "`kukw next-id <AREA>` is run and `<AREA>` is not declared in the {requirement_modules}"
+      if "`kukw next-id <AREA>` is run and `<AREA>` is not an {area} that is declared in the {requirement_modules}"
       shall "show no ID"
     /-- For an area that the requirements it reads do not declare, `kukw next-id` prints an error, prints nothing on standard output, and exits with status 1. -/
     criterion undeclared_error tested
-      if "`kukw next-id <AREA>` is run and `<AREA>` is not declared in the {requirement_modules}"
+      if "`kukw next-id <AREA>` is run and `<AREA>` is not an {area} that is declared in the {requirement_modules}"
       shall "print an error on standard error, print nothing on standard output, and exit with status 1"
 
 /--
@@ -130,17 +130,17 @@ requirement REQ_004 where
   acceptance
     /-- An area is declared with `requirement_area <PREFIX>` and a doc comment that describes it. -/
     criterion accepts_area tested
-      shall "accept as the declaration of an {area} `requirement_area` followed by a prefix that it accepts as the prefix of an {area}, with a doc comment that describes the {area}"
+      shall "accept as the declaration of an {area} `requirement_area` followed by a prefix that it accepts as the {area_prefix}, with a doc comment that describes the {area}"
     /-- An area without a description in its doc comment is an error. -/
     criterion no_description tested
       if "the declaration of an {area} has no doc comment, or one that is {blank}"
       shall "report an error"
     /-- The prefix of an area is an upper-case letter from `A` to `Z`, followed by such letters and digits, such as `CORE`. -/
     criterion accepts_prefix proved
-      shall "accept as the prefix of an {area} an upper-case letter from `A` to `Z`, followed by such letters and the digits `0` to `9`, such as `CORE`"
+      shall "accept as the {area_prefix} an upper-case letter from `A` to `Z`, followed by such letters and the digits `0` to `9`, such as `CORE`"
     /-- A prefix of an area that is not an upper-case letter followed by upper-case letters and digits, such as `Core` or `CO_RE`, is an error. -/
     criterion rejects_other_prefix proved
-      if "the prefix of an {area} is not an upper-case letter from `A` to `Z` followed by such letters and the digits `0` to `9`"
+      if "the {area_prefix} is not an upper-case letter from `A` to `Z` followed by such letters and the digits `0` to `9`"
       shall "report an error"
     /-- Declaring an area twice is an error, also in two different modules. -/
     criterion declared_once proved
@@ -148,10 +148,10 @@ requirement REQ_004 where
       shall "report an error"
     /-- The ID of a requirement or a withdrawal is the prefix of its area, an underscore and a number from 1, padded with zeros to three digits, such as `CORE_001` or `CORE_1000`. -/
     criterion accepts_id proved
-      shall "accept as the ID of a requirement or of a withdrawal a prefix that it accepts as the prefix of an {area}, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`"
+      shall "accept as the ID of a requirement or of a withdrawal a prefix that it accepts as the {area_prefix}, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`"
     /-- An ID of another form, such as `CORE_01`, `CORE_0001` or `CORE_000`, is an error, so that an area and a number have only one ID. -/
     criterion rejects_other_id proved
-      if "the ID of a requirement or of a withdrawal is not a prefix that it accepts as the prefix of an {area}, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_0001`, `CORE_01` or `CORE_000`"
+      if "the ID of a requirement or of a withdrawal is not a prefix that it accepts as the {area_prefix}, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_0001`, `CORE_01` or `CORE_000`"
       shall "report an error"
     /-- A requirement whose area is not declared in its module or in a module that it imports is an error. -/
     criterion declared_area proved

@@ -54,7 +54,7 @@ known, which are reported instead.
 
 /-- An ID of a requirement: the prefix of its area and its number. -/
 structure Id where
-  area : String
+  area : RequirementIdText.AreaPrefix
   number : Nat
   deriving DecidableEq
 

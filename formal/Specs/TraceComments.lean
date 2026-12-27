@@ -2,6 +2,7 @@ module
 
 public import Kukw.TraceLink
 public import Requirements.Trace
+public import Specs.VerificationLevels
 
 /-!
 # Spec: the check of the trace link comments of the implementation and the tests
@@ -32,7 +33,7 @@ namespace TraceComments
 structure Criterion where
   requirementId : String
   name : String
-  level : Kukw.VerificationLevel
+  level : VerificationLevels.Level
   deriving DecidableEq
 
 /-- What a declaration of the formal base is, as the check sees it. -/

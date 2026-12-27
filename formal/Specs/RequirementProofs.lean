@@ -2,6 +2,7 @@ module
 
 public import Kukw.TraceLink
 public import Requirements.Trace
+public import Specs.VerificationLevels
 
 /-!
 # Spec: the proofs of a criterion to be proved
@@ -72,7 +73,7 @@ Whether a criterion with the decided verification level `level`, linked to the
 declarations `links`, passes the check: below `proved`, always, and at
 `proved`, when every linked declaration that is part of its proof is complete.
 -/
-@[expose] def passes (level : Kukw.VerificationLevel) (links : List Linked) : Bool :=
+@[expose] def passes (level : VerificationLevels.Level) (links : List Linked) : Bool :=
   level != .proved || links.all fun d => !isProof d || complete d
 
 /-! ## The proof of a temporal property -/
@@ -123,7 +124,7 @@ theorem not_complete_of_sorry {stated progress : Option Bool} {conditions : List
   · cases complete_temporal.mp hp |>.2 (some true) h
 
 /-- Below the level `proved`, every criterion passes the check, whatever its proofs depend on. -/
-theorem passes_of_ne_proved {level : Kukw.VerificationLevel} (h : level ≠ .proved) (links : List Linked) :
+theorem passes_of_ne_proved {level : VerificationLevels.Level} (h : level ≠ .proved) (links : List Linked) :
     passes level links = true := by
   simp [passes, h]
 
@@ -169,7 +170,7 @@ formalizes TRACE_002.sorry_found
   with passes_proved
 
 formalizes TRACE_002.below_proved
-  as ∀ level : Kukw.VerificationLevel, level ≠ .proved → ∀ links, passes level links = true
+  as ∀ level : VerificationLevels.Level, level ≠ .proved → ∀ links, passes level links = true
   with passes_of_ne_proved
 
 end

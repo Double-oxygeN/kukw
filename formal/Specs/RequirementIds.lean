@@ -65,6 +65,9 @@ because every state has a next one: a link can always be removed.
 
 The ghost relations `declared` and `withdrawn` show how the model treats the term
 `used_id` together: an ID is in use when it is `declared` or `withdrawn`.
+`area_declared` and `declare_area` show how it treats the term `area`: an area is
+what is declared, once, and is told apart from the others. That its prefix does
+this is not in the model, whose areas have no prefix.
 -/
 
 veil module RequirementIds
@@ -379,6 +382,7 @@ prove_temporal_by [requirements_see_area]
 
 -- The definitions that show how the model treats what a term of the glossary names.
 formalizes used_id with declared, withdrawn
+formalizes area with area_declared, declare_area
 
 -- The links. Kukw finds the proof of each property: its theorem, the theorem that
 -- every state has a next one, and every theorem that `#gen_theorems` adds for the

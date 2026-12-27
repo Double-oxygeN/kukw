@@ -57,7 +57,11 @@ glossary_term verification_level where
   definition := "how strongly an acceptance criterion is guaranteed: `untested`, `tested`, `modelChecked` or `proved`"
 
 glossary_term area where
-  definition := "a group of the requirements of a project, declared with a description and with a prefix, with which the IDs of these requirements start"
+  definition := "a group of the requirements of a project, declared with a description and with a prefix of its own, which tells it apart from the other areas"
+
+glossary_term area_prefix where
+  display := "prefix of an area"
+  definition := "what the IDs of the requirements of an {area} start with, before the underscore, such as `CORE` in `CORE_001`"
 
 glossary_term ears_pattern where
   display := "pattern of EARS"
