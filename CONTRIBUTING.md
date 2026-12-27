@@ -220,7 +220,7 @@ Kukw is laid out like any other target project, as [docs/formal-base.md](docs/fo
 | `Kukw/` | The implementation, which projects that depend on Kukw use. |
 | `Main.lean` | The `kukw` executable, which runs the command of `Kukw/Cli.lean`. |
 | `KukwTest/` | The tests in Lean. A module tests the module of `Kukw/` of the same name; `KukwTest/Axioms.lean` checks the axioms of the implementation and the tests, and imports every module of both. |
-| `scripts/` | Scripts that CI runs, their tests, the tests that run the `kukw` command as a user runs it, such as `scripts/test-next-id.py`, and the tests that check the files of this repository, such as `scripts/test-toolchain.py`. A test file is named `test-*.py` or `*-test.py`, so that `scripts/run-tests.py` runs it with the others. |
+| `scripts/` | Scripts that CI runs, their tests, the tests that run the `kukw` command as a user runs it, such as `scripts/test-next-id.py`, and the tests that check the files of this repository, such as `scripts/test-toolchain.py`. A test file is named `test-*.py` or `*-test.py`, so that `scripts/run-tests.py` runs it with the others. It runs them in parallel processes, so a test file calls `unittest.main()` when it is run as a script, and its cases depend on no other case and write only to temporary directories of their own or of their class. |
 | `kukw.config.toml` | The settings of Kukw for this repository: the files of the implementation and the tests, `Kukw/`, `KukwTest/` and `Main.lean` with `--`, and the scripts in `scripts/` with `#`, whose trace link comments `kukw check-links` checks. A new kind of file of the implementation or the tests is added to it. |
 | `.kukw/` | Local working state and cache of Kukw. Ignored by git; nothing tracked is stored in it. |
 

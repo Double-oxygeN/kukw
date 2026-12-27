@@ -42,7 +42,8 @@ jobs:
       # (`KukwTest/Axioms.lean`).
       - name: Test
         run: lake test
-      # Runs every test script in `scripts/`.
+      # Runs every test script in `scripts/`, in as many processes at a time as
+      # the runner has cores.
       - name: Test the scripts
         run: python3 scripts/run-tests.py
       - name: Build the formal base
