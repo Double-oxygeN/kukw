@@ -14,14 +14,16 @@ the directories from the root of the file system down to it. Resolving a path
 (`resolve`) gives `.` and `..` their meaning on its components, and follows
 symbolic links, as the file system does.
 
-Reading the file and its TOML is at the boundary of the spec: the settings are
-the keys of the file with their values, and a project without the file has
-none. So is the file system. Kukw does not resolve the directory of the formal
-base itself: it asks the file system, without following symbolic links, whether
-each directory on the way to it from the root of the project is a symbolic link
-(`readDir`), and then passes the components of the directory, joined into a
-relative path, to the operating system, with the root of the project as the
-working directory.
+Reading the file and its TOML is at the boundary of the spec: the settings are the keys
+of the file with their values, and a project without the file has none. A file that
+cannot be read (`PROJ_001.unreadable_config`) or is not valid TOML
+(`PROJ_001.invalid_config`) is an error, and only the file at the root of the project is
+read (`PROJ_001.every_command`). So is the file system. Kukw does not resolve the
+directory of the formal base itself: it asks the file system, without following symbolic
+links, whether each directory on the way to it from the root of the project is a
+symbolic link (`readDir`, `PROJ_001.symlink_rejected`), and then passes the components
+of the directory, joined into a relative path, to the operating system, with the root of
+the project as the working directory.
 
 Assumptions, which Kukw cannot detect when they are broken:
 
@@ -36,7 +38,9 @@ Assumptions, which Kukw cannot detect when they are broken:
 
 The files and directories inside the directory of the formal base are read by
 Lake, which Kukw does not control. The spec takes from the file system only which
-formal base each directory has, if it has one (`readBase`).
+formal base each directory has, if it has one (`readBase`). What Kukw prints when it
+has none is stated by `PROJ_001.no_formal_base` and `PROJ_001.no_default_base`, and
+the warning for a key that it does not know by `PROJ_001.unknown_keys_warned`.
 
 ## Acceptance criteria
 

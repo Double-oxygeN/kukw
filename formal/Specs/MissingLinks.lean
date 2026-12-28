@@ -9,25 +9,25 @@ public import Specs.TraceComments
 /-!
 # Spec: the links that the implementation leaves out
 
-Which criteria and which terms no implementation is linked to, which
-declarations linked to a term no implementation follows, which terms no
-criterion refers to, which terms have more than one type or lack one, of
-which terms the propositions of a criterion do not use the type, and which comments
-follow no definition of a criterion that they name, as Lean functions
-on what `kukw check-links` sees of the formal base, on the comments that it reads and on the glossary. It formalizes
-`TRACE_007`, and what `kukw show-requirements` shows as missing (`VIEW_001`)
-for the criteria and the terms that it shows. The tests of the implementation
-check the claim of each theorem with representative values.
+Which criteria and which terms no implementation is linked to, which declarations linked
+to a term no implementation follows, which terms no criterion refers to, which terms
+have more than one type or lack one, of which terms the propositions of a criterion do
+not use the type, and which comments follow no definition of a criterion that they name,
+as Lean functions on what `kukw check-links` sees of the formal base, on the comments
+that it reads and on the glossary. It formalizes `TRACE_007`, and what `kukw
+show-requirements` shows as missing (`VIEW_001`) for the criteria and the terms that it
+shows. The tests of the implementation check the claim of each theorem with
+representative values.
 
-The formal base and the comments are those of `TraceComments`, and the glossary
-is that of `Glossary`. That the references of the criteria are those of every
-slot of each criterion of a declared requirement, that a link to a term links a
-type, as `formalizes` checks, and the report (`TRACE_007.report`), are at the
-boundary of the spec. So are the declarations that the claim of a link names
-(`names`) and those that the type of a declaration names (`signature`), which Lean
-gives (`TRACE_007.type_use`), and the definitions that a link lets code follow
-(`followable`, `TRACE_005.followed_definitions`, `TRACE_005.followed_model`,
-`TRACE_005.not_followed`).
+The formal base and the comments are those of `TraceComments`, and the glossary is that
+of `Glossary`. That the references of the criteria are those of every slot of each
+criterion of a declared requirement (`REQ_007.readable`), that a link to a term links a
+type, as `formalizes` checks (`TRACE_006.rejects_other_declaration`), and the report
+(`TRACE_007.report`), are at the boundary of the spec. So are the declarations that the
+claim of a link names (`names`) and those that the type of a declaration names
+(`signature`), which Lean gives (`TRACE_007.type_use`), and the definitions that a link
+lets code follow (`followable`, `TRACE_005.followed_definitions`,
+`TRACE_005.followed_model`, `TRACE_005.not_followed`).
 
 The links at the end of the module state, for each theorem, the proposition
 that formalizes an acceptance criterion of `TRACE_007`.

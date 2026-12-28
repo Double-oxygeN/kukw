@@ -33,6 +33,12 @@ requires this.
   the actions themselves: `⟨ declare a n f ⟩` says that a step declares the ID
   `(a, n)` in the module `f`, and `◯` speaks of the state after a step.
 
+Which module imports which is at the boundary of the spec: Lean gives it, and the
+root module is the one that `kukw next-id` reads (`REQ_001.reads_requirements`). So are
+the doc comments of the declarations (`REQ_002.reason_required`,
+`REQ_003.rejects_no_statement`, `REQ_004.no_description`), and what is printed
+(`REQ_001.prints_id`, `REQ_001.undeclared_error`).
+
 Assumptions, which Kukw cannot detect when they are broken:
 
 - The declaration of an area is never removed, so there is no action that

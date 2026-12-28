@@ -36,6 +36,7 @@ namespace Kukw.VeilNames
 
 open Lean Elab Command
 
+-- kukw: implements TRACE_001.variable_names, TRACE_001.component_names
 /--
 The names of the variables that the source binds in the commands of Veil in `tree`,
 except in proofs and where `isElsewhere` holds for the position of the binder. `inVeil`
@@ -130,7 +131,6 @@ def problem? (mod : Veil.Module) : Option MessageData :=
   (clash? mod).map fun (component, name) =>
     m!"in the model {mod.name}, Veil binds '{name}' for the component '{component}' of the state, so that the component or the parameter '{name}' of the model is not always seen: give one of the two another name"
 
--- kukw: implements TRACE_001.variable_names, TRACE_001.component_names
 /--
 Reports, after a command inside a Veil model, each variable that has the name of
 something of the model or of Veil, and, at `#gen_spec`, names of the model that clash.

@@ -13,8 +13,11 @@ declarations that it reads, as `FormalBases` gives them. It
 formalizes `CHECK_001`. The tests of the implementation check the claim of each
 theorem with representative values.
 
-Which modules it reads, which axioms Lean records for a declaration, and which
-declarations a declaration uses are at the boundary of the spec. A declaration
+Which modules it reads (`CHECK_001.run_at_root`), which axioms Lean records for a
+declaration, and which declarations a declaration uses are at the boundary of the
+spec. Lean gives the last two, and no criterion states them. The report
+(`CHECK_001.report`) and the exit status (`CHECK_001.exit_status`) are at the
+boundary too. A declaration
 uses only declarations added before it, which the theorems that need it state
 with a rank of the names of the declarations.
 -/

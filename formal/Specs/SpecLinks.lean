@@ -14,8 +14,12 @@ terms. The specs of the checks share these types: `CriterionLinks` for the links
 that the level of a criterion allows, `RequirementProofs` for the proofs of a
 criterion, and `RequirementView` for the links that are shown.
 
-What a declaration is, which theorems prove it, and whether these exist and
-depend on `sorryAx`, are at the boundary of the specs.
+What a declaration is (`TRACE_001.rejects_definition`,
+`TRACE_001.proposition_needed`, `TRACE_001.formula_checked`,
+`TRACE_006.rejects_other_declaration`), which theorems prove it, and whether these exist
+(`TRACE_001.formula_proved`, `TRACE_001.progress_needed`) and depend on `sorryAx`, are at
+the boundary of the specs. Lean gives what a theorem depends on, and no criterion states
+it.
 -/
 
 public section

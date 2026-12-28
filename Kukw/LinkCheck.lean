@@ -157,10 +157,13 @@ structure Result where
   implementation : MissingLinks.Result := {}
   deriving Repr, Inhabited
 
+-- kukw: implements TRACE_003.exit_status, TRACE_005.exit_status
 /-- Whether the check passed: it found nothing in the links of the specs, and the check of the comments, that of their ranges and that of the implementation passed. -/
 def Result.isOk (result : Result) : Bool :=
   result.unlinked.isEmpty && result.withoutProperty.isEmpty && result.disallowed.isEmpty &&
     result.comments.isOk && result.ranges.isEmpty && result.implementation.isOk
+
+-- kukw: end
 
 /--
 Checks the links to the criteria of the requirements declared in `env`, and the

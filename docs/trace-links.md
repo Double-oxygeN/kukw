@@ -119,7 +119,7 @@ What the implementation names depends on what the code does:
 - A test names the acceptance criteria that it checks, after `tests`, and the theorems and properties of a spec whose claims it checks with representative values, after `checks`; this holds also for a test that runs the program as a user does. A test may name a criterion at any verification level, such as one at `proved` whose spec it checks in this way.
 - Kukw reports as an error a comment that names a requirement alone, or both a criterion and a term. A declaration after `checks` does not have to be linked to anything.
 - Every criterion, at every verification level, and every term has an implementation that names it. Until it has, `kukw check-links` fails, also when the specs and the proofs are complete: the requirement is not met yet. For a criterion below `modelChecked`, the link shows where the code is, for review; that the criterion holds is shown by its tests.
-- Declarations below each other that implement the same criteria have one comment, whose [range](#what-a-comment-covers) covers them.
+- Declarations below each other that implement the same criteria have one comment, whose [range](#what-a-comment-covers) covers them. A helper above them that does a part of this work is among them, so the comment stands above the helper.
 - When a requirement is withdrawn, the comments that link to it are removed with it.
 
 <a id="code-and-definitions"></a>

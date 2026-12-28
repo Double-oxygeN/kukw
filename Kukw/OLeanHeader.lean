@@ -26,11 +26,9 @@ structure LeanBuild where
   githash : String
   deriving BEq, Repr, Inhabited
 
--- kukw: implements PROJ_003.lean_version
 /-- The build of Lean that `kukw` was built with. -/
 def current : LeanBuild := { version := Lean.versionString, githash := Lean.githash }
 
--- kukw: implements PROJ_003.lean_version
 /-- What the start of a file says about the Lean that wrote it. -/
 inductive Header where
   /-- An `.olean` header of the format that `read` knows, written by the build `build`. -/
@@ -41,7 +39,6 @@ inductive Header where
   | notOLean
   deriving BEq, Repr, Inhabited
 
--- kukw: implements PROJ_003.lean_version
 /-- The number of bytes at the start of an `.olean` file that `read` needs. -/
 def size : Nat := 80
 
@@ -49,7 +46,6 @@ def size : Nat := 80
 private def field (bytes : ByteArray) (start stop : Nat) : Option String :=
   String.fromUTF8? ⟨(bytes.extract start stop).data.takeWhile (· != 0)⟩
 
--- kukw: implements PROJ_003.lean_version
 /-- What the first `size` bytes `bytes` of a file say about the Lean that wrote it. -/
 def read (bytes : ByteArray) : Header :=
   if bytes.size < 6 || bytes.extract 0 5 != "olean".toUTF8 then .notOLean
@@ -58,7 +54,6 @@ def read (bytes : ByteArray) : Header :=
     | some version, some githash => .olean { version, githash }
     | _, _ => .otherFormat
 
--- kukw: implements PROJ_003.lean_version
 /--
 The build `build` as a message names it next to the build `other`: its Lean
 version, and its commit too when the versions are the same, so that the two

@@ -283,7 +283,6 @@ def check (env : Environment) (files : Option (Array CodeFile)) : Result :=
 private def count (n : Nat) (singular plural : String) : String :=
   s!"{n} {if n == 1 then singular else plural}"
 
--- kukw: implements TRACE_005.report
 /-- The line of the report for `problem`. -/
 def Problem.message : Problem → String
   | .malformed loc e => s!"error: {loc.file}:{loc.line}: {e}"

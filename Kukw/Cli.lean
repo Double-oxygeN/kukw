@@ -115,7 +115,7 @@ inductive Unreadable where
   /-- Whether the module `mod` has a build cannot be told, because of `error`, such as without the permission to search its directory. -/
   | inaccessible (mod : Name) (error : IO.Error)
 
--- kukw: implements PROJ_003.not_built
+-- kukw: implements PROJ_003.not_built, PROJ_003.other_reason
 /--
 The `.olean` file of the module `mod` in the search path `path`, or `none` when
 it has no build. Unlike `Lean.SearchPath.findModuleWithExt`, which takes what it
@@ -131,7 +131,7 @@ def findOLean (path : Lean.SearchPath) (mod : Name) : IO (Option System.FilePath
     discard <| Kukw.Config.pathExists (package.addExtension "olean")
   return none
 
--- kukw: implements PROJ_003.not_built, PROJ_003.lean_version
+-- kukw: implements PROJ_003.not_built, PROJ_003.lean_version, PROJ_003.other_reason
 /--
 Finds why the modules `todo` and the modules that they import cannot be read
 from the search path, as they were last built: the first module that has no
@@ -359,7 +359,7 @@ def usesColor (option : Option Bool) : IO Bool := do
   let noColor := (← IO.getEnv "NO_COLOR").any (!·.isEmpty)
   return (← (← IO.getStdout).isTty) && !noColor
 
--- kukw: implements VIEW_001.undeclared_id, VIEW_001.run_at_root, VIEW_001.reads_comments, VIEW_001.exit_status
+-- kukw: implements VIEW_001.rejects_other_arguments, VIEW_001.undeclared_id, VIEW_001.run_at_root, VIEW_001.reads_comments, VIEW_001.exit_status
 /--
 Shows, with `Kukw.RequirementView`, the requirements of the formal base whose
 IDs the arguments `args` give, or every requirement with `--all`, among the

@@ -121,9 +121,12 @@ structure Result where
   unproved : Array UnprovedCriterion := #[]
   deriving Repr, Inhabited
 
+-- kukw: implements CHECK_001.exit_status
 /-- Whether the check passed. -/
 def Result.isOk (result : Result) : Bool :=
   result.disallowedAxioms.isEmpty && result.unproved.isEmpty
+
+-- kukw: end
 
 /-- `Lean.collectAxioms` runs in any monad with an environment; this one only reads it. -/
 private abbrev EnvM := StateM Environment

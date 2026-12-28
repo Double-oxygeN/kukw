@@ -16,9 +16,10 @@ check the claim of each theorem with representative values.
 A line is blank, a trace link comment with its indentation, or code, which is
 every other line, also one with another comment. `lineOf` states how the text of
 a line is read, with `TraceCommentText.read` for the text of the comment. Which
-files are read, how a file is split into lines, that the characters that start a
-line comment are not blank (`PROJ_002`), what the error of a comment of a wrong
-form says, and the report are at the boundary of the spec.
+files are read and how a file is split into lines (`TRACE_005.reads_comments`), that
+the characters that start a line comment are not blank (`PROJ_002.rejects_other_code`),
+what the error of a comment of a wrong form says (`TRACE_004.malformed_message`), and
+the report (`TRACE_008.report`) are at the boundary of the spec.
 
 A line is named by its index in the file, from 0. `range` is computed from the
 lines after the comment; `range_spec` states it by what is in the range and what

@@ -27,7 +27,7 @@ namespace Kukw
 
 open Lean
 
--- kukw: implements trace_link_comment
+-- kukw: implements trace_link_comment; follows TraceComments.Link
 /-- The kind of a trace link comment. -/
 inductive TraceComment.Kind where
   /-- The implementation links the acceptance criteria that it implements, or the terms that it treats, and the spec declarations it follows. -/
@@ -50,7 +50,6 @@ def TraceComment.Kind.declarationWord : TraceComment.Kind → String
   | .tests => "checks"
   | .rangeEnd => ""
 
--- kukw: implements trace_link_comment; follows TraceComments.Link
 /--
 A trace link comment of the implementation or the tests, such as
 `kukw: tests REQ_001.shows_next; checks RequirementIdText.lt_nextNumber`.
@@ -74,6 +73,7 @@ structure TraceComment where
 
 namespace TraceComment
 
+-- kukw: implements TRACE_004.marker, TRACE_004.not_a_link, TRACE_004.references, TRACE_004.spec_declarations, TRACE_004.range_end, TRACE_004.read, TRACE_004.malformed, TRACE_004.malformed_message; follows TraceCommentText.read
 /-- The marker that starts a trace link comment, matched without regard to case. -/
 def marker : String := "kukw:"
 
@@ -162,7 +162,6 @@ private def parseBody (body : String) : Except String TraceComment := do
     | none => .error s!"`{s}` is not the full name of a declaration, such as `RequirementIdText.lt_nextNumber`"
   return { kind, references, declarations }
 
--- kukw: implements TRACE_004.marker, TRACE_004.not_a_link, TRACE_004.references, TRACE_004.spec_declarations, TRACE_004.range_end, TRACE_004.read, TRACE_004.malformed, TRACE_004.malformed_message; follows TraceCommentText.read
 /--
 Reads `text`, the text of a line comment without the characters that start the
 comment, as a trace link comment.
