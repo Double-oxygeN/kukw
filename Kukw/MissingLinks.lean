@@ -64,6 +64,7 @@ def unreferencedTerms (glossary : Array GlossaryTerm) (criteria : Array Criterio
 
 /-! ## What no implementation names -/
 
+-- kukw: implements TRACE_007.missing_implementation, TRACE_007.unimplemented_term, VIEW_001.missing_links; follows MissingLinks.implementedBy, MissingLinks.implementedTermsBy
 /-- What the well-formed `implements` comments among `comments` name after `implements`: criteria, by their full names, and terms, by their reference names. -/
 def implemented (comments : Array Comment) : NameSet :=
   comments.foldl (init := {}) fun set c =>
@@ -71,6 +72,7 @@ def implemented (comments : Array Comment) : NameSet :=
     | .ok { kind := .implements, references, .. } => references.foldl NameSet.insert set
     | _ => set
 
+-- kukw: implements TRACE_007.unfollowed_definition, VIEW_001.missing_links; follows MissingLinks.followedBy
 /-- What the well-formed `implements` comments among `comments` name after `follows`. -/
 def followed (comments : Array Comment) : NameSet :=
   comments.foldl (init := {}) fun set c =>

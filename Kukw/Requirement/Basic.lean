@@ -234,8 +234,11 @@ def GlossaryTerm.shownName (t : GlossaryTerm) : String :=
 def isFormalBaseModule (module : Name) : Bool :=
   (`Requirements).isPrefixOf module || (`Specs).isPrefixOf module
 
+-- kukw: implements REQ_007.in_glossary; follows Glossary.glossaryModule
 /-- The module that declares the terms, the only one that may. -/
 def glossaryModule : Name := `Requirements.Glossary
+
+-- kukw: end
 
 /-- The namespace that the declarations of the terms are in. -/
 def glossaryNamespace : Name := `Kukw.Glossary
@@ -258,11 +261,14 @@ def splitRequirementId? (s : String) : Option (AreaPrefix × String) :=
       none
   | _ => none
 
+-- kukw: implements REQ_007.accepts_name, REQ_007.rejects_other_name, TRACE_004.references, TRACE_004.spec_declarations; follows TraceCommentText.isIdent
 /-- Whether `s` is one identifier without dots and without `«»`, such as `shows_next`. -/
 def isPlainIdent (s : String) : Bool :=
   match s.toList with
   | c :: cs => isIdFirst c && cs.all isIdRest
   | [] => false
+
+-- kukw: end
 
 /-- Whether every component of `name` is one identifier without `«»`, so that a `kukw:` comment can name it. -/
 def isPlainName (name : Name) : Bool :=

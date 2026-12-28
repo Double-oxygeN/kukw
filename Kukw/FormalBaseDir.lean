@@ -17,6 +17,7 @@ namespace Kukw.FormalBaseDir
 
 open Lean
 
+-- kukw: implements PROJ_001.reads_formal_dir, PROJ_001.default_dir; follows FormalBaseDir.key
 /-- The key of the setting that names the directory of the formal base. -/
 def key : Name := `formalDir
 

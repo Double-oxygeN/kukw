@@ -69,6 +69,7 @@ by a component of a pattern that is hidden too.
 def componentMatches (p : Pattern.Component) (c : String) : Bool :=
   (!hidden c || hidden p) && wild p.toList c.toList
 
+-- kukw: implements PROJ_002.matching; follows CodeFiles.doubleStar
 /-- The component of a pattern that matches zero or more components. -/
 def doubleStar : Pattern.Component := "**"
 
@@ -117,6 +118,7 @@ structure Pattern where
   components : List Pattern.Component
   deriving BEq, Repr, Inhabited
 
+-- kukw: implements PROJ_002.selects; follows CodeFiles.Pattern.matches
 /-- Whether the pattern `p` matches the path `path`, given as its components. -/
 def Pattern.matches (p : Pattern) (path : List String) : Bool :=
   pathMatches p.components path
@@ -248,7 +250,7 @@ structure Found where
   unmatched : Array Unused := #[]
   deriving Repr, Inhabited
 
--- kukw: implements PROJ_002.matched_files; follows CodeFiles.codeFiles
+-- kukw: implements PROJ_002.matched_files; follows CodeFiles.lineCommentOf
 /-- The path of the components `cs`, relative to the directory `root`. -/
 private def pathOf (root : System.FilePath) (cs : List String) : System.FilePath :=
   cs.foldl (fun (p : System.FilePath) (c : String) => p / c) root
