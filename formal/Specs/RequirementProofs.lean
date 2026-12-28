@@ -18,9 +18,14 @@ part of the proof. `SpecLinks` gives what is linked. It formalizes `TRACE_002`.
 The tests of the implementation check the claim of each theorem with
 representative values.
 
-What the check sees is at the boundary of the spec: which declaration is a
-theorem, which axioms Lean records for it, and which verification conditions
-Veil generates for a model and records when a property is linked.
+What the check sees is at the boundary of the spec: what a linked declaration is, whose
+criteria `SpecLinks` names, which axioms Lean records for a theorem, and which
+verification conditions Veil generates for a model. Lean gives the axioms, and no
+criterion states them. Veil gives the verification conditions, and
+`TRACE_002.veil_proof` lists them; its propositions take them as given.
+`TRACE_001.formula_proved` and `TRACE_001.progress_needed` state that the theorems exist
+when a property is linked. The report (`TRACE_002.report`) and the exit status
+(`CHECK_001.exit_status`) are at the boundary too.
 -/
 
 public section

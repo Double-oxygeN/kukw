@@ -16,9 +16,12 @@ check the claim of each theorem with representative values.
 
 The glossary is the list of the terms that are declared where a command stands,
 in its module or in a module that its module imports, the latest first. How a
-string is read into text and references, the display names, the texts of the
-definitions and the errors are at the boundary of the spec, and so are the
-characters of an identifier of Lean, which the spec takes as
+string is read into text and references (`REQ_007.accepts_reference`,
+`REQ_007.rejects_other_reference`), the display names and the texts of the
+definitions (`REQ_007.accepts_term`, `REQ_007.rejects_other_term`), and how the terms
+are read from the built environment (`REQ_007.readable`) are at the boundary of the
+spec. So are what the errors say, which no criterion states, and the characters of an
+identifier of Lean, which Lean gives and the spec takes as
 `TraceCommentText.IdentChars`. The theorems on the dot and on `«»` assume that
 these are not among them.
 

@@ -56,7 +56,7 @@ structure Comment where
   read : Except String TraceComment
   deriving Repr, Inhabited
 
--- kukw: implements TRACE_005.reads_comments
+-- kukw: implements TRACE_005.reads_comments, VIEW_001.test_links, VIEW_001.implementation_links, VIEW_001.term_implementations; follows LinkRanges.comments
 /--
 The trace link comments of the text `text` of the file `file`, whose line
 comment is `lineComment`, in the order of their lines: on every line whose

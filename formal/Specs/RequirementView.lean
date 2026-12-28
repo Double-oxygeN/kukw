@@ -24,10 +24,22 @@ criteria a comment names after `tests` is `TraceComments.testedBy`, as for
 `LinkRanges` finds it. What lacks an implementation is found by the functions of
 `MissingLinks`, for the criteria, the terms and the links that are shown. The
 glossary is a glossary of `Glossary`, whose terms were declared one after
-another, the latest first. Which files and lines are read,
-how the formal base is read, that the references of a requirement are those of
-every slot of each of its criteria, what a link links, the text of the output, its
-colors and the exit status are at the boundary of the spec.
+another, the latest first.
+
+At the boundary of the spec are:
+
+- what is read: the arguments (`VIEW_001.accepts_arguments`,
+  `VIEW_001.rejects_other_arguments`), the files and their lines
+  (`VIEW_001.reads_comments`), the formal base (`VIEW_001.run_at_root`), that the
+  references of a requirement are those of every slot of each of its criteria
+  (`REQ_007.readable`), and what a link links, as in `SpecLinks`;
+- the text of the output (`VIEW_001.summary`, `VIEW_001.criterion_shown`,
+  `VIEW_001.pattern_sentence`, `VIEW_001.term_shown`, `VIEW_001.links_shown`,
+  `VIEW_001.formal_definitions`, `VIEW_001.withdrawn`, `VIEW_001.not_wrapped`), its
+  colors (`VIEW_001.term_color`, `VIEW_001.colors_on_terminal`,
+  `VIEW_001.no_colors_elsewhere`, `VIEW_001.no_color_variable`,
+  `VIEW_001.color_option`, `VIEW_001.no_color_option`), the error for an ID that is not
+  declared (`VIEW_001.undeclared_id`) and the exit status (`VIEW_001.exit_status`).
 
 The links at the end of the module state, for each theorem, the proposition
 that formalizes an acceptance criterion of `VIEW_001`.

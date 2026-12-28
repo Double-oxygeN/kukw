@@ -14,11 +14,12 @@ which forms are accepted and what each is read into, and that every other form
 is read into an error. A trace link is a link of `TraceComments`. It formalizes
 `TRACE_004`.
 
-What an error says, which characters start a line comment and how a
-requirement ID is read (`RequirementIdText.readId`) are at the boundary of the
-spec, and so are the characters of an identifier of Lean, `Lean.isIdFirst` and
-`Lean.isIdRest`: the spec takes them as `IdentChars`, and assumes only that
-whitespace, commas, semicolons and dots are not among them.
+What an error says (`TRACE_004.malformed_message`), which characters start a line
+comment (`TRACE_005.reads_comments`) and how a requirement ID is read
+(`RequirementIdText.readId`) are at the boundary of the spec, and so are the characters
+of an identifier of Lean, `Lean.isIdFirst` and `Lean.isIdRest`: the spec takes them as
+`IdentChars`, and assumes only that whitespace, commas, semicolons and dots are not
+among them.
 
 `text` writes a trace link in one form, with no whitespace around the commas
 and one space after the kind, after the semicolon and after the word before the

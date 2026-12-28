@@ -17,10 +17,11 @@ namespace Kukw.FormalBaseDir
 
 open Lean
 
+-- kukw: implements PROJ_001.reads_formal_dir, PROJ_001.default_dir; follows FormalBaseDir.key
 /-- The key of the setting that names the directory of the formal base. -/
 def key : Name := `formalDir
 
--- kukw: implements PROJ_001.rejects_other_path, PROJ_002.rejects_other_pattern; follows FormalBaseDir.componentAllowed
+-- kukw: implements PROJ_001.accepts_path, PROJ_001.rejects_other_path; follows FormalBaseDir.componentAllowed
 /-- Whether a component may stand in a plain path: it is not empty, `.` or `..`. -/
 def componentAllowed (c : String) : Bool :=
   c != "" && c != "." && c != ".."
@@ -89,7 +90,7 @@ root, or `none` when there is none.
 def Setting.symlink? (s : Setting) : IO (Option (List String)) :=
   firstLink isSymlink [] s.path.components
 
--- kukw: implements PROJ_001.reads_formal_dir, PROJ_001.default_dir, PROJ_001.rejects_other_path, PROJ_001.inside_root, PROJ_001.unknown_keys_ignored; follows FormalBaseDir.formalDir
+-- kukw: implements PROJ_001.reads_formal_dir, PROJ_001.default_dir, PROJ_001.accepts_path, PROJ_001.rejects_other_path, PROJ_001.inside_root, PROJ_001.unknown_keys_ignored; follows FormalBaseDir.formalDir
 /--
 The directory of the formal base that `formalDir` names in the table `t` of
 `kukw.config.toml`, or `formal` when `formalDir` is missing, whatever other keys

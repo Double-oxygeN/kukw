@@ -11,7 +11,8 @@ functions on natural numbers and strings. The model `RequirementIds` treats
 areas and numbers as abstract types; this module fixes the prefixes of areas
 as text and the numbers as the natural numbers from `1`. It gives the text that
 `kukw next-id` prints, and the area and the number that the requirement
-commands read from an ID.
+commands read from an ID. How the ID is printed (`REQ_001.prints_id`) and what the
+error for another form says (`REQ_004.form_message`) are at the boundary of the spec.
 
 The links at the end of the module state, for each theorem that formalizes an
 acceptance criterion of `REQ_001` or `REQ_004`, the proposition that it proves.

@@ -27,7 +27,7 @@ namespace Kukw
 
 open Lean
 
--- kukw: implements trace_link_comment
+-- kukw: implements trace_link_comment; follows TraceComments.Link
 /-- The kind of a trace link comment. -/
 inductive TraceComment.Kind where
   /-- The implementation links the acceptance criteria that it implements, or the terms that it treats, and the spec declarations it follows. -/
@@ -50,7 +50,6 @@ def TraceComment.Kind.declarationWord : TraceComment.Kind → String
   | .tests => "checks"
   | .rangeEnd => ""
 
--- kukw: implements trace_link_comment; follows TraceComments.Link
 /--
 A trace link comment of the implementation or the tests, such as
 `kukw: tests REQ_001.shows_next; checks RequirementIdText.lt_nextNumber`.
@@ -74,15 +73,21 @@ structure TraceComment where
 
 namespace TraceComment
 
+/-- Whether the reference `ref` of a comment is a term, and not an acceptance criterion: it has one component. -/
+def isTerm (ref : Name) : Bool := ref.isAtomic
+
+-- kukw: implements TRACE_004.marker, TRACE_004.not_a_link; follows TraceCommentText.marker
 /-- The marker that starts a trace link comment, matched without regard to case. -/
 def marker : String := "kukw:"
 
+-- kukw: implements TRACE_004.references, TRACE_004.spec_declarations; follows TraceCommentText.splitWord
 /-- Splits `s`, without leading whitespace, at its first whitespace into the word before it and the trimmed rest. -/
 private def splitWord (s : String) : String × String :=
   let cs := s.trimAscii.toString.toList
   let word := cs.takeWhile (!·.isWhitespace)
   (String.ofList word, (String.ofList (cs.drop word.length)).trimAscii.toString)
 
+-- kukw: implements TRACE_004.spec_declarations; follows TraceCommentText.readName
 /-- The name written as `s`, if `s` is a name of identifiers separated by dots, such as `RequirementIdText.lt_nextNumber`. -/
 private def readName? (s : String) : Option Name :=
   let parts := s.splitOn "."
@@ -91,13 +96,7 @@ private def readName? (s : String) : Option Name :=
   else
     none
 
-/-- The items of a list separated by commas, trimmed. -/
-private def items (s : String) : List String :=
-  (s.splitOn ",").map (·.trimAscii.toString)
-
-/-- Whether the reference `ref` of a comment is a term, and not an acceptance criterion: it has one component. -/
-def isTerm (ref : Name) : Bool := ref.isAtomic
-
+-- kukw: implements TRACE_004.references, TRACE_004.malformed; follows TraceCommentText.readTerm, TraceCommentText.readCriterion
 /-- Reads a reference after the kind `kind`: an acceptance criterion, or, after `implements`, the reference name of a term. -/
 private def readReference (kind : Kind) (s : String) : Except String Name :=
   match kind, s.splitOn "." with
@@ -116,6 +115,11 @@ where
     | .implements => .error s!"`{s}` is neither an acceptance criterion nor a term: `implements` names criteria, such as `REQ_001.name`, or terms, such as `used_id`"
     | _ => .error s!"`{s}` is not an acceptance criterion: `tests` names criteria, such as `REQ_001.name`"
 
+-- kukw: implements TRACE_004.references, TRACE_004.spec_declarations, TRACE_004.malformed; follows TraceCommentText.readList
+/-- The items of a list separated by commas, trimmed. -/
+private def items (s : String) : List String :=
+  (s.splitOn ",").map (·.trimAscii.toString)
+
 /-- Reads a non-empty list, separated by commas, with `read`; `what` names an item in the errors. -/
 private def readList (what : String) (s : String) (read : String → Except String Name) :
     Except String (Array Name) := do
@@ -128,6 +132,7 @@ private def readList (what : String) (s : String) (read : String → Except Stri
     names := names.push (← read item)
   return names
 
+-- kukw: implements TRACE_004.references, TRACE_004.spec_declarations, TRACE_004.range_end, TRACE_004.read, TRACE_004.malformed, TRACE_004.malformed_message; follows TraceCommentText.readBody, TraceCommentText.readDeclarations
 /-- Reads the text of a trace link comment after the marker. -/
 private def parseBody (body : String) : Except String TraceComment := do
   let (head, tail?) ← match body.splitOn ";" with
@@ -162,7 +167,7 @@ private def parseBody (body : String) : Except String TraceComment := do
     | none => .error s!"`{s}` is not the full name of a declaration, such as `RequirementIdText.lt_nextNumber`"
   return { kind, references, declarations }
 
--- kukw: implements TRACE_004.marker, TRACE_004.not_a_link, TRACE_004.references, TRACE_004.spec_declarations, TRACE_004.range_end, TRACE_004.read, TRACE_004.malformed, TRACE_004.malformed_message; follows TraceCommentText.read
+-- kukw: implements TRACE_004.marker, TRACE_004.not_a_link, TRACE_004.read, TRACE_004.malformed; follows TraceCommentText.read
 /--
 Reads `text`, the text of a line comment without the characters that start the
 comment, as a trace link comment.

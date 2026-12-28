@@ -120,17 +120,21 @@ initialize specLinkExt : SimplePersistentEnvExtension SpecLink (Array SpecLink) 
     addImportedFn := fun modules => modules.foldl (· ++ ·) #[]
   }
 
+-- kukw: implements TRACE_003.reported; follows SpecLinks.linksToCriteria
 /-- The trace links to criteria declared in `env`. -/
 def traceLinks (env : Environment) : Array TraceLink :=
   (allEntries specLinkExt env).filterMap fun
     | .criterion link => some link
     | .term _ => none
 
+-- kukw: implements TRACE_007.unfollowed_definition; follows SpecLinks.linksToTerms
 /-- The trace links to terms declared in `env`. -/
 def termLinks (env : Environment) : Array TermLink :=
   (allEntries specLinkExt env).filterMap fun
     | .term link => some link
     | .criterion _ => none
+
+-- kukw: end
 
 /-- The texts of the declarations with `ghost function` of the module that is being elaborated, by their full names. -/
 initialize ghostFunctionTextExt : EnvExtension (NameMap String) ←
