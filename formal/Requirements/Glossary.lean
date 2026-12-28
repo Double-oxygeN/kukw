@@ -69,7 +69,11 @@ glossary_term ears_pattern where
 
 glossary_term trace_link_comment where
   display := "trace link comment"
-  definition := "a line comment of the implementation or the tests that starts with `kukw:`, in any case, and is meant to link the code below it to the requirements and the specs"
+  definition := "a line comment of the implementation or the tests that starts with `kukw:`, in any case, and is meant to link the code below it to the requirements and the specs, or to end the lines that such comments cover"
+
+glossary_term link_range where
+  display := "link range"
+  definition := "the lines of a file that a {trace_link_comment} covers, from the comment on, which hold the code that it links"
 
 glossary_term spec_link where
   display := "link of a spec"

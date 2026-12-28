@@ -54,6 +54,7 @@ inductive Linked where
   property.
   -/
   | temporal (theorems conditions : Array Name)
+  -- kukw: end
   /-- Another declaration of a Veil model, linked inside that model, such as an action or a ghost relation. -/
   | modelDeclaration
   deriving Repr, BEq, Inhabited

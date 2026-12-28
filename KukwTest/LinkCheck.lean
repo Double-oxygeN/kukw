@@ -265,4 +265,5 @@ run_cmd do
   !({ unlinked := #[COVER_001.third] } : Result).isOk &&
   !({ withoutProperty := #[COVER_003.only_action] } : Result).isOk &&
   !({ disallowed := #[(COVER_001.fourth, default)] } : Result).isOk &&
+  !({ ranges := #[.noCode "a" 1] } : Result).isOk &&
   !({ implementation := { criteria := #[COVER_001.second] } } : Result).isOk && ({} : Result).isOk

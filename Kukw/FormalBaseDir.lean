@@ -43,6 +43,7 @@ structure Setting where
   -- kukw: implements formal_base_dir; follows FormalBaseDir.Dir
   /-- The directory of the formal base, relative to the root of the project. -/
   path : PlainPath := { components := ["formal"] }
+  -- kukw: end
   /-- Whether `formalDir` is set in `kukw.config.toml`. -/
   set : Bool := false
   deriving BEq, Repr

@@ -7,6 +7,7 @@ public import Specs.DeclarationKinds
 public import Specs.FormalBaseDir
 public import Specs.FormalBases
 public import Specs.Glossary
+public import Specs.LinkRanges
 public import Specs.MissingLinks
 public import Specs.RequirementIds
 public import Specs.RequirementIdText

@@ -27,8 +27,12 @@ declarations. `read_text` states that this form is read into the link, and
 for the case of the marker and for whitespace, the form of the link: any other
 form is read into an error (`read_eq_error`).
 
+`read_eq_rangeEnd_iff` states that `end` alone, and nothing else, is read into
+the end of the ranges of links.
+
 The links at the end of the module state, for each theorem that formalizes an
 acceptance criterion of `TRACE_004`, `read_eq_none_iff`, `read_text`,
+`read_eq_rangeEnd_iff`,
 `strip_body_of_read`, `valid_of_read` and `read_eq_error`, the proposition that
 it proves. The other theorems are lemmas of these proofs: about whitespace, the
 characters of the items, lists of items, words, and the parts of a trace link,
@@ -117,7 +121,7 @@ variable (ic : IdentChars)
 /--
 The trace link that the text `body` after the marker is read into, or `none` when
 its form is not accepted. The references after `implements` are all criteria, or
-all terms.
+all terms. After `end` comes nothing.
 -/
 @[expose] def readBody (body : List Char) : Option Link := do
   let (head, tail) ← match body.splitOn ';' with
@@ -131,6 +135,8 @@ all terms.
     | none => return .implementsTerms (← readList (readTerm ic) refs) (← readDeclarations ic "follows".toList tail)
   else if kind = "tests".toList then
     return .tests (← readList (readCriterion ic) refs) (← readDeclarations ic "checks".toList tail)
+  else if kind = "end".toList then
+    if refs = [] ∧ tail = none then some .rangeEnd else none
   else none
 
 /-- The text of `text` after the marker, without the whitespace around the text. -/
@@ -158,7 +164,7 @@ is read: `none` when it is not a trace link, or the trace link, or an error.
 @[expose] def isDeclaration (d : String) : Prop :=
   isName ic d.toList = true
 
-/-- Whether `l` has the form of a trace link: at least one reference, each a criterion or each a term, and declarations with full names. -/
+/-- Whether `l` has the form of a trace link: at least one reference, each a criterion or each a term, and declarations with full names, or `end`. -/
 @[expose] def valid : Link → Prop
   | .implements cs ds =>
     cs ≠ [] ∧ (∀ c ∈ cs, (RequirementIdText.readId c.1).isSome ∧ isIdent ic c.2.toList) ∧
@@ -168,6 +174,7 @@ is read: `none` when it is not a trace link, or the trace link, or an error.
   | .tests cs ds =>
     cs ≠ [] ∧ (∀ c ∈ cs, (RequirementIdText.readId c.1).isSome ∧ isIdent ic c.2.toList) ∧
       ∀ d ∈ ds, isDeclaration ic d
+  | .rangeEnd => True
 
 /-- Items separated by commas. -/
 @[expose] def commas (items : List (List Char)) : List Char :=
@@ -189,6 +196,7 @@ is read: `none` when it is not a trace link, or the trace link, or an error.
     "kukw: implements ".toList ++ commas (ts.map String.toList) ++ declarationsText "follows".toList ds
   | .tests cs ds =>
     "kukw: tests ".toList ++ commas (cs.map criterionText) ++ declarationsText "checks".toList ds
+  | .rangeEnd => "kukw: end".toList
 
 /-! ## Whitespace -/
 
@@ -559,6 +567,7 @@ theorem ne_of_criterionText {c : String × String} (hid : ∀ x ∈ c.1.toList, 
     ' ' :: ("implements".toList ++ ' ' :: commas (ts.map String.toList)) ++ declarationsText "follows".toList ds
   | .tests cs ds =>
     ' ' :: ("tests".toList ++ ' ' :: commas (cs.map criterionText)) ++ declarationsText "checks".toList ds
+  | .rangeEnd => " end".toList
 
 /-- The text of a trace link is the marker and the text after it. -/
 theorem text_eq (l : Link) : text l = marker ++ bodyText l := by
@@ -747,6 +756,14 @@ theorem readBody_bodyText (hic : ic.plain) {l : Link} (hv : valid ic l) : readBo
     rcases hdt : declarationsTail "checks".toList ds with _ | t <;> rw [hdt] at hsplit hdecls <;>
       (unfold bodyText readBody; rw [hsplit]
        simp only [Option.toList, bind, Option.bind, pure, hword, hrefs, hkind, hdecls, ↓reduceIte])
+  | rangeEnd =>
+    have hsplit : " end".toList.splitOn ';' = [" end".toList] := List.splitOn_eq_singleton (by decide)
+    have hword : splitWord " end".toList = ("end".toList, []) := by decide
+    have h₁ : ("end".toList = "implements".toList) = False := by decide
+    have h₂ : ("end".toList = "tests".toList) = False := by decide
+    unfold bodyText readBody
+    rw [hsplit]
+    simp only [bind, Option.bind, hword, h₁, h₂, ↓reduceIte, and_self]
 
 /-! ## What a text is read into -/
 
@@ -850,6 +867,8 @@ theorem readBody_eq {body head : List Char} {tail : Option (List Char)}
       else if (splitWord head).1 = "tests".toList then
         (readList (readCriterion ic) (splitWord head).2).bind fun cs =>
           (readDeclarations ic "checks".toList tail).bind fun ds => some (.tests cs ds)
+      else if (splitWord head).1 = "end".toList then
+        if (splitWord head).2 = [] ∧ tail = none then some .rangeEnd else none
       else none := by
   unfold readBody
   rw [hs]
@@ -922,7 +941,16 @@ theorem readBody_spec (hic : ic.plain) {body : List Char} {l : Link} (h : readBo
       · have hRn : noSpace (commas (cs.map criterionText)) := hR ▸ noSpace_strip _
         rw [hstrip, hhead, hkind, hR, hD.2, bodyText, strip_append,
           strip_word_space noSpace_word_tests hRn, List.append_assoc]
-    · cases h
+    · split at h
+      · rename_i hkind
+        split at h
+        · rename_i hnone
+          cases h
+          refine ⟨trivial, ?_⟩
+          rw [hstrip, hhead, hkind, hnone.1, hnone.2]
+          decide
+        · cases h
+      · cases h
 
 /-! ## Reading a trace link -/
 
@@ -958,6 +986,7 @@ theorem text_ends (hic : ic.plain) {l : Link} (hv : valid ic l) :
     · exact ⟨"kukw: tests ".toList, _, by simp [text, declarationsText, h0], commas_criteria hic hne hcs⟩
     · exact ⟨"kukw: tests ".toList ++ commas (cs.map criterionText) ++ ';' :: ' ' :: ("checks".toList ++ [' ']),
         _, by simp [text, declarationsText, h0], commas_declarations hic h0 hds⟩
+  | rangeEnd => exact ⟨"kukw: ".toList, "end".toList, by simp [text], by unfold noSpace; simp (config := { decide := true }) [isSpace], by decide⟩
 
 /-- A trace link of the right form, as `text` writes it, has no whitespace around it. -/
 theorem trim_text (hic : ic.plain) {l : Link} (hv : valid ic l) : trim (text l) = text l := by
@@ -998,7 +1027,7 @@ theorem readBody_of_read {t : List Char} {l : Link} (h : read ic t = some (.ok l
     · simp at h
   · simp at h
 
-/-- A text that is read into a trace link names at least one reference, each a criterion or each a term, and declarations with full names. -/
+/-- A text that is read into a trace link names at least one reference, each a criterion or each a term, and declarations with full names, or is `end`. -/
 theorem valid_of_read {t : List Char} {l : Link} (hic : ic.plain) (h : read ic t = some (.ok l)) : valid ic l :=
   (readBody_spec hic (readBody_of_read h)).1
 
@@ -1007,6 +1036,89 @@ theorem strip_body_of_read {t : List Char} {l : Link} (hic : ic.plain) (h : read
     strip (body t) = strip (body (text l)) := by
   have := readBody_spec hic (readBody_of_read h)
   rw [this.2, body_text hic this.1]
+
+/-- What is left after the first word of a text is empty and the word is `w` exactly when the text, without the whitespace around it, is `w`. -/
+theorem splitWord_eq_word {cs w : List Char} (hw : noSpace w) : splitWord cs = (w, []) ↔ trim cs = w := by
+  constructor
+  · intro h
+    simp only [splitWord, Prod.mk.injEq] at h
+    obtain ⟨h₁, h₂⟩ := h
+    have hs : strip ((trim cs).dropWhile (!isSpace ·)) = [] := by rw [← strip_trim, h₂]; rfl
+    have hd : (trim cs).dropWhile (!isSpace ·) = [] := by
+      cases hc : (trim cs).dropWhile (!isSpace ·) with
+      | nil => rfl
+      | cons c rest =>
+        exfalso
+        have hall : ∀ x ∈ c :: rest, isSpace x = true := by
+          rw [hc] at hs
+          simpa [strip, List.filter_eq_nil_iff] using hs
+        have hlast : (trim cs).getLast? = (c :: rest).getLast? := by
+          rw [← List.takeWhile_append_dropWhile (p := (!isSpace ·)) (l := trim cs), hc, List.getLast?_append]
+          simp [List.getLast?_cons]
+        obtain ⟨x, hx⟩ : ∃ x, (c :: rest).getLast? = some x := ⟨_, List.getLast?_eq_some_getLast (by simp)⟩
+        have h' : isSpace x = true := hall x (List.mem_of_getLast? hx)
+        rw [hx, trim, List.getLast?_reverse] at hlast
+        have := List.head?_dropWhile_not isSpace (cs.dropWhile isSpace).reverse
+        rw [hlast] at this
+        simp [h'] at this
+    rw [← List.takeWhile_append_dropWhile (p := (!isSpace ·)) (l := trim cs), h₁, hd, List.append_nil]
+  · intro h
+    have hall : ∀ {l : List Char}, noSpace l → l.takeWhile (!isSpace ·) = l ∧ l.dropWhile (!isSpace ·) = [] := by
+      intro l hl
+      induction l with
+      | nil => exact ⟨rfl, rfl⟩
+      | cons c l ih =>
+        have := ih fun d hd => hl d (List.mem_cons_of_mem _ hd)
+        simp [hl c (List.mem_cons_self ..), this.1, this.2]
+    simp only [splitWord, h, (hall hw).1, (hall hw).2]
+    rfl
+
+/-- A text is read into `end` exactly when it starts with the marker and the text after the marker is `end` alone, but for the whitespace around it. -/
+theorem read_eq_rangeEnd_iff {t : List Char} :
+    read ic t = some (.ok .rangeEnd) ↔
+      ((trim t).take marker.length).map Char.toLower = marker ∧ trim (body t) = "end".toList := by
+  have hw : noSpace "end".toList := by unfold noSpace; simp (config := { decide := true }) [isSpace]
+  constructor
+  · intro h
+    refine ⟨?_, ?_⟩
+    · by_contra hm
+      rw [read_eq_none_iff.mpr hm] at h
+      cases h
+    · have hb := readBody_of_read h
+      obtain ⟨head, tail, hs⟩ : ∃ (head : List Char) (tail : Option (List Char)),
+          (body t).splitOn ';' = head :: tail.toList := by
+        unfold readBody at hb
+        split at hb
+        · exact ⟨_, none, by assumption⟩
+        · exact ⟨_, some _, by assumption⟩
+        · simp [bind, Option.bind] at hb
+      rw [readBody_eq hs] at hb
+      split at hb
+      · split at hb <;> simp [Option.bind_eq_some_iff] at hb
+      · split at hb
+        · simp [Option.bind_eq_some_iff] at hb
+        · split at hb
+          · rename_i hkind
+            split at hb
+            · rename_i hnone
+              rw [hnone.2] at hs
+              rw [eq_of_splitOn_singleton hs]
+              exact (splitWord_eq_word hw).mp (Prod.ext hkind hnone.1)
+            · cases hb
+          · cases hb
+  · rintro ⟨hm, hb⟩
+    have hsplit := (splitWord_eq_word hw).mpr hb
+    have hsemi : ';' ∉ body t := by
+      intro hmem
+      have : ';' ∈ strip (body t) := by simp [strip, hmem, isSpace]
+      rw [← strip_trim, hb] at this
+      revert this
+      decide
+    have hs : (body t).splitOn ';' = body t :: (none : Option (List Char)).toList := List.splitOn_eq_singleton hsemi
+    have hbody : readBody ic (body t) = some .rangeEnd := by
+      rw [readBody_eq hs, hsplit]
+      rfl
+    simp [read, startsWithMarker, hm, hbody]
 
 /-- A text that starts with the marker and is not read into a trace link is read into an error. -/
 theorem read_eq_error {t : List Char} (hm : ((trim t).take marker.length).map Char.toLower = marker)
@@ -1040,6 +1152,11 @@ formalizes TRACE_004.references
 formalizes TRACE_004.spec_declarations
   as ∀ (ic : IdentChars) (l : TraceComments.Link), ic.plain → valid ic l → read ic (text l) = some (.ok l)
   with read_text
+formalizes TRACE_004.range_end
+  as ∀ (ic : IdentChars) (t : List Char),
+    read ic t = some (.ok .rangeEnd) ↔
+      ((trim t).take marker.length).map Char.toLower = marker ∧ trim (body t) = "end".toList
+  with read_eq_rangeEnd_iff
 formalizes TRACE_004.read
   as ∀ (ic : IdentChars) (l : TraceComments.Link), ic.plain → valid ic l → read ic (text l) = some (.ok l)
   with read_text

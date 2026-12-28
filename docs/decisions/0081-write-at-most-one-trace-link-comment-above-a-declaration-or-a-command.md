@@ -29,14 +29,14 @@ How do several links to the same declaration or command get the code below them 
 
 Chosen option: "At most one `kukw:` comment stands above a declaration or a command; a test that would need several is split into tests that each need one", because the range of 0077 then needs no exception, and a test that checks groups of criteria with different spec declarations checks more than one thing, so each part becomes a test with its own pairing.
 
-- The rule is stated in [docs/trace-links.md](../trace-links.md#placement). Whether Kukw reports a stack is decided in [#116](https://github.com/Double-oxygeN/kukw/issues/116).
+- The rule is stated in [docs/trace-links.md](../trace-links.md#placement). Kukw reports a link that covers no code, as `TRACE_008` states, and so a stack.
 
 ### Consequences
 
 * Good, because the range of each link covers the code below it.
 * Good, because each comment pairs the criteria of a test with the spec declarations that it checks for them.
 * Bad, because a test that checks many things at once, such as one that checks that every problem is reported in one run, is split, and the part that checks them together names only the criteria that it checks together.
-* Bad, because until Kukw reports a stack, only a review finds one.
+* Bad, because only a review finds a stack with a doc comment between its comments, which Kukw does not tell from code.
 
 ## Pros and Cons of the Options
 

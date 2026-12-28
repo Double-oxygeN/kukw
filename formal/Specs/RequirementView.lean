@@ -3,6 +3,7 @@ module
 public import Kukw.TraceLink
 public import Requirements.View
 public import Specs.Glossary
+public import Specs.LinkRanges
 public import Specs.MissingLinks
 public import Specs.SpecLinks
 public import Specs.TraceComments
@@ -19,7 +20,8 @@ the claim of each theorem with representative values.
 
 A comment is a comment of `TraceComments`, as `TRACE_004` reads it, and which
 criteria a comment names after `tests` is `TraceComments.testedBy`, as for
-`kukw check-links`. What lacks an implementation is found by the functions of
+`kukw check-links`. The place of a comment is its file and its range, as
+`LinkRanges` finds it. What lacks an implementation is found by the functions of
 `MissingLinks`, for the criteria, the terms and the links that are shown. The
 glossary is a glossary of `Glossary`, whose terms were declared one after
 another, the latest first. Which files and lines are read,
@@ -36,6 +38,7 @@ public section
 namespace RequirementView
 
 open FormalBases SpecLinks TraceComments
+open LinkRanges (Line Range range)
 
 /-! ## Which requirements are shown -/
 
@@ -308,6 +311,45 @@ theorem mem_termComments {comments : List (Comment Loc)} {t : String} {p : Loc �
   · rintro ⟨x, hx, ts, ds, hr, ht, rfl⟩
     exact ⟨x, hx, by simp [hr, ht]⟩
 
+/-- The comments of the files `files` that are shown for a criterion are exactly the well-formed `tests` comments that name it, each with its file and its range, and with the names after `checks`. -/
+theorem testComments_ranges {files : List (String × List Line)} {c : String × String} {p : (String × Range) × List String} :
+    p ∈ testComments (files.flatMap fun f => LinkRanges.comments f.1 f.2) c ↔
+      ∃ f ∈ files, ∃ i n crs ds, f.2[i]? = some (.comment n (.ok (.tests crs ds))) ∧ c ∈ crs ∧
+        p = ((f.1, range f.2 i), ds) := by
+  simp only [mem_testComments, List.mem_flatMap, LinkRanges.mem_comments]
+  constructor
+  · rintro ⟨_, ⟨f, hf, i, n, r, h, rfl⟩, xs, ds, hr, hx, rfl⟩
+    cases hr
+    exact ⟨f, hf, i, n, xs, ds, h, hx, rfl⟩
+  · rintro ⟨f, hf, i, n, xs, ds, h, hx, rfl⟩
+    exact ⟨_, ⟨f, hf, i, n, _, h, rfl⟩, xs, ds, rfl, hx, rfl⟩
+
+/-- The comments of the files `files` that are shown for a criterion as its implementation are exactly the well-formed `implements` comments that name it, each with its file and its range, and with the names after `follows`. -/
+theorem implementationComments_ranges {files : List (String × List Line)} {c : String × String} {p : (String × Range) × List String} :
+    p ∈ implementationComments (files.flatMap fun f => LinkRanges.comments f.1 f.2) c ↔
+      ∃ f ∈ files, ∃ i n crs ds, f.2[i]? = some (.comment n (.ok (.implements crs ds))) ∧ c ∈ crs ∧
+        p = ((f.1, range f.2 i), ds) := by
+  simp only [mem_implementationComments, List.mem_flatMap, LinkRanges.mem_comments]
+  constructor
+  · rintro ⟨_, ⟨f, hf, i, n, r, h, rfl⟩, xs, ds, hr, hx, rfl⟩
+    cases hr
+    exact ⟨f, hf, i, n, xs, ds, h, hx, rfl⟩
+  · rintro ⟨f, hf, i, n, xs, ds, h, hx, rfl⟩
+    exact ⟨_, ⟨f, hf, i, n, _, h, rfl⟩, xs, ds, rfl, hx, rfl⟩
+
+/-- The comments of the files `files` that are shown for a term are exactly the well-formed `implements` comments that name it, each with its file and its range, and with the names after `follows`. -/
+theorem termComments_ranges {files : List (String × List Line)} {t : String} {p : (String × Range) × List String} :
+    p ∈ termComments (files.flatMap fun f => LinkRanges.comments f.1 f.2) t ↔
+      ∃ f ∈ files, ∃ i n ts ds, f.2[i]? = some (.comment n (.ok (.implementsTerms ts ds))) ∧ t ∈ ts ∧
+        p = ((f.1, range f.2 i), ds) := by
+  simp only [mem_termComments, List.mem_flatMap, LinkRanges.mem_comments]
+  constructor
+  · rintro ⟨_, ⟨f, hf, i, n, r, h, rfl⟩, xs, ds, hr, hx, rfl⟩
+    cases hr
+    exact ⟨f, hf, i, n, xs, ds, h, hx, rfl⟩
+  · rintro ⟨f, hf, i, n, xs, ds, h, hx, rfl⟩
+    exact ⟨_, ⟨f, hf, i, n, _, h, rfl⟩, xs, ds, rfl, hx, rfl⟩
+
 /--
 A criterion is shown as missing the link that its level asks for exactly when it is at `proved` and no
 spec links to it, at `modelChecked` and no property of a Veil model is linked
@@ -361,6 +403,7 @@ end
 
 section
 open FormalBases SpecLinks RequirementView TraceComments MissingLinks
+open LinkRanges (Line Range range)
 
 formalizes VIEW_001.given_requirements
   as ∀ (known args shown : List String),
@@ -391,20 +434,23 @@ formalizes VIEW_001.spec_links
     d ∈ specLinks links c ↔ ∃ k, .criterion ⟨c, d, k⟩ ∈ links
   with mem_specLinks
 formalizes VIEW_001.test_links
-  as ∀ (Loc : Type) (comments : List (Comment Loc)) (c : String × String) (p : Loc × List String),
-    p ∈ testComments comments c ↔
-      ∃ x ∈ comments, ∃ crs ds, x.read = some (.ok (.tests crs ds)) ∧ c ∈ crs ∧ p = (x.loc, ds)
-  with mem_testComments
+  as ∀ (files : List (String × List Line)) (c : String × String) (p : (String × Range) × List String),
+    p ∈ testComments (files.flatMap fun f => LinkRanges.comments f.1 f.2) c ↔
+      ∃ f ∈ files, ∃ i n crs ds, f.2[i]? = some (.comment n (.ok (.tests crs ds))) ∧ c ∈ crs ∧
+        p = ((f.1, range f.2 i), ds)
+  with testComments_ranges
 formalizes VIEW_001.implementation_links
-  as ∀ (Loc : Type) (comments : List (Comment Loc)) (c : String × String) (p : Loc × List String),
-    p ∈ implementationComments comments c ↔
-      ∃ x ∈ comments, ∃ crs ds, x.read = some (.ok (.implements crs ds)) ∧ c ∈ crs ∧ p = (x.loc, ds)
-  with mem_implementationComments
+  as ∀ (files : List (String × List Line)) (c : String × String) (p : (String × Range) × List String),
+    p ∈ implementationComments (files.flatMap fun f => LinkRanges.comments f.1 f.2) c ↔
+      ∃ f ∈ files, ∃ i n crs ds, f.2[i]? = some (.comment n (.ok (.implements crs ds))) ∧ c ∈ crs ∧
+        p = ((f.1, range f.2 i), ds)
+  with implementationComments_ranges
 formalizes VIEW_001.term_implementations
-  as ∀ (Loc : Type) (comments : List (Comment Loc)) (t : String) (p : Loc × List String),
-    p ∈ termComments comments t ↔
-      ∃ x ∈ comments, ∃ ts ds, x.read = some (.ok (.implementsTerms ts ds)) ∧ t ∈ ts ∧ p = (x.loc, ds)
-  with mem_termComments
+  as ∀ (files : List (String × List Line)) (t : String) (p : (String × Range) × List String),
+    p ∈ termComments (files.flatMap fun f => LinkRanges.comments f.1 f.2) t ↔
+      ∃ f ∈ files, ∃ i n ts ds, f.2[i]? = some (.comment n (.ok (.implementsTerms ts ds))) ∧ t ∈ ts ∧
+        p = ((f.1, range f.2 i), ds)
+  with termComments_ranges
 formalizes VIEW_001.missing_links
   as ∀ (Loc : Type) (criteria : List Criterion) (links : List SpecLink)
       (comments : List (Comment Loc)) (c : Criterion),

@@ -142,7 +142,18 @@ MAIN = [
     "-- kukw: implements thing; follows Fix.Thing",
     "def thing := 3",
 ]
-TESTS = ["# kukw: tests FIX_001.shown; checks Fix.holds_thm", "# kukw: tests FIX_001.printed", "def test(): pass"]
+TESTS = [
+    "# kukw: tests FIX_001.shown; checks Fix.holds_thm",
+    "def test_shown(): pass",
+    "# kukw: tests FIX_001.printed",
+    "def test_printed(): pass",
+]
+
+# What is reported for a link at a place, such as `src/Main.lean:3`, whose range has no code.
+NO_CODE = (
+    "error: {}: the link covers no code: there is none before the next `kukw:` comment with the same or a lesser"
+    " indentation, or before the end of the file, so write one comment directly above each declaration or command"
+)
 
 
 def clean_env() -> dict[str, str]:
@@ -233,10 +244,15 @@ class TraceCommentsTest(unittest.TestCase):
             MAIN
             + [
                 "-- kukw: implement FIX_001.holds",
+                "def a := 0",
                 "-- kukw: implements FIX_009.holds, FIX_002.shown",
+                "def b := 0",
                 "-- kukw: implements FIX_001",
+                "def c := 0",
                 "-- kukw: implements FIX_001.holds, thing",
+                "def d := 0",
                 "-- kukw: implements gone; follows Fix.Thing",
+                "def e := 0",
             ],
         )
         self.write("tests/test_main.py", TESTS + ["# kukw: tests FIX_001.gone, FIX_002.shown", "def test_gone(): pass"])
@@ -244,14 +260,14 @@ class TraceCommentsTest(unittest.TestCase):
             [
                 "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
                 "Checked 11 trace link comments in 2 files, and the tests of 2 criteria at tested.",
-                "error: src/Main.lean:7: malformed trace link comment: unknown kind `implement`: expected `implements` or `tests`",
-                "error: src/Main.lean:8: `implements` names FIX_009.holds, which is not an acceptance criterion of a declared requirement",
-                "error: src/Main.lean:8: `implements` names FIX_002.shown, whose requirement FIX_002 is withdrawn",
-                "error: src/Main.lean:9: malformed trace link comment: `FIX_001` is a requirement: `implements` names its acceptance criteria, such as `FIX_001.name`, or terms of the glossary",
-                "error: src/Main.lean:10: malformed trace link comment: `FIX_001.holds` is an acceptance criterion and `thing` is a term: a comment names criteria or terms, not both",
-                "error: src/Main.lean:11: `implements` names gone, which is not a term of the glossary",
-                "error: tests/test_main.py:4: `tests` names FIX_001.gone, which is not an acceptance criterion of a declared requirement",
-                "error: tests/test_main.py:4: `tests` names FIX_002.shown, whose requirement FIX_002 is withdrawn",
+                "error: src/Main.lean:7: malformed trace link comment: unknown kind `implement`: expected `implements`, `tests` or `end`",
+                "error: src/Main.lean:9: `implements` names FIX_009.holds, which is not an acceptance criterion of a declared requirement",
+                "error: src/Main.lean:9: `implements` names FIX_002.shown, whose requirement FIX_002 is withdrawn",
+                "error: src/Main.lean:11: malformed trace link comment: `FIX_001` is a requirement: `implements` names its acceptance criteria, such as `FIX_001.name`, or terms of the glossary",
+                "error: src/Main.lean:13: malformed trace link comment: `FIX_001.holds` is an acceptance criterion and `thing` is a term: a comment names criteria or terms, not both",
+                "error: src/Main.lean:15: `implements` names gone, which is not a term of the glossary",
+                "error: tests/test_main.py:5: `tests` names FIX_001.gone, which is not an acceptance criterion of a declared requirement",
+                "error: tests/test_main.py:5: `tests` names FIX_002.shown, whose requirement FIX_002 is withdrawn",
             ]
         )
 
@@ -262,7 +278,9 @@ class TraceCommentsTest(unittest.TestCase):
             MAIN
             + [
                 "-- kukw: implements FIX_001.holds; follows Fix.gone, Kukw.traceLinks",
+                "def a := 0",
                 "-- kukw: implements FIX_001.shown; follows Fix.holds_thm, Fix.helper",
+                "def b := 0",
             ],
         )
         self.write(
@@ -280,15 +298,15 @@ class TraceCommentsTest(unittest.TestCase):
                 "Checked 7 trace link comments in 2 files, and the tests of 2 criteria at tested.",
                 "error: src/Main.lean:7: `follows` names Fix.gone, which is not a declaration of the formal base",
                 "error: src/Main.lean:7: `follows` names Kukw.traceLinks, which is not a declaration of the formal base",
-                "error: src/Main.lean:8: `follows` names Fix.holds_thm, which no spec links with `formalizes` to a criterion or a term that the comment names",
-                "error: src/Main.lean:8: `follows` names Fix.helper, which no spec links with `formalizes` to a criterion or a term that the comment names",
+                "error: src/Main.lean:9: `follows` names Fix.holds_thm, which no spec links with `formalizes` to a criterion or a term that the comment names",
+                "error: src/Main.lean:9: `follows` names Fix.helper, which no spec links with `formalizes` to a criterion or a term that the comment names",
                 "error: tests/test_main.py:3: `checks` names Fix.helper, which is neither a theorem nor a property or a trusted invariant of a Veil model",
                 "error: FIX_001.printed is at tested, but no test links to it with `tests`",
             ]
         )
 
     # Every problem of every comment is reported in one run.
-    # kukw: tests TRACE_005.reads_comments, TRACE_005.report, TRACE_005.exit_status, TRACE_003.exit_status, TRACE_007.missing_implementation, TRACE_007.unimplemented_term, TRACE_007.unfollowed_definition, TRACE_007.report; checks MissingLinks.mem_missingImplementations, MissingLinks.mem_unimplementedTerms, MissingLinks.mem_unfollowedDefinitions, MissingLinks.missing_malformed
+    # kukw: tests TRACE_005.reads_comments, TRACE_005.report, TRACE_005.exit_status, TRACE_003.exit_status, TRACE_007.missing_implementation, TRACE_007.unimplemented_term, TRACE_007.unfollowed_definition, TRACE_007.report, TRACE_008.useless_end, TRACE_008.no_code, TRACE_008.report; checks MissingLinks.mem_missingImplementations, MissingLinks.mem_unimplementedTerms, MissingLinks.mem_unfollowedDefinitions, MissingLinks.missing_malformed, LinkRanges.uselessEnd_mem_problems, LinkRanges.noCode_mem_problems
     def test_reports_every_problem(self) -> None:
         self.write(
             "src/Main.lean",
@@ -296,6 +314,8 @@ class TraceCommentsTest(unittest.TestCase):
                 "-- kukw: implement FIX_001.printed",
                 "-- kukw: implements FIX_009.holds, gone, FIX_001.noted",
                 "-- kukw: implements FIX_001.holds; follows Fix.gone, Fix.helper",
+                "-- kukw: end",
+                "-- kukw: end",
             ],
         )
         self.write(
@@ -305,8 +325,8 @@ class TraceCommentsTest(unittest.TestCase):
         self.assert_reports_all(
             [
                 "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
-                "Checked 5 trace link comments in 2 files, and the tests of 2 criteria at tested.",
-                "error: src/Main.lean:1: malformed trace link comment: unknown kind `implement`: expected `implements` or `tests`",
+                "Checked 7 trace link comments in 2 files, and the tests of 2 criteria at tested.",
+                "error: src/Main.lean:1: malformed trace link comment: unknown kind `implement`: expected `implements`, `tests` or `end`",
                 "error: src/Main.lean:2: malformed trace link comment: `FIX_009.holds` is an acceptance criterion and `gone` is a term: a comment names criteria or terms, not both",
                 "error: src/Main.lean:3: `follows` names Fix.gone, which is not a declaration of the formal base",
                 "error: src/Main.lean:3: `follows` names Fix.helper, which no spec links with `formalizes` to a criterion or a term that the comment names",
@@ -314,6 +334,10 @@ class TraceCommentsTest(unittest.TestCase):
                 "error: tests/test_main.py:2: `tests` names FIX_002.shown, whose requirement FIX_002 is withdrawn",
                 "error: tests/test_main.py:2: `checks` names Fix.helper, which is neither a theorem nor a property or a trusted invariant of a Veil model",
                 "error: FIX_001.printed is at tested, but no test links to it with `tests`",
+                NO_CODE.format("src/Main.lean:3"),
+                "error: src/Main.lean:5: `kukw: end` ends no range: every link before it has a lesser indentation, or its range has already ended",
+                NO_CODE.format("tests/test_main.py:1"),
+                NO_CODE.format("tests/test_main.py:2"),
             ],
             [
                 "error: FIX_001.shown has no implementation: no comment names it with `implements`",
@@ -334,6 +358,34 @@ class TraceCommentsTest(unittest.TestCase):
             "Checked 5 trace link comments in 2 files, and the tests of 2 criteria at tested.\n"
             "Checked the implementation of 4 criteria and 1 term.\n"
             "No problems found.\n",
+        )
+
+    # A wrong range makes the command fail, also when nothing else is wrong.
+    # kukw: tests TRACE_008.range, TRACE_008.indentation, TRACE_008.useless_end, TRACE_008.no_code, TRACE_003.exit_status, TRACE_005.exit_status; checks LinkRanges.range_spec, LinkRanges.lineOf_comment, LinkRanges.uselessEnd_mem_problems, LinkRanges.noCode_mem_problems
+    def test_reports_the_range_of_a_link(self) -> None:
+        self.write(
+            "src/Main.lean",
+            [
+                *MAIN,
+                "-- kukw: implements thing",
+                "structure S where",
+                "\t-- kukw: implements FIX_001.noted",
+                "\tfield : Nat",
+                "\t-- kukw: end",
+                "\tother : Nat",
+                "-- kukw: end",
+                "\t-- kukw: end",
+                "-- kukw: implements thing",
+                "",
+            ],
+        )
+        self.assert_reports(
+            [
+                "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
+                "Checked 11 trace link comments in 2 files, and the tests of 2 criteria at tested.",
+                "error: src/Main.lean:14: `kukw: end` ends no range: every link before it has a lesser indentation, or its range has already ended",
+                NO_CODE.format("src/Main.lean:15"),
+            ]
         )
 
     # Only the lines of the named files whose text starts with their line
@@ -358,7 +410,7 @@ class TraceCommentsTest(unittest.TestCase):
             [
                 "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
                 "Checked 6 trace link comments in 2 files, and the tests of 2 criteria at tested.",
-                "error: tests/test_main.py:8: `implements` names FIX_008.a, which is not an acceptance criterion of a declared requirement",
+                "error: tests/test_main.py:9: `implements` names FIX_008.a, which is not an acceptance criterion of a declared requirement",
             ]
         )
 

@@ -86,6 +86,17 @@ meta def failsWith (text part : String) : Bool :=
 -- kukw: tests TRACE_004.spec_declarations, TRACE_004.malformed
 #guard [' ', '\t', '\r', '\n', ',', ';', '.'].all fun c => !Lean.isIdFirst c && !Lean.isIdRest c
 
+/-! ## The end of ranges -/
+
+-- kukw: tests TRACE_004.range_end, TRACE_004.read; checks TraceCommentText.read_eq_rangeEnd_iff, TraceCommentText.read_text
+#guard readOk? " kukw: end" == some { kind := .rangeEnd, references := #[] } &&
+  readOk? "KUKW:end \r" == some { kind := .rangeEnd, references := #[] }
+
+-- kukw: tests TRACE_004.range_end, TRACE_004.malformed, TRACE_004.malformed_message; checks TraceCommentText.read_eq_rangeEnd_iff, TraceCommentText.read_eq_error
+#guard failsWith " kukw: end REQ_001.a" "`end` stands alone: nothing comes after it" &&
+  failsWith " kukw: end; follows Spec.foo" "`end` stands alone" && failsWith " kukw: end;" "`end` stands alone" &&
+  failsWith " kukw: End" "unknown kind `End`: expected `implements`, `tests` or `end`"
+
 /-! ## Errors -/
 
 -- A trace link of a wrong form is read into an error, which says what is wrong.

@@ -82,18 +82,18 @@ requirement VIEW_001 where
     criterion spec_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
       shall "show for each criterion that it shows exactly the declarations that link to it with `formalizes`"
-    /-- Each criterion is shown with the place of exactly the well-formed `tests` comments that name it, with their `checks`. -/
+    /-- Each criterion is shown with the file and the range of exactly the well-formed `tests` comments that name it, with their `checks`. -/
     criterion test_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each criterion that it shows the file and the line of exactly the well-formed `tests` comments that name it, each with the names after `checks` as written"
-    /-- Each criterion is shown with the place of exactly the well-formed `implements` comments that name it, with their `follows`. -/
+      shall "show for each criterion that it shows the file, and the first and the last line of the {link_range}, of exactly the well-formed `tests` comments that name it, each with the names after `checks` as written"
+    /-- Each criterion is shown with the file and the range of exactly the well-formed `implements` comments that name it, with their `follows`. -/
     criterion implementation_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each criterion that it shows the file and the line of exactly the well-formed `implements` comments that name it, each with the names after `follows` as written"
-    /-- Each term is shown with the place of exactly the well-formed `implements` comments that name it, with their `follows`. -/
+      shall "show for each criterion that it shows the file, and the first and the last line of the {link_range}, of exactly the well-formed `implements` comments that name it, each with the names after `follows` as written"
+    /-- Each term is shown with the file and the range of exactly the well-formed `implements` comments that name it, with their `follows`. -/
     criterion term_implementations proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each term that it shows the file and the line of exactly the well-formed `implements` comments that name it, each with the names after `follows` as written"
+      shall "show for each term that it shows the file, and the first and the last line of the {link_range}, of exactly the well-formed `implements` comments that name it, each with the names after `follows` as written"
     /-- The missing links are exactly those of a criterion at `proved` without a spec, at `modelChecked` without a property of a Veil model, or at `tested` without a test, of a criterion or a term without an implementation, of a declaration linked to a term that no implementation follows, of a term without a type that a criterion at `modelChecked` or `proved` refers to itself, and of such a criterion and a term whose type none of its propositions uses. -/
     criterion missing_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"

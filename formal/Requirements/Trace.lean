@@ -168,15 +168,16 @@ requirement TRACE_003 where
     criterion model_theorem proved
       if "`kukw check-links` is run at the root of a project and a spec links to a criterion whose decided {verification_level} is `proved` a theorem whose proposition uses, directly or through definitions, what Veil assembles of the initial states, the transitions or the invariants of a Veil model, such as the theorem of `prove_temporal_by`"
       shall "report the {spec_link}, with the criterion and the declaration"
-    /-- `kukw check-links` exits with status 1 when it reports anything that this requirement, `TRACE_005` or `TRACE_007` states, and with status 0 otherwise. -/
+    /-- `kukw check-links` exits with status 1 when it reports anything that this requirement, `TRACE_005`, `TRACE_007` or `TRACE_008` states, and with status 0 otherwise. -/
     criterion exit_status tested
       when "`kukw check-links` is run at the root of a project"
-      shall "exit with status 1 when it reports a criterion as linked by no spec or as model checked by no property, a {spec_link} that the level of its criterion does not allow, or anything that `TRACE_005` or `TRACE_007` states, and with status 0 otherwise"
+      shall "exit with status 1 when it reports a criterion as linked by no spec or as model checked by no property, a {spec_link} that the level of its criterion does not allow, or anything that `TRACE_005`, `TRACE_007` or `TRACE_008` states, and with status 0 otherwise"
 
 /--
 Kukw shall read a `kukw:` trace link comment of the implementation or the tests
 into the kind of the link, the acceptance criteria or the terms of the glossary
-that it names, and the spec declarations that it follows or checks.
+that it names, and the spec declarations that it follows or checks. It shall read
+`kukw: end`, which links nothing, as the end of the ranges of links.
 -/
 requirement TRACE_004 where
   title := "Read trace link comments with spec declarations"
@@ -194,17 +195,20 @@ requirement TRACE_004 where
     /-- The references may be followed by a semicolon, `follows` after `implements` or `checks` after `tests`, and the full Lean names of spec declarations, separated by commas. -/
     criterion spec_declarations proved
       shall "accept after the references a semicolon, then `follows` after `implements` or `checks` after `tests`, and one or more full Lean names of spec declarations separated by commas, each written as identifiers separated by dots without `«»`, such as `RequirementIdText.lt_nextNumber`"
+    /-- After the marker, `end` stands alone. It ends the ranges of links, and links nothing. -/
+    criterion range_end proved
+      shall "accept after the marker the word `end` alone, without a reference and without a spec declaration"
     /-- A trace link is read into its kind, its references and its spec declarations, in the order written. -/
     criterion read proved
       when "Kukw reads a {trace_link_comment}"
       shall "read it into its kind, its references and its spec declarations, in the order written"
     /-- A trace link of another form, such as one that names a requirement alone, or both a criterion and a term, is read into an error. -/
     criterion malformed proved
-      if "the text after the marker of a {trace_link_comment} does not have the form that it accepts, such as an unknown kind, no reference, a requirement without one of its criteria, such as `REQ_001`, an acceptance criterion together with a term after `implements`, a reference that is not an acceptance criterion after `tests`, `checks` after `implements` or `follows` after `tests`, or no declaration after `follows` or `checks`"
+      if "the text after the marker of a {trace_link_comment} does not have the form that it accepts, such as an unknown kind, `end` followed by anything else, no reference, a requirement without one of its criteria, such as `REQ_001`, an acceptance criterion together with a term after `implements`, a reference that is not an acceptance criterion after `tests`, `checks` after `implements` or `follows` after `tests`, or no declaration after `follows` or `checks`"
       shall "read the {trace_link_comment} into an error"
     /-- The error of a trace link of another form says what is wrong. -/
     criterion malformed_message tested
-      if "the text after the marker of a {trace_link_comment} does not have the form that it accepts, such as an unknown kind, no reference, a requirement without one of its criteria, such as `REQ_001`, an acceptance criterion together with a term after `implements`, a reference that is not an acceptance criterion after `tests`, `checks` after `implements` or `follows` after `tests`, or no declaration after `follows` or `checks`"
+      if "the text after the marker of a {trace_link_comment} does not have the form that it accepts, such as an unknown kind, `end` followed by anything else, no reference, a requirement without one of its criteria, such as `REQ_001`, an acceptance criterion together with a term after `implements`, a reference that is not an acceptance criterion after `tests`, `checks` after `implements` or `follows` after `tests`, or no declaration after `follows` or `checks`"
       shall "say in the error what is wrong"
 
 /--
@@ -255,10 +259,10 @@ requirement TRACE_005 where
     criterion missing_test proved
       if "`kukw check-links` is run at the root of a project and no well-formed `tests` comment names a criterion whose decided {verification_level} is `tested`, of a declared requirement"
       shall "report the criterion"
-    /-- `kukw check-links` reports nothing else from the comments, apart from what `TRACE_007` states: not a missing test of a criterion that is not at `tested`, not a comment whose names all resolve, and not text that is not a trace link. -/
+    /-- `kukw check-links` reports nothing else from the comments, apart from what `TRACE_007` and `TRACE_008` state: not a missing test of a criterion that is not at `tested`, not a comment whose names all resolve, and not text that is not a trace link. -/
     criterion nothing_else proved
       when "`kukw check-links` is run at the root of a project"
-      shall "report nothing else from the comments, apart from what `TRACE_007` states: no criterion at `untested`, `modelChecked` or `proved` for lack of a test, no comment whose references and declarations all resolve, and whose names after `follows` are all linked to what it names, and no text that is not read as a {trace_link_comment}"
+      shall "report nothing else from the comments, apart from what `TRACE_007` and `TRACE_008` state: no criterion at `untested`, `modelChecked` or `proved` for lack of a test, no comment whose references and declarations all resolve, and whose names after `follows` are all linked to what it names, and no text that is not read as a {trace_link_comment}"
     /-- The report of `kukw check-links` names the file and the line of each reported comment, and counts the comments and the criteria at `tested` that it checked. -/
     criterion report tested
       when "`kukw check-links` is run at the root of a project"
@@ -266,7 +270,7 @@ requirement TRACE_005 where
     /-- `kukw check-links` exits with status 1 when it reports anything that this requirement states, and with status 0 when it reports nothing at all. -/
     criterion exit_status tested
       when "`kukw check-links` is run at the root of a project"
-      shall "exit with status 1 when it reports anything that this requirement states, and with status 0 when it reports nothing here and nothing that `TRACE_003` or `TRACE_007` states"
+      shall "exit with status 1 when it reports anything that this requirement states, and with status 0 when it reports nothing here and nothing that `TRACE_003`, `TRACE_007` or `TRACE_008` states"
 
 /--
 Kukw shall let a spec link to a term of the glossary the one type that represents
@@ -360,3 +364,33 @@ requirement TRACE_007 where
     criterion report tested
       when "`kukw check-links` is run at the root of a project"
       shall "name in its report each acceptance criterion, each term and each declaration that this requirement states, and the number of acceptance criteria and of terms whose implementation it checked"
+
+/--
+Kukw shall find the lines of code that each `kukw:` trace link comment of the
+implementation or the tests covers, from the comments and their indentation
+alone, so that they are found in the same way in every language. It shall report
+a `kukw: end` that ends no such lines, and a link that covers no code.
+-/
+requirement TRACE_008 where
+  title := "Find the range of code that a trace link comment covers"
+  acceptance
+    /-- The range of a comment, other than `kukw: end`, goes from the comment to the last line that is not blank before the next `kukw:` comment, of any form, with the same or a lesser indentation, or in the rest of the file. A comment with a deeper indentation does not end it. -/
+    criterion range proved
+      when "a `kukw` command reads the files of the implementation and the tests"
+      shall "take as the {link_range} of each {trace_link_comment} that is not `kukw: end` the lines from the comment to the last line with a character other than whitespace before the next {trace_link_comment} of the file, of any form, that has the same or a lesser indentation, or to the last such line of the file when there is no such comment"
+    /-- The indentation of a comment is the number of whitespace characters before it. A tab counts as one. -/
+    criterion indentation proved
+      when "a `kukw` command reads the files of the implementation and the tests"
+      shall "take as the indentation of a {trace_link_comment} the number of whitespace characters before the characters that start the line comment, where a tab counts as one character"
+    /-- `kukw check-links` reports each `kukw: end` that ends the range of no comment before it. -/
+    criterion useless_end proved
+      if "`kukw check-links` is run at the root of a project, and a {trace_link_comment} is `kukw: end` and, for each comment of this kind before it in its file that is not `kukw: end`, it has a deeper indentation, or another one between the two has the same or a lesser indentation than the first"
+      shall "report the `kukw: end`"
+    /-- `kukw check-links` reports each well-formed link whose range has no code, such as the first of two comments directly above one declaration, or a comment at the end of a file. -/
+    criterion no_code proved
+      if "`kukw check-links` is run at the root of a project, and in the {link_range} of a well-formed {trace_link_comment} that names acceptance criteria or terms, every line is a {trace_link_comment} or has only whitespace"
+      shall "report the comment that names them"
+    /-- `kukw check-links` names the file and the line of each comment that it reports for its range. -/
+    criterion report tested
+      when "`kukw check-links` is run at the root of a project"
+      shall "name in its report the file and the line of each {trace_link_comment} that this requirement states, and what is wrong with it"

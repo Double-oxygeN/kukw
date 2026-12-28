@@ -94,11 +94,18 @@ lines of this file that start with `--`, does not read them.
 meta def comments : Array TraceCommentCheck.Comment :=
   TraceCommentCheck.read "Test.lean" "--" <| "\n".intercalate [
     "-- kukw: implements SHOW_001.first, SHOW_004.set; follows Spec.one, Spec.two",
+    "def a := 1",
     "-- kukw: tests SHOW_001.second, SHOW_002.done; checks Spec.three, Spec.missing",
+    "#guard a == 1",
+    "#guard a != 2",
     "-- kukw: implements SHOW_001.first",
+    "def b := 1",
     "-- kukw: tests SHOW_001.second extra",
+    "#guard b == 1",
     "-- kukw: tests SHOW_009.none",
-    "-- kukw: implements b; follows Spec.B"]
+    "#guard b != 2",
+    "-- kukw: implements b; follows Spec.B",
+    "structure B where"]
 
 /-! ## The arguments -/
 
@@ -142,19 +149,19 @@ run_cmd do
 -- kukw: tests VIEW_001.term_links; checks RequirementView.mem_termLinks
 #guard (linksOfTerm #[{ term := `a, decl := `x }] `b).isEmpty
 
--- kukw: tests VIEW_001.test_links; checks RequirementView.mem_testComments
-#guard (testComments comments `SHOW_001.second).map (fun (loc, ds) => (loc.line, ds)) == #[(2, #[`Spec.three, `Spec.missing])]
--- kukw: tests VIEW_001.test_links; checks RequirementView.mem_testComments
+-- kukw: tests VIEW_001.test_links; checks RequirementView.testComments_ranges
+#guard (testComments comments `SHOW_001.second).map (fun ((_, range), ds) => (range.first, range.last, ds)) == #[(3, 5, #[`Spec.three, `Spec.missing])]
+-- kukw: tests VIEW_001.test_links; checks RequirementView.testComments_ranges
 #guard (testComments comments `SHOW_001.first).isEmpty
--- kukw: tests VIEW_001.implementation_links; checks RequirementView.mem_implementationComments
-#guard (implementationComments comments `SHOW_001.first).map (fun (loc, ds) => (loc.line, ds)) == #[(1, #[`Spec.one, `Spec.two]), (3, #[])]
--- kukw: tests VIEW_001.implementation_links; checks RequirementView.mem_implementationComments
+-- kukw: tests VIEW_001.implementation_links; checks RequirementView.implementationComments_ranges
+#guard (implementationComments comments `SHOW_001.first).map (fun ((_, range), ds) => (range.first, range.last, ds)) == #[(1, 2, #[`Spec.one, `Spec.two]), (6, 7, #[])]
+-- kukw: tests VIEW_001.implementation_links; checks RequirementView.implementationComments_ranges
 #guard (implementationComments comments `SHOW_002.done).isEmpty
--- kukw: tests VIEW_001.term_implementations; checks RequirementView.mem_termComments
-#guard (implementationComments comments `b).map (fun (loc, ds) => (loc.line, ds)) == #[(6, #[`Spec.B])] &&
+-- kukw: tests VIEW_001.term_implementations; checks RequirementView.termComments_ranges
+#guard (implementationComments comments `b).map (fun ((_, range), ds) => (range.first, range.last, ds)) == #[(12, 13, #[`Spec.B])] &&
   (implementationComments comments `a).isEmpty
 
--- The comment on line 4 has a wrong form: it is neither shown nor reported.
+-- The fourth comment has a wrong form: it is neither shown nor reported.
 -- kukw: tests VIEW_001.malformed_comment; checks RequirementView.testComments_malformed, RequirementView.implementationComments_malformed, RequirementView.missing_malformed
 #guard comments.size == 6 && (comments[3]!.read matches .error _) &&
   testComments comments `SHOW_001.second == testComments (comments.eraseIdx! 3) `SHOW_001.second &&
@@ -229,7 +236,7 @@ SHOW_009: Terms
           structure B where
             value : Nat
       Implemented at:
-        Test.lean:6; follows Spec.B
+        Test.lean:12-13; follows Spec.B
       Missing: no implementation follows Spec.B with `follows`
     c, shown as term c
       after term b and term b
@@ -288,14 +295,14 @@ SHOW_001: Three things
       importedLtSucc, in KukwTest.TraceLink.Imported
         ∀ n : Nat, n < n + 1
     Implemented at:
-      Test.lean:1; follows Spec.one, Spec.two
-      Test.lean:3
+      Test.lean:1-2; follows Spec.one, Spec.two
+      Test.lean:6-7
 
   SHOW_001.second: tested
     The second thing is done.
     IF the second thing goes wrong, THEN THE SYSTEM SHALL report it
     Tested at:
-      Test.lean:2; checks Spec.three, Spec.missing
+      Test.lean:3-5; checks Spec.three, Spec.missing
     Missing: no implementation names it with `implements`
 
   SHOW_001.third: proved
@@ -317,7 +324,7 @@ SHOW_002: Not tested
     Something is done.
     WHILE システムが動いている, THE SYSTEM SHALL 何かをする
     Tested at:
-      Test.lean:2; checks Spec.three, Spec.missing
+      Test.lean:3-5; checks Spec.three, Spec.missing
     Missing: no implementation names it with `implements`
 
 SHOW_004: A flag
@@ -347,7 +354,7 @@ SHOW_004: A flag
           flag := true
         }
     Implemented at:
-      Test.lean:1; follows Spec.one, Spec.two
+      Test.lean:1-2; follows Spec.one, Spec.two
     Missing: no property of a Veil model is linked to it inside its model
 "
 
