@@ -270,7 +270,7 @@ requirement TRACE_005 where
     /-- Code can follow the actions of the model whose property formalizes its criterion, and what else of a model is linked to the criterion. -/
     criterion followed_model tested
       when "declarations of a Veil model are linked to an acceptance criterion"
-      shall "let the code that implements the criterion follow these declarations, and, for a {linked_property} or a {linked_temporal_property}, the actions and the initializer of its model"
+      shall "let the code that implements the criterion follow these declarations, except those that `not_followed` names, and, for a {linked_property} or a {linked_temporal_property}, the actions and the initializer of its model"
     /-- Code for a criterion follows neither a claim nor a type: a test checks a claim, and a type belongs to a term. -/
     criterion not_followed tested
       if "a name after `follows` is a theorem, a {veil_property}, a {temporal_property}, a trusted invariant, a type, or a field or a constructor of a type"

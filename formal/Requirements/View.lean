@@ -101,7 +101,7 @@ requirement VIEW_001 where
     /-- What `kukw check-links` reports as missing for a criterion or a term is shown as missing here too. -/
     criterion missing_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show as missing, for the criteria and the terms that it shows, exactly what `kukw check-links` reports by `TRACE_003.reported`, `TRACE_003.no_property`, `TRACE_005.missing_test`, and `TRACE_007.missing_implementation`, `unimplemented_term`, `unfollowed_definition`, `untyped_term`, `unused_type` and `missing_follows`"
+      shall "show as missing exactly what `kukw check-links` reports, for each criterion that it shows, by `TRACE_003.reported`, `TRACE_003.no_property`, `TRACE_005.missing_test`, `TRACE_007.missing_implementation`, `TRACE_007.unused_type` and `TRACE_007.missing_follows`, and, for each term that it shows, by `TRACE_007.unimplemented_term`, `TRACE_007.unfollowed_definition` and `TRACE_007.untyped_term`"
     /-- The links of a criterion or a term, and those that are missing, stand below it, each with a label that says what it is. -/
     criterion links_shown tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
