@@ -14,10 +14,13 @@ represents a term, and the specs of the commands share it: `FormalBaseDir` for
 the directory from which it is read, `DeclarationAxioms` for the axioms of its
 declarations, and `TraceComments` for the comments that name them.
 
-Lean reads the modules of the formal base together with everything that they
-import, such as Kukw, Veil and other dependencies. Only the declarations of the
-modules `Requirements` and `Specs`, and of the modules below them, belong to the
-formal base. Which modules are read, what Lean records for a declaration
+Lean reads the modules of the formal base together with everything that they import,
+such as Kukw, Veil and other dependencies. Only the declarations of the modules
+`Requirements` and `Specs`, and of the modules below them, belong to the formal base.
+Which modules are read (`CHECK_001.run_at_root`, `TRACE_003.run_at_root`,
+`VIEW_001.run_at_root`), which criteria the declared requirements have, with their
+levels (`REQ_003.readable`, `REQ_006.readable`), which terms are declared
+(`REQ_007.readable`), what Lean records for a declaration
 (`TRACE_005.reads_formal_base`), and which definitions a link lets code follow
 (`TRACE_005.followed_definitions`, `TRACE_005.followed_model`,
 `TRACE_005.not_followed`), are at the boundary of the specs.

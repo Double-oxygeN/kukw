@@ -14,13 +14,13 @@ terms. The specs of the checks share these types: `CriterionLinks` for the links
 that the level of a criterion allows, `RequirementProofs` for the proofs of a
 criterion, and `RequirementView` for the links that are shown.
 
-What a declaration is (`TRACE_001.rejects_definition`,
-`TRACE_001.proposition_needed`, `TRACE_001.formula_checked`,
-`TRACE_006.rejects_other_declaration`), whether a theorem is about a Veil model
-(`TRACE_003.about_model`), which theorems prove it, and whether these exist
-(`TRACE_001.formula_proved`, `TRACE_001.progress_needed`) and depend on `sorryAx`, are at
-the boundary of the specs. Lean gives what a theorem depends on, and no criterion states
-it.
+That `formalizes` gives a link (`TRACE_001.links`, `TRACE_006.links`), what a
+declaration is (`TRACE_001.rejects_definition`, `TRACE_001.proposition_needed`,
+`TRACE_001.formula_checked`, `TRACE_006.rejects_other_declaration`), whether a theorem
+is about a Veil model (`TRACE_003.about_model`), which theorems prove it
+(`TRACE_002.veil_proof`), and whether these exist (`TRACE_001.formula_proved`,
+`TRACE_001.progress_needed`) and depend on `sorryAx`, are at the boundary of the specs.
+Lean gives what a theorem depends on, and no criterion states it.
 -/
 
 public section

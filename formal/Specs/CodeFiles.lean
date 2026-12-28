@@ -16,10 +16,10 @@ read from its text into the list of its components, as `FormalBaseDir` reads
 
 Reading the TOML of the file is at the boundary of the spec: an entry of `code` is the
 text of its patterns and its line comment, and a `code` that is not an array of such
-tables is an error (`PROJ_002.invalid_code`). So is the file system: the files of a
-project are the paths of its regular files, found without following symbolic links
-(`PROJ_002.no_symlinks`), and a directory that cannot be searched is an error
-(`PROJ_002.unsearchable_directory`). What Kukw prints is at the boundary too: the errors
+tables is an error (`PROJ_002.invalid_code`). The file system is at the boundary too:
+the files of a project are the paths of its regular files, found without following
+symbolic links (`PROJ_002.no_symlinks`), and a directory that cannot be searched is an
+error (`PROJ_002.unsearchable_directory`). So is what Kukw prints: the errors
 (`PROJ_002.invalid_code`, `PROJ_002.ambiguous_line_comment`,
 `PROJ_002.unreadable_file`), the warnings (`PROJ_002.no_match_warned`), and that no
 comments were read (`PROJ_002.not_set_reported`). The tests of the implementation check
