@@ -129,7 +129,7 @@ What the implementation names depends on what the code does:
 Code that implements a criterion that a spec formalizes names after `follows` the definition that it corresponds to, so that a reader compares the two side by side.
 The theorems that hold of the definition are found from the criterion.
 
-- **What can be named.** A criterion lets the code follow the definitions that its propositions use, directly or through other definitions, and the actions of the Veil model of its properties, as `TRACE_005` states. Kukw reports any other name.
+- **What can be named.** A criterion lets the code follow the definitions that its propositions use, directly or through other definitions and types, and the actions of the Veil model of its properties, as `TRACE_005` states. Kukw reports any other name.
 - **What has to be named.** Code that names a criterion at `modelChecked` or `proved` follows at least one such definition for each of them, as `TRACE_007` states.
 - **When code has no definition.** The specs start from values that they take as given, and end before a result is shown. Code that makes such a value, or shows a result, is not covered by a proof. What it does is stated by a criterion of its own at `tested`, which it names without `follows`, so that Kukw asks for a test. The text of a spec names the criterion of each value that it takes as given; Kukw cannot find one that is missing.
 - **When it corresponds.** Code corresponds to a definition when it would have to be changed if the definition were changed. The counterpart of a function that the code only calls is not named.

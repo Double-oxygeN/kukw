@@ -35,10 +35,11 @@ The options were compared on 75 pieces of code that name a criterion that a spec
 | Option | Code whose counterpart is accepted | Definitions accepted for one comment, on average |
 | --- | --- | --- |
 | Named by a proposition | 63 | 0.9 % |
-| Or used through definitions | 69 | 2.3 % |
+| Or used through definitions and types | 69 | 2.4 % |
 | Or an action of the model (chosen) | 74 | not measured |
 
 - The initializer of a Veil model counts as an action.
+- What a type is defined with counts too, such as a predicate in its constraint, although the type itself is not accepted.
 - A theorem, a property, a type, and a field or a constructor of a type are not accepted.
 - This is wider than what 0102 counts as a use of a type. There, a use has to be seen in the proposition itself. Here, the question is whether the claim depends on the definition.
 - The rules are stated by `TRACE_005`, and described in [docs/trace-links.md](../trace-links.md#code-and-definitions).

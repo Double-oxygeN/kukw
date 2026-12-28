@@ -24,8 +24,21 @@ structure Box where
   /-- A field. -/
   value : Nat
 
+/-- A predicate that only the constraint of `Small` uses. -/
+def isSmall (n : Nat) : Prop := n < 3
+
 /-- A type with a constraint, which uses `isSmall`. -/
-abbrev Small := { n : Nat // n < 3 }
+abbrev Small := { n : Nat // isSmall n }
+
+/-- A predicate that only a field of `Even` uses. -/
+def isEven (n : Nat) : Prop := n % 2 = 0
+
+/-- A structure with a constraint, which uses `isEven`. -/
+structure Even where
+  /-- A field. -/
+  value : Nat
+  /-- The constraint. -/
+  even : isEven value
 
 /-- A definition that only `quadruple` uses. -/
 def double (n : Nat) : Nat := n + n
@@ -36,10 +49,10 @@ def quadruple (b : Box) : Nat := double (double b.value)
 /-- A predicate that a claim names. -/
 def isBig (n : Small) : Prop := 1 < n.1
 
-/-- A relation that a claim names, which uses `half`. -/
+/-- A definition that `Halves` uses. -/
 def half (n : Nat) : Nat := n / 2
 
-/-- An inductive predicate. -/
+/-- An inductive predicate that a claim names, which uses `half`. -/
 inductive Halves : Nat → Nat → Prop
   | intro (n : Nat) : Halves n (half n)
 
@@ -101,15 +114,16 @@ meta def namesOfTheorem (decl : Name) : CommandElabM (Array Name) := do
   return statedNames (← getConstInfo decl).type
 
 -- A theorem lets code follow the definitions and the predicates that its
--- proposition names, and those that they use, such as `double` and `half`, but no
--- type, no field, no constructor and no theorem.
+-- proposition names, and those that they use, such as `double` and `half`, also in the
+-- constraint of a type, but no type, no field, no constructor and no theorem.
 -- kukw: tests TRACE_005.followed_definitions
 run_cmd do
   let names ← namesOfTheorem `FollowTest.claim
-  let expected := #[`FollowTest.double, `FollowTest.quadruple, `FollowTest.isBig, `FollowTest.half, `FollowTest.Halves]
+  let expected := #[`FollowTest.double, `FollowTest.quadruple, `FollowTest.isBig, `FollowTest.half, `FollowTest.Halves, `FollowTest.isSmall]
   expectNames (← followed `FollowTest.claim .theorem names) expected
   expectNames (← followed `FollowTest.claim .modelTheorem names) expected
   expectNames (← followed `FollowTest.claim .theorem #[`FollowTest.quadruple]) #[`FollowTest.double, `FollowTest.quadruple]
+  expectNames (← followed `FollowTest.claim .theorem #[`FollowTest.Even]) #[`FollowTest.isEven]
   expectNames (← followed `FollowTest.claim .theorem #[`FollowTest.Box, `FollowTest.Box.value, `FollowTest.claim]) #[]
 
 -- A property and a temporal property of a Veil model let code follow what they

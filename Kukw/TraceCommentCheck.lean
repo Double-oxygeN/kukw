@@ -116,10 +116,6 @@ structure FormalBase where
 def FormalBase.declares (fb : FormalBase) (criterion : Name) : Bool :=
   fb.requirements.contains criterion.getPrefix && fb.criteria.any (·.fullName == criterion)
 
-/-- Whether the criterion or the term `ref` lets the code follow the declaration `decl`. -/
-def FormalBase.letsFollow (fb : FormalBase) (ref decl : Name) : Bool :=
-  (fb.followable.find? ref).any (·.contains decl)
-
 -- kukw: implements TRACE_005.reads_formal_base
 /--
 What the declaration `name` of `env`, whose information is `info`, is: a
@@ -199,6 +195,10 @@ def declarationProblems (fb : FormalBase) (loc : Location) (kind : TraceComment.
   | some _, _ => #[]
 
 -- kukw: implements TRACE_005.malformed, TRACE_005.follows_linked, TRACE_005.nothing_else; follows TraceComments.commentProblems
+/-- Whether the criterion or the term `ref` lets the code follow the declaration `decl`. -/
+def FormalBase.letsFollow (fb : FormalBase) (ref decl : Name) : Bool :=
+  (fb.followable.find? ref).any (·.contains decl)
+
 /--
 What the check reports for the comment `c`. The names after `follows` are
 compared with what these let the code follow only when everything that the comment names

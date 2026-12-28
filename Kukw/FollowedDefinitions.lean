@@ -21,6 +21,7 @@ namespace Kukw.FollowedDefinitions
 
 open Lean
 
+-- kukw: implements TRACE_005.followed_definitions
 /-- Whether a value of the type `type` is a type, for all parameters: a proposition is none, and neither is a predicate. -/
 private def givesType : Expr → Bool
   | .forallE _ _ body _ => givesType body
@@ -28,11 +29,12 @@ private def givesType : Expr → Bool
   | .sort level => !level.normalize.isZero
   | _ => false
 
--- kukw: implements TRACE_005.followed_definitions
 /--
 Whether code can follow the declaration `name` of `env`: a function, a predicate or
-another definition of the formal base, whose declarations `isOwn` finds, but no theorem, no property of a Veil model,
-no type, no field and no constructor, and nothing that Lean adds by itself.
+another definition of the formal base, whose declarations `isOwn` finds, but no
+theorem, no property of a Veil model, no type, no field and no constructor. Of what
+Lean generates, names that are internal to Lean, recursors such as `casesOn` and
+`noConfusion` are left out, but not others, such as `ctorIdx`, which no comment names.
 -/
 def isDefinition (env : Environment) (isOwn : Name → Bool) (name : Name) : Bool :=
   isOwn name && !(privateToUserName name).isInternalDetail &&
@@ -42,18 +44,16 @@ def isDefinition (env : Environment) (isOwn : Name → Bool) (name : Name) : Boo
     | some info => (info.isDefinition || info matches .opaqueInfo _ | .inductInfo _) && !givesType info.type
     | none => false
 
-/-- The declarations that the declaration `name` of the formal base of `env` names: in the value of a definition, and in the constructors of an inductive predicate. -/
+/-- The declarations that the declaration `name` of the formal base of `env` names: in the value of a definition, and in the constructors of a structure or an inductive type or predicate, such as in the constraint of a field. -/
 private def namesIn (env : Environment) (isOwn : Name → Bool) (name : Name) : Array Name :=
   if !isOwn name then #[] else
     match env.find? name with
     | some (.defnInfo d) => d.value.getUsedConstants
     | some (.opaqueInfo o) => o.value.getUsedConstants
-    | some (.inductInfo i) =>
-      if givesType i.type then #[]
-      else i.ctors.toArray.flatMap fun c => (env.find? c).elim #[] (·.type.getUsedConstants)
+    | some (.inductInfo i) => i.ctors.toArray.flatMap fun c => (env.find? c).elim #[] (·.type.getUsedConstants)
     | _ => #[]
 
-/-- The declarations of `env` that `names` name directly or through the definitions of the formal base, however deep. -/
+/-- The declarations of `env` that `names` name directly or through the definitions and the types of the formal base, however deep. -/
 private partial def reached (env : Environment) (isOwn : Name → Bool) (names : Array Name) : NameSet :=
   go names.toList {}
 where
@@ -83,7 +83,7 @@ def modelActions (env : Environment) (isOwn : Name → Bool) : NameMap (Array Na
 /--
 The definitions that the link `link` lets code follow, by their names as a `kukw:`
 comment writes them, where `actions` are those of `modelActions`: those that its
-claim names, directly or through definitions, and for a property the actions of its
+claim names, directly or through definitions and types, and for a property the actions of its
 model, or the declaration itself when it states no claim, such as an action. The
 environment `env` is to be read with the values that its modules do not export.
 -/

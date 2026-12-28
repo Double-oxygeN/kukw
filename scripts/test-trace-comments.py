@@ -110,7 +110,7 @@ public import Requirements.Fix
 
 namespace Fix
 
-public def inner : Nat := 1
+private def inner : Nat := 1
 
 public def size : Nat := inner
 
@@ -275,7 +275,7 @@ class TraceCommentsTest(unittest.TestCase):
             ]
         )
 
-    # kukw: tests TRACE_005.declaration_resolved, TRACE_005.follows_linked, TRACE_005.checks_proposition, TRACE_005.missing_test, TRACE_005.nothing_else; checks TraceComments.unknownDeclaration_mem_problems, TraceComments.unlinkedDeclaration_mem_problems, TraceComments.notProposition_mem_problems, TraceComments.missingTest_mem_problems, TraceComments.missingTest_not_mem_problems
+    # kukw: tests TRACE_005.declaration_resolved, TRACE_005.reads_formal_base, TRACE_005.follows_linked, TRACE_005.checks_proposition, TRACE_005.missing_test, TRACE_005.nothing_else; checks TraceComments.unknownDeclaration_mem_problems, TraceComments.unlinkedDeclaration_mem_problems, TraceComments.notProposition_mem_problems, TraceComments.missingTest_mem_problems, TraceComments.missingTest_not_mem_problems
     def test_reports_unresolved_declarations_and_missing_tests(self) -> None:
         self.write(
             "src/Main.lean",
@@ -311,9 +311,10 @@ class TraceCommentsTest(unittest.TestCase):
         )
 
     # A criterion lets the code follow a definition that its proposition names, or that
-    # only another definition uses, but no type and no other definition. Code that
+    # only another definition uses, also a private one, which is named without its
+    # module, but no type and no other definition. Code that
     # names the criterion and follows none of them is reported.
-    # kukw: tests TRACE_005.followed_definitions, TRACE_005.follows_linked, TRACE_007.missing_follows, TRACE_007.report, TRACE_003.exit_status; checks TraceComments.unlinkedDeclaration_mem_problems, MissingLinks.mem_missingFollows
+    # kukw: tests TRACE_005.followed_definitions, TRACE_005.reads_formal_base, TRACE_005.follows_linked, TRACE_007.missing_follows, TRACE_007.report, TRACE_003.exit_status; checks TraceComments.unlinkedDeclaration_mem_problems, MissingLinks.mem_missingFollows
     def test_reports_code_that_follows_no_definition(self) -> None:
         self.write(
             "src/Main.lean",
