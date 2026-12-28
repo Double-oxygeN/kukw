@@ -18,15 +18,20 @@ open Kukw.FormalBaseDir
 meta def str (p : String) : Lake.Toml.Value :=
   .string .missing p
 
+/-- A table of `kukw.config.toml` with the value `v` of `formalDir`, or without `formalDir`, and with another key. -/
+meta def tableWith (v : Option Lake.Toml.Value) : Lake.Toml.Table :=
+  let other := ({} : Lake.Toml.Table).insert `other (str "elsewhere")
+  v.elim other (other.insert key ·)
+
 /-- Whether reading the value `v` gives the setting `expected`. -/
 meta def readsAs (v : Option Lake.Toml.Value) (expected : Setting) : Bool :=
-  match read v with
+  match read (tableWith v) with
   | .ok s => s == expected
   | .error _ => false
 
 /-- Whether reading the value `v` gives an error that contains each of `parts`. -/
 meta def readsError (v : Option Lake.Toml.Value) (parts : List String) : Bool :=
-  match read v with
+  match read (tableWith v) with
   | .ok _ => false
   | .error e => parts.all fun part => (e.splitOn part).length > 1
 
@@ -66,13 +71,13 @@ meta def readsError (v : Option Lake.Toml.Value) (parts : List String) : Bool :=
 -- kukw: tests PROJ_001.inside_root; checks FormalBaseDir.inside_root
 #guard [none, some (str "formal"), some (str "spec/formal"), some (str ".kukw/formal"),
     some (str "spec/.formal"), some (str "a/..b/c.")].all fun v =>
-  match read v with
+  match read (tableWith v) with
   | .ok s => s.dir.components == s.path.components && s.path.components != [] && s.path.components.all componentAllowed &&
       ! s.dir.isAbsolute
   | .error _ => false
-#guard (read none).toOption.map (·.dir.components) == some ["formal"]
-#guard (read (some (str "spec/formal"))).toOption.map (·.dir.components) == some ["spec", "formal"]
-#guard (read (some (str ".kukw/formal"))).toOption.map (·.dir.components) == some [".kukw", "formal"]
+#guard (read (tableWith none)).toOption.map (·.dir.components) == some ["formal"]
+#guard (read (tableWith (some (str "spec/formal")))).toOption.map (·.dir.components) == some ["spec", "formal"]
+#guard (read (tableWith (some (str ".kukw/formal")))).toOption.map (·.dir.components) == some [".kukw", "formal"]
 
 -- A text that is no plain path is an error that names the setting and the value.
 -- kukw: tests PROJ_001.rejects_other_path, PROJ_001.invalid_config; checks FormalBaseDir.formalDir_of_not_allowed

@@ -42,12 +42,12 @@ namespace Kukw.AxiomCheck
 
 open Lean
 
--- kukw: implements CHECK_001.allowed_axioms; follows DeclarationAxioms.allowed_iff
+-- kukw: implements CHECK_001.allowed_axioms; follows DeclarationAxioms.standardAxioms
 /-- Lean's standard axioms, on which every declaration may depend. -/
 def standardAxioms : NameSet :=
   .ofList [``propext, ``Classical.choice, ``Quot.sound]
 
--- kukw: implements CHECK_001.allowed_axioms; follows DeclarationAxioms.allowed_iff
+-- kukw: implements CHECK_001.allowed_axioms; follows DeclarationAxioms.allowed
 /-- Whether a declaration may depend on the axiom `ax`, apart from the rules for "proved". -/
 def isAllowedAxiom (ax : Name) : Bool :=
   standardAxioms.contains ax || ax == ``sorryAx
@@ -66,12 +66,12 @@ it does not exist as a theorem.
 -/
 abbrev Status := Name → Option Bool
 
--- kukw: implements TRACE_002.missing_proof, TRACE_002.sorry_found; follows RequirementProofs.passes_proved
+-- kukw: implements TRACE_002.missing_proof, TRACE_002.sorry_found; follows RequirementProofs.isProof
 /-- Whether the declaration that `link` links is part of the proof of its criterion: a theorem or a temporal property. -/
 def isProof (link : TraceLink) : Bool :=
   !(link.linked matches .property _ | .modelDeclaration)
 
--- kukw: implements TRACE_002.veil_proof, TRACE_002.missing_proof, TRACE_002.sorry_found; follows RequirementProofs.complete_temporal, RequirementProofs.not_complete_of_missing, RequirementProofs.not_complete_of_proved_nil, RequirementProofs.not_complete_theorem_sorry, RequirementProofs.not_complete_of_sorry
+-- kukw: implements TRACE_002.veil_proof, TRACE_002.missing_proof, TRACE_002.sorry_found; follows RequirementProofs.complete
 /-- Whether the declaration that `link` links is a complete proof: it is a theorem, or a temporal property whose model has at least one verification condition, and every theorem of its proof exists and none depends on `sorryAx`. -/
 def isCompleteProof (status : Status) (link : TraceLink) : Bool :=
   match link.linked with
@@ -79,7 +79,7 @@ def isCompleteProof (status : Status) (link : TraceLink) : Bool :=
   | .temporal theorems conditions => !conditions.isEmpty && (theorems ++ conditions).all (status · == some false)
   | .property _ | .modelDeclaration => false
 
--- kukw: implements TRACE_002.missing_proof, TRACE_002.sorry_found, TRACE_002.below_proved; follows RequirementProofs.passes_proved, RequirementProofs.passes_of_ne_proved, RequirementProofs.passes_property
+-- kukw: implements TRACE_002.missing_proof, TRACE_002.sorry_found, TRACE_002.below_proved; follows RequirementProofs.passes
 /-- Whether a criterion at the level `level`, with the links `links`, passes the check of its proofs. -/
 def proofsPass (status : Status) (level : VerificationLevel) (links : List TraceLink) : Bool :=
   level != .proved || links.all fun l => !isProof l || isCompleteProof status l
@@ -136,7 +136,7 @@ private instance : MonadEnv EnvM where
 def axiomsOf (env : Environment) (decl : Name) : Array Name :=
   (collectAxioms decl : EnvM (Array Name)).run' env
 
--- kukw: implements CHECK_001.checked_declarations; follows DeclarationAxioms.mem_checked, DeclarationAxioms.mem_declarations
+-- kukw: implements CHECK_001.checked_declarations; follows DeclarationAxioms.checked
 /-- Whether the declaration `decl` of `env` is declared in a module of the formal base. -/
 def isInFormalBase (env : Environment) (decl : Name) : Bool :=
   match env.getModuleIdxFor? decl with
@@ -187,7 +187,22 @@ def nativeAxiomOrigin? (ax : Name) : Option (Name × Name) :=
 def nativeTacticText (tactic : Name) : String :=
   if tactic == `decide then "decide +native" else tactic.toString
 
--- kukw: implements CHECK_001.allowed_axioms, CHECK_001.own_axioms, TRACE_002.missing_proof, TRACE_002.sorry_found; follows DeclarationAxioms.mem_reported, DeclarationAxioms.mem_ownAxioms
+-- kukw: implements CHECK_001.own_axioms; follows DeclarationAxioms.ownAxioms
+/--
+The axioms that are not allowed and that the declaration `decl` of `env` brings in
+itself: those that no checked declaration that `decl` uses directly depends on.
+`axioms` are the checked declarations with the axioms that each depends on.
+-/
+def ownAxioms (env : Environment) (axioms : NameMap NameSet) (decl : Name) : Array Name := Id.run do
+  let axiomsOfChecked (decl : Name) : NameSet := (axioms.find? decl).getD ({} : NameSet)
+  let disallowed := (axiomsOfChecked decl).toArray.filter (!isAllowedAxiom ·)
+  if disallowed.isEmpty then return #[]
+  let used := match env.find? decl with
+    | some info => info.getUsedConstantsAsSet.toArray.filter (axioms.contains ·)
+    | none => #[]
+  return disallowed.filter fun ax => !used.any fun u => (axiomsOfChecked u).contains ax
+
+-- kukw: implements CHECK_001.allowed_axioms, TRACE_002.missing_proof, TRACE_002.sorry_found; follows DeclarationAxioms.reported, RequirementProofs.complete
 /--
 Checks the declarations of `env` for which `isChecked` holds, and the
 acceptance criteria declared in `env`, as described in the module
@@ -200,17 +215,9 @@ def check (env : Environment) (isChecked : Name → Bool) : Result := Id.run do
   let decls := decls.qsort Name.quickLt
   let axioms : NameMap NameSet := decls.foldl (init := {}) fun map decl =>
     map.insert decl (.ofList (axiomsOf env decl).toList)
-  let axiomsOfChecked (decl : Name) : NameSet := (axioms.find? decl).getD ({} : NameSet)
-  -- A declaration brings in an axiom itself when none of the checked
-  -- declarations that it uses directly depends on the axiom.
   let mut disallowedAxioms := #[]
   for decl in decls do
-    let disallowed := (axiomsOfChecked decl).toArray.filter (!isAllowedAxiom ·)
-    if disallowed.isEmpty then continue
-    let used := match env.find? decl with
-      | some info => info.getUsedConstantsAsSet.toArray.filter (axioms.contains ·)
-      | none => #[]
-    let own := disallowed.filter fun ax => !used.any fun u => (axiomsOfChecked u).contains ax
+    let own := ownAxioms env axioms decl
     unless own.isEmpty do
       disallowedAxioms := disallowedAxioms.push ({ decl, axioms := sortByUserName own } : AxiomUse)
   disallowedAxioms := disallowedAxioms.qsort (userNameLt ·.decl ·.decl)

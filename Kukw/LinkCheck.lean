@@ -37,7 +37,7 @@ namespace Kukw.LinkCheck
 
 open Lean
 
--- kukw: implements TRACE_003.model_theorem
+-- kukw: implements TRACE_003.about_model
 /--
 What the link `link` links, as the check sees it: as `formalizes` recorded it, but
 a theorem about a Veil model, one of `modelTheorems`, as such. `modelTheorems` finds
@@ -46,19 +46,19 @@ them.
 def linkedOf (link : TraceLink) (modelTheorems : NameSet := {}) : Linked :=
   if link.linked matches .theorem && modelTheorems.contains link.decl then .modelTheorem else link.linked
 
--- kukw: implements TRACE_003.outside_model, TRACE_003.not_proof, TRACE_003.model_theorem; follows CriterionLinks.allows_modelChecked, CriterionLinks.allows_proved, CriterionLinks.not_allows_proved_property, CriterionLinks.not_allows_proved_modelTheorem
+-- kukw: implements TRACE_003.outside_model, TRACE_003.not_proof, TRACE_003.model_theorem; follows CriterionLinks.allows
 /-- Whether a criterion at the level `level` allows a link of what `linked` is. -/
 def allows : VerificationLevel → Linked → Bool
   | .modelChecked, linked => (linked matches .property _ | .modelDeclaration)
   | .proved, linked => (linked matches .theorem | .temporal ..)
   | _, _ => true
 
--- kukw: implements TRACE_003.reported; follows CriterionLinks.mem_unlinked
+-- kukw: implements TRACE_003.reported; follows CriterionLinks.unlinked
 /-- The criteria among `criteria` at `proved` that none of `links` links to, in the order of `criteria`. -/
 def unlinkedCriteria (criteria : Array Criterion) (links : Array TraceLink) : Array Criterion :=
   criteria.filter fun c => c.level == .proved && links.all (·.criterion != c.fullName)
 
--- kukw: implements TRACE_003.no_property; follows CriterionLinks.mem_withoutProperty
+-- kukw: implements TRACE_003.no_property; follows CriterionLinks.withoutProperty
 /--
 The criteria among `criteria` at `modelChecked` to which none of `links` links
 a property of a Veil model inside its model, in the order of `criteria`.
@@ -67,7 +67,7 @@ def criteriaWithoutProperty (criteria : Array Criterion) (links : Array TraceLin
   criteria.filter fun c =>
     c.level == .modelChecked && links.all fun l => l.criterion != c.fullName || !(l.linked matches .property _)
 
--- kukw: implements TRACE_003.outside_model, TRACE_003.not_proof, TRACE_003.model_theorem; follows CriterionLinks.mem_disallowed
+-- kukw: implements TRACE_003.outside_model, TRACE_003.not_proof, TRACE_003.model_theorem; follows CriterionLinks.disallowed
 /--
 The links among `links` that the level of their criterion, among `criteria`,
 does not allow, each with its criterion, in the order of `criteria` and then of
@@ -80,6 +80,7 @@ def disallowedLinks (criteria : Array Criterion) (links : Array TraceLink) (mode
 
 /-! ## The theorems about a Veil model -/
 
+-- kukw: implements TRACE_003.about_model
 /--
 Whether `decl` is what Veil assembles, for a Veil model of `env`, of its initial
 states, its transitions or its invariants. The names below the name of the model
@@ -120,7 +121,6 @@ private def isAboutModel (env : Environment) (start : Name) : StateM NameSet Boo
   set seen
   return false
 
--- kukw: implements TRACE_003.model_theorem
 /--
 The theorems that `links` link whose propositions are about the initial states,
 the transitions or the invariants of a Veil model of `env`, directly or through
@@ -134,6 +134,8 @@ def modelTheorems (env : Environment) (links : Array TraceLink) : NameSet :=
       return found.insert link.decl
     return found
   find.run' {}
+
+-- kukw: end
 
 /-- What `check` found. -/
 structure Result where
@@ -178,7 +180,7 @@ def check (env : Environment) (files : Option (Array TraceCommentCheck.CodeFile)
     ranges := (files.getD #[]).flatMap fun f => LinkRange.problems f.path (LinkRange.linesOf f.lineComment f.text)
     implementation := MissingLinks.check env (TraceCommentCheck.commentsOf files) }
 
--- kukw: implements TRACE_003.outside_model, TRACE_003.not_proof, TRACE_003.model_theorem
+-- kukw: implements TRACE_003.report
 /-- The line of the report for the link `link` to the criterion `c`, which its level does not allow. -/
 def disallowedMessage (c : Criterion) (link : TraceLink) : String :=
   let decl := privateToUserName link.decl
@@ -195,7 +197,6 @@ def disallowedMessage (c : Criterion) (link : TraceLink) : String :=
 private def criteriaCount (n : Nat) : String :=
   s!"{n} {if n == 1 then "criterion" else "criteria"}"
 
--- kukw: implements TRACE_003.reported, TRACE_003.no_property
 /-- The report of `result`, in lines of text: that of the links of the specs, that of the comments, that of their ranges, and that of the implementation. -/
 def Result.report (result : Result) : String := Id.run do
   let mut lines := #[s!"Checked the links to {criteriaCount result.provedCount} at proved and {criteriaCount result.modelCheckedCount} at modelChecked."]

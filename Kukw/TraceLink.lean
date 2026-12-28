@@ -133,7 +133,7 @@ that does nothing.
 -/
 syntax (name := proveProgressBy) "prove_progress_by" ppSpace tacticSeq : command
 
--- kukw: implements TRACE_002.veil_proof; follows RequirementProofs.mem_proof
+-- kukw: implements TRACE_002.veil_proof; follows RequirementProofs.proved
 /--
 The theorems of the verification conditions of the Veil model `mod`, which is
 being elaborated: every verification condition that Veil generates, except the
@@ -508,7 +508,7 @@ meta def formulaOf? (mod : Veil.Module) (property : Name) (formula : TSyntax `tl
   finally
     setEnv env
 
--- kukw: implements TRACE_001.formula_proved, TRACE_001.progress_needed, TRACE_001.no_trusted_invariant, TRACE_002.veil_proof; follows RequirementProofs.complete_temporal
+-- kukw: implements TRACE_001.formula_proved, TRACE_001.progress_needed, TRACE_001.no_trusted_invariant, TRACE_002.veil_proof; follows RequirementProofs.proof
 /--
 Links the temporal property written at `declStx`, of the Veil model that is being
 elaborated, to the criterion of `link`, which is to be proved, with its formula
@@ -554,7 +554,7 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
 
 /-! ## The links -/
 
--- kukw: implements REQ_002.no_link_to_withdrawn, TRACE_001.unresolved, TRACE_001.rejects_other_link; follows RequirementIds.links_not_withdrawn, RequirementIds.links_declared
+-- kukw: implements REQ_002.no_link_to_withdrawn, TRACE_001.unresolved, TRACE_001.rejects_other_link; follows RequirementIds.link
 /-- The acceptance criterion written at `criterionStx`, which must be declared and not withdrawn. -/
 meta def resolveCriterion (criterionStx : Ident) : CommandElabM Criterion := do
   let withdrawn := withdrawnRequirementIds (← getEnv)

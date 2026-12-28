@@ -511,6 +511,14 @@ formalizes VIEW_001.missing_links
       (∃ refs, (c, refs) ∈ criteria ∧ t ∈ refs) ∧ claimsOf links c ≠ [] ∧
         ∀ l ∈ claimsOf links c, ∀ d, .term ⟨t, d⟩ ∈ links → uses names signature l d = false
   with mem_unusingCriteria
+formalizes VIEW_001.missing_links
+  as ∀ (Loc : Type) (followable : CriterionLink → List String) (links : List SpecLink) (criteria : List Criterion)
+      (comments : List (Comment Loc)) (loc : Loc) (c : Criterion),
+    (loc, c) ∈ missingFollows followable links criteria comments ↔
+      c ∈ criteria ∧ (c.level = .modelChecked ∨ c.level = .proved) ∧ claimsOf links c ≠ [] ∧
+        ∃ x ∈ comments, x.loc = loc ∧ ∃ crs ds, x.read = some (.ok (.implements crs ds)) ∧
+          (c.requirementId, c.name) ∈ crs ∧ ∀ l ∈ claimsOf links c, ∀ d ∈ followable l, d ∉ ds
+  with mem_missingFollows
 formalizes VIEW_001.malformed_comment
   as ∀ (Loc : Type) (comments : List (Comment Loc)) (x : Comment Loc) (e : String),
     x.read = some (.error e) →

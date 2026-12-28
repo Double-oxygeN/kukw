@@ -39,7 +39,7 @@ inductive Line where
   | comment (indentation : Nat) (read : Except String TraceComment)
   deriving Repr, Inhabited
 
--- kukw: implements TRACE_008.indentation; follows LinkRanges.lineOf_comment, LinkRanges.indentation_of_lineOf
+-- kukw: implements TRACE_008.indentation; follows LinkRanges.lineOf
 /--
 The line with the text `text`, in a file whose line comments start with
 `lineComment`. The indentation of a comment is the number of the whitespace
@@ -57,7 +57,7 @@ def lineOf (lineComment text : String) : Line :=
 def linesOf (lineComment text : String) : Array Line :=
   (text.splitOn "\n").toArray.map (lineOf lineComment)
 
--- kukw: implements TRACE_008.range; follows LinkRanges.range_spec
+-- kukw: implements TRACE_008.range; follows LinkRanges.range
 /--
 The range of the comment at the index `i`, from 0, of the lines `lines`: it ends
 at the last line that is not blank before the next comment, of any form, with
@@ -86,7 +86,7 @@ inductive Problem where
   | noCode (file : String) (line : Nat)
   deriving BEq, Repr, Inhabited
 
--- kukw: implements TRACE_008.useless_end, TRACE_008.no_code; follows LinkRanges.uselessEnd_mem_problems, LinkRanges.noCode_mem_problems
+-- kukw: implements TRACE_008.useless_end, TRACE_008.no_code; follows LinkRanges.problems
 /--
 What the check reports for the lines `lines` of the file `file`, in their order.
 A comment of a wrong form starts and ends ranges as a link does, but nothing is

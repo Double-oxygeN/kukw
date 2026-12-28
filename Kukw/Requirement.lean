@@ -173,7 +173,7 @@ meta def requireDocComment (doc? : Option (TSyntax ``Parser.Command.docComment))
     throwErrorAt doc message
   return (doc, text)
 
--- kukw: implements REQ_004.accepts_area, REQ_004.rejects_other_prefix, REQ_004.declared_once; follows RequirementIdText.form_of_isAreaPrefix, RequirementIds.area_not_redeclared
+-- kukw: implements REQ_004.accepts_area, REQ_004.declared_once; follows RequirementIds.declare_area
 @[command_elab requirementAreaCmd, inherit_doc requirementAreaCmd]
 meta def elabRequirementArea : CommandElab := fun stx => do
   let `($[$doc?:docComment]? requirement_area $area:ident) := stx
@@ -197,7 +197,7 @@ meta def writtenIdent (stx : Syntax) : String :=
   | .ident _ rawVal _ _ => rawVal.toString
   | _ => ""
 
--- kukw: implements REQ_007.unresolved, TRACE_006.unresolved; follows Glossary.resolves_iff
+-- kukw: implements REQ_007.unresolved, TRACE_006.unresolved; follows Glossary.resolves
 /--
 Checks that `name`, written at `stx`, is the reference name of a term of the
 glossary that is declared before it, and shows the term there in the editor.
@@ -247,7 +247,7 @@ meta instance : Quote TextPart where
 meta instance : Quote TermText where
   quote text := Syntax.mkCApp ``TermText.mk #[quote text.parts]
 
--- kukw: implements REQ_007.accepts_term, REQ_007.rejects_other_term, REQ_007.in_glossary, REQ_007.declared_once; follows Glossary.declare_of_other_module, Glossary.declare_of_declared
+-- kukw: implements REQ_007.accepts_term, REQ_007.rejects_other_term, REQ_007.in_glossary, REQ_007.declared_once; follows Glossary.declare
 @[command_elab glossaryTermCmd, inherit_doc glossaryTermCmd]
 meta def elabGlossaryTerm : CommandElab := fun stx => do
   let `(glossary_term $id:ident where $[display := $display?:str]? definition := $definitionStx:termText) := stx
@@ -344,7 +344,7 @@ meta def readCriterion (id : Name) (stx : Syntax) : CommandElabM (Ident × Crite
   let pattern ← readPattern name stx[4]
   return (nameStx, { requirementId := id, name, statement, pattern, level })
 
--- kukw: implements REQ_002.never_redeclared, REQ_003.declared_as, REQ_003.unique_name, REQ_004.rejects_other_id, REQ_004.declared_area; follows RequirementIds.never_redeclared, RequirementIdText.idText_readId, RequirementIds.requirements_see_area
+-- kukw: implements REQ_002.never_redeclared, REQ_003.declared_as, REQ_003.unique_name, REQ_004.declared_area; follows RequirementIds.declare
 @[command_elab requirementCmd, inherit_doc requirementCmd]
 meta def elabRequirement : CommandElab := fun stx => do
   let id : Ident := ⟨stx[2]⟩
@@ -414,7 +414,7 @@ withdrawn_requirement CORE_002
 -/
 syntax (name := withdrawnRequirementCmd) (docComment)? "withdrawn_requirement " ident : command
 
--- kukw: implements REQ_002.accepts_withdrawal, REQ_002.in_area_module, REQ_002.declared_area, REQ_002.withdrawn_once, REQ_002.not_declared, REQ_004.rejects_other_id; follows RequirementIds.withdrawals_in_area_module, RequirementIds.withdrawal_area_declared, RequirementIds.withdrawn_once, RequirementIds.never_declared_and_withdrawn, RequirementIdText.idText_readId
+-- kukw: implements REQ_002.accepts_withdrawal, REQ_002.in_area_module, REQ_002.declared_area, REQ_002.withdrawn_once, REQ_002.not_declared; follows RequirementIds.withdraw
 @[command_elab withdrawnRequirementCmd, inherit_doc withdrawnRequirementCmd]
 meta def elabWithdrawnRequirement : CommandElab := fun stx => do
   let `($[$doc?:docComment]? withdrawn_requirement $id:ident) := stx

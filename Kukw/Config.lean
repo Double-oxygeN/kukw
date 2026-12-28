@@ -50,7 +50,7 @@ structure Config where
 
 namespace Config
 
--- kukw: implements PROJ_001.unknown_keys_ignored, PROJ_001.unknown_keys_warned; follows FormalBaseDir.formalDir_congr
+-- kukw: implements PROJ_001.unknown_keys_warned
 /--
 What the table `t` of `kukw.config.toml` gives: the settings that its keys set,
 or an error that names the file and says why a setting is wrong, and the keys
@@ -62,7 +62,7 @@ def ofTable (t : Lake.Toml.Table) : Config :=
   let unknownKeys := (t.keys.filter (! knownKeys.contains ·)).map Lake.Toml.ppKey ++
     CodeFiles.unknownKeys (t.find? CodeFiles.key)
   let settings : Except String Settings := do
-    let formalBase ← (FormalBaseDir.read (t.find? FormalBaseDir.key)).mapError (s!"{file}: {·}")
+    let formalBase ← (FormalBaseDir.read t).mapError (s!"{file}: {·}")
     let code ← (CodeFiles.read (t.find? CodeFiles.key)).mapError (s!"{file}: {·}")
     return { formalBase, code }
   { settings, unknownKeys }

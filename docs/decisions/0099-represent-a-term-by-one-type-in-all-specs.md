@@ -7,7 +7,7 @@ date: 2026-12-27
 
 ## Context and Problem Statement
 
-0098, "Link claims to criteria and types to terms, never to a requirement alone", has a spec link to a term the type that represents what the term names.
+0104, "Link claims to criteria, types to terms, and code to definitions", has a spec link to a term the type that represents what the term names.
 Several specs may treat the same term, each in a form that fits its own claims.
 In the specs that were looked at, two terms were linked to declarations of several specs: one spec kept only the kind of a thing, and another what proves it, although both spoke of the same thing.
 The implementation then follows one of them, and has to judge in which of the meanings it implements the term, and nothing in the specs says that the two are the same.

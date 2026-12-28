@@ -90,12 +90,14 @@ module
 public import Kukw.TraceLink
 public import Requirements.Fix
 
-public theorem first_holds : True := trivial
-formalizes FIX_001.first as True with first_holds
+public def firstThing : Nat := 1
+
+public theorem first_holds : firstThing = 1 := by rfl
+formalizes FIX_001.first as firstThing = 1 with first_holds
 """,
 }
 
-LINK_THIRD = "\npublic theorem third_holds : True := trivial\nformalizes FIX_001.third as True with third_holds\n"
+LINK_THIRD = "\npublic theorem third_holds : firstThing = 1 := first_holds\nformalizes FIX_001.third as firstThing = 1 with third_holds\n"
 
 # A requirement with a criterion at `modelChecked`, a criterion at `proved` and
 # one at `untested`, which a case adds to the module of the requirements.
@@ -119,7 +121,7 @@ requirement FIX_002 where
 # criterion at `modelChecked`, and an action of a Veil model to one at `proved`.
 # An action may be linked to a criterion at `untested`.
 LEVEL_LINKS = """
-formalizes FIX_002.checked as True with first_holds
+formalizes FIX_002.checked as firstThing = 1 with first_holds
 
 veil module Fix
 
@@ -201,7 +203,7 @@ CONFIG = '[[code]]\nfiles = ["src/*.py", "tests/*.py"]\nlineComment = "#"\n'
 
 # The implementation of the project, which links to every criterion of `FIX_001`,
 # and what a case adds to it for the criteria of `FIX_002`.
-IMPLEMENTATION = "# kukw: implements FIX_001.first, FIX_001.second, FIX_001.third\ndef things(): pass\n"
+IMPLEMENTATION = "# kukw: implements FIX_001.first, FIX_001.second, FIX_001.third; follows firstThing\ndef things(): pass\n"
 IMPLEMENTATION_LEVELS = "# kukw: implements FIX_002.checked, FIX_002.proved_too, FIX_002.untested_one\ndef levels(): pass\n"
 
 # The test of the project, which links to the criterion at `tested`.
@@ -380,6 +382,10 @@ class CheckLinksTest(unittest.TestCase):
         source = spec.read_text(encoding="utf-8").replace("public import Kukw", "public import Specs.Wrong\npublic import Kukw")
         spec.write_text(
             source + "\nformalizes FIX_001.third as Wrong.Hidden with Wrong.hidden\n", encoding="utf-8"
+        )
+        # The proposition of the third criterion uses only this definition.
+        (self.project / "src" / "impl.py").write_text(
+            IMPLEMENTATION.replace("firstThing", "firstThing, Wrong.Hidden"), encoding="utf-8"
         )
         self.build()
         result = self.check_links()

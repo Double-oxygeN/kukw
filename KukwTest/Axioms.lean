@@ -5,6 +5,7 @@ import all Kukw.AxiomCheck
 import all Kukw.Cli
 import all Kukw.CodeFiles
 import all Kukw.Config
+import all Kukw.FollowedDefinitions
 import all Kukw.FormalBaseDir
 import all Kukw.LinkCheck
 import all Kukw.LinkRange
@@ -28,6 +29,7 @@ import all Kukw.Version
 import all KukwTest.AxiomCheck
 import all KukwTest.CodeFiles
 import all KukwTest.Config
+import all KukwTest.FollowedDefinitions
 import all KukwTest.FormalBaseDir
 import all KukwTest.LinkCheck
 import all KukwTest.LinkRange

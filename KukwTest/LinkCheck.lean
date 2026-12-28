@@ -143,7 +143,7 @@ end WrongTest
 
 -- A theorem about the runs of a model is found, also when its statement is behind
 -- definitions, and is not allowed at `proved`. Another theorem is not found.
--- kukw: tests TRACE_003.model_theorem; checks CriterionLinks.mem_disallowed, CriterionLinks.not_allows_proved_modelTheorem
+-- kukw: tests TRACE_003.about_model, TRACE_003.model_theorem, TRACE_003.report; checks CriterionLinks.mem_disallowed, CriterionLinks.not_allows_proved_modelTheorem
 run_cmd do
   let env ← Lean.getEnv
   let link (decl : Lean.Name) : TraceLink :=
@@ -216,7 +216,7 @@ run_cmd do
 
 -- The report names each criterion and each link that the check finds, then
 -- the reports of the comments and of the implementation follow.
--- kukw: tests TRACE_003.reported, TRACE_003.no_property, TRACE_003.outside_model, TRACE_003.not_proof
+-- kukw: tests TRACE_003.report, TRACE_003.reported, TRACE_003.no_property, TRACE_003.outside_model, TRACE_003.not_proof
 run_cmd do
   let env ← Lean.getEnv
   let criteria := coverCriteria env

@@ -8,7 +8,7 @@ public import Kukw.Requirement.Basic
 
 The implementation and the tests of a project link to acceptance criteria, terms
 of the glossary and spec declarations with `kukw:` line comments, such as
-`kukw: implements REQ_001.shows_next; follows RequirementIdText.lt_nextNumber`,
+`kukw: implements REQ_001.shows_next; follows RequirementIdText.nextNumber`,
 `kukw: implements used_id; follows RequirementIds.UsedId` or
 `kukw: tests REQ_001.shows_next; checks RequirementIdText.lt_nextNumber`
 after `--` in Lean. `kukw: end` links nothing: it ends the ranges of code of the
@@ -162,7 +162,7 @@ private def parseBody (body : String) : Except String TraceComment := do
     | none => .error s!"`{s}` is not the full name of a declaration, such as `RequirementIdText.lt_nextNumber`"
   return { kind, references, declarations }
 
--- kukw: implements TRACE_004.marker, TRACE_004.not_a_link, TRACE_004.references, TRACE_004.spec_declarations, TRACE_004.range_end, TRACE_004.read, TRACE_004.malformed, TRACE_004.malformed_message; follows TraceCommentText.read_eq_none_iff, TraceCommentText.read_text, TraceCommentText.read_eq_rangeEnd_iff, TraceCommentText.read_eq_error
+-- kukw: implements TRACE_004.marker, TRACE_004.not_a_link, TRACE_004.references, TRACE_004.spec_declarations, TRACE_004.range_end, TRACE_004.read, TRACE_004.malformed, TRACE_004.malformed_message; follows TraceCommentText.read
 /--
 Reads `text`, the text of a line comment without the characters that start the
 comment, as a trace link comment.

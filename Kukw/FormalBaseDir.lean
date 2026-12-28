@@ -20,7 +20,7 @@ open Lean
 /-- The key of the setting that names the directory of the formal base. -/
 def key : Name := `formalDir
 
--- kukw: implements PROJ_001.rejects_other_path, PROJ_002.rejects_other_pattern; follows FormalBaseDir.components_of_allowed, CodeFiles.components_of_readPattern
+-- kukw: implements PROJ_001.rejects_other_path, PROJ_002.rejects_other_pattern; follows FormalBaseDir.componentAllowed
 /-- Whether a component may stand in a plain path: it is not empty, `.` or `..`. -/
 def componentAllowed (c : String) : Bool :=
   c != "" && c != "." && c != ".."
@@ -32,7 +32,7 @@ structure PlainPath where
   components : List String
   deriving BEq, Repr, Inhabited
 
--- kukw: implements PROJ_001.accepts_path, PROJ_001.rejects_other_path; follows FormalBaseDir.allowed_of_components, FormalBaseDir.components_of_allowed
+-- kukw: implements PROJ_001.accepts_path, PROJ_001.rejects_other_path; follows FormalBaseDir.allowed
 /-- The plain path written as `p`: its text split at each `/` into components, all of which are allowed. `none` for any other text. -/
 def PlainPath.read? (p : String) : Option PlainPath :=
   let components := p.splitOn "/"
@@ -52,7 +52,7 @@ structure Setting where
 def Setting.dir (s : Setting) : System.FilePath :=
   System.mkFilePath s.path.components
 
--- kukw: implements PROJ_001.no_symlink; follows FormalBaseDir.firstLink_eq_some, FormalBaseDir.firstLink_eq_none_iff
+-- kukw: implements PROJ_001.no_symlink; follows FormalBaseDir.firstLink
 /--
 The first directory on the way from the directory `d` down through the
 components `cs` that `isLink` says is a symbolic link, or `none` when there is
@@ -79,7 +79,7 @@ def isSymlink (p : List String) : IO Bool := do
   catch _ =>
     return false
 
--- kukw: implements PROJ_001.no_symlink; follows FormalBaseDir.readDir_eq_some_iff, FormalBaseDir.readBase_of_isLink
+-- kukw: implements PROJ_001.no_symlink; follows FormalBaseDir.readDir
 /--
 The first directory on the way from the working directory, the root of the
 project, to the directory of the formal base of `s` that is a symbolic link,
@@ -89,13 +89,15 @@ root, or `none` when there is none.
 def Setting.symlink? (s : Setting) : IO (Option (List String)) :=
   firstLink isSymlink [] s.path.components
 
--- kukw: implements PROJ_001.reads_formal_dir, PROJ_001.default_dir, PROJ_001.rejects_other_path, PROJ_001.inside_root; follows FormalBaseDir.formalDir_of_allowed, FormalBaseDir.formalDir_nil, FormalBaseDir.formalDir_of_not_allowed, FormalBaseDir.formalDir_of_other, FormalBaseDir.readBase_of_formalDir, FormalBaseDir.readBase_of_lookup_none, FormalBaseDir.inside_root
+-- kukw: implements PROJ_001.reads_formal_dir, PROJ_001.default_dir, PROJ_001.rejects_other_path, PROJ_001.inside_root, PROJ_001.unknown_keys_ignored; follows FormalBaseDir.formalDir
 /--
-The directory of the formal base that the value `v` of `formalDir` names, or
-`formal` when `formalDir` is missing, or an error that says why `v` is not a
-string or not a plain path, without naming the file.
+The directory of the formal base that `formalDir` names in the table `t` of
+`kukw.config.toml`, or `formal` when `formalDir` is missing, whatever other keys
+`t` has, or an error that says why the value of `formalDir` is not a string or not
+a plain path, without naming the file.
 -/
-def read : Option Lake.Toml.Value → Except String Setting
+def read (t : Lake.Toml.Table) : Except String Setting :=
+  match t.find? key with
   | none => .ok {}
   | some (.string _ p) =>
     match PlainPath.read? p with
