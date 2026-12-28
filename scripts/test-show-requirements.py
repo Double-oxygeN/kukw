@@ -357,7 +357,7 @@ class SharedProjectTest(unittest.TestCase):
         headers = [line for line in result.stdout.splitlines() if line and not line.startswith(" ")]
         self.assertEqual(headers, ["FIX_001: Two things", "ALT_001: Something else"])
 
-    # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.pattern_sentence, VIEW_001.spec_links, VIEW_001.test_links, VIEW_001.implementation_links, VIEW_001.formal_definitions, VIEW_001.reads_comments, VIEW_001.malformed_comment, VIEW_001.not_wrapped; checks RequirementView.mem_specLinks, RequirementView.mem_testComments, RequirementView.mem_implementationComments, RequirementView.testComments_malformed
+    # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.pattern_sentence, VIEW_001.spec_links, VIEW_001.test_links, VIEW_001.implementation_links, VIEW_001.formal_definitions, VIEW_001.reads_comments, VIEW_001.malformed_comment, VIEW_001.not_wrapped; checks RequirementView.mem_specLinks, RequirementView.testComments_ranges, RequirementView.implementationComments_ranges, RequirementView.testComments_malformed
     def test_shows_a_requirement_with_its_criteria_and_links(self) -> None:
         result = show(self.project, "FIX_001")
         self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
@@ -380,15 +380,15 @@ FIX_001: Two things
       Leader.elected_once, in Specs.Leader
         □ (∀ n, (⟨ elect n ⟩ → ⌜ ¬ leader n ⌝))
     Implemented at:
-      src/impl.py:1; follows first_holds
+      src/impl.py:1-2; follows first_holds
 
   FIX_001.second: tested
     The second thing is done.
     IF the second thing goes wrong, THEN THE SYSTEM SHALL report it
     Implemented at:
-      src/impl.py:3
+      src/impl.py:3-4
     Tested at:
-      tests/test_fix.py:1; checks first_holds
+      tests/test_fix.py:1-2; checks first_holds
 """,
         )
 
@@ -396,7 +396,7 @@ FIX_001: Two things
     # declarations of the Veil model that are linked to it inside the model,
     # such as an action, with its declaration as the model writes it. A term is
     # shown with the declaration of its type as the spec writes it.
-    # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.formal_definitions, VIEW_001.spec_links, VIEW_001.missing_links, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.pattern_sentence, REQ_007.accepts_term, REQ_007.readable, TRACE_006.links; checks RequirementView.mem_specLinks, RequirementView.mem_termLinks, RequirementView.mem_missing, RequirementView.mem_termComments, MissingLinks.mem_unimplementedTerms, MissingLinks.mem_unfollowedDefinitions, MissingLinks.mem_unusedTypes, Glossary.mem_reachedTerms, Glossary.reachedTerms_nodup
+    # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.formal_definitions, VIEW_001.spec_links, VIEW_001.missing_links, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.pattern_sentence, REQ_007.accepts_term, REQ_007.readable, TRACE_006.links; checks RequirementView.mem_specLinks, RequirementView.mem_termLinks, RequirementView.mem_missing, RequirementView.termComments_ranges, MissingLinks.mem_unimplementedTerms, MissingLinks.mem_unfollowedDefinitions, MissingLinks.mem_unusedTypes, Glossary.mem_reachedTerms, Glossary.reachedTerms_nodup
     def test_shows_the_declarations_of_a_model(self) -> None:
         result = show(self.project, "ALT_001")
         self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
@@ -413,7 +413,7 @@ ALT_001: Something else
     thing
       what the system does
       Implemented at:
-        src/impl.py:9
+        src/impl.py:9-10
     other_thing, shown as something else
       a thing other than the first two
       Represented by:
@@ -431,13 +431,13 @@ ALT_001: Something else
         Leader.Leaders, in Specs.Leader
           ghost function Leaders : Type := { n : node // leader n }
       Implemented at:
-        src/impl.py:7; follows Leader.Leaders
+        src/impl.py:7-8; follows Leader.Leaders
 
   ALT_001.done: untested
     Something else is done.
     THE SYSTEM SHALL do something else
     Implemented at:
-      src/impl.py:5
+      src/impl.py:5-6
 
   ALT_001.checked: modelChecked
     A model checks it.
@@ -451,7 +451,7 @@ ALT_001: Something else
           leader n := true
         }
     Implemented at:
-      src/impl.py:5
+      src/impl.py:5-6
     Missing: no proposition that formalizes it uses the type of a model
 """,
         )

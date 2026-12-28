@@ -9,8 +9,8 @@ Specs link to criteria, and to the terms of the [glossary](formal-base.md#glossa
 
 ## What Kukw reads
 
-- The form of a `kukw:` comment is stated by `TRACE_004`: the marker `kukw:`, the kind `implements` with acceptance criteria or with terms, or `tests` with acceptance criteria, and, after a semicolon, `follows` or `checks` with the names of spec declarations.
-- Kukw reads the comments of the files that the setting `code` of `kukw.config.toml` names, each with its line comment, as `PROJ_002` states, and checks them as `TRACE_005` states. It also reports the criteria and the terms that no implementation is linked to, the types linked to a term that no implementation follows, the terms that no criterion refers to, and the terms that have more than one type, or none although a criterion needs it, or one that the propositions of such a criterion do not use, as `TRACE_007` states.
+- The form of a `kukw:` comment is stated by `TRACE_004`: the marker `kukw:`, the kind `implements` with acceptance criteria or with terms, or `tests` with acceptance criteria, and, after a semicolon, `follows` or `checks` with the names of spec declarations; or `end` alone, which links nothing (see [What a comment covers](#what-a-comment-covers)).
+- Kukw reads the comments of the files that the setting `code` of `kukw.config.toml` names, each with its line comment, as `PROJ_002` states, and checks them as `TRACE_005` states. It also reports the criteria and the terms that no implementation is linked to, the types linked to a term that no implementation follows, the terms that no criterion refers to, and the terms that have more than one type, or none although a criterion needs it, or one that the propositions of such a criterion do not use, as `TRACE_007` states, and the comments whose range is wrong, as `TRACE_008` states.
 - Kukw reads every line of these files whose text, after leading whitespace, starts with the line comment and the marker, also in a string or a block comment. A line of a fixture or an example that would start this way is written another way, such as in a string of its own.
 
 <a id="placement"></a>
@@ -44,7 +44,36 @@ def test_prints_version(self):
     ...
 ```
 
-Kukw does not check where a comment stands: review does.
+Kukw reports a comment that covers no code, such as the first of two directly above one declaration. Whether a comment stands above the right code is left to review, and so are two comments with only a doc comment between them.
+
+<a id="what-a-comment-covers"></a>
+
+## What a comment covers
+
+A comment covers a range of lines, which holds the code of its link: a change in the range is a change to the code of the link.
+Kukw finds the range from the comments and their indentation alone, in the same way in every language, as `TRACE_008` states:
+
+- The range starts at the comment, and ends before the next `kukw:` comment with the same or a lesser indentation, or at the end of the file. Blank lines at its end are not part of it.
+- A comment with a deeper indentation starts a range inside the outer one. Its code is in both.
+- A line of code does not end a range, also when its indentation is lesser, because it may belong to a string of several lines.
+- `kukw: end` ends ranges as the next link would, and starts none. It is the one `kukw:` comment that does not stand above what it links.
+
+A `kukw: end` is needed where the lines below the code of a link do not belong to it, such as after a linked field, or before a helper that no link stands for:
+
+```lean
+-- kukw: implements user
+structure User where
+  name : String
+  -- kukw: implements last_login
+  /-- When the user logged in last, as Unix time. -/
+  lastLogin : UInt64
+  -- kukw: end
+  email : String
+```
+
+The `kukw: end` has the indentation of the field, so it ends the range of `last_login`, and not that of `user`, which covers the whole structure.
+Without it, the range of `last_login` would cover `email` too, and what is below the structure up to the next `kukw:` comment.
+`kukw show-requirements` shows the first and the last line of each range.
 
 <a id="what-a-comment-names"></a>
 

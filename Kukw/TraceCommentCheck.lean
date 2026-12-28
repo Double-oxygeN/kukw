@@ -4,6 +4,7 @@ public import Lean
 public import Kukw.Requirement.Basic
 public import Kukw.TraceLink.Basic
 public import Kukw.TraceComment
+public import Kukw.LinkRange
 public import Kukw.AxiomCheck
 
 /-!
@@ -43,10 +44,12 @@ structure Location where
   line : Nat
   deriving BEq, Repr, Inhabited
 
-/-- A trace link comment, as `Kukw.TraceComment.parse?` reads it, at its location. -/
+/-- A trace link comment, as `Kukw.TraceComment.parse?` reads it, at its location, with its range. -/
 structure Comment where
   /-- Where the comment is. -/
   loc : Location
+  /-- The lines of the file that the comment covers. -/
+  range : LinkRange
   /-- The trace link, or the error of its form. -/
   read : Except String TraceComment
   deriving Repr, Inhabited
@@ -60,13 +63,13 @@ if it is a trace link comment. The file is not lexed otherwise, so a line of a
 string or of a block comment is read too.
 -/
 def read (file lineComment text : String) : Array Comment := Id.run do
+  let lines := LinkRange.linesOf lineComment text
   let mut comments := #[]
-  for (line, i) in (text.splitOn "\n").zipIdx do
-    let line := line.trimAsciiStart.toString
-    unless line.startsWith lineComment do continue
-    if let some read := TraceComment.parse? (line.drop lineComment.length).toString then
-      comments := comments.push { loc := { file, line := i + 1 }, read }
+  for (line, i) in lines.zipIdx do
+    if let .comment _ read := line then
+      comments := comments.push { loc := { file, line := i + 1 }, range := LinkRange.range lines i, read }
   return comments
+-- kukw: end
 
 /-! ## The formal base -/
 
@@ -80,6 +83,7 @@ inductive DeclarationKind where
   -- kukw: implements temporal_property; follows DeclarationKinds.TemporalProperty
   /-- A temporal property of a Veil model, as `veilTemporalModel?` finds it. -/
   | temporal
+  -- kukw: end
   /-- Any other declaration, such as a definition or an action of a Veil model. -/
   | other
   deriving BEq, Repr, Inhabited

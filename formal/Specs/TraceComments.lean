@@ -16,7 +16,8 @@ the implementation check the claim of each theorem with representative values.
 
 A comment is the line comment at a location, such as a file and a line, as
 `TRACE_004` reads it: not a trace link, a trace link of a wrong form with its
-error, or a trace link with its references and spec declarations.
+error, or a trace link with its references and spec declarations, or `kukw: end`,
+for which this check reports nothing: `LinkRanges` states what it ends.
 `TraceCommentText` states how the text of a comment is read. Which files and
 lines are read, and how a comment is read, are at the boundary of this spec,
 and so are the report and the exit status. `FormalBases` gives the formal base,
@@ -40,12 +41,15 @@ inductive Link where
   | implementsTerms (terms : List String) (follows : List String)
   /-- `tests`, with the criteria as pairs of an ID and a name, and the names after `checks`. -/
   | tests (criteria : List (String × String)) (checks : List String)
+  /-- `end`, which links nothing, and ends the ranges of the links before it, as `LinkRanges` states. -/
+  | rangeEnd
 
 /-- The spec declarations that a link names, after `follows` or `checks`. -/
 @[expose] def Link.declarations : Link → List String
   | .implements _ ds => ds
   | .implementsTerms _ ds => ds
   | .tests _ ds => ds
+  | .rangeEnd => []
 
 /-- A line comment that the check reads, at a location of type `Loc`. -/
 structure Comment (Loc : Type) where
@@ -119,6 +123,7 @@ one mistake is reported once.
       else []
   | some (.ok (.tests crs ds)) =>
     crs.flatMap (criterionProblems fb c.loc) ++ ds.flatMap (declarationProblems fb c.loc true)
+  | some (.ok .rangeEnd) => []
 
 /-- The criteria that a comment names after `tests`, if it is a trace link of the right form. -/
 @[expose] def testedBy (c : Comment Loc) : List (String × String) :=
@@ -222,6 +227,7 @@ theorem mem_commentProblems {fb : FormalBase} {c : Comment Loc} {p : Problem Loc
         simp only [commentProblems, List.mem_append, List.mem_flatMap, reduceCtorEq, false_and, exists_false,
           false_or, Option.some.injEq, Except.ok.injEq, Link.tests.injEq]
         exact ⟨fun h => ⟨_, _, ⟨rfl, rfl⟩, h⟩, fun ⟨_, _, ⟨h₁, h₂⟩, h⟩ => h₁ ▸ h₂ ▸ h⟩
+      | rangeEnd => simp [commentProblems]
 
 /-- The criteria that a comment names after `tests` are those of a comment of `tests` of the right form. -/
 theorem mem_testedBy {c : Comment Loc} {r : String × String} :
@@ -310,6 +316,7 @@ theorem unknownDeclaration_mem_problems {fb : FormalBase} {comments : List (Comm
     | implements crs ds => exact ⟨c, hc, .inl ⟨crs, ds, hr, name, hd, ⟨rfl, rfl⟩, hn⟩⟩
     | implementsTerms ts ds => exact ⟨c, hc, .inr (.inl ⟨ts, ds, hr, name, hd, ⟨rfl, rfl⟩, hn⟩)⟩
     | tests crs ds => exact ⟨c, hc, .inr (.inr ⟨crs, ds, hr, name, hd, ⟨rfl, rfl⟩, hn⟩)⟩
+    | rangeEnd => simp [Link.declarations] at hd
 
 /-- A name after `checks` is reported as not a proposition exactly when it is a declaration of the formal base that is neither a theorem nor a property, a temporal property or a trusted invariant. -/
 theorem notProposition_mem_problems {fb : FormalBase} {comments : List (Comment Loc)} {loc : Loc}

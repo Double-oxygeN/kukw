@@ -11,7 +11,8 @@ of the glossary and spec declarations with `kukw:` line comments, such as
 `kukw: implements REQ_001.shows_next; follows RequirementIdText.lt_nextNumber`,
 `kukw: implements used_id; follows RequirementIds.UsedId` or
 `kukw: tests REQ_001.shows_next; checks RequirementIdText.lt_nextNumber`
-after `--` in Lean.
+after `--` in Lean. `kukw: end` links nothing: it ends the ranges of code of the
+links before it, as `Kukw.LinkRange` finds them.
 
 `Kukw.TraceComment.parse?` reads the text of one such comment, without the
 characters that start the comment in its language, such as `--` or `#`. It
@@ -33,17 +34,21 @@ inductive TraceComment.Kind where
   | implements
   /-- A test links the criteria it checks, and the spec declarations whose claims it checks. -/
   | tests
+  /-- `end` links nothing, and ends the ranges of the links before it. -/
+  | rangeEnd
   deriving Repr, DecidableEq, Inhabited
 
 /-- The word that names the kind in a comment. -/
 def TraceComment.Kind.word : TraceComment.Kind → String
   | .implements => "implements"
   | .tests => "tests"
+  | .rangeEnd => "end"
 
-/-- The word that names the spec declarations of the kind, after the semicolon. -/
+/-- The word that names the spec declarations of the kind, after the semicolon: none for `end`, which names no declarations. -/
 def TraceComment.Kind.declarationWord : TraceComment.Kind → String
   | .implements => "follows"
   | .tests => "checks"
+  | .rangeEnd => ""
 
 -- kukw: implements trace_link_comment; follows TraceComments.Link
 /--
@@ -56,7 +61,8 @@ structure TraceComment where
   /--
   The acceptance criteria, such as `REQ_001.shows_next`, or, after `implements`,
   the reference names of terms, such as `used_id`, in the order written. A
-  comment names criteria or terms, not both: `isTerm` tells them apart.
+  comment names criteria or terms, not both: `isTerm` tells them apart. Empty
+  only for `end`.
   -/
   references : Array Name
   /--
@@ -108,7 +114,7 @@ where
   notReference : Except String Name :=
     match kind with
     | .implements => .error s!"`{s}` is neither an acceptance criterion nor a term: `implements` names criteria, such as `REQ_001.name`, or terms, such as `used_id`"
-    | .tests => .error s!"`{s}` is not an acceptance criterion: `tests` names criteria, such as `REQ_001.name`"
+    | _ => .error s!"`{s}` is not an acceptance criterion: `tests` names criteria, such as `REQ_001.name`"
 
 /-- Reads a non-empty list, separated by commas, with `read`; `what` names an item in the errors. -/
 private def readList (what : String) (s : String) (read : String → Except String Name) :
@@ -129,17 +135,21 @@ private def parseBody (body : String) : Except String TraceComment := do
     | [head, tail] => pure (head, some tail)
     | _ => throw "more than one semicolon"
   let (kindWord, refs) := splitWord head
+  if kindWord == Kind.rangeEnd.word then
+    unless refs.isEmpty && tail?.isNone do
+      throw "`end` stands alone: nothing comes after it"
+    return { kind := .rangeEnd, references := #[] }
   let kind ← match kindWord with
     | "implements" => pure Kind.implements
     | "tests" => pure Kind.tests
-    | "" => throw "no kind: expected `implements` or `tests`"
-    | w => throw s!"unknown kind `{w}`: expected `implements` or `tests`"
+    | "" => throw "no kind: expected `implements`, `tests` or `end`"
+    | w => throw s!"unknown kind `{w}`: expected `implements`, `tests` or `end`"
   let references ← readList s!"reference after `{kind.word}`" refs (readReference kind)
   if let (some term, some criterion) := (references.find? isTerm, references.find? (!isTerm ·)) then
     throw s!"`{criterion}` is an acceptance criterion and `{term}` is a term: a comment names criteria or terms, not both"
   let some tail := tail? | return { kind, references }
   let (declWord, decls) := splitWord tail
-  let other := match kind with | .implements => Kind.tests | .tests => Kind.implements
+  let other := if kind == .implements then Kind.tests else Kind.implements
   if declWord == other.declarationWord then
     throw s!"`{declWord}` is written after `{other.word}`, not after `{kind.word}`: use `{kind.declarationWord}`"
   if declWord.isEmpty then
@@ -152,7 +162,7 @@ private def parseBody (body : String) : Except String TraceComment := do
     | none => .error s!"`{s}` is not the full name of a declaration, such as `RequirementIdText.lt_nextNumber`"
   return { kind, references, declarations }
 
--- kukw: implements TRACE_004.marker, TRACE_004.not_a_link, TRACE_004.references, TRACE_004.spec_declarations, TRACE_004.read, TRACE_004.malformed, TRACE_004.malformed_message; follows TraceCommentText.read_eq_none_iff, TraceCommentText.read_text, TraceCommentText.read_eq_error
+-- kukw: implements TRACE_004.marker, TRACE_004.not_a_link, TRACE_004.references, TRACE_004.spec_declarations, TRACE_004.range_end, TRACE_004.read, TRACE_004.malformed, TRACE_004.malformed_message; follows TraceCommentText.read_eq_none_iff, TraceCommentText.read_text, TraceCommentText.read_eq_rangeEnd_iff, TraceCommentText.read_eq_error
 /--
 Reads `text`, the text of a line comment without the characters that start the
 comment, as a trace link comment.

@@ -31,7 +31,7 @@ public section
 namespace Kukw.RequirementView
 
 open Lean
-open Kukw.TraceCommentCheck (Comment Location)
+open Kukw.TraceCommentCheck (Comment)
 
 /-! ## The arguments -/
 
@@ -123,22 +123,22 @@ def specLinks (links : Array TraceLink) (criterion : Name) : Array TraceLink :=
 def linksOfTerm (links : Array TermLink) (term : Name) : Array TermLink :=
   links.filter (·.term == term)
 
--- kukw: implements VIEW_001.test_links, VIEW_001.malformed_comment; follows RequirementView.mem_testComments, RequirementView.testComments_malformed
-/-- The well-formed `tests` comments among `comments` that name the criterion `criterion`, with their locations and the names after `checks`, in their order. -/
-def testComments (comments : Array Comment) (criterion : Name) : Array (Location × Array Name) :=
+-- kukw: implements VIEW_001.test_links, VIEW_001.malformed_comment; follows RequirementView.testComments_ranges, RequirementView.testComments_malformed
+/-- The well-formed `tests` comments among `comments` that name the criterion `criterion`, with their files, their ranges and the names after `checks`, in their order. -/
+def testComments (comments : Array Comment) (criterion : Name) : Array ((String × LinkRange) × Array Name) :=
   comments.filterMap fun c =>
     match c.read with
     | .ok { kind := .tests, references, declarations } =>
-      if references.contains criterion then some (c.loc, declarations) else none
+      if references.contains criterion then some ((c.loc.file, c.range), declarations) else none
     | _ => none
 
--- kukw: implements VIEW_001.implementation_links, VIEW_001.term_implementations, VIEW_001.malformed_comment; follows RequirementView.mem_implementationComments, RequirementView.mem_termComments, RequirementView.implementationComments_malformed
-/-- The well-formed `implements` comments among `comments` that name `ref`, a criterion by its full name or a term by its reference name, with their locations and the names after `follows`, in their order. -/
-def implementationComments (comments : Array Comment) (ref : Name) : Array (Location × Array Name) :=
+-- kukw: implements VIEW_001.implementation_links, VIEW_001.term_implementations, VIEW_001.malformed_comment; follows RequirementView.implementationComments_ranges, RequirementView.termComments_ranges, RequirementView.implementationComments_malformed
+/-- The well-formed `implements` comments among `comments` that name `ref`, a criterion by its full name or a term by its reference name, with their files, their ranges and the names after `follows`, in their order. -/
+def implementationComments (comments : Array Comment) (ref : Name) : Array ((String × LinkRange) × Array Name) :=
   comments.filterMap fun c =>
     match c.read with
     | .ok { kind := .implements, references, declarations } =>
-      if references.contains ref then some (c.loc, declarations) else none
+      if references.contains ref then some ((c.loc.file, c.range), declarations) else none
     | _ => none
 
 -- kukw: implements VIEW_001.missing_links; follows RequirementView.mem_missing
@@ -188,9 +188,9 @@ structure CriterionEntry where
   /-- The declarations that link to it with `formalizes`. -/
   specs : Array Declaration := #[]
   /-- The well-formed `tests` comments that name it, with the names after `checks`. -/
-  tests : Array (Location × Array Name) := #[]
+  tests : Array ((String × LinkRange) × Array Name) := #[]
   /-- The well-formed `implements` comments that name it, with the names after `follows`. -/
-  implementations : Array (Location × Array Name) := #[]
+  implementations : Array ((String × LinkRange) × Array Name) := #[]
   /-- Whether it is missing the link that its level asks for: at `proved` with no spec, at `modelChecked` with no property, or at `tested` with no test. -/
   missing : Bool := false
   /-- Whether no implementation is linked to it. -/
@@ -206,7 +206,7 @@ structure TermEntry where
   /-- The type that is linked to it with `formalizes`, or all of them when there is more than one. -/
   specs : Array Declaration := #[]
   /-- The well-formed `implements` comments that name it, with the names after `follows`. -/
-  implementations : Array (Location × Array Name) := #[]
+  implementations : Array ((String × LinkRange) × Array Name) := #[]
   /-- Whether no implementation is linked to it. -/
   unimplemented : Bool := false
   /-- The types linked to it that no implementation follows. -/
@@ -366,17 +366,18 @@ def noImplementation : String := "no implementation names it with `implements`"
 def missingLine (style : Style) (indent : Nat) (what : String) : String :=
   "".pushn ' ' indent ++ s!"{style.boldRed "Missing:"} {style.red what}"
 
-/-- The place of a comment and the names after `follows` or `checks`, after the word `word`. -/
-def commentText (word : String) (loc : Location) (declarations : Array Name) : String :=
+/-- The place of a comment, its file `file` and the first and the last line of its range, and the names after `follows` or `checks`, after the word `word`. -/
+def commentText (word file : String) (range : LinkRange) (declarations : Array Name) : String :=
   let names := ", ".intercalate (declarations.map toString).toList
-  if declarations.isEmpty then s!"{loc.file}:{loc.line}" else s!"{loc.file}:{loc.line}; {word} {names}"
+  let place := s!"{file}:{range.first}-{range.last}"
+  if declarations.isEmpty then place else s!"{place}; {word} {names}"
 
 /-- The lines that show the comments `comments`, below the label `label`, after `indent` spaces, or none when there are no comments. -/
-def commentLines (style : Style) (indent : Nat) (label word : String) (comments : Array (Location × Array Name)) :
+def commentLines (style : Style) (indent : Nat) (label word : String) (comments : Array ((String × LinkRange) × Array Name)) :
     Array String :=
   if comments.isEmpty then #[] else
     #["".pushn ' ' indent ++ style.bold label] ++
-      comments.map fun (loc, ds) => "".pushn ' ' (indent + 2) ++ commentText word loc ds
+      comments.map fun ((file, range), ds) => "".pushn ' ' (indent + 2) ++ commentText word file range ds
 
 -- kukw: implements VIEW_001.formal_definitions
 /-- The lines that show the linked declaration `d`, after `indent` spaces: its name and its module, its doc comment, and its text. -/

@@ -148,14 +148,16 @@ structure Result where
   disallowed : Array (Criterion × TraceLink) := #[]
   /-- What the check of the trace link comments of the implementation and the tests found. -/
   comments : TraceCommentCheck.Result := {}
+  /-- What the check of the ranges of these comments found. -/
+  ranges : Array LinkRange.Problem := #[]
   /-- What the check of the links that the implementation leaves out found. -/
   implementation : MissingLinks.Result := {}
   deriving Repr, Inhabited
 
-/-- Whether the check passed: it found nothing in the links of the specs, and the check of the comments and that of the implementation passed. -/
+/-- Whether the check passed: it found nothing in the links of the specs, and the check of the comments, that of their ranges and that of the implementation passed. -/
 def Result.isOk (result : Result) : Bool :=
   result.unlinked.isEmpty && result.withoutProperty.isEmpty && result.disallowed.isEmpty &&
-    result.comments.isOk && result.implementation.isOk
+    result.comments.isOk && result.ranges.isEmpty && result.implementation.isOk
 
 /--
 Checks the links to the criteria of the requirements declared in `env`, and the
@@ -171,6 +173,7 @@ def check (env : Environment) (files : Option (Array TraceCommentCheck.CodeFile)
     withoutProperty := criteriaWithoutProperty all links
     disallowed := disallowedLinks all links (modelTheorems env links)
     comments := TraceCommentCheck.check env files
+    ranges := (files.getD #[]).flatMap fun f => LinkRange.problems f.path (LinkRange.linesOf f.lineComment f.text)
     implementation := MissingLinks.check env (TraceCommentCheck.commentsOf files) }
 
 -- kukw: implements TRACE_003.outside_model, TRACE_003.not_proof, TRACE_003.model_theorem
@@ -191,7 +194,7 @@ private def criteriaCount (n : Nat) : String :=
   s!"{n} {if n == 1 then "criterion" else "criteria"}"
 
 -- kukw: implements TRACE_003.reported, TRACE_003.no_property
-/-- The report of `result`, in lines of text: that of the links of the specs, that of the comments, and that of the implementation. -/
+/-- The report of `result`, in lines of text: that of the links of the specs, that of the comments, that of their ranges, and that of the implementation. -/
 def Result.report (result : Result) : String := Id.run do
   let mut lines := #[s!"Checked the links to {criteriaCount result.provedCount} at proved and {criteriaCount result.modelCheckedCount} at modelChecked."]
   for c in result.unlinked do
@@ -200,7 +203,7 @@ def Result.report (result : Result) : String := Id.run do
     lines := lines.push s!"error: {c.fullName} is at modelChecked, but no property of a Veil model is linked to it inside its model"
   for (c, link) in result.disallowed do
     lines := lines.push (disallowedMessage c link)
-  lines := lines ++ result.comments.lines ++ result.implementation.lines
+  lines := lines ++ result.comments.lines ++ result.ranges.map (·.message) ++ result.implementation.lines
   if result.isOk then
     lines := lines.push "No problems found."
   return "\n".intercalate lines.toList ++ "\n"

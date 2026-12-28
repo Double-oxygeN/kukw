@@ -32,10 +32,10 @@ Which lines of code does the fingerprint of a link cover?
 
 Chosen option: "The range of a link starts at its comment and ends before the next `kukw:` comment at the same or a lesser indentation, before a `kukw: end` comment, or at the end of the file", because it is found the same way in every language, covers every command of a test that one comment links, and nests ranges without parsing the code.
 
-- A `kukw: end` comment trims a range, such as before a helper that no link stands for. It is the exception to the rule that a `kukw:` comment stands directly above what it links. Kukw reports a `kukw: end` that ends no range. Which of the open ranges a `kukw: end` ends is decided in [#116](https://github.com/Double-oxygeN/kukw/issues/116).
+- A `kukw: end` comment trims a range, such as before a helper that no link stands for. It is the exception to the rule that a `kukw:` comment stands directly above what it links. Kukw reports a `kukw: end` that ends no range. Which of the open ranges a `kukw: end` ends is decided in 0103, "End with kukw: end the ranges that the next link at its indentation would end".
 - A comment with a deeper indentation starts a range inside the outer range, and does not end it. Code in an inner range is also in the outer range.
 - A line of code with a lesser indentation does not end a range.
-- The form of `kukw: end` is stated by the requirement of the form of a `kukw:` comment, and the range of a link in [docs/trace-links.md](../trace-links.md), when [#116](https://github.com/Double-oxygeN/kukw/issues/116) is implemented.
+- The form of `kukw: end` is stated by `TRACE_004`, and the range of a link by `TRACE_008` and in [docs/trace-links.md](../trace-links.md#what-a-comment-covers).
 
 ### Consequences
 

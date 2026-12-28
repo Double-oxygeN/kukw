@@ -71,8 +71,8 @@ meta def at_ (line : Nat) : Location := { file := "a.lean", line }
     "-- An ordinary comment.",
     "\t--kukw: implements REQ_003.d",
     "",
-    "-- kukw: implements thing\r"])).map (fun c => (c.loc.line, c.read matches .ok _)) ==
-  #[(1, true), (2, true), (5, true), (7, true)]
+    "-- kukw: implements thing\r"])).map (fun c => (c.loc.line, c.range.last, c.read matches .ok _)) ==
+  #[(1, 5, true), (2, 4, true), (5, 5, true), (7, 7, true)]
 
 -- A line of a string or of a block comment is read too, and a line comment of
 -- another language is not.
@@ -102,7 +102,7 @@ meta def at_ (line : Nat) : Location := { file := "a.lean", line }
 
 -- kukw: tests TRACE_005.malformed, TRACE_005.nothing_else; checks TraceComments.malformed_mem_problems, TraceComments.mem_problems, TraceComments.mem_commentProblems
 #guard check ["-- kukw: implement REQ_001", "-- kukw: tests REQ_001.b"] ==
-  #[.malformed (at_ 1) "malformed trace link comment: unknown kind `implement`: expected `implements` or `tests`",
+  #[.malformed (at_ 1) "malformed trace link comment: unknown kind `implement`: expected `implements`, `tests` or `end`",
     .missingTest `REQ_001.c]
 
 -- kukw: tests TRACE_005.term_resolved, TRACE_005.nothing_else; checks TraceComments.undeclaredTerm_mem_problems, TraceComments.mem_termProblems
@@ -165,10 +165,11 @@ meta def at_ (line : Nat) : Location := { file := "a.lean", line }
 
 -- A comment whose references and declarations all resolve is not reported,
 -- and neither is a line that is not a trace link.
+-- `kukw: end` names nothing, so nothing is reported for it here.
 -- kukw: tests TRACE_005.nothing_else; checks TraceComments.commentProblems_implements_eq_nil, TraceComments.commentProblems_implementsTerms_eq_nil, TraceComments.commentProblems_tests_eq_nil, TraceComments.problems_cons_of_read_none
 #guard check ["-- kukw: implements REQ_001.a, REQ_003.e; follows Spec.prop, Spec.thm", "-- kukw: implements thing; follows Spec.Thing",
     "-- kukw: tests REQ_001.a, REQ_001.b, REQ_003.d, REQ_003.e; checks Spec.prop",
-    "-- kukw: tests REQ_001.c", "-- see kukw: implements REQ_009.a", "-- An ordinary comment."] == #[]
+    "-- kukw: tests REQ_001.c", "-- kukw: end", "-- see kukw: implements REQ_009.a", "-- An ordinary comment."] == #[]
 
 /-! ## The formal base of an environment -/
 
@@ -205,7 +206,7 @@ meta def everyProblem : Array Problem :=
 -- kukw: tests TRACE_005.report
 #guard ({ fileCount := some 2, commentCount := 5, testedCount := 2, problems := everyProblem } : Result).lines == #[
   "Checked 5 trace link comments in 2 files, and the tests of 2 criteria at tested.",
-  "error: a.lean:1: malformed trace link comment: unknown kind `implement`: expected `implements` or `tests`",
+  "error: a.lean:1: malformed trace link comment: unknown kind `implement`: expected `implements`, `tests` or `end`",
   "error: a.lean:2: `implements` names REQ_009.a, which is not an acceptance criterion of a declared requirement",
   "error: a.lean:2: `implements` names REQ_002.b, whose requirement REQ_002 is withdrawn",
   "error: a.lean:3: `tests` names REQ_001.x, which is not an acceptance criterion of a declared requirement",
