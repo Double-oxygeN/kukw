@@ -298,7 +298,7 @@ def Problem.message : Problem → String
   | .notProposition loc name =>
     s!"error: {loc.file}:{loc.line}: `checks` names {name}, which is neither a theorem nor a property or a trusted invariant of a Veil model"
   | .unlinkedDeclaration loc name =>
-    s!"error: {loc.file}:{loc.line}: `follows` names {name}, which is neither a definition that the propositions of a criterion that the comment names use, nor a type linked to a term that it names"
+    s!"error: {loc.file}:{loc.line}: `follows` names {name}, which is neither a definition that a criterion that the comment names lets the code follow, nor a type linked to a term that it names"
   | .missingTest c => s!"error: {c} is at tested, but no test links to it with `tests`"
 
 -- kukw: implements TRACE_005.report, PROJ_002.not_set_reported

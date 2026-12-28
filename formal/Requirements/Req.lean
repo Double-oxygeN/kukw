@@ -153,6 +153,10 @@ requirement REQ_004 where
     criterion rejects_other_id proved
       if "the ID of a requirement or of a withdrawal is not a prefix that it accepts as the {area_prefix}, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_0001`, `CORE_01` or `CORE_000`"
       shall "report an error"
+    /-- The error for a prefix or an ID of another form says which form it must have, with an example. -/
+    criterion form_message tested
+      if "the {area_prefix} in the declaration of an {area}, or the ID of a requirement or of a withdrawal, does not have the form that it accepts"
+      shall "say in the error which form it accepts, with an example, such as `CORE` or `CORE_001`"
     /-- A requirement whose area is not declared in its module or in a module that it imports is an error. -/
     criterion declared_area proved
       if "a requirement names an ID whose {area} is not declared in its module or in a module that its module imports"

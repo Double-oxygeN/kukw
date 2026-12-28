@@ -173,7 +173,7 @@ meta def requireDocComment (doc? : Option (TSyntax ``Parser.Command.docComment))
     throwErrorAt doc message
   return (doc, text)
 
--- kukw: implements REQ_004.accepts_area, REQ_004.declared_once; follows RequirementIds.declare_area
+-- kukw: implements REQ_004.accepts_area, REQ_004.form_message, REQ_004.declared_once; follows RequirementIds.declare_area
 @[command_elab requirementAreaCmd, inherit_doc requirementAreaCmd]
 meta def elabRequirementArea : CommandElab := fun stx => do
   let `($[$doc?:docComment]? requirement_area $area:ident) := stx
@@ -344,7 +344,7 @@ meta def readCriterion (id : Name) (stx : Syntax) : CommandElabM (Ident × Crite
   let pattern ← readPattern name stx[4]
   return (nameStx, { requirementId := id, name, statement, pattern, level })
 
--- kukw: implements REQ_002.never_redeclared, REQ_003.declared_as, REQ_003.unique_name, REQ_004.declared_area; follows RequirementIds.declare
+-- kukw: implements REQ_002.never_redeclared, REQ_003.declared_as, REQ_003.unique_name, REQ_004.form_message, REQ_004.declared_area; follows RequirementIds.declare
 @[command_elab requirementCmd, inherit_doc requirementCmd]
 meta def elabRequirement : CommandElab := fun stx => do
   let id : Ident := ⟨stx[2]⟩
@@ -414,7 +414,7 @@ withdrawn_requirement CORE_002
 -/
 syntax (name := withdrawnRequirementCmd) (docComment)? "withdrawn_requirement " ident : command
 
--- kukw: implements REQ_002.accepts_withdrawal, REQ_002.in_area_module, REQ_002.declared_area, REQ_002.withdrawn_once, REQ_002.not_declared; follows RequirementIds.withdraw
+-- kukw: implements REQ_002.accepts_withdrawal, REQ_002.in_area_module, REQ_002.declared_area, REQ_002.withdrawn_once, REQ_002.not_declared, REQ_004.form_message; follows RequirementIds.withdraw
 @[command_elab withdrawnRequirementCmd, inherit_doc withdrawnRequirementCmd]
 meta def elabWithdrawnRequirement : CommandElab := fun stx => do
   let `($[$doc?:docComment]? withdrawn_requirement $id:ident) := stx

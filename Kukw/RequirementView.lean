@@ -197,7 +197,7 @@ structure CriterionEntry where
   unimplemented : Bool := false
   /-- The terms that it refers to and whose type none of the propositions that formalize it uses. -/
   unused : Array Name := #[]
-  /-- Where the `implements` comments are that name it and follow no definition that its propositions let the code follow. -/
+  /-- Where the `implements` comments are that name it and follow no definition that it lets the code follow. -/
   unfollowing : Array TraceCommentCheck.Location := #[]
   deriving Repr, BEq, Inhabited
 
@@ -417,7 +417,7 @@ def CriterionEntry.lines (style : Style) (term : Name → String) (e : Criterion
   for t in e.unused do
     lines := lines.push (missingLine style 4 s!"no proposition that formalizes it uses the type of {term t}")
   for loc in e.unfollowing do
-    lines := lines.push (missingLine style 4 s!"{loc.file}:{loc.line} names no definition that its propositions use with `follows`")
+    lines := lines.push (missingLine style 4 s!"{loc.file}:{loc.line} names no definition of it with `follows`")
   if e.unimplemented then
     lines := lines.push (missingLine style 4 noImplementation)
   return lines

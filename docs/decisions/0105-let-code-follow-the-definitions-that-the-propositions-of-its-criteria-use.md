@@ -40,6 +40,7 @@ The options were compared on 75 pieces of code that name a criterion that a spec
 
 - The initializer of a Veil model counts as an action.
 - What a type is defined with counts too, such as a predicate in its constraint, although the type itself is not accepted.
+- A declaration of a Veil model that a spec links to the criterion beside its properties, such as a ghost relation, is accepted too, because the spec says that it belongs to the criterion. It is enough for 0106, "Require a definition to follow where a criterion is formalized".
 - A theorem, a property, a type, and a field or a constructor of a type are not accepted.
 - This is wider than what 0102 counts as a use of a type. There, a use has to be seen in the proposition itself. Here, the question is whether the claim depends on the definition.
 - The rules are stated by `TRACE_005`, and described in [docs/trace-links.md](../trace-links.md#code-and-definitions).

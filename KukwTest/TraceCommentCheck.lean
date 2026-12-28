@@ -216,7 +216,7 @@ meta def everyProblem : Array Problem :=
   "error: a.lean:3: `checks` names Spec.Thing, which is neither a theorem nor a property or a trusted invariant of a Veil model",
   "error: a.lean:3: `checks` names Spec.missing, which is not a declaration of the formal base",
   "error: a.lean:4: `follows` names Spec.gone, which is not a declaration of the formal base",
-  "error: a.lean:4: `follows` names Spec.helper, which is neither a definition that the propositions of a criterion that the comment names use, nor a type linked to a term that it names",
+  "error: a.lean:4: `follows` names Spec.helper, which is neither a definition that a criterion that the comment names lets the code follow, nor a type linked to a term that it names",
   "error: a.lean:5: `implements` names gone, which is not a term of the glossary",
   "error: REQ_001.b is at tested, but no test links to it with `tests`",
   "error: REQ_001.c is at tested, but no test links to it with `tests`"]

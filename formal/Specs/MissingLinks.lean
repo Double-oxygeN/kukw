@@ -128,7 +128,7 @@ occurs, where `signature n` are the declarations that the type of `n` names.
 /--
 The locations of the comments among `comments` that name a criterion among
 `criteria` after `implements`, but after `follows` none of the definitions that the
-claims of the criterion let the code follow, each with the criterion. `followable l`
+links to the criterion let the code follow, each with the criterion. `followable l`
 are the definitions that the link `l` lets it follow. A criterion without a claim
 is not among them.
 -/
@@ -136,7 +136,7 @@ is not among them.
     (criteria : List Criterion) (comments : List (Comment Loc)) : List (Loc × Criterion) :=
   comments.flatMap fun x =>
     (criteria.filter fun c => (c.requirementId, c.name) ∈ implementedBy x ∧ claimsOf links c ≠ [] ∧
-      ∀ l ∈ claimsOf links c, ∀ d ∈ followable l, d ∉ followedBy x).map fun c => (x.loc, c)
+      ∀ l ∈ linksToCriteria links, l.criterion = (c.requirementId, c.name) → ∀ d ∈ followable l, d ∉ followedBy x).map fun c => (x.loc, c)
 
 /-! ## What a comment names -/
 
@@ -311,15 +311,17 @@ theorem level_of_claimsOf {links : List SpecLink} {c : Criterion} (h : claimsOf 
 A comment is reported with a criterion exactly when it is a comment of
 `implements` of the right form that names the criterion, the criterion is at
 `modelChecked` or `proved` and has a claim, and the comment names after `follows` no
-definition that a claim of the criterion lets the code follow.
+definition that a link to the criterion lets the code follow.
 -/
 theorem mem_missingFollows {followable : CriterionLink → List String} {links : List SpecLink}
     {criteria : List Criterion} {comments : List (Comment Loc)} {loc : Loc} {c : Criterion} :
     (loc, c) ∈ missingFollows followable links criteria comments ↔
       c ∈ criteria ∧ (c.level = .modelChecked ∨ c.level = .proved) ∧ claimsOf links c ≠ [] ∧
         ∃ x ∈ comments, x.loc = loc ∧ ∃ crs ds, x.read = some (.ok (.implements crs ds)) ∧
-          (c.requirementId, c.name) ∈ crs ∧ ∀ l ∈ claimsOf links c, ∀ d ∈ followable l, d ∉ ds := by
-  simp only [missingFollows, List.mem_flatMap, List.mem_map, List.mem_filter, decide_eq_true_eq, Prod.mk.injEq]
+          (c.requirementId, c.name) ∈ crs ∧ ∀ l, .criterion l ∈ links → l.criterion = (c.requirementId, c.name) →
+            ∀ d ∈ followable l, d ∉ ds := by
+  simp only [missingFollows, List.mem_flatMap, List.mem_map, List.mem_filter, decide_eq_true_eq, Prod.mk.injEq,
+    mem_linksToCriteria]
   constructor
   · rintro ⟨x, hx, c, ⟨hc, hi, hn, hf⟩, rfl, rfl⟩
     obtain ⟨crs, ds, hr, hi⟩ := mem_implementedBy.mp hi
@@ -431,7 +433,8 @@ formalizes TRACE_007.missing_follows
     (loc, c) ∈ missingFollows followable links criteria comments ↔
       c ∈ criteria ∧ (c.level = .modelChecked ∨ c.level = .proved) ∧ claimsOf links c ≠ [] ∧
         ∃ x ∈ comments, x.loc = loc ∧ ∃ crs ds, x.read = some (.ok (.implements crs ds)) ∧
-          (c.requirementId, c.name) ∈ crs ∧ ∀ l ∈ claimsOf links c, ∀ d ∈ followable l, d ∉ ds
+          (c.requirementId, c.name) ∈ crs ∧ ∀ l, .criterion l ∈ links → l.criterion = (c.requirementId, c.name) →
+            ∀ d ∈ followable l, d ∉ ds
   with mem_missingFollows
 
 end

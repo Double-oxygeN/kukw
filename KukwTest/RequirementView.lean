@@ -297,8 +297,8 @@ SHOW_001: Three things
     Implemented at:
       Test.lean:1-2; follows Spec.one, Spec.two
       Test.lean:6-7
-    Missing: Test.lean:1 names no definition that its propositions use with `follows`
-    Missing: Test.lean:6 names no definition that its propositions use with `follows`
+    Missing: Test.lean:1 names no definition of it with `follows`
+    Missing: Test.lean:6 names no definition of it with `follows`
 
   SHOW_001.second: tested
     The second thing is done.

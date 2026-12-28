@@ -517,7 +517,8 @@ formalizes VIEW_001.missing_links
     (loc, c) ∈ missingFollows followable links criteria comments ↔
       c ∈ criteria ∧ (c.level = .modelChecked ∨ c.level = .proved) ∧ claimsOf links c ≠ [] ∧
         ∃ x ∈ comments, x.loc = loc ∧ ∃ crs ds, x.read = some (.ok (.implements crs ds)) ∧
-          (c.requirementId, c.name) ∈ crs ∧ ∀ l ∈ claimsOf links c, ∀ d ∈ followable l, d ∉ ds
+          (c.requirementId, c.name) ∈ crs ∧ ∀ l, .criterion l ∈ links → l.criterion = (c.requirementId, c.name) →
+            ∀ d ∈ followable l, d ∉ ds
   with mem_missingFollows
 formalizes VIEW_001.malformed_comment
   as ∀ (Loc : Type) (comments : List (Comment Loc)) (x : Comment Loc) (e : String),

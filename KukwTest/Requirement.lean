@@ -162,13 +162,13 @@ run_cmd do
 /-- Declared twice. -/
 requirement_area TEST
 
--- kukw: tests REQ_004.rejects_other_prefix
+-- kukw: tests REQ_004.rejects_other_prefix, REQ_004.form_message
 /-- error: invalid area prefix 'Test': use an upper-case letter from A to Z followed by such letters and digits 0 to 9, such as CORE -/
 #guard_msgs in
 /-- Not upper case. -/
 requirement_area Test
 
--- kukw: tests REQ_004.rejects_other_prefix
+-- kukw: tests REQ_004.rejects_other_prefix, REQ_004.form_message
 /-- error: invalid area prefix 'Foo.TEST': use an upper-case letter from A to Z followed by such letters and digits 0 to 9, such as CORE -/
 #guard_msgs in
 /-- Not atomic. -/
@@ -193,14 +193,14 @@ run_cmd do
     if areas.contains area then
       Lean.throwError m!"the rejected area {area} is declared"
 
--- kukw: tests REQ_004.rejects_other_id
+-- kukw: tests REQ_004.rejects_other_id, REQ_004.form_message
 /-- error: invalid requirement ID 'TEST_01': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000 -/
 #guard_msgs in
 /-- Too few digits. -/
 requirement TEST_01 where
   title := "x"
 
--- kukw: tests REQ_004.rejects_other_id
+-- kukw: tests REQ_004.rejects_other_id, REQ_004.form_message
 /-- error: invalid requirement ID 'TEST_0002': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000 -/
 #guard_msgs in
 /-- Padded to more than three digits. -/
@@ -220,7 +220,7 @@ requirement TEST_002 where
 requirement TEST_002 where
   title := "x"
 
--- kukw: tests REQ_004.rejects_other_id
+-- kukw: tests REQ_004.rejects_other_id, REQ_004.form_message
 /-- error: invalid requirement ID 'Foo.TEST_002': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000 -/
 #guard_msgs in
 /-- Not atomic. -/
@@ -465,7 +465,7 @@ withdrawn_requirement TEST_006
 /-- Undeclared area. -/
 withdrawn_requirement NOPE_001
 
--- kukw: tests REQ_004.rejects_other_id
+-- kukw: tests REQ_004.rejects_other_id, REQ_004.form_message
 /-- error: invalid requirement ID 'TEST_06': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000 -/
 #guard_msgs in
 /-- Not in the form of an ID. -/

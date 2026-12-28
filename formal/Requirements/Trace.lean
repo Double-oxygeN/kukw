@@ -263,7 +263,7 @@ requirement TRACE_005 where
     criterion follows_linked proved
       if "`kukw check-links` is run at the root of a project, and a name after `follows` is a declaration of the {formal_base} that no {spec_link} links to one of the terms that the comment names, and that none of the acceptance criteria that it names lets the code follow, as `followed_definitions` states, and all of these criteria and terms are declared"
       shall "report it"
-    /-- A criterion lets the code follow the definitions that its propositions use, directly or through other definitions and types, and the actions of the Veil models of its properties, but no theorem, no property and no type. -/
+    /-- A criterion lets the code follow the definitions that its propositions use, directly or through other definitions and types, the actions of the Veil models of its properties, and the other declarations of a Veil model that are linked to it, but no theorem, no property and no type. -/
     criterion followed_definitions tested
       when "`kukw check-links` finds the definitions that an acceptance criterion lets the code follow"
       shall "take those that the proposition after `as` of each {spec_link} to the criterion, and the expression of each {linked_property}, name directly or through other definitions and types of the {formal_base}, such as in the constraint of a type, the actions and the initializer of the Veil model of each {linked_property} and each {linked_temporal_property}, and each other declaration of a Veil model that a {spec_link} links to the criterion, but no theorem, no {veil_property}, no {temporal_property}, no type, and no field and no constructor of a type"
@@ -341,7 +341,7 @@ criterion refers to, every term to which the specs link more than once, and ever
 term that a criterion to be formalized refers to and that no type represents, or whose type
 none of the propositions that formalize the criterion uses. And it shall report
 every comment that names such a criterion as implemented and follows no definition
-that the propositions of the criterion let the code follow.
+that the criterion lets the code follow.
 -/
 requirement TRACE_007 where
   title := "Report criteria and terms whose links are missing, repeated or not used"
@@ -381,7 +381,7 @@ requirement TRACE_007 where
     /-- `kukw check-links` reports exactly the pairs of an `implements` comment and a criterion at `modelChecked` or `proved` that it names, where the comment follows no definition that the criterion lets the code follow. A criterion without a proposition is reported by `TRACE_003` instead. -/
     criterion missing_follows proved
       when "`kukw check-links` is run at the root of a project"
-      shall "report as following no definition exactly the well-formed `implements` comments that name an acceptance criterion of a declared requirement whose decided {verification_level} is `modelChecked` or `proved`, when a proposition formalizes the criterion and the comment names after `follows` no definition that a proposition of the criterion lets the code follow, as `TRACE_005.followed_definitions` states, each with the criterion"
+      shall "report as following no definition exactly the well-formed `implements` comments that name an acceptance criterion of a declared requirement whose decided {verification_level} is `modelChecked` or `proved`, when a proposition formalizes the criterion and the comment names after `follows` no definition that the criterion lets the code follow, as `TRACE_005.followed_definitions` states, each with the criterion"
     /-- The report of `kukw check-links` names the file and the line of each comment that this requirement states, and counts the criteria and the terms whose implementation it checked. -/
     criterion report tested
       when "`kukw check-links` is run at the root of a project"

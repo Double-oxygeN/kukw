@@ -302,12 +302,12 @@ class TraceCommentsTest(unittest.TestCase):
                 "Checked 7 trace link comments in 2 files, and the tests of 2 criteria at tested.",
                 "error: src/Main.lean:7: `follows` names Fix.gone, which is not a declaration of the formal base",
                 "error: src/Main.lean:7: `follows` names Kukw.traceLinks, which is not a declaration of the formal base",
-                "error: src/Main.lean:9: `follows` names Fix.holds_thm, which is neither a definition that the propositions of a criterion that the comment names use, nor a type linked to a term that it names",
-                "error: src/Main.lean:9: `follows` names Fix.helper, which is neither a definition that the propositions of a criterion that the comment names use, nor a type linked to a term that it names",
+                "error: src/Main.lean:9: `follows` names Fix.holds_thm, which is neither a definition that a criterion that the comment names lets the code follow, nor a type linked to a term that it names",
+                "error: src/Main.lean:9: `follows` names Fix.helper, which is neither a definition that a criterion that the comment names lets the code follow, nor a type linked to a term that it names",
                 "error: tests/test_main.py:3: `checks` names Fix.helper, which is neither a theorem nor a property or a trusted invariant of a Veil model",
                 "error: FIX_001.printed is at tested, but no test links to it with `tests`",
             ],
-            ["error: src/Main.lean:7: `implements` names FIX_001.holds, whose propositions are formalized, but `follows` names no definition that they use: name the one that the code corresponds to, or a criterion at tested when the specs do not cover the code"],
+            ["error: src/Main.lean:7: `implements` names FIX_001.holds, which a spec formalizes, but `follows` names no definition that it lets the code follow: name the one that the code corresponds to, or a criterion at tested when the specs do not cover the code"],
         )
 
     # A criterion lets the code follow a definition that its proposition names, or that
@@ -332,11 +332,11 @@ class TraceCommentsTest(unittest.TestCase):
             [
                 "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
                 "Checked 8 trace link comments in 2 files, and the tests of 2 criteria at tested.",
-                "error: src/Main.lean:9: `follows` names Fix.Thing, which is neither a definition that the propositions of a criterion that the comment names use, nor a type linked to a term that it names",
+                "error: src/Main.lean:9: `follows` names Fix.Thing, which is neither a definition that a criterion that the comment names lets the code follow, nor a type linked to a term that it names",
             ],
             [
-                "error: src/Main.lean:9: `implements` names FIX_001.holds, whose propositions are formalized, but `follows` names no definition that they use: name the one that the code corresponds to, or a criterion at tested when the specs do not cover the code",
-                "error: src/Main.lean:11: `implements` names FIX_001.holds, whose propositions are formalized, but `follows` names no definition that they use: name the one that the code corresponds to, or a criterion at tested when the specs do not cover the code",
+                "error: src/Main.lean:9: `implements` names FIX_001.holds, which a spec formalizes, but `follows` names no definition that it lets the code follow: name the one that the code corresponds to, or a criterion at tested when the specs do not cover the code",
+                "error: src/Main.lean:11: `implements` names FIX_001.holds, which a spec formalizes, but `follows` names no definition that it lets the code follow: name the one that the code corresponds to, or a criterion at tested when the specs do not cover the code",
             ],
         )
 
@@ -364,7 +364,7 @@ class TraceCommentsTest(unittest.TestCase):
                 "error: src/Main.lean:1: malformed trace link comment: unknown kind `implement`: expected `implements`, `tests` or `end`",
                 "error: src/Main.lean:2: malformed trace link comment: `FIX_009.holds` is an acceptance criterion and `gone` is a term: a comment names criteria or terms, not both",
                 "error: src/Main.lean:3: `follows` names Fix.gone, which is not a declaration of the formal base",
-                "error: src/Main.lean:3: `follows` names Fix.helper, which is neither a definition that the propositions of a criterion that the comment names use, nor a type linked to a term that it names",
+                "error: src/Main.lean:3: `follows` names Fix.helper, which is neither a definition that a criterion that the comment names lets the code follow, nor a type linked to a term that it names",
                 "error: tests/test_main.py:2: `tests` names FIX_001.gone, which is not an acceptance criterion of a declared requirement",
                 "error: tests/test_main.py:2: `tests` names FIX_002.shown, whose requirement FIX_002 is withdrawn",
                 "error: tests/test_main.py:2: `checks` names Fix.helper, which is neither a theorem nor a property or a trusted invariant of a Veil model",
@@ -380,7 +380,7 @@ class TraceCommentsTest(unittest.TestCase):
                 "error: FIX_001.noted has no implementation: no comment names it with `implements`",
                 "error: the term thing has no implementation: no comment names it with `implements`",
                 "error: Fix.Thing is linked to the term thing, but no implementation follows it with `follows`",
-                "error: src/Main.lean:3: `implements` names FIX_001.holds, whose propositions are formalized, but `follows` names no definition that they use: name the one that the code corresponds to, or a criterion at tested when the specs do not cover the code",
+                "error: src/Main.lean:3: `implements` names FIX_001.holds, which a spec formalizes, but `follows` names no definition that it lets the code follow: name the one that the code corresponds to, or a criterion at tested when the specs do not cover the code",
             ],
         )
 

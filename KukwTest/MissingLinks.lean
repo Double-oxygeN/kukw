@@ -158,15 +158,15 @@ meta def followableLinks : Array (TraceLink × NameSet) := #[
 meta def unfollowing (lines : List String) : Array (Nat × Name) :=
   (missingFollows followableLinks missingCriteria (missingComments lines)).map fun (loc, c) => (loc.line, c.name)
 
--- One definition of one of the claims is enough, for each criterion that the comment
--- names. A criterion without a claim, or below `modelChecked`, asks for none, and
+-- One definition of one of the links to it is enough, for each criterion that the
+-- comment names, also of a link that states no claim, such as one of an action. A criterion without a claim, or below `modelChecked`, asks for none, and
 -- neither does a comment of a test, of a term or of a wrong form.
 -- kukw: tests TRACE_007.missing_follows, VIEW_001.missing_links; checks MissingLinks.mem_missingFollows, MissingLinks.level_of_claimsOf, MissingLinks.missingFollows_malformed
 #guard unfollowing ["-- kukw: implements MISS_001.d", "-- kukw: implements MISS_001.d, MISS_001.d; follows Spec.gone",
     "-- kukw: implements MISS_001.d; follows Spec.set", "-- kukw: implements MISS_001.c, MISS_001.d; follows Spec.size",
     "-- kukw: implements MISS_001.c, MISS_001.d; follows Spec.act", "-- kukw: implements MISS_001.c; follows Spec.other",
     "-- kukw: implements MISS_001.a, MISS_001.b", "-- kukw: tests MISS_001.d", "-- kukw: implements c", "-- kukw: implements MISS_001"] ==
-  #[(1, `d), (2, `d), (4, `c), (6, `c)]
+  #[(1, `d), (2, `d), (4, `c)]
 -- kukw: tests TRACE_007.missing_follows; checks MissingLinks.mem_missingFollows
 #guard (missingFollows #[(claim `d `act .modelDeclaration, .ofList [`Spec.act])] missingCriteria
   (missingComments ["-- kukw: implements MISS_001.d"])).isEmpty
@@ -197,7 +197,7 @@ meta def unfollowing (lines : List String) : Array (Nat × Name) :=
   "error: the term b is linked more than once, to Spec.B, Spec.B': one type represents a term in all specs",
   "error: no spec links a type to the term a with `formalizes`, but criteria at modelChecked or proved refer to it: MISS_001.d, MISS_001.c",
   "error: no proposition that formalizes these criteria uses the type of the term b, to which they refer: MISS_001.d, MISS_001.c",
-  "error: a.lean:3: `implements` names MISS_001.d, whose propositions are formalized, but `follows` names no definition that they use: name the one that the code corresponds to, or a criterion at tested when the specs do not cover the code"]
+  "error: a.lean:3: `implements` names MISS_001.d, which a spec formalizes, but `follows` names no definition that it lets the code follow: name the one that the code corresponds to, or a criterion at tested when the specs do not cover the code"]
 
 -- The check passes only when it finds nothing.
 -- kukw: tests TRACE_003.exit_status, TRACE_005.exit_status

@@ -25,7 +25,7 @@ public import Kukw.FollowedDefinitions
 * the terms that such a criterion refers to and whose type none of the propositions
   that formalize it uses;
 * the comments that name such a criterion after `implements`, but after `follows` no
-  definition that its propositions let the code follow.
+  definition that it lets the code follow.
 
 `kukw check-links` reports them, and `kukw show-requirements` shows them for the
 requirements that it shows. A comment of a wrong form names nothing.
@@ -171,8 +171,8 @@ def signatures (env : Environment) : Name → Array Name :=
 -- kukw: implements TRACE_007.missing_follows, VIEW_001.missing_links; follows MissingLinks.missingFollows
 /--
 The comments among `comments` that name a criterion among `criteria` after
-`implements`, but after `follows` none of the definitions that its claims let the
-code follow, each with the criterion. `followable` are the links of the specs, each
+`implements`, but after `follows` none of the definitions that the links to it let
+the code follow, each with the criterion. `followable` are the links of the specs, each
 with the definitions that it lets the code follow. A criterion without a claim is
 not among them, and neither is one below `modelChecked`.
 -/
@@ -180,10 +180,9 @@ def missingFollows (followable : Array (TraceLink × NameSet)) (criteria : Array
     Array (Location × Criterion) :=
   let links := followable.map (·.1)
   let claimed : NameMap (Criterion × NameSet) := criteria.foldl (init := {}) fun map c =>
-    let claims := claimsOf links c
-    if claims.isEmpty then map else
+    if (claimsOf links c).isEmpty then map else
       let names := followable.foldl (init := {}) fun set (l, names) =>
-        if claims.contains l then names.foldl NameSet.insert set else set
+        if l.criterion == c.fullName then names.foldl NameSet.insert set else set
       map.insert c.fullName (c, names)
   comments.flatMap fun x =>
     match x.read with
@@ -260,7 +259,7 @@ def Result.lines (result : Result) : Array String :=
     result.repeated.map (fun (t, types) => s!"error: the term {t.name} is linked more than once, to {commaSeparated (types.map privateToUserName)}: one type represents a term in all specs") ++
     result.untyped.map (fun (t, criteria) => s!"error: no spec links a type to the term {t.name} with `formalizes`, but criteria at modelChecked or proved refer to it: {commaSeparated (criteria.map (·.fullName))}") ++
     result.unused.map (fun (t, criteria) => s!"error: no proposition that formalizes these criteria uses the type of the term {t.name}, to which they refer: {commaSeparated (criteria.map (·.fullName))}") ++
-    result.unfollowing.map (fun (loc, c) => s!"error: {loc.file}:{loc.line}: `implements` names {c.fullName}, whose propositions are formalized, but `follows` names no definition that they use: name the one that the code corresponds to, or a criterion at tested when the specs do not cover the code")
+    result.unfollowing.map (fun (loc, c) => s!"error: {loc.file}:{loc.line}: `implements` names {c.fullName}, which a spec formalizes, but `follows` names no definition that it lets the code follow: name the one that the code corresponds to, or a criterion at tested when the specs do not cover the code")
 
 end Kukw.MissingLinks
 
