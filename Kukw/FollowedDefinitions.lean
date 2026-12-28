@@ -32,8 +32,8 @@ private def givesType : Expr → Bool
 /--
 Whether code can follow the declaration `name` of `env`: a function, a predicate or
 another definition of the formal base, whose declarations `isOwn` finds, but no
-theorem, no property of a Veil model, no type, no field and no constructor. Of what
-Lean generates, names that are internal to Lean, recursors such as `casesOn` and
+theorem, no property and no trusted invariant of a Veil model, no type, no field and
+no constructor. Of what Lean generates, names that are internal to Lean, recursors such as `casesOn` and
 `noConfusion` are left out, but not others, such as `ctorIdx`, which no comment names.
 -/
 def isDefinition (env : Environment) (isOwn : Name → Bool) (name : Name) : Bool :=

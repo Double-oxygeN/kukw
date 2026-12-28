@@ -86,7 +86,9 @@ action keep {
 }
 
 safety [flag_bool] is_set ∨ flag = false
+trusted invariant [kept] flag = true ∨ flag = false
 
+#guard_msgs (drop warning) in
 #gen_spec
 
 temporal (only := verify) [set_or_not] □ ⌜ is_set ∨ flag = false ⌝
@@ -137,9 +139,10 @@ run_cmd do
     let some value := (env.find? decl).bind (·.value?) | throwError "{decl} has no value"
     expectNames (← followed decl linked (statedNames value `FollowModel)) expected
 
--- An action that is linked to a criterion is followed itself, and a property is not
--- when it is no claim of the criterion.
+-- An action that is linked to a criterion is followed itself, but not a property that
+-- is no claim of the criterion, and not a trusted invariant.
 -- kukw: tests TRACE_005.followed_definitions
 run_cmd do
   expectNames (← followed `FollowModel.keep .modelDeclaration #[]) #[`FollowModel.keep]
   expectNames (← followed `FollowModel.flag_bool .modelDeclaration #[]) #[]
+  expectNames (← followed `FollowModel.kept .modelDeclaration #[]) #[]
