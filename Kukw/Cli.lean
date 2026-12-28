@@ -29,7 +29,7 @@ def usage : String := "usage: kukw --version
        kukw next-id <area>
        kukw show-requirements (<ID>... | --all) [--color | --no-color]"
 
--- kukw: implements PROJ_001.no_formal_base, PROJ_001.no_default_base
+-- kukw: implements PROJ_001.no_formal_base, PROJ_001.no_default_base, PROJ_003.other_reason
 /--
 Whether the directory `dir` has a formal base: the Lake package of one. Throws
 the error when it cannot tell, such as without the permission to search `dir`.
@@ -44,7 +44,7 @@ def hasFormalBase (dir : System.FilePath) : IO Bool := do
     return true
   Kukw.Config.pathExists (dir / "lakefile.toml")
 
--- kukw: implements PROJ_001.symlink_rejected, PROJ_001.no_formal_base, PROJ_001.no_default_base, PROJ_001.unknown_keys_warned, PROJ_001.invalid_config, PROJ_001.unreadable_config, PROJ_001.every_command, PROJ_002.invalid_code
+-- kukw: implements PROJ_001.symlink_rejected, PROJ_001.no_formal_base, PROJ_001.no_default_base, PROJ_001.unknown_keys_warned, PROJ_001.invalid_config, PROJ_001.unreadable_config, PROJ_001.every_command, PROJ_002.invalid_code, PROJ_003.other_reason
 /--
 The settings of the project whose root is the working directory, as
 `kukw.config.toml` there sets them, with the directory of the formal base,

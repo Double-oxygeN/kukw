@@ -326,7 +326,7 @@ meta def elabGhostFunction : CommandElab := fun stx => do
   let some text ← writtenDeclaration stx | return
   modifyEnv (ghostFunctionTextExt.modifyState · (·.insert (mod.name ++ stx[3].getId) text))
 
--- kukw: implements TRACE_006.links, TRACE_006.rejects_other_link, TRACE_006.rejects_other_declaration, TRACE_006.rejects_outside, TRACE_006.rejects_name, TRACE_006.rejects_second_link
+-- kukw: implements TRACE_006.links, TRACE_006.unresolved, TRACE_006.rejects_other_link, TRACE_006.rejects_other_declaration, TRACE_006.rejects_outside, TRACE_006.rejects_name, TRACE_006.rejects_second_link
 /--
 Links the type written in `declStxs` to the term whose reference name is written
 at `termStx`. `proposition?` is the proposition after `as`, which such a link
@@ -506,7 +506,7 @@ meta def formulaOf? (mod : Veil.Module) (property : Name) (formula : TSyntax `tl
   finally
     setEnv env
 
--- kukw: implements TRACE_001.formula_proved, TRACE_001.progress_needed, TRACE_001.no_trusted_invariant, TRACE_002.veil_proof; follows RequirementProofs.proof
+-- kukw: implements TRACE_001.unresolved, TRACE_001.formula_checked, TRACE_001.formula_proved, TRACE_001.progress_needed, TRACE_001.no_trusted_invariant, TRACE_002.veil_proof; follows RequirementProofs.proof
 /--
 Links the temporal property written at `declStx`, of the Veil model that is being
 elaborated, to the criterion of `link`, which is to be proved, with its formula
@@ -592,7 +592,7 @@ meta def elabFormalizesFormula : CommandElab := fun stx => do
   else
     throwErrorAt stx[5] "a link with `as` names one temporal property, whose formula it states: write one link for each"
 
--- kukw: implements TRACE_001.links, TRACE_001.rejects_other_link, TRACE_001.rejects_definition, TRACE_001.proposition_checked, TRACE_001.proposition_needed, TRACE_001.formula_needed
+-- kukw: implements TRACE_001.links, TRACE_001.unresolved, TRACE_001.rejects_other_link, TRACE_001.rejects_definition, TRACE_001.proposition_checked, TRACE_001.proposition_needed, TRACE_001.formula_needed
 @[command_elab formalizesCmd, inherit_doc formalizesCmd]
 meta def elabFormalizes : CommandElab := fun stx => do
   let criterionStx : Ident := ⟨stx[1]⟩

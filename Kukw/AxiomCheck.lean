@@ -205,7 +205,7 @@ def ownAxioms (env : Environment) (axioms : NameMap NameSet) (decl : Name) : Arr
     | none => #[]
   return disallowed.filter fun ax => !used.any fun u => (axiomsOfChecked u).contains ax
 
--- kukw: implements CHECK_001.allowed_axioms, TRACE_002.missing_proof, TRACE_002.sorry_found; follows DeclarationAxioms.reported, RequirementProofs.complete
+-- kukw: implements CHECK_001.allowed_axioms, CHECK_001.report, TRACE_002.missing_proof, TRACE_002.sorry_found, TRACE_002.report; follows DeclarationAxioms.reported, RequirementProofs.complete
 /--
 Checks the declarations of `env` for which `isChecked` holds, and the
 acceptance criteria declared in `env`, as described in the module

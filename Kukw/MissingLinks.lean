@@ -225,8 +225,7 @@ def Result.isOk (result : Result) : Bool :=
     result.repeated.isEmpty && result.untyped.isEmpty && result.unused.isEmpty &&
     result.unfollowing.isEmpty
 
--- kukw: end
-
+-- kukw: implements TRACE_007.report
 /-- Finds the links that the comments `comments` leave out, for the criteria, the terms and the links of the specs of `env`, the terms that no criterion refers to, those with several types or without one that they need, those whose type is not used, and the comments that follow no definition of a criterion. -/
 def check (env : Environment) (comments : Array Comment) : Result :=
   let criteria := Kukw.criteria env
@@ -251,7 +250,6 @@ private def commaSeparated (names : Array Name) : String :=
 private def count (n : Nat) (singular plural : String) : String :=
   s!"{n} {if n == 1 then singular else plural}"
 
--- kukw: implements TRACE_007.report
 /-- The lines of the report of `result`. -/
 def Result.lines (result : Result) : Array String :=
   #[s!"Checked the implementation of {count result.criterionCount "criterion" "criteria"} and {count result.termCount "term" "terms"}."] ++
