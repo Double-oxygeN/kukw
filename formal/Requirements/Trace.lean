@@ -388,7 +388,7 @@ requirement TRACE_008 where
       shall "report the `kukw: end`"
     /-- `kukw check-links` reports each well-formed link whose range has no code, such as the first of two comments directly above one declaration, or a comment at the end of a file. -/
     criterion no_code proved
-      if "`kukw check-links` is run at the root of a project, and in the {link_range} of a {trace_link_comment} that names acceptance criteria or terms, every line is a {trace_link_comment} or has only whitespace"
+      if "`kukw check-links` is run at the root of a project, and in the {link_range} of a well-formed {trace_link_comment} that names acceptance criteria or terms, every line is a {trace_link_comment} or has only whitespace"
       shall "report the comment that names them"
     /-- `kukw check-links` names the file and the line of each comment that it reports for its range. -/
     criterion report tested

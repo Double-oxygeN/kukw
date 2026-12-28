@@ -151,8 +151,8 @@ TESTS = [
 
 # What is reported for a link at a place, such as `src/Main.lean:3`, whose range has no code.
 NO_CODE = (
-    "error: {}: the link covers no code: its range ends before the next `kukw:` comment with the same or a lesser"
-    " indentation, so write one comment above each declaration or command"
+    "error: {}: the link covers no code: there is none before the next `kukw:` comment with the same or a lesser"
+    " indentation, or before the end of the file, so write one comment directly above each declaration or command"
 )
 
 
@@ -360,8 +360,7 @@ class TraceCommentsTest(unittest.TestCase):
             "No problems found.\n",
         )
 
-    # The range of a link that is all that is wrong makes the command fail, also
-    # below another file whose ranges are fine.
+    # A wrong range makes the command fail, also when nothing else is wrong.
     # kukw: tests TRACE_008.range, TRACE_008.indentation, TRACE_008.useless_end, TRACE_008.no_code, TRACE_003.exit_status, TRACE_005.exit_status; checks LinkRanges.range_spec, LinkRanges.lineOf_comment, LinkRanges.uselessEnd_mem_problems, LinkRanges.noCode_mem_problems
     def test_reports_the_range_of_a_link(self) -> None:
         self.write(

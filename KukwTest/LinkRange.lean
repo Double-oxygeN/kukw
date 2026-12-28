@@ -154,4 +154,4 @@ meta def indentation? (text : String) (lineComment : String := "--") : Option Na
 #guard (Problem.uselessEnd "src/a.lean" 3).message ==
     "error: src/a.lean:3: `kukw: end` ends no range: every link before it has a lesser indentation, or its range has already ended" &&
   (Problem.noCode "src/a.lean" 4).message ==
-    "error: src/a.lean:4: the link covers no code: its range ends before the next `kukw:` comment with the same or a lesser indentation, so write one comment above each declaration or command"
+    "error: src/a.lean:4: the link covers no code: there is none before the next `kukw:` comment with the same or a lesser indentation, or before the end of the file, so write one comment directly above each declaration or command"

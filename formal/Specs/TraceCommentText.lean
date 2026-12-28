@@ -1074,7 +1074,7 @@ theorem splitWord_eq_word {cs w : List Char} (hw : noSpace w) : splitWord cs = (
     rfl
 
 /-- A text is read into `end` exactly when it starts with the marker and the text after the marker is `end` alone, but for the whitespace around it. -/
-theorem read_eq_rangeEnd_iff {t : List Char} (_hic : ic.plain) :
+theorem read_eq_rangeEnd_iff {t : List Char} :
     read ic t = some (.ok .rangeEnd) ↔
       ((trim t).take marker.length).map Char.toLower = marker ∧ trim (body t) = "end".toList := by
   have hw : noSpace "end".toList := by unfold noSpace; simp (config := { decide := true }) [isSpace]
@@ -1153,8 +1153,9 @@ formalizes TRACE_004.spec_declarations
   as ∀ (ic : IdentChars) (l : TraceComments.Link), ic.plain → valid ic l → read ic (text l) = some (.ok l)
   with read_text
 formalizes TRACE_004.range_end
-  as ∀ (ic : IdentChars) (t : List Char), ic.plain → (read ic t = some (.ok .rangeEnd) ↔
-    ((trim t).take marker.length).map Char.toLower = marker ∧ trim (body t) = "end".toList)
+  as ∀ (ic : IdentChars) (t : List Char),
+    read ic t = some (.ok .rangeEnd) ↔
+      ((trim t).take marker.length).map Char.toLower = marker ∧ trim (body t) = "end".toList
   with read_eq_rangeEnd_iff
 formalizes TRACE_004.read
   as ∀ (ic : IdentChars) (l : TraceComments.Link), ic.plain → valid ic l → read ic (text l) = some (.ok l)

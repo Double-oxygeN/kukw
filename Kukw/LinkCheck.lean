@@ -25,8 +25,9 @@ criterion requires:
 
 It also checks the `kukw:` comments of the implementation and the tests with
 `Kukw.TraceCommentCheck.check`, which finds the criteria at `tested` that no
-test links to, and finds what the implementation leaves out with
-`Kukw.MissingLinks.check`. `kukw check-links` runs it on the formal base of a project and
+test links to, their ranges with `Kukw.LinkRange.problems`, which finds each
+`kukw: end` that ends no range and each link that covers no code, and finds what
+the implementation leaves out with `Kukw.MissingLinks.check`. `kukw check-links` runs it on the formal base of a project and
 the files that `code` in `kukw.config.toml` names.
 -/
 
@@ -161,8 +162,9 @@ def Result.isOk (result : Result) : Bool :=
 
 /--
 Checks the links to the criteria of the requirements declared in `env`, and the
-trace link comments of the files `files` of the implementation and the tests,
-which is `none` when `code` in `kukw.config.toml` is missing or empty.
+trace link comments of the files `files` of the implementation and the tests, with
+their ranges and what they leave out. `files` is `none` when `code` in
+`kukw.config.toml` is missing or empty.
 -/
 def check (env : Environment) (files : Option (Array TraceCommentCheck.CodeFile)) : Result :=
   let all := Kukw.criteria env

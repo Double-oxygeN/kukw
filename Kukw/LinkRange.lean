@@ -116,7 +116,7 @@ def Problem.message : Problem → String
   | .uselessEnd file line =>
     s!"error: {file}:{line}: `kukw: end` ends no range: every link before it has a lesser indentation, or its range has already ended"
   | .noCode file line =>
-    s!"error: {file}:{line}: the link covers no code: its range ends before the next `kukw:` comment with the same or a lesser indentation, so write one comment above each declaration or command"
+    s!"error: {file}:{line}: the link covers no code: there is none before the next `kukw:` comment with the same or a lesser indentation, or before the end of the file, so write one comment directly above each declaration or command"
 
 end LinkRange
 
