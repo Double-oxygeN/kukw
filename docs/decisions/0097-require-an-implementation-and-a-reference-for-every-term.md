@@ -7,7 +7,7 @@ date: 2026-12-27
 
 ## Context and Problem Statement
 
-0098, "Link claims to criteria and types to terms, never to a requirement alone", has the implementation name the terms that it treats, and has Kukw report each type linked to a term that no implementation follows.
+0104, "Link claims to criteria, types to terms, and code to definitions", has the implementation name the terms that it treats, and has Kukw report each type linked to a term that no implementation follows.
 It leaves two cases open: a term that no implementation is linked to, and a term that no criterion refers to.
 A link to a term shows how the system treats what the term names, such as the type that represents it, and not that the code can decide what the term applies to.
 In the requirements, specs and implementation that were looked at, a criterion referred to each of the 10 terms, and some code treated each of them, also the 4 that no spec had a declaration for.
@@ -33,7 +33,7 @@ Chosen option: "Both are errors, without an exception", because a term that noth
 
 - A term such as "customer" is no exception. When nothing can be linked to it, this is an occasion to observe what it consists of and how it is used in practice.
 - Several pieces of code linked to one term are not an error. They are a sign to consider whether they should share code.
-- With the types that 0098 has the implementation follow, every term is now linked to code, as every criterion is.
+- With the types that 0104 has the implementation follow, every term is now linked to code, as every criterion is.
 
 The rules are stated by `TRACE_007`, and what a link to a term shows is described in [docs/formal-base.md](../formal-base.md#links-to-terms).
 

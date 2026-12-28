@@ -140,9 +140,12 @@ module
 public import Kukw.TraceLink
 public import Requirements.Fix
 
+/-- The first thing. -/
+public def firstThing (n : Nat) : Nat := n
+
 /-- The first thing holds for every number. -/
-public theorem first_holds (n : Nat) : n + 0 = n := rfl
-formalizes FIX_001.first as ∀ n : Nat, n + 0 = n with first_holds
+public theorem first_holds (n : Nat) : firstThing n = n := by rfl
+formalizes FIX_001.first as ∀ n : Nat, firstThing n = n with first_holds
 """,
 }
 
@@ -226,11 +229,11 @@ CONFIG = '[[code]]\nfiles = ["src/*.py", "tests/*.py"]\nlineComment = "#"\n'
 # The implementation of the project. Each line is a string of its own, so that no
 # line of this file that is not a trace link of its own starts with `#` and `kukw:`.
 IMPLEMENTATION = "\n".join([
-    "# kukw: implements FIX_001.first; follows first_holds",
+    "# kukw: implements FIX_001.first; follows firstThing",
     "def first(): pass",
     "# kukw: implements FIX_001.second",
     "def second(): pass",
-    "# kukw: implements ALT_001.done, ALT_001.checked",
+    "# kukw: implements ALT_001.done, ALT_001.checked; follows Leader.elect",
     "def something_else(): pass",
     "# kukw: implements a_model; follows Leader.Leaders",
     "def model(): pass",
@@ -376,11 +379,11 @@ FIX_001: Two things
     Formalized by:
       first_holds, in Specs.Fix
         The first thing holds for every number.
-        ∀ n : Nat, n + 0 = n
+        ∀ n : Nat, firstThing n = n
       Leader.elected_once, in Specs.Leader
         □ (∀ n, (⟨ elect n ⟩ → ⌜ ¬ leader n ⌝))
     Implemented at:
-      src/impl.py:1-2; follows first_holds
+      src/impl.py:1-2; follows firstThing
 
   FIX_001.second: tested
     The second thing is done.
@@ -396,7 +399,7 @@ FIX_001: Two things
     # declarations of the Veil model that are linked to it inside the model,
     # such as an action, with its declaration as the model writes it. A term is
     # shown with the declaration of its type as the spec writes it.
-    # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.formal_definitions, VIEW_001.spec_links, VIEW_001.missing_links, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.pattern_sentence, REQ_007.accepts_term, REQ_007.readable, TRACE_006.links; checks RequirementView.mem_specLinks, RequirementView.mem_termLinks, RequirementView.mem_missing, RequirementView.termComments_ranges, MissingLinks.mem_unimplementedTerms, MissingLinks.mem_unfollowedDefinitions, MissingLinks.mem_unusedTypes, Glossary.mem_reachedTerms, Glossary.reachedTerms_nodup
+    # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.formal_definitions, VIEW_001.spec_links, VIEW_001.missing_links, VIEW_001.links_shown, VIEW_001.term_shown, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.pattern_sentence, REQ_007.accepts_term, REQ_007.readable, TRACE_006.links; checks RequirementView.mem_specLinks, RequirementView.mem_termLinks, RequirementView.mem_missing, RequirementView.termComments_ranges, MissingLinks.mem_unimplementedTerms, MissingLinks.mem_unfollowedDefinitions, MissingLinks.mem_unusedTypes, Glossary.mem_reachedTerms, Glossary.reachedTerms_nodup
     def test_shows_the_declarations_of_a_model(self) -> None:
         result = show(self.project, "ALT_001")
         self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
@@ -437,7 +440,7 @@ ALT_001: Something else
     Something else is done.
     THE SYSTEM SHALL do something else
     Implemented at:
-      src/impl.py:5-6
+      src/impl.py:5-6; follows Leader.elect
 
   ALT_001.checked: modelChecked
     A model checks it.
@@ -451,7 +454,7 @@ ALT_001: Something else
           leader n := true
         }
     Implemented at:
-      src/impl.py:5-6
+      src/impl.py:5-6; follows Leader.elect
     Missing: no proposition that formalizes it uses the type of a model
 """,
         )

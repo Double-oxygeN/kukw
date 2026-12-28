@@ -110,7 +110,11 @@ public import Requirements.Fix
 
 namespace Fix
 
-public theorem holds_thm : True := trivial
+private def inner : Nat := 1
+
+public def size : Nat := inner
+
+public theorem holds_thm : size = 1 := by rfl
 
 public abbrev Thing := { n : Nat // n = 1 }
 
@@ -118,7 +122,7 @@ public def helper : Nat := 1
 
 end Fix
 
-formalizes FIX_001.holds as True with Fix.holds_thm
+formalizes FIX_001.holds as Fix.size = 1 with Fix.holds_thm
 formalizes thing with Fix.Thing
 """,
 }
@@ -135,7 +139,7 @@ lineComment = "#"
 
 # The files of the project, as lists of lines, whose comments resolve.
 MAIN = [
-    "-- kukw: implements FIX_001.holds, FIX_001.shown; follows Fix.holds_thm",
+    "-- kukw: implements FIX_001.holds, FIX_001.shown; follows Fix.size",
     "def main := 1",
     "-- kukw: implements FIX_001.printed, FIX_001.noted",
     "def print := 2",
@@ -271,7 +275,7 @@ class TraceCommentsTest(unittest.TestCase):
             ]
         )
 
-    # kukw: tests TRACE_005.declaration_resolved, TRACE_005.follows_linked, TRACE_005.checks_proposition, TRACE_005.missing_test, TRACE_005.nothing_else; checks TraceComments.unknownDeclaration_mem_problems, TraceComments.unlinkedDeclaration_mem_problems, TraceComments.notProposition_mem_problems, TraceComments.missingTest_mem_problems, TraceComments.missingTest_not_mem_problems
+    # kukw: tests TRACE_005.declaration_resolved, TRACE_005.reads_formal_base, TRACE_005.follows_linked, TRACE_005.checks_proposition, TRACE_005.missing_test, TRACE_005.nothing_else; checks TraceComments.unknownDeclaration_mem_problems, TraceComments.unlinkedDeclaration_mem_problems, TraceComments.notProposition_mem_problems, TraceComments.missingTest_mem_problems, TraceComments.missingTest_not_mem_problems
     def test_reports_unresolved_declarations_and_missing_tests(self) -> None:
         self.write(
             "src/Main.lean",
@@ -292,17 +296,48 @@ class TraceCommentsTest(unittest.TestCase):
                 "def test_helper(): pass",
             ],
         )
-        self.assert_reports(
+        self.assert_reports_all(
             [
                 "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
                 "Checked 7 trace link comments in 2 files, and the tests of 2 criteria at tested.",
                 "error: src/Main.lean:7: `follows` names Fix.gone, which is not a declaration of the formal base",
                 "error: src/Main.lean:7: `follows` names Kukw.traceLinks, which is not a declaration of the formal base",
-                "error: src/Main.lean:9: `follows` names Fix.holds_thm, which no spec links with `formalizes` to a criterion or a term that the comment names",
-                "error: src/Main.lean:9: `follows` names Fix.helper, which no spec links with `formalizes` to a criterion or a term that the comment names",
+                "error: src/Main.lean:9: `follows` names Fix.holds_thm, which is neither a definition that a criterion that the comment names lets the code follow, nor a type linked to a term that it names",
+                "error: src/Main.lean:9: `follows` names Fix.helper, which is neither a definition that a criterion that the comment names lets the code follow, nor a type linked to a term that it names",
                 "error: tests/test_main.py:3: `checks` names Fix.helper, which is neither a theorem nor a property or a trusted invariant of a Veil model",
                 "error: FIX_001.printed is at tested, but no test links to it with `tests`",
-            ]
+            ],
+            ["error: src/Main.lean:7: `implements` names FIX_001.holds, which a spec formalizes, but `follows` names no definition that it lets the code follow: name the one that the code corresponds to, or a criterion at tested when the specs do not cover the code"],
+        )
+
+    # A criterion lets the code follow a definition that its proposition names, or that
+    # only another definition uses, also a private one, which is named without its
+    # module, but no type and no other definition. Code that
+    # names the criterion and follows none of them is reported.
+    # kukw: tests TRACE_005.followed_definitions, TRACE_005.not_followed, TRACE_005.reads_formal_base, TRACE_005.follows_linked, TRACE_007.missing_follows, TRACE_007.report, TRACE_003.exit_status; checks TraceComments.unlinkedDeclaration_mem_problems, MissingLinks.mem_missingFollows
+    def test_reports_code_that_follows_no_definition(self) -> None:
+        self.write(
+            "src/Main.lean",
+            MAIN
+            + [
+                "-- kukw: implements FIX_001.holds; follows Fix.inner",
+                "def a := 0",
+                "-- kukw: implements FIX_001.holds; follows Fix.Thing",
+                "def b := 0",
+                "-- kukw: implements FIX_001.holds, FIX_001.printed",
+                "def c := 0",
+            ],
+        )
+        self.assert_reports_all(
+            [
+                "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
+                "Checked 8 trace link comments in 2 files, and the tests of 2 criteria at tested.",
+                "error: src/Main.lean:9: `follows` names Fix.Thing, which is neither a definition that a criterion that the comment names lets the code follow, nor a type linked to a term that it names",
+            ],
+            [
+                "error: src/Main.lean:9: `implements` names FIX_001.holds, which a spec formalizes, but `follows` names no definition that it lets the code follow: name the one that the code corresponds to, or a criterion at tested when the specs do not cover the code",
+                "error: src/Main.lean:11: `implements` names FIX_001.holds, which a spec formalizes, but `follows` names no definition that it lets the code follow: name the one that the code corresponds to, or a criterion at tested when the specs do not cover the code",
+            ],
         )
 
     # Every problem of every comment is reported in one run.
@@ -329,7 +364,7 @@ class TraceCommentsTest(unittest.TestCase):
                 "error: src/Main.lean:1: malformed trace link comment: unknown kind `implement`: expected `implements`, `tests` or `end`",
                 "error: src/Main.lean:2: malformed trace link comment: `FIX_009.holds` is an acceptance criterion and `gone` is a term: a comment names criteria or terms, not both",
                 "error: src/Main.lean:3: `follows` names Fix.gone, which is not a declaration of the formal base",
-                "error: src/Main.lean:3: `follows` names Fix.helper, which no spec links with `formalizes` to a criterion or a term that the comment names",
+                "error: src/Main.lean:3: `follows` names Fix.helper, which is neither a definition that a criterion that the comment names lets the code follow, nor a type linked to a term that it names",
                 "error: tests/test_main.py:2: `tests` names FIX_001.gone, which is not an acceptance criterion of a declared requirement",
                 "error: tests/test_main.py:2: `tests` names FIX_002.shown, whose requirement FIX_002 is withdrawn",
                 "error: tests/test_main.py:2: `checks` names Fix.helper, which is neither a theorem nor a property or a trusted invariant of a Veil model",
@@ -345,6 +380,7 @@ class TraceCommentsTest(unittest.TestCase):
                 "error: FIX_001.noted has no implementation: no comment names it with `implements`",
                 "error: the term thing has no implementation: no comment names it with `implements`",
                 "error: Fix.Thing is linked to the term thing, but no implementation follows it with `follows`",
+                "error: src/Main.lean:3: `implements` names FIX_001.holds, which a spec formalizes, but `follows` names no definition that it lets the code follow: name the one that the code corresponds to, or a criterion at tested when the specs do not cover the code",
             ],
         )
 

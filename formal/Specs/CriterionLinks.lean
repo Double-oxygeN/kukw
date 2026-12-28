@@ -20,8 +20,9 @@ theorem, a property or a temporal property of a Veil model linked inside its
 model, or another declaration of a Veil model linked inside that model, as
 `formalizes` records it, which accepts nothing else, and whether a theorem is
 about a Veil model, as the check finds it from the definitions that its
-proposition uses. So are where `kukw check-links` is
-run, what it reads and its exit status.
+proposition uses (`TRACE_003.about_model`). So are where `kukw check-links` is
+run (`TRACE_003.run_at_root`), what it says in its report (`TRACE_003.report`) and
+its exit status (`TRACE_003.exit_status`).
 -/
 
 public section

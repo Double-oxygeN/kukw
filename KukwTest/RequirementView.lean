@@ -217,7 +217,7 @@ meta def withTerms : Entry :=
 
 -- A term is shown with the type and the implementation that are linked to it, if
 -- there are any, and with the links that are missing.
--- kukw: tests VIEW_001.pattern_sentence, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.missing_links, VIEW_001.summary, VIEW_001.formal_definitions
+-- kukw: tests VIEW_001.pattern_sentence, VIEW_001.term_shown, VIEW_001.links_shown, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.missing_links, VIEW_001.summary, VIEW_001.formal_definitions
 #guard render false true #[withTerms] == "\
 SHOW_009: Terms
   Criteria: 1 untested
@@ -281,7 +281,7 @@ meta def shownText (color : Bool) (commentsRead : Bool) : Lean.Elab.Command.Comm
 meta def expected : String := "\
 SHOW_001: Three things
   Criteria: 2 proved, 1 tested
-  Missing links: 3
+  Missing links: 5
 
   The system shall do three things.
 
@@ -297,6 +297,8 @@ SHOW_001: Three things
     Implemented at:
       Test.lean:1-2; follows Spec.one, Spec.two
       Test.lean:6-7
+    Missing: Test.lean:1 names no definition of it with `follows`
+    Missing: Test.lean:6 names no definition of it with `follows`
 
   SHOW_001.second: tested
     The second thing is done.
@@ -366,7 +368,7 @@ SHOW_004: A flag
 -- comments of imported declarations are not loaded, so the theorem of another
 -- module is shown without its doc comment here; `scripts/test-show-requirements.py`
 -- checks it with the command.
--- kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.formal_definitions, VIEW_001.withdrawn, VIEW_001.not_wrapped, VIEW_001.missing_links, VIEW_001.spec_links, VIEW_001.test_links, VIEW_001.implementation_links
+-- kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.links_shown, VIEW_001.formal_definitions, VIEW_001.withdrawn, VIEW_001.not_wrapped, VIEW_001.missing_links, VIEW_001.spec_links, VIEW_001.test_links, VIEW_001.implementation_links
 run_cmd do
   let text ← shownText false true
   unless text == expected do
@@ -391,7 +393,7 @@ run_cmd do
     "\x1b[36mWHERE\x1b[0m the first feature is included, \x1b[36mWHILE\x1b[0m the system is on",
     "\x1b[36mIF\x1b[0m the second thing goes wrong, \x1b[36mTHEN THE SYSTEM SHALL\x1b[0m report it",
     "  \x1b[1mCriteria:\x1b[0m 2 proved, 1 tested\n",
-    "  \x1b[1;31mMissing links:\x1b[0m \x1b[31m3\x1b[0m\n",
+    "  \x1b[1;31mMissing links:\x1b[0m \x1b[31m5\x1b[0m\n",
     "    \x1b[1mImplemented at:\x1b[0m\n",
     "    \x1b[1mFormalized by:\x1b[0m\n",
     "    \x1b[1mTested at:\x1b[0m\n",

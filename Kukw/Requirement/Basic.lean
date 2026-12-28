@@ -50,7 +50,7 @@ structure AreaPrefix where
   text : String
   deriving Repr, DecidableEq, Inhabited
 
--- kukw: implements REQ_004.accepts_prefix, REQ_004.rejects_other_prefix; follows RequirementIdText.isAreaPrefix_of_form, RequirementIdText.form_of_isAreaPrefix
+-- kukw: implements REQ_004.accepts_prefix, REQ_004.rejects_other_prefix; follows RequirementIdText.isAreaPrefix
 /-- The prefix of an area written as `s`: an upper-case letter from `A` to `Z`, followed by such letters and the digits `0` to `9`. `none` for any other text. -/
 def AreaPrefix.read? (s : String) : Option AreaPrefix :=
   match s.toList with
@@ -229,7 +229,7 @@ structure GlossaryTerm where
 def GlossaryTerm.shownName (t : GlossaryTerm) : String :=
   t.display.getD t.name.toString
 
--- kukw: implements CHECK_001.checked_declarations; follows DeclarationAxioms.mem_declarations
+-- kukw: implements CHECK_001.checked_declarations; follows FormalBases.isOwnModule
 /-- Whether the module `module` belongs to the formal base: it is `Requirements` or `Specs`, or its name starts with one of them. -/
 def isFormalBaseModule (module : Name) : Bool :=
   (`Requirements).isPrefixOf module || (`Specs).isPrefixOf module
@@ -240,7 +240,7 @@ def glossaryModule : Name := `Requirements.Glossary
 /-- The namespace that the declarations of the terms are in. -/
 def glossaryNamespace : Name := `Kukw.Glossary
 
--- kukw: implements REQ_004.accepts_id, REQ_004.rejects_other_id; follows RequirementIdText.readId_idText, RequirementIdText.idText_readId
+-- kukw: implements REQ_004.accepts_id, REQ_004.rejects_other_id; follows RequirementIdText.readId
 /--
 Splits a requirement ID such as `CORE_001` into its area prefix `CORE` and its number `001`.
 Returns `none` if the ID does not have this form: the number must be padded with
@@ -270,7 +270,7 @@ def isPlainName (name : Name) : Bool :=
     | .str .anonymous s => isPlainIdent s
     | _ => false
 
--- kukw: implements REQ_007.accepts_name, REQ_007.rejects_other_name; follows Glossary.isTermName_of_form, Glossary.form_of_isTermName
+-- kukw: implements REQ_007.accepts_name, REQ_007.rejects_other_name; follows Glossary.isTermName
 /-- Whether `s` is accepted as the reference name of a term: one identifier that does not have the form of the ID of a requirement. -/
 def isValidTermName (s : String) : Bool :=
   isPlainIdent s && (splitRequirementId? s).isNone

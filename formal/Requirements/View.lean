@@ -70,10 +70,14 @@ requirement VIEW_001 where
       while "the output has colors"
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
       shall "show each reference to a term in the {ears_pattern} of a criterion in a color that nothing else in the sentence has"
-    /-- Each declared requirement is shown with exactly the terms that its criteria refer to, directly or through definitions, with their names and definitions. -/
+    /-- Each declared requirement is shown with exactly the terms that its criteria refer to, directly or through definitions. -/
     criterion terms_shown proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each declared requirement that it shows exactly the terms that its criteria refer to, directly or through the definitions of other terms, each once, with its reference name, its display name if it has one, and its definition"
+      shall "show for each declared requirement that it shows exactly the terms that its criteria refer to, directly or through the definitions of other terms, each once"
+    /-- Each term is shown with its reference name, its display name and its definition. -/
+    criterion term_shown tested
+      when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
+      shall "show for each term that it shows its reference name, its display name if it has one, and its definition"
     /-- Each term is shown with exactly the declarations that link to it with `formalizes`. -/
     criterion term_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
@@ -94,10 +98,14 @@ requirement VIEW_001 where
     criterion term_implementations proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
       shall "show for each term that it shows the file, and the first and the last line of the {link_range}, of exactly the well-formed `implements` comments that name it, each with the names after `follows` as written"
-    /-- The missing links are exactly those of a criterion at `proved` without a spec, at `modelChecked` without a property of a Veil model, or at `tested` without a test, of a criterion or a term without an implementation, of a declaration linked to a term that no implementation follows, of a term without a type that a criterion at `modelChecked` or `proved` refers to itself, and of such a criterion and a term whose type none of its propositions uses. -/
+    /-- What `kukw check-links` reports as missing for a criterion or a term is shown as missing here too. -/
     criterion missing_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show as missing exactly the criteria that it shows whose decided {verification_level} is `proved` and that no `formalizes` links to, those at `modelChecked` that have no {linked_property}, those at `tested` that no well-formed `tests` comment names, the criteria and the terms that it shows that no well-formed `implements` comment names, the declarations linked to a term that it shows that no well-formed `implements` comment names after `follows`, the terms that it shows to which no {spec_link} links a type and to which an acceptance criterion of a declared requirement whose decided {verification_level} is `modelChecked` or `proved` refers in its own text, and, with each criterion that it shows, the terms that `TRACE_007` reports as not used in a proposition of the criterion"
+      shall "show as missing exactly what `kukw check-links` reports, for each criterion that it shows, by `TRACE_003.reported`, `TRACE_003.no_property`, `TRACE_005.missing_test`, `TRACE_007.missing_implementation`, `TRACE_007.unused_type` and `TRACE_007.missing_follows`, and, for each term that it shows, by `TRACE_007.unimplemented_term`, `TRACE_007.unfollowed_definition` and `TRACE_007.untyped_term`"
+    /-- The links of a criterion or a term, and those that are missing, stand below it, each with a label that says what it is. -/
+    criterion links_shown tested
+      when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
+      shall "show below each criterion and each term that it shows its links and the links that it shows as missing, each with a label that tells apart what formalizes a criterion or represents a term, the implementation, the tests, and what is missing, and with what is missing"
     /-- A trace link comment of a wrong form is neither shown nor reported. -/
     criterion malformed_comment proved
       if "`kukw show-requirements` is run at the root of a project with arguments that it accepts and reads a {trace_link_comment} into an error"

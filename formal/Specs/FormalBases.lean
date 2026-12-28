@@ -17,8 +17,10 @@ declarations, and `TraceComments` for the comments that name them.
 Lean reads the modules of the formal base together with everything that they
 import, such as Kukw, Veil and other dependencies. Only the declarations of the
 modules `Requirements` and `Specs`, and of the modules below them, belong to the
-formal base. Which modules are read, and what Lean records for a declaration, are
-at the boundary of the specs.
+formal base. Which modules are read, what Lean records for a declaration
+(`TRACE_005.reads_formal_base`), and which definitions a link lets code follow
+(`TRACE_005.followed_definitions`, `TRACE_005.followed_model`,
+`TRACE_005.not_followed`), are at the boundary of the specs.
 -/
 
 public section
@@ -64,6 +66,8 @@ structure FormalBase where
   terms : List String
   /-- The links of the specs. -/
   links : List SpecLink
+  /-- The names of the definitions that a link to a criterion lets code follow: those that its claim uses, or an action of its Veil model. -/
+  followable : CriterionLink → List String
 
 /-- Whether a module belongs to the formal base: it is `Requirements` or `Specs`, or its name starts with one of them. -/
 @[expose] def isOwnModule : LeanName → Bool

@@ -10,7 +10,8 @@ What the checks of Kukw tell apart among the declarations of a formal base.
 `VeilProperty` and `TemporalProperty` represent terms. The specs of the checks
 share these types: `FormalBases`, and `SpecLinks` for what a link links.
 
-Which declaration is what is at the boundary of the specs.
+Which declaration is what is at the boundary of the specs
+(`TRACE_005.reads_formal_base`).
 -/
 
 public section

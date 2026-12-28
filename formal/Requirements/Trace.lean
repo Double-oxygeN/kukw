@@ -166,8 +166,16 @@ requirement TRACE_003 where
       shall "report the {spec_link}, with the criterion and the declaration"
     /-- `kukw check-links` reports each link to a criterion at `proved` of a theorem about the runs of a Veil model, whose proof may rest on invariants that nothing proves. -/
     criterion model_theorem proved
-      if "`kukw check-links` is run at the root of a project and a spec links to a criterion whose decided {verification_level} is `proved` a theorem whose proposition uses, directly or through definitions, what Veil assembles of the initial states, the transitions or the invariants of a Veil model, such as the theorem of `prove_temporal_by`"
+      if "`kukw check-links` is run at the root of a project and a spec links to a criterion whose decided {verification_level} is `proved` a theorem about the runs of a Veil model, as `about_model` states, such as the theorem of `prove_temporal_by`"
       shall "report the {spec_link}, with the criterion and the declaration"
+    /-- A theorem is about the runs of a Veil model when its proposition uses, however deep, what Veil assembles of the initial states, the transitions or the invariants of a model. -/
+    criterion about_model tested
+      when "`kukw check-links` finds whether a theorem that a {spec_link} names is about the runs of a Veil model"
+      shall "take it as such exactly when its proposition uses, directly or through definitions, what Veil assembles of the initial states, the transitions or the invariants of a Veil model"
+    /-- The report of `kukw check-links` names each criterion and each link that this requirement states, and counts the criteria whose links it checked. -/
+    criterion report tested
+      when "`kukw check-links` is run at the root of a project"
+      shall "name in its report each criterion that this requirement states, each {spec_link} that it states, with its criterion, its declaration and what is wrong with it, and the numbers of criteria whose decided {verification_level} is `proved` and `modelChecked` that it checked"
     /-- `kukw check-links` exits with status 1 when it reports anything that this requirement, `TRACE_005`, `TRACE_007` or `TRACE_008` states, and with status 0 otherwise. -/
     criterion exit_status tested
       when "`kukw check-links` is run at the root of a project"
@@ -220,7 +228,7 @@ tests of a project against its formal base. It shall report:
   whose requirement is withdrawn, and every term that is not declared;
 - every spec declaration that a comment names and that does not exist in the
   formal base, that `checks` names and that is not a proposition, or that
-  `follows` names and that is linked to nothing that the comment names;
+  `follows` names and that nothing that the comment names lets the code follow;
 - every criterion whose decided verification level is `tested` that no comment
   of a test links to.
 -/
@@ -251,10 +259,26 @@ requirement TRACE_005 where
     criterion checks_proposition proved
       if "`kukw check-links` is run at the root of a project and a name after `checks` is a declaration of the {formal_base} that is neither a theorem, nor a {veil_property}, nor a {temporal_property}, nor a trusted invariant of a Veil model"
       shall "report it"
-    /-- `kukw check-links` reports each name after `follows` that no spec links to a criterion or a term that the comment names. When one of these is not declared, only that is reported. -/
+    /-- `kukw check-links` reports each name after `follows` that is neither a type that a spec links to a term that the comment names, nor a definition that a criterion that it names lets the code follow. When one of these is not declared, only that is reported. -/
     criterion follows_linked proved
-      if "`kukw check-links` is run at the root of a project, and a name after `follows` is a declaration of the {formal_base} that no {spec_link} links to one of the acceptance criteria or the terms that the comment names, all of which are declared"
+      if "`kukw check-links` is run at the root of a project, and a name after `follows` is a declaration of the {formal_base} that no {spec_link} links to one of the terms that the comment names, and that none of the acceptance criteria that it names lets the code follow, as `followed_definitions`, `followed_model` and `not_followed` state, and all of these criteria and terms are declared"
       shall "report it"
+    /-- Code can follow what the propositions of its criterion are about, also a helper that only another definition uses. -/
+    criterion followed_definitions tested
+      when "a proposition formalizes an acceptance criterion"
+      shall "let the code that implements the criterion follow the definitions that the proposition names, directly or through other definitions and types of the {formal_base}"
+    /-- Code can follow the actions of the model whose property formalizes its criterion, and what else of a model is linked to the criterion. -/
+    criterion followed_model tested
+      when "declarations of a Veil model are linked to an acceptance criterion"
+      shall "let the code that implements the criterion follow these declarations, except those that `not_followed` names, and, for a {linked_property} or a {linked_temporal_property}, the actions and the initializer of its model"
+    /-- Code for a criterion follows neither a claim nor a type: a test checks a claim, and a type belongs to a term. -/
+    criterion not_followed tested
+      if "a name after `follows` is a theorem, a {veil_property}, a {temporal_property}, a trusted invariant, a type, or a field or a constructor of a type"
+      shall "not let the code that implements an acceptance criterion follow it"
+    /-- `kukw check-links` reads the declarations of the modules of the formal base, and tells theorems, properties and other declarations apart. -/
+    criterion reads_formal_base tested
+      when "`kukw check-links` is run at the root of a project"
+      shall "take as the declarations of the {formal_base} those that its own modules declare, a private one by its name without its module, and tell apart among them the theorems, each {veil_property} and each trusted invariant, each {temporal_property}, and the other declarations"
     /-- `kukw check-links` reports each criterion at `tested` that no well-formed `tests` comment names. -/
     criterion missing_test proved
       if "`kukw check-links` is run at the root of a project and no well-formed `tests` comment names a criterion whose decided {verification_level} is `tested`, of a declared requirement"
@@ -262,7 +286,7 @@ requirement TRACE_005 where
     /-- `kukw check-links` reports nothing else from the comments, apart from what `TRACE_007` and `TRACE_008` state: not a missing test of a criterion that is not at `tested`, not a comment whose names all resolve, and not text that is not a trace link. -/
     criterion nothing_else proved
       when "`kukw check-links` is run at the root of a project"
-      shall "report nothing else from the comments, apart from what `TRACE_007` and `TRACE_008` state: no criterion at `untested`, `modelChecked` or `proved` for lack of a test, no comment whose references and declarations all resolve, and whose names after `follows` are all linked to what it names, and no text that is not read as a {trace_link_comment}"
+      shall "report nothing else from the comments, apart from what `TRACE_007` and `TRACE_008` state: no criterion at `untested`, `modelChecked` or `proved` for lack of a test, no comment whose references and declarations all resolve, and whose names after `follows` are all ones that what it names lets the code follow, and no text that is not read as a {trace_link_comment}"
     /-- The report of `kukw check-links` names the file and the line of each reported comment, and counts the comments and the criteria at `tested` that it checked. -/
     criterion report tested
       when "`kukw check-links` is run at the root of a project"
@@ -323,7 +347,9 @@ linked to, and every declaration of a spec that is linked to a term and that no
 implementation follows. It shall also report every term that no acceptance
 criterion refers to, every term to which the specs link more than once, and every
 term that a criterion to be formalized refers to and that no type represents, or whose type
-none of the propositions that formalize the criterion uses.
+none of the propositions that formalize the criterion uses. And it shall report
+every comment that names such a criterion as implemented and follows no definition
+that the criterion lets the code follow.
 -/
 requirement TRACE_007 where
   title := "Report criteria and terms whose links are missing, repeated or not used"
@@ -360,10 +386,14 @@ requirement TRACE_007 where
     criterion type_use tested
       when "`kukw check-links` finds the types that a proposition uses"
       shall "take as the propositions of a criterion at `proved` what the links to it state after `as`, and as those of a criterion at `modelChecked` the expression of each {linked_property}, and take a type as used by a proposition when the proposition names the type, or names a declaration in whose own type the type occurs, such as a field of a structure, a constructor or a function, but not when the type occurs only in the definition of a declaration that the proposition names, in a field of a structure that the proposition does not name, in an action of a Veil model, or in a component of its state that the proposition does not name"
-    /-- The report of `kukw check-links` counts the criteria and the terms whose implementation it checked. -/
+    /-- Code that implements a formalized criterion but follows no definition of it is reported, because no proof may cover it. -/
+    criterion missing_follows proved
+      when "`kukw check-links` is run at the root of a project"
+      shall "report exactly the pairs of a well-formed `implements` comment and an acceptance criterion that it names, at `modelChecked` or `proved` as its decided {verification_level} and formalized by a proposition, where the comment follows no definition that the criterion lets it follow"
+    /-- The report of `kukw check-links` names the file and the line of each comment that this requirement states, and counts the criteria and the terms whose implementation it checked. -/
     criterion report tested
       when "`kukw check-links` is run at the root of a project"
-      shall "name in its report each acceptance criterion, each term and each declaration that this requirement states, and the number of acceptance criteria and of terms whose implementation it checked"
+      shall "name in its report each acceptance criterion, each term and each declaration that this requirement states, the file and the line of each {trace_link_comment} that it states, and the number of acceptance criteria and of terms whose implementation it checked"
 
 /--
 Kukw shall find the lines of code that each `kukw:` trace link comment of the
