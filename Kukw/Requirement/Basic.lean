@@ -276,7 +276,7 @@ def isPlainName (name : Name) : Bool :=
     | .str .anonymous s => isPlainIdent s
     | _ => false
 
--- kukw: implements REQ_007.accepts_name, REQ_007.rejects_other_name; follows Glossary.isTermName
+-- kukw: implements REQ_007.accepts_name, REQ_007.rejects_other_name, TRACE_004.references; follows Glossary.isTermName, TraceCommentText.isTerm
 /-- Whether `s` is accepted as the reference name of a term: one identifier that does not have the form of the ID of a requirement. -/
 def isValidTermName (s : String) : Bool :=
   isPlainIdent s && (splitRequirementId? s).isNone
