@@ -157,13 +157,11 @@ structure Result where
   implementation : MissingLinks.Result := {}
   deriving Repr, Inhabited
 
--- kukw: implements TRACE_003.exit_status, TRACE_005.exit_status
 /-- Whether the check passed: it found nothing in the links of the specs, and the check of the comments, that of their ranges and that of the implementation passed. -/
 def Result.isOk (result : Result) : Bool :=
   result.unlinked.isEmpty && result.withoutProperty.isEmpty && result.disallowed.isEmpty &&
     result.comments.isOk && result.ranges.isEmpty && result.implementation.isOk
 
--- kukw: implements TRACE_003.report
 /--
 Checks the links to the criteria of the requirements declared in `env`, and the
 trace link comments of the files `files` of the implementation and the tests, with
@@ -182,6 +180,7 @@ def check (env : Environment) (files : Option (Array TraceCommentCheck.CodeFile)
     ranges := (files.getD #[]).flatMap fun f => LinkRange.problems f.path (LinkRange.linesOf f.lineComment f.text)
     implementation := MissingLinks.check env (TraceCommentCheck.commentsOf files) }
 
+-- kukw: implements TRACE_003.report
 /-- The line of the report for the link `link` to the criterion `c`, which its level does not allow. -/
 def disallowedMessage (c : Criterion) (link : TraceLink) : String :=
   let decl := privateToUserName link.decl

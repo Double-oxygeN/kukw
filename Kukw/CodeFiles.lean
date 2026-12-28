@@ -248,7 +248,7 @@ structure Found where
   unmatched : Array Unused := #[]
   deriving Repr, Inhabited
 
--- kukw: implements PROJ_002.matched_files, PROJ_002.no_symlinks, PROJ_002.unsearchable_directory; follows CodeFiles.codeFiles
+-- kukw: implements PROJ_002.matched_files; follows CodeFiles.codeFiles
 /-- The path of the components `cs`, relative to the directory `root`. -/
 private def pathOf (root : System.FilePath) (cs : List String) : System.FilePath :=
   cs.foldl (fun (p : System.FilePath) (c : String) => p / c) root
@@ -279,7 +279,7 @@ private partial def search (root : System.FilePath) (patterns : Array Pattern) (
     | _ => pure ()
   return found
 
--- kukw: implements PROJ_002.matched_files, PROJ_002.one_line_comment, PROJ_002.no_match_warned, PROJ_002.not_set; follows CodeFiles.codeFiles
+-- kukw: implements PROJ_002.matched_files, PROJ_002.one_line_comment, PROJ_002.no_symlinks, PROJ_002.no_match_warned, PROJ_002.not_set; follows CodeFiles.codeFiles
 /--
 Finds the files of the implementation and the tests that the entries `entries`
 select below the root of the project `root`, outside the directory of the formal

@@ -149,7 +149,6 @@ def progressTheoremName : Name := `progress ++ `_proof
 
 /-! ## What a claim names -/
 
--- kukw: implements TRACE_007.type_use
 /--
 Adds to `names` the constants of `e`, a part of a property or a formula of a Veil
 model whose local definitions are unfolded. Where `isOpened` holds for `casesOn`
@@ -180,6 +179,7 @@ private partial def unfoldLocal (e : Expr) : Expr :=
     | .letE _ _ value body _ => some (unfoldLocal (body.instantiate1 value))
     | _ => none
 
+-- kukw: implements TRACE_007.type_use
 /--
 The declarations that `claim` names: a proposition, or, with the name `model` of a
 Veil model, the definition that Veil gives to a property or a formula of it.

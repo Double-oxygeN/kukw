@@ -78,7 +78,7 @@ structure RequirementArea where
 def RequirementArea.name (area : RequirementArea) : Name :=
   area.areaPrefix.name
 
--- kukw: implements REQ_007.readable
+-- kukw: implements REQ_007.accepts_reference, REQ_007.readable
 /-- A part of a text that may refer to terms of the glossary. -/
 inductive TextPart where
   /-- Plain text, as it is read: `\{` in the source is `{` here. -/
@@ -87,6 +87,7 @@ inductive TextPart where
   | term (name : Name)
   deriving Repr, DecidableEq, Inhabited
 
+-- kukw: implements REQ_007.accepts_reference, REQ_007.readable
 /--
 A text that may refer to terms of the glossary: a slot of a criterion, or the
 definition of a term. A string is taken as a text without references.
@@ -136,6 +137,7 @@ inductive CriterionTrigger where
   | unwanted (text : TermText)
   deriving Repr, DecidableEq, Inhabited
 
+-- kukw: implements ears_pattern
 /--
 The pattern of EARS of an acceptance criterion: the text of each of its slots,
 in any language, as written after its keyword, with its references to terms. A
@@ -183,7 +185,6 @@ structure Criterion where
 def Criterion.fullName (c : Criterion) : Name :=
   c.requirementId ++ c.name
 
--- kukw: implements VIEW_001.summary
 /-- A clarified requirement. It is declared with the `requirement` command. -/
 structure Requirement where
   /-- The stable ID, such as `CORE_001`. It is the name of the declaration. -/
@@ -274,7 +275,6 @@ def isPlainName (name : Name) : Bool :=
 def isValidTermName (s : String) : Bool :=
   isPlainIdent s && (splitRequirementId? s).isNone
 
--- kukw: implements REQ_004.readable
 /-- The declared requirement areas, with their descriptions. -/
 initialize requirementAreaExt : SimplePersistentEnvExtension RequirementArea NameSet ←
   registerSimplePersistentEnvExtension {

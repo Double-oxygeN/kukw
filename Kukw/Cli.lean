@@ -29,7 +29,7 @@ def usage : String := "usage: kukw --version
        kukw next-id <area>
        kukw show-requirements (<ID>... | --all) [--color | --no-color]"
 
--- kukw: implements PROJ_001.no_formal_base, PROJ_001.no_default_base, PROJ_003.other_reason
+-- kukw: implements PROJ_001.no_formal_base, PROJ_001.no_default_base
 /--
 Whether the directory `dir` has a formal base: the Lake package of one. Throws
 the error when it cannot tell, such as without the permission to search `dir`.
@@ -44,7 +44,7 @@ def hasFormalBase (dir : System.FilePath) : IO Bool := do
     return true
   Kukw.Config.pathExists (dir / "lakefile.toml")
 
--- kukw: implements PROJ_001.symlink_rejected, PROJ_001.no_formal_base, PROJ_001.no_default_base, PROJ_001.unknown_keys_warned, PROJ_001.invalid_config, PROJ_001.unreadable_config, PROJ_001.every_command, PROJ_002.invalid_code, PROJ_003.other_reason
+-- kukw: implements PROJ_001.symlink_rejected, PROJ_001.no_formal_base, PROJ_001.no_default_base, PROJ_001.unknown_keys_warned, PROJ_001.invalid_config, PROJ_001.unreadable_config, PROJ_001.every_command, PROJ_002.invalid_code
 /--
 The settings of the project whose root is the working directory, as
 `kukw.config.toml` there sets them, with the directory of the formal base,
@@ -115,7 +115,7 @@ inductive Unreadable where
   /-- Whether the module `mod` has a build cannot be told, because of `error`, such as without the permission to search its directory. -/
   | inaccessible (mod : Name) (error : IO.Error)
 
--- kukw: implements PROJ_003.not_built, PROJ_003.other_reason
+-- kukw: implements PROJ_003.not_built
 /--
 The `.olean` file of the module `mod` in the search path `path`, or `none` when
 it has no build. Unlike `Lean.SearchPath.findModuleWithExt`, which takes what it
@@ -131,7 +131,7 @@ def findOLean (path : Lean.SearchPath) (mod : Name) : IO (Option System.FilePath
     discard <| Kukw.Config.pathExists (package.addExtension "olean")
   return none
 
--- kukw: implements PROJ_003.not_built, PROJ_003.lean_version, PROJ_003.other_reason
+-- kukw: implements PROJ_003.not_built, PROJ_003.lean_version
 /--
 Finds why the modules `todo` and the modules that they import cannot be read
 from the search path, as they were last built: the first module that has no
@@ -359,7 +359,7 @@ def usesColor (option : Option Bool) : IO Bool := do
   let noColor := (← IO.getEnv "NO_COLOR").any (!·.isEmpty)
   return (← (← IO.getStdout).isTty) && !noColor
 
--- kukw: implements VIEW_001.rejects_other_arguments, VIEW_001.undeclared_id, VIEW_001.run_at_root, VIEW_001.reads_comments, VIEW_001.exit_status
+-- kukw: implements VIEW_001.undeclared_id, VIEW_001.run_at_root, VIEW_001.reads_comments, VIEW_001.exit_status
 /--
 Shows, with `Kukw.RequirementView`, the requirements of the formal base whose
 IDs the arguments `args` give, or every requirement with `--all`, among the

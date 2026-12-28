@@ -50,7 +50,7 @@ structure Config where
 
 namespace Config
 
--- kukw: implements PROJ_001.unknown_keys_warned, PROJ_001.invalid_config, PROJ_002.invalid_code
+-- kukw: implements PROJ_001.unknown_keys_warned
 /--
 What the table `t` of `kukw.config.toml` gives: the settings that its keys set,
 or an error that names the file and says why a setting is wrong, and the keys
@@ -85,8 +85,7 @@ def parse (input : String) : BaseIO Config := do
     let messages ← log.toList.mapM (·.toString)
     return { settings := .error s!"{file} is not valid TOML:\n{(String.join messages).trimAsciiEnd}" }
 
--- kukw: end
-
+-- kukw: implements PROJ_001.unreadable_config
 /--
 An error without the file that it names. Lean prints that file on a line of its
 own, after the message, so a message that names the file itself uses this error

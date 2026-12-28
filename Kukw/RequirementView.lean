@@ -235,6 +235,7 @@ def declaration (env : Environment) (decl : Name) (text : Option String) (isDecl
   let module := (env.getModuleIdxFor? decl).bind fun idx => env.header.moduleNames[idx.toNat]?
   return { name := privateToUserName decl, doc := ← findDocString? env decl, module, text, isDeclaration }
 
+-- kukw: implements VIEW_001.formal_definitions, VIEW_001.withdrawn
 /--
 What is shown of the requirements with the IDs `ids`, in this order, among the
 requirements of `env`, with the trace link comments `comments` of the
@@ -362,7 +363,6 @@ def patternSentence (p : CriterionPattern) (keyword : String → String := id)
   let shall := if p.trigger matches some (.unwanted _) then "THEN THE SYSTEM SHALL" else "THE SYSTEM SHALL"
   ", ".intercalate (clauses ++ [clause shall p.response])
 
--- kukw: implements VIEW_001.links_shown
 /-- What is missing where no implementation is linked to a criterion or a term. -/
 def noImplementation : String := "no implementation names it with `implements`"
 
