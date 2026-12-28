@@ -16,7 +16,8 @@ criterion, and `RequirementView` for the links that are shown.
 
 What a declaration is (`TRACE_001.rejects_definition`,
 `TRACE_001.proposition_needed`, `TRACE_001.formula_checked`,
-`TRACE_006.rejects_other_declaration`), which theorems prove it, and whether these exist
+`TRACE_006.rejects_other_declaration`), whether a theorem is about a Veil model
+(`TRACE_003.about_model`), which theorems prove it, and whether these exist
 (`TRACE_001.formula_proved`, `TRACE_001.progress_needed`) and depend on `sorryAx`, are at
 the boundary of the specs. Lean gives what a theorem depends on, and no criterion states
 it.

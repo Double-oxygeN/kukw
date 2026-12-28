@@ -256,9 +256,12 @@ structure Result where
   problems : Array Problem := #[]
   deriving Repr, Inhabited
 
+-- kukw: implements TRACE_003.exit_status, TRACE_005.exit_status
 /-- Whether the check passed. -/
 def Result.isOk (result : Result) : Bool :=
   result.problems.isEmpty
+
+-- kukw: end
 
 /-- The trace link comments of the files `files`, or none when `files` is `none`, because `code` in `kukw.config.toml` is missing or empty. -/
 def commentsOf (files : Option (Array CodeFile)) : Array Comment :=
