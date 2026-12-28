@@ -19,7 +19,8 @@ import, such as Kukw, Veil and other dependencies. Only the declarations of the
 modules `Requirements` and `Specs`, and of the modules below them, belong to the
 formal base. Which modules are read, what Lean records for a declaration
 (`TRACE_005.reads_formal_base`), and which definitions a link lets code follow
-(`TRACE_005.followed_definitions`), are at the boundary of the specs.
+(`TRACE_005.followed_definitions`, `TRACE_005.followed_model`,
+`TRACE_005.not_followed`), are at the boundary of the specs.
 -/
 
 public section

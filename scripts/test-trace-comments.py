@@ -314,7 +314,7 @@ class TraceCommentsTest(unittest.TestCase):
     # only another definition uses, also a private one, which is named without its
     # module, but no type and no other definition. Code that
     # names the criterion and follows none of them is reported.
-    # kukw: tests TRACE_005.followed_definitions, TRACE_005.reads_formal_base, TRACE_005.follows_linked, TRACE_007.missing_follows, TRACE_007.report, TRACE_003.exit_status; checks TraceComments.unlinkedDeclaration_mem_problems, MissingLinks.mem_missingFollows
+    # kukw: tests TRACE_005.followed_definitions, TRACE_005.not_followed, TRACE_005.reads_formal_base, TRACE_005.follows_linked, TRACE_007.missing_follows, TRACE_007.report, TRACE_003.exit_status; checks TraceComments.unlinkedDeclaration_mem_problems, MissingLinks.mem_missingFollows
     def test_reports_code_that_follows_no_definition(self) -> None:
         self.write(
             "src/Main.lean",

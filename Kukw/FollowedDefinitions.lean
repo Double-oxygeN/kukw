@@ -21,7 +21,7 @@ namespace Kukw.FollowedDefinitions
 
 open Lean
 
--- kukw: implements TRACE_005.followed_definitions
+-- kukw: implements TRACE_005.not_followed
 /-- Whether a value of the type `type` is a type, for all parameters: a proposition is none, and neither is a predicate. -/
 private def givesType : Expr → Bool
   | .forallE _ _ body _ => givesType body
@@ -44,6 +44,7 @@ def isDefinition (env : Environment) (isOwn : Name → Bool) (name : Name) : Boo
     | some info => (info.isDefinition || info matches .opaqueInfo _ | .inductInfo _) && !givesType info.type
     | none => false
 
+-- kukw: implements TRACE_005.followed_definitions
 /-- The declarations that the declaration `name` of the formal base of `env` names: in the value of a definition, and in the constructors of a structure or an inductive type or predicate, such as in the constraint of a field. -/
 private def namesIn (env : Environment) (isOwn : Name → Bool) (name : Name) : Array Name :=
   if !isOwn name then #[] else
@@ -65,6 +66,7 @@ where
       if seen.contains name then go rest seen
       else go ((namesIn env isOwn name).toList ++ rest) (seen.insert name)
 
+-- kukw: implements TRACE_005.followed_model
 /--
 The actions of the Veil models of `env`, and what initializes them, by the names of
 the models. Veil defines the transition of each below its name, and this name is
@@ -80,6 +82,7 @@ def modelActions (env : Environment) (isOwn : Name → Bool) : NameMap (Array Na
       else map
     | _ => map
 
+-- kukw: implements TRACE_005.followed_definitions, TRACE_005.followed_model
 /--
 The definitions that the link `link` lets code follow, by their names as a `kukw:`
 comment writes them, where `actions` are those of `modelActions`: those that its

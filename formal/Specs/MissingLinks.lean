@@ -26,7 +26,8 @@ type, as `formalizes` checks, and the report (`TRACE_007.report`), are at the
 boundary of the spec. So are the declarations that the claim of a link names
 (`names`) and those that the type of a declaration names (`signature`), which Lean
 gives (`TRACE_007.type_use`), and the definitions that a link lets code follow
-(`followable`, `TRACE_005.followed_definitions`).
+(`followable`, `TRACE_005.followed_definitions`, `TRACE_005.followed_model`,
+`TRACE_005.not_followed`).
 
 The links at the end of the module state, for each theorem, the proposition
 that formalizes an acceptance criterion of `TRACE_007`.

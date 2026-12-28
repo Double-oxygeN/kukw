@@ -261,12 +261,20 @@ requirement TRACE_005 where
       shall "report it"
     /-- `kukw check-links` reports each name after `follows` that is neither a type that a spec links to a term that the comment names, nor a definition that a criterion that it names lets the code follow. When one of these is not declared, only that is reported. -/
     criterion follows_linked proved
-      if "`kukw check-links` is run at the root of a project, and a name after `follows` is a declaration of the {formal_base} that no {spec_link} links to one of the terms that the comment names, and that none of the acceptance criteria that it names lets the code follow, as `followed_definitions` states, and all of these criteria and terms are declared"
+      if "`kukw check-links` is run at the root of a project, and a name after `follows` is a declaration of the {formal_base} that no {spec_link} links to one of the terms that the comment names, and that none of the acceptance criteria that it names lets the code follow, as `followed_definitions`, `followed_model` and `not_followed` state, and all of these criteria and terms are declared"
       shall "report it"
-    /-- A criterion lets the code follow the definitions that its propositions use, directly or through other definitions and types, the actions of the Veil models of its properties, and the other declarations of a Veil model that are linked to it, but no theorem, no property, no trusted invariant and no type. -/
+    /-- Code can follow what the propositions of its criterion are about, also a helper that only another definition uses. -/
     criterion followed_definitions tested
-      when "`kukw check-links` finds the definitions that an acceptance criterion lets the code follow"
-      shall "take those that the proposition after `as` of each {spec_link} to the criterion, and the expression of each {linked_property}, name directly or through other definitions and types of the {formal_base}, such as in the constraint of a type, the actions and the initializer of the Veil model of each {linked_property} and each {linked_temporal_property}, and each other declaration of a Veil model that a {spec_link} links to the criterion, but no theorem, no {veil_property}, no {temporal_property}, no trusted invariant, no type, and no field and no constructor of a type"
+      when "a proposition formalizes an acceptance criterion"
+      shall "let the code that implements the criterion follow the definitions that the proposition names, directly or through other definitions and types of the {formal_base}"
+    /-- Code can follow the actions of the model whose property formalizes its criterion, and what else of a model is linked to the criterion. -/
+    criterion followed_model tested
+      when "declarations of a Veil model are linked to an acceptance criterion"
+      shall "let the code that implements the criterion follow these declarations, and, for a {linked_property} or a {linked_temporal_property}, the actions and the initializer of its model"
+    /-- Code for a criterion follows neither a claim nor a type: a test checks a claim, and a type belongs to a term. -/
+    criterion not_followed tested
+      if "a name after `follows` is a theorem, a {veil_property}, a {temporal_property}, a trusted invariant, a type, or a field or a constructor of a type"
+      shall "not let the code that implements an acceptance criterion follow it"
     /-- `kukw check-links` reads the declarations of the modules of the formal base, and tells theorems, properties and other declarations apart. -/
     criterion reads_formal_base tested
       when "`kukw check-links` is run at the root of a project"
@@ -378,10 +386,10 @@ requirement TRACE_007 where
     criterion type_use tested
       when "`kukw check-links` finds the types that a proposition uses"
       shall "take as the propositions of a criterion at `proved` what the links to it state after `as`, and as those of a criterion at `modelChecked` the expression of each {linked_property}, and take a type as used by a proposition when the proposition names the type, or names a declaration in whose own type the type occurs, such as a field of a structure, a constructor or a function, but not when the type occurs only in the definition of a declaration that the proposition names, in a field of a structure that the proposition does not name, in an action of a Veil model, or in a component of its state that the proposition does not name"
-    /-- `kukw check-links` reports exactly the pairs of an `implements` comment and a criterion at `modelChecked` or `proved` that it names, where the comment follows no definition that the criterion lets the code follow. A criterion without a proposition is reported by `TRACE_003` instead. -/
+    /-- Code that implements a formalized criterion but follows no definition of it is reported, because no proof may cover it. -/
     criterion missing_follows proved
       when "`kukw check-links` is run at the root of a project"
-      shall "report as following no definition exactly the well-formed `implements` comments that name an acceptance criterion of a declared requirement whose decided {verification_level} is `modelChecked` or `proved`, when a proposition formalizes the criterion and the comment names after `follows` no definition that the criterion lets the code follow, as `TRACE_005.followed_definitions` states, each with the criterion"
+      shall "report exactly the pairs of a well-formed `implements` comment and an acceptance criterion that it names, at `modelChecked` or `proved` as its decided {verification_level} and formalized by a proposition, where the comment follows no definition that the criterion lets it follow"
     /-- The report of `kukw check-links` names the file and the line of each comment that this requirement states, and counts the criteria and the terms whose implementation it checked. -/
     criterion report tested
       when "`kukw check-links` is run at the root of a project"

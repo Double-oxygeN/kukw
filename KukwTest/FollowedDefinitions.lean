@@ -118,7 +118,7 @@ meta def namesOfTheorem (decl : Name) : CommandElabM (Array Name) := do
 -- A theorem lets code follow the definitions and the predicates that its
 -- proposition names, and those that they use, such as `double` and `half`, also in the
 -- constraint of a type, but no type, no field, no constructor and no theorem.
--- kukw: tests TRACE_005.followed_definitions
+-- kukw: tests TRACE_005.followed_definitions, TRACE_005.not_followed
 run_cmd do
   let names ← namesOfTheorem `FollowTest.claim
   let expected := #[`FollowTest.double, `FollowTest.quadruple, `FollowTest.isBig, `FollowTest.half, `FollowTest.Halves, `FollowTest.isSmall]
@@ -131,7 +131,7 @@ run_cmd do
 -- A property and a temporal property of a Veil model let code follow what they
 -- name, and the actions and the initializer of their model, but not the property
 -- itself, and no other ghost relation.
--- kukw: tests TRACE_005.followed_definitions
+-- kukw: tests TRACE_005.followed_definitions, TRACE_005.followed_model, TRACE_005.not_followed
 run_cmd do
   let env := (← getEnv).setExporting false
   let expected := #[`FollowModel.is_set, `FollowModel.set_flag, `FollowModel.keep, `FollowModel.initializer]
@@ -141,7 +141,7 @@ run_cmd do
 
 -- An action that is linked to a criterion is followed itself, but not a property that
 -- is no claim of the criterion, and not a trusted invariant.
--- kukw: tests TRACE_005.followed_definitions
+-- kukw: tests TRACE_005.followed_model, TRACE_005.not_followed
 run_cmd do
   expectNames (← followed `FollowModel.keep .modelDeclaration #[]) #[`FollowModel.keep]
   expectNames (← followed `FollowModel.flag_bool .modelDeclaration #[]) #[]
