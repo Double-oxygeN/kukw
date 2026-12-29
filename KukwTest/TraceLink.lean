@@ -482,7 +482,41 @@ formalizes test_set with flag_kept
 end TermTest
 
 in_glossary_module glossary_term test_later where
-  definition := "what is linked after a model"
+  definition := "what no link stays for"
+
+veil module EnumTest
+
+enum zone = { ambient, chilled }
+relation stored : zone → Bool
+
+#gen_state
+
+theory ghost function Zone : Type := zone
+theory ghost relation is_chilled (x : zone) := x = chilled
+
+after_init {
+  stored Z := false
+}
+
+action store (x : zone) {
+  stored x := true
+}
+
+-- A value of an `enum` has only a name that Veil makes, so it is linked under a name of
+-- its own, as the `enum` itself is.
+-- kukw: tests TRACE_006.rejects_enum_value
+/-- error: 'chilled' is a value of the `enum` 'EnumTest.zone' of a Veil model, for which Veil makes a name that no spec writes: give it a name in the model, such as with `theory ghost relation is_chilled (x : zone) := x = chilled`, and link that to the term 'test_later' -/
+#guard_msgs in
+formalizes test_later with chilled
+-- kukw: tests TRACE_006.rejects_enum_value
+/-- error: 'chilled' is a value of the `enum` 'EnumTest.zone' of a Veil model, for which Veil makes a name that no spec writes: give it a name in the model, such as with `theory ghost relation is_chilled (x : zone) := x = chilled`, and link that to the term 'test_later' -/
+#guard_msgs in
+formalizes test_later with zone_IndT.chilled
+-- kukw: tests TRACE_006.accepts_link, TRACE_006.links
+expect_term_link formalizes test_later with is_chilled records EnumTest.is_chilled "theory ghost relation is_chilled (x : zone) := x = chilled"
+expect_term_link formalizes test_later with Zone records EnumTest.Zone "theory ghost function Zone : Type := zone"
+
+end EnumTest
 
 -- After the end of its model, a declaration is linked and recorded in the same way.
 -- kukw: tests TRACE_006.accepts_link, TRACE_006.links, TRACE_005.component_name, VIEW_001.formal_definitions

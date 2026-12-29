@@ -273,7 +273,7 @@ formalizes ship with ship
 ```
 
 - A component of the state or the theory of a Veil model is named by the model and its own name, such as `Warehouse.reserved_for`, also in a `kukw:` comment, or, in a link inside the model, by its own name alone, as `TRACE_005` states.
-- A basic type of a Veil model, `type item` or `enum zone = { ambient, chilled }`, is no declaration of Lean. When a term names it, give it a name with `theory ghost function Cargo : Type := item`, and link that.
+- A basic type of a Veil model, `type item` or `enum zone = { ambient, chilled }`, is no declaration of Lean. When a term names it, give it a name with `theory ghost function Cargo : Type := item`, and link that. A value of an `enum` gets a name too, such as with `theory ghost relation is_chilled (z : zone) := z = chilled`: a link of the value itself is an error, because the name that Veil makes for it stands in no spec.
 - A predicate serves better than a type of the values that satisfy it when propositions apply it: `¬ used n` is shorter than `¬ ∃ i : UsedId, i.1 = n`. A type serves better where propositions quantify over the values or a function takes them.
 
 A link does not mean that the declaration can decide whether something is what the term names.

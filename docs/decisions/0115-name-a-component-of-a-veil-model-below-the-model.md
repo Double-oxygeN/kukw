@@ -26,7 +26,9 @@ This was asked in [#159](https://github.com/Double-oxygeN/kukw/issues/159).
 
 Chosen option: "By the model and the component, such as `Warehouse.reserved_for`", because this is what the spec writes, as for an action or a ghost relation.
 
-The rule is stated by `TRACE_005`, and described in [docs/formal-base.md](../formal-base.md#links-to-terms).
+A value of an `enum` of a model has only a name that Veil makes, such as `Warehouse.zone_EnumClass.chilled`. For the same reason, it is not linked under this name: the spec gives it one of its own, such as with a ghost relation, as it does for a basic type of the model.
+
+The rules are stated by `TRACE_005` and `TRACE_006`, and described in [docs/formal-base.md](../formal-base.md#links-to-terms).
 
 ### Consequences
 

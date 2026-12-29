@@ -388,6 +388,20 @@ meta def resolveTermDeclaration (stx : Ident) : CommandElabM Name := do
   | none => liftCoreM <| realizeGlobalConstNoOverloadWithInfo stx
 
 /--
+When the declaration `decl` is what Veil makes of a value of an `enum` of a Veil model, the
+`enum`, such as `Warehouse.zone`: a value `chilled` is a field of the class
+`Warehouse.zone_EnumClass`, or a constructor of the type of which Veil makes the values
+for `#model_check`.
+-/
+meta def enumOfValue? (env : Environment) (decl : Name) : Option Name := do
+  guard (env.isProjectionFn decl || env.find? decl matches some (.ctorInfo _))
+  let .str model made := (privateToUserName decl).getPrefix | none
+  let written ← ["_EnumClass", "_IndT"].findSome? (made.dropSuffix? ·)
+  let enum := model ++ Name.mkSimple written.toString
+  guard (env.contains (Veil.Name.toEnumClass enum))
+  return enum
+
+/--
 Links the declaration written in `declStxs` to the term whose reference name is written
 at `termStx`. `proposition?` is the proposition after `as`, which such a link
 does not have.
@@ -407,6 +421,9 @@ meta def elabTermLink (termStx : Ident) (proposition? : Option Syntax) (declStxs
   if component?.isNone then
     if let some claim := ← claimKind? decl then
       throwErrorAt declStx "'{name}' is {claim}, which states a claim: link it to an acceptance criterion, and to the term '{term}' the declaration that represents it, such as a type, a predicate or an action"
+  if let some enum := enumOfValue? (← getEnv) decl then
+    let value := name.componentsRev.head!
+    throwErrorAt declStx "'{value}' is a value of the `enum` '{enum}' of a Veil model, for which Veil makes a name that no spec writes: give it a name in the model, such as with `theory ghost relation is_{value} (x : {enum.componentsRev.head!}) := x = {value}`, and link that to the term '{term}'"
   if let some declaredIn := ← otherModule? decl then
     throwErrorAt declStx "'{name}' is declared in {declaredIn}: a declaration is linked in the module that declares it, so link it there, or declare what represents '{term}' here, such as with `abbrev`, and link that"
   unless isPlainName name do

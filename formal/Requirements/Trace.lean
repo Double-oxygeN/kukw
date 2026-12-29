@@ -336,6 +336,10 @@ requirement TRACE_006 where
     criterion rejects_name tested
       if "a {spec_link} to a term names a declaration whose full name has a part that is no identifier without `«»`, such as a name with a space or with a digit at its start"
       shall "report an error"
+    /-- A value of an `enum` of a Veil model has only a name that Veil makes, which no spec writes, so a link of it to a term is an error that says to give it a name in the model. -/
+    criterion rejects_enum_value tested
+      if "a {spec_link} to a term names a value of an `enum` of a Veil model"
+      shall "report an error that says how to give the value a name in the model, such as with a `ghost relation`, which can be linked"
     /-- One declaration represents a term, so a second link to a term is an error where the first one is seen, also when it names the same declaration. `TRACE_007` states what is reported for the others. -/
     criterion rejects_second_link tested
       if "a {spec_link} names a term to which another {spec_link} in the same module, or in a module that it imports, directly or through the `public import` of other modules, already links a declaration"
