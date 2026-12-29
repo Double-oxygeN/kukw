@@ -18,7 +18,7 @@ public section
 
 namespace Kukw
 
--- kukw: implements link_range; follows LinkRanges.Range
+-- kukw: follows LinkRanges.Range
 /-- The lines of a file that a trace link comment covers, from 1. -/
 structure LinkRange where
   /-- The first line, that of the comment. -/
@@ -29,6 +29,7 @@ structure LinkRange where
 
 namespace LinkRange
 
+-- kukw: end
 /-- A line of a file of the implementation or the tests. -/
 inductive Line where
   /-- A line of whitespace alone. -/
@@ -39,7 +40,7 @@ inductive Line where
   | comment (indentation : Nat) (read : Except String TraceComment)
   deriving Repr, Inhabited
 
--- kukw: implements TRACE_008.indentation; follows LinkRanges.lineOf
+-- kukw: follows LinkRanges.lineOf
 /--
 The line with the text `text`, in a file whose line comments start with
 `lineComment`. The indentation of a comment is the number of the whitespace
@@ -57,7 +58,7 @@ def lineOf (lineComment text : String) : Line :=
 def linesOf (lineComment text : String) : Array Line :=
   (text.splitOn "\n").toArray.map (lineOf lineComment)
 
--- kukw: implements TRACE_008.range; follows LinkRanges.range
+-- kukw: follows LinkRanges.range
 /--
 The range of the comment at the index `i`, from 0, of the lines `lines`: it ends
 at the last line that is not blank before the next comment, of any form, with
@@ -76,6 +77,7 @@ def range (lines : Array Line) (i : Nat) : LinkRange := Id.run do
       | _ => continue
   return { first := i + 1, last := last + 1 }
 
+-- kukw: end
 /-! ## The check -/
 
 /-- What the check of the ranges of a file reports, with the line of the comment, from 1. -/
@@ -86,7 +88,7 @@ inductive Problem where
   | noCode (file : String) (line : Nat)
   deriving BEq, Repr, Inhabited
 
--- kukw: implements TRACE_008.useless_end, TRACE_008.no_code; follows LinkRanges.problems
+-- kukw: follows LinkRanges.problems
 /--
 What the check reports for the lines `lines` of the file `file`, in their order.
 A comment of a wrong form starts and ends ranges as a link does, but nothing is
@@ -110,7 +112,7 @@ def problems (file : String) (lines : Array Line) : Array Problem := Id.run do
         found := found.push (.noCode file (i + 1))
   return found
 
--- kukw: implements TRACE_008.report
+-- kukw: end
 /-- The line of the report for `problem`. -/
 def Problem.message : Problem → String
   | .uselessEnd file line =>

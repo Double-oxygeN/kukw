@@ -36,7 +36,7 @@ inductive Linked where
   `kukw check-links` finds it.
   -/
   | modelTheorem
-  -- kukw: implements linked_property; follows SpecLinks.LinkedProperty
+  -- kukw: follows SpecLinks.LinkedProperty
   /--
   An `invariant` or a `safety` property of a Veil model, linked inside its model,
   with the theorems of the verification conditions of the model that prove it: every
@@ -44,7 +44,7 @@ inductive Linked where
   not prove.
   -/
   | property (conditions : Array Name)
-  -- kukw: implements linked_temporal_property; follows SpecLinks.LinkedTemporalProperty
+  -- kukw: follows SpecLinks.LinkedTemporalProperty
   /--
   A temporal property of a Veil model, linked inside its model with its formula,
   with its proof: the theorem that proves the property and the theorem that every
@@ -103,7 +103,7 @@ structure TermLink where
   text : Option String := none
   deriving Repr, BEq, Inhabited
 
--- kukw: implements spec_link; follows SpecLinks.SpecLink
+-- kukw: follows SpecLinks.SpecLink
 /-- What is written with `formalizes` in a spec: a link to a criterion or to a term. -/
 inductive SpecLink where
   /-- A link to a criterion. -/
@@ -112,6 +112,7 @@ inductive SpecLink where
   | term (link : TermLink)
   deriving Repr, BEq, Inhabited
 
+-- kukw: end
 /-- The trace links declared with `formalizes`, collected across imported modules. -/
 initialize specLinkExt : SimplePersistentEnvExtension SpecLink (Array SpecLink) ←
   registerSimplePersistentEnvExtension {
@@ -120,14 +121,14 @@ initialize specLinkExt : SimplePersistentEnvExtension SpecLink (Array SpecLink) 
     addImportedFn := fun modules => modules.foldl (· ++ ·) #[]
   }
 
--- kukw: implements TRACE_003.reported; follows SpecLinks.linksToCriteria
+-- kukw: follows SpecLinks.linksToCriteria
 /-- The trace links to criteria declared in `env`. -/
 def traceLinks (env : Environment) : Array TraceLink :=
   (allEntries specLinkExt env).filterMap fun
     | .criterion link => some link
     | .term _ => none
 
--- kukw: implements TRACE_007.unfollowed_definition; follows SpecLinks.linksToTerms
+-- kukw: follows SpecLinks.linksToTerms
 /-- The trace links to terms declared in `env`. -/
 def termLinks (env : Environment) : Array TermLink :=
   (allEntries specLinkExt env).filterMap fun
@@ -183,7 +184,6 @@ private partial def unfoldLocal (e : Expr) : Expr :=
     | .letE _ _ value body _ => some (unfoldLocal (body.instantiate1 value))
     | _ => none
 
--- kukw: implements TRACE_007.type_use
 /--
 The declarations that `claim` names: a proposition, or, with the name `model` of a
 Veil model, the definition that Veil gives to a property or a formula of it.
@@ -215,7 +215,6 @@ where
     | .lam _ _ body _ => belowParameters body
     | e => e
 
--- kukw: implements veil_property
 /--
 When the declaration `decl` of `env` is a property or a trusted invariant of a
 Veil model, the model, found from the conjunction of the properties and
@@ -244,7 +243,6 @@ def veilPropertyModel? (env : Environment) (decl : Name) : Option Name := Id.run
       pending := rest
   return none
 
--- kukw: implements temporal_property
 /--
 When the declaration `decl` of `env` is a temporal property of a Veil model that
 can be proved, the model. Veil defines such a property as a predicate on the runs

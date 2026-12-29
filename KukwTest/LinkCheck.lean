@@ -227,7 +227,7 @@ run_cmd do
     withoutProperty := criteriaWithoutProperty criteria links
     disallowed := disallowedLinks criteria links
     comments := TraceCommentCheck.check env (some #[testFile])
-    implementation := { criterionCount := 8, criteria := #[COVER_001.second] } }
+    implementation := { criterionCount := 8, criteria := #[COVER_001.third] } }
   let expected := "\n".intercalate [
     "Checked the links to 3 criteria at proved and 4 criteria at modelChecked.",
     "error: COVER_001.third is at proved, but no spec links to it with `formalizes`",
@@ -236,30 +236,32 @@ run_cmd do
     "error: COVER_001.fourth is at proved, but it links CoverTest.turn_on, which is neither a theorem nor a temporal property of a Veil model linked inside its model with its formula",
     "error: COVER_003.with_theorem is at modelChecked, but it links cover_first, which is not a declaration of a Veil model linked inside that model",
     "Checked 1 trace link comment in 1 file, and the tests of 1 criterion at tested.",
-    "Checked the implementation of 8 criteria and 0 terms.",
-    "error: COVER_001.second has no implementation: no comment names it with `implements`"] ++ "\n"
+    "Checked the implementation of 8 criteria at modelChecked or proved and of 0 terms with a type.",
+    "error: COVER_001.third is at proved, but no implementation follows a definition that its propositions name, or an action of its model, with `follows`"] ++ "\n"
   unless result.report == expected do
     Lean.throwError m!"unexpected report:\n{result.report}"
 
 -- The check fails when it finds anything, or when the check of the comments or
 -- that of the implementation reports something, and passes only when none finds
--- anything. Without comments, every criterion lacks an implementation.
+-- anything. Without comments, every formalized criterion lacks an implementation, and
+-- no other one does.
 -- kukw: tests TRACE_003.exit_status, TRACE_005.exit_status
 run_cmd do
   let env ← Lean.getEnv
   let withoutTest := check env (some #[])
   unless !withoutTest.isOk && withoutTest.comments.problems.contains (.missingTest `COVER_001.second) &&
-      withoutTest.implementation.criteria.contains COVER_001.second do
+      !withoutTest.implementation.criteria.contains COVER_001.second &&
+      !withoutTest.implementation.criteria.isEmpty do
     Lean.throwError m!"unexpected result: {repr withoutTest.comments.problems}"
   let notConfigured := check env none
   unless !notConfigured.isOk && notConfigured.comments.problems.contains (.missingTest `COVER_001.second) &&
-      notConfigured.implementation.criteria.size == notConfigured.implementation.criterionCount do
+      notConfigured.implementation.criteria == withoutTest.implementation.criteria do
     Lean.throwError m!"unexpected result: {repr notConfigured.comments.problems}"
 
 #guard (({ comments := { fileCount := some 0 } } : Result).report) ==
-  "Checked the links to 0 criteria at proved and 0 criteria at modelChecked.\nChecked 0 trace link comments in 0 files, and the tests of 0 criteria at tested.\nChecked the implementation of 0 criteria and 0 terms.\nNo problems found.\n"
+  "Checked the links to 0 criteria at proved and 0 criteria at modelChecked.\nChecked 0 trace link comments in 0 files, and the tests of 0 criteria at tested.\nChecked the implementation of 0 criteria at modelChecked or proved and of 0 terms with a type.\nNo problems found.\n"
 #guard (({ provedCount := 1, modelCheckedCount := 1, comments := { fileCount := some 0 } } : Result).report) ==
-  "Checked the links to 1 criterion at proved and 1 criterion at modelChecked.\nChecked 0 trace link comments in 0 files, and the tests of 0 criteria at tested.\nChecked the implementation of 0 criteria and 0 terms.\nNo problems found.\n"
+  "Checked the links to 1 criterion at proved and 1 criterion at modelChecked.\nChecked 0 trace link comments in 0 files, and the tests of 0 criteria at tested.\nChecked the implementation of 0 criteria at modelChecked or proved and of 0 terms with a type.\nNo problems found.\n"
 -- kukw: tests TRACE_003.exit_status, TRACE_005.exit_status
 #guard !({ comments := { problems := #[.missingTest `COVER_001.second] } } : Result).isOk &&
   !({ unlinked := #[COVER_001.third] } : Result).isOk &&

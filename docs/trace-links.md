@@ -1,6 +1,6 @@
 # Trace links from the code of a target project
 
-The implementation and the tests of a target project, Kukw included, link to the acceptance criteria they serve, the implementation also to the terms of the glossary that it treats, and both to the spec declarations they follow and check, with `kukw:` line comments.
+The implementation of a target project, Kukw included, links to the types and the definitions of the specs that it follows, and the tests link to the acceptance criteria that they check and to the claims of the specs, with `kukw:` line comments.
 This document describes how a project writes them, as far as the requirements of Kukw do not state it.
 The requirements of Kukw are in [formal/Requirements/](../formal/Requirements/), and are named below by their IDs.
 Specs link to criteria, and to the terms of the [glossary](formal-base.md#glossary), with `formalizes` instead, as `TRACE_001` and `TRACE_006` state.
@@ -9,8 +9,8 @@ Specs link to criteria, and to the terms of the [glossary](formal-base.md#glossa
 
 ## What Kukw reads
 
-- The form of a `kukw:` comment is stated by `TRACE_004`: the marker `kukw:`, the kind `implements` with acceptance criteria or with terms, or `tests` with acceptance criteria, and, after a semicolon, `follows` or `checks` with the names of spec declarations; or `end` alone, which links nothing (see [What a comment covers](#what-a-comment-covers)).
-- Kukw reads the comments of the files that the setting `code` of `kukw.config.toml` names, each with its line comment, as `PROJ_002` states, and checks them as `TRACE_005` states. It also reports the criteria and the terms that no implementation is linked to, the types linked to a term that no implementation follows, the terms that no criterion refers to, and the terms that have more than one type, or none although a criterion needs it, or one that the propositions of such a criterion do not use, and the comments that name such a criterion and follow no definition of it, as `TRACE_007` states, and the comments whose range is wrong, as `TRACE_008` states.
+- The form of a `kukw:` comment is stated by `TRACE_004`: the marker `kukw:`, then `follows` with the names of spec declarations; or `tests` with acceptance criteria and, after a semicolon, `checks` with the names of spec declarations; or `end` alone, which links nothing (see [What a comment covers](#what-a-comment-covers)).
+- Kukw reads the comments of the files that the setting `code` of `kukw.config.toml` names, each with its line comment, as `PROJ_002` states, and checks them as `TRACE_005` states. It also reports the formalized criteria of whose definitions no implementation follows one, the types linked to a term that no implementation follows, the terms that no criterion refers to, and the terms that have more than one type, or none although a criterion needs it, or one that the propositions of such a criterion do not use, as `TRACE_007` states, and the comments whose range is wrong, as `TRACE_008` states.
 - Kukw reads every line of these files whose text, after leading whitespace, starts with the line comment and the marker, also in a string or a block comment. A line of a fixture or an example that would start this way is written another way, such as in a string of its own.
 
 <a id="placement"></a>
@@ -19,12 +19,12 @@ Specs link to criteria, and to the terms of the [glossary](formal-base.md#glossa
 
 A `kukw:` comment stands on a line of its own that holds only the comment, directly above what it links, and above its doc comment if it has one.
 It links a declaration, a command, or a named part of a declaration, such as a field or a constructor of a type or a column of a table, because a part alone may represent what a term names.
-It does not link a line inside a function: code there that treats a term is linked once it is a declaration of its own, and until then review finds it.
+It does not link a line inside a function: code there that corresponds to a definition is linked once it is a declaration of its own, and until then review finds it.
 At most one such line stands above a declaration, a command or a part. A test that would need several, such as to pair groups of the criteria that it checks with the spec declarations whose claims it checks for them, is split into tests that each need one.
 A language other than Lean uses its own line comment, such as `#` in Python, directly above a function, a method or a class.
 
 ```lean
--- kukw: implements CORE_001.semantic_version; follows Version.render
+-- kukw: follows Version.render
 /-- Renders a version. -/
 def render (v : Version) : String := ...
 
@@ -33,7 +33,7 @@ def render (v : Version) : String := ...
 
 structure User where
   name : String
-  -- kukw: implements last_login
+  -- kukw: follows Users.LastLogin
   /-- When the user logged in last, as Unix time. -/
   lastLogin : UInt64
 ```
@@ -61,29 +61,28 @@ Kukw finds the range from the comments and their indentation alone, in the same 
 A `kukw: end` is needed where the lines below the code of a link do not belong to it, such as after a linked field, or before a helper that no link stands for:
 
 ```lean
--- kukw: implements user
+-- kukw: follows Users.User
 structure User where
   name : String
-  -- kukw: implements last_login
+  -- kukw: follows Users.LastLogin
   /-- When the user logged in last, as Unix time. -/
   lastLogin : UInt64
   -- kukw: end
   email : String
 ```
 
-The `kukw: end` has the indentation of the field, so it ends the range of `last_login`, and not that of `user`, which covers the whole structure.
-Without it, the range of `last_login` would cover `email` too, and what is below the structure up to the next `kukw:` comment.
+The `kukw: end` has the indentation of the field, so it ends the range of the field, and not that of the structure, which covers all of it.
+Without it, the range of the field would cover `email` too, and what is below the structure up to the next `kukw:` comment.
 `kukw show-requirements` shows the first and the last line of each range.
 
 <a id="what-a-comment-names"></a>
 
 ## What a comment names
 
-A comment has two sides. Before the semicolon, it names what the code is responsible for or what the test checks: criteria, and terms after `implements`. After the semicolon, it names declarations of the specs, if there are any: the code follows types, definitions and actions, which say what something is or does, and a test checks claims.
-A criterion is written `<ID>.<name>`, and a term by its reference name, so that the two are told apart by their form. A comment names criteria or terms, not both.
+The implementation names what it follows, and a test names what it checks:
 
-A criterion refers to terms, and the proposition that formalizes the criterion uses the types that the specs link to these terms ([docs/formal-base.md](formal-base.md#use-of-types)).
-A link to a term shows how the system treats what the term names, such as the type that represents it, and not that the code can decide what the term applies to ([docs/formal-base.md](formal-base.md#links-to-terms)). A comment of the implementation stays in one of these layers:
+- **The implementation** names after `follows` the declarations of the specs that it corresponds to, and nothing else. Which criteria and which term they serve is found from the specs: a proposition that uses the definition formalizes the criteria, and a spec links the type to the term.
+- **A test** names after `tests` the acceptance criteria that it checks, written `<ID>.<name>` and never a requirement alone, and after `checks` the theorems and properties of a spec whose claims it checks with representative values; this holds also for a test that runs the program as a user does. A test may name a criterion at any verification level, such as one at `proved` whose spec it checks in this way. A declaration after `checks` does not have to be linked to anything.
 
 ```mermaid
 flowchart LR
@@ -92,46 +91,39 @@ flowchart LR
     claim -- "formalizes" --> criterion
     type -- "represents" --> term
     claim -- "uses" --> definition["Definition or action"]
-    behavior["Code of the behavior"] -- "implements" --> criterion
-    behavior -- "follows" --> definition
+    code["Code"] -- "follows" --> definition
+    code -- "follows" --> type
     test["Test"] -- "tests" --> criterion
     test -- "checks" --> claim
-    meaning["Code of the term"] -- "implements" --> term
-    meaning -- "follows" --> type
 ```
 
-What the implementation names depends on what the code does:
+What a comment names depends on what the code corresponds to:
 
-| The code | Names | Example |
+| The code | Names after `follows` | Example |
 | --- | --- | --- |
-| represents or treats what a term names, and a spec does too | the term, and the type that the spec links to it | `implements used_id; follows Ids.UsedId` |
-| represents or treats what a term names, and no spec does | the term | `implements last_login` |
-| decides a behavior that a spec formalizes | the criterion, and the definition of the spec, or the action of a Veil model, that it corresponds to | `implements CORE_001.semantic_version; follows Version.render` |
-| makes what the specs take as given, such as what a file has | a criterion at `tested` that states it | `implements CORE_001.reads_version` |
-| writes a result of the specs as text | a criterion at `tested` that states it | `implements CORE_001.report` |
-| decides a behavior that no spec formalizes, such as what a command prints | the criterion | `implements CORE_001.prints_version` |
-| does both | it is split, or it calls the code of the term, so that each part names its own | |
-| only passes work on to other code | nothing: it needs no comment | |
+| represents what a term names, such as a type, a field or a constructor of a type, a column of a table, or a function that gives all values of the type | the type that a spec links to the term | `follows Ids.UsedId` |
+| does what a definition of a spec says | the definition, or the action of a Veil model | `follows Version.render` |
+| makes what the specs take as given, such as what a file has | nothing | |
+| writes a result of the specs as text | nothing | |
+| decides a behavior that no spec formalizes, such as what a command prints | nothing | |
+| treats a term that no spec has a type for | nothing | |
+| only passes work on to other code | nothing | |
 
-- The implementation names the acceptance criteria or the terms of the [glossary](formal-base.md#glossary) that it implements, after `implements`, never a requirement alone. After `follows`, it names for a term the type that a spec links to it, and for a criterion the definitions that it corresponds to (see [Code and definitions](#code-and-definitions)), and no theorem and no property.
-- Code implements a criterion when it would have to be changed if the criterion were changed. A type or a helper that is only used, or code that only calls other code, does not. Review asks this question of every link.
-- When code would name many criteria, choose what fits the case: name the criteria, name a term, split the code, or state a behavior that several requirements repeat only once. When neither a criterion nor a term fits, either the code needs no link, or a criterion or a term is missing.
-- A test names the acceptance criteria that it checks, after `tests`, and the theorems and properties of a spec whose claims it checks with representative values, after `checks`; this holds also for a test that runs the program as a user does. A test may name a criterion at any verification level, such as one at `proved` whose spec it checks in this way.
-- Kukw reports as an error a comment that names a requirement alone, or both a criterion and a term. A declaration after `checks` does not have to be linked to anything.
-- Every criterion, at every verification level, and every term has an implementation that names it. Until it has, `kukw check-links` fails, also when the specs and the proofs are complete: the requirement is not met yet. For a criterion below `modelChecked`, the link shows where the code is, for review; that the criterion holds is shown by its tests.
-- Declarations below each other that implement the same criteria have one comment, whose [range](#what-a-comment-covers) covers them.
-- When a requirement is withdrawn, the comments that link to it are removed with it.
+- The form of the code does not decide what it corresponds to, and Kukw does not read its language. Review checks that a comment names what fits.
+- Code corresponds to a type of a spec when one can say, for each value of the type of the spec, what in the code represents it. The two need not be built in the same way, and a type of the code need not carry the constraint of the other: the function that ensures it follows the definition that states it.
+- Code without a comment is not less checked: what it does is stated by criteria at `tested`, and the tests run it. When such a test fails, its criterion, its output and the last changes lead to the cause, which may be anywhere on the path that the test runs.
+- Neighboring declarations that follow the same definition have one comment, whose [range](#what-a-comment-covers) covers them.
 
 <a id="code-and-definitions"></a>
 
 ## Code and definitions
 
-Code that implements a criterion that a spec formalizes names after `follows` the definition that it corresponds to, so that a reader compares the two side by side.
-The theorems that hold of the definition are found from the criterion.
+Code that a spec has a counterpart for names it after `follows`, so that a reader compares the two side by side.
+The proofs speak of the spec, and nothing else connects them to the code.
 
-- **What can be named.** A criterion lets the code follow the definitions that its propositions use, directly or through other definitions and types, the actions and the initializer of the Veil model of its properties, and the other declarations of a Veil model that a spec links to it, as `TRACE_005` states. What claims something, such as a theorem, a property or a trusted invariant, is not among them. Kukw reports any other name.
-- **What has to be named.** Code that names a criterion at `modelChecked` or `proved` follows at least one such definition for each of them, as `TRACE_007` states.
-- **When code has no definition.** The specs start from values that they take as given, and end before a result is shown. Code that makes such a value, or shows a result, is not covered by a proof. What it does is stated by a criterion of its own at `tested`, which it names without `follows`, so that Kukw asks for a test. The text of a spec names the criterion of each value that it takes as given; Kukw cannot find one that is missing.
+- **What can be named.** Code can follow the types that the specs link to terms, the definitions that the propositions of a criterion use, directly or through other definitions and types, the actions and the initializer of the Veil model of a linked property, and the other declarations of a Veil model that a spec links to a criterion, as `TRACE_005` states. What claims something, such as a theorem, a property or a trusted invariant, is not among them. Kukw reports any other name.
+- **What has to be named.** For each criterion at `modelChecked` or `proved`, some code follows a definition that its propositions name themselves, an action of the model of its properties, or another declaration of a Veil model that a spec links to it, and for each type linked to a term, some code follows it, as `TRACE_007` states. Until then `kukw check-links` fails, also when the specs and the proofs are complete: the requirement is not met yet. A helper that only another definition uses can be followed too, but does not show that the criterion is implemented. When the propositions of a criterion name no definition of the specs, define what they speak of.
+- **When code has no definition.** The specs start from values that they take as given, and end before a result is shown. Code that makes such a value, or shows a result, is not covered by a proof, and has no `follows`. What it does is stated by a criterion of its own at `tested`, so that Kukw asks for a test. The text of a spec names the criterion of each value that it takes as given; Kukw cannot find one that is missing.
 - **When it corresponds.** Code corresponds to a definition when it would have to be changed if the definition were changed. The counterpart of a function that the code only calls is not named.
 - **One to one.** Normally one piece of code corresponds to one definition. When it does not, first ask whether the code or the spec can be split or joined. There can be a reason not to, such as two specs that state the same behavior in different ways, or types that represent something differently. Then a comment names several definitions, or several comments name the same one. When several pieces of code each do all of what one definition says, review considers whether they should share code.
 

@@ -45,7 +45,7 @@ meta def indentation? (text : String) (lineComment : String := "--") : Option Na
 -- A tab counts as one character, as a space does.
 -- kukw: tests TRACE_008.indentation; checks LinkRanges.lineOf_comment, LinkRanges.indentation_of_lineOf
 #guard indentation? "-- kukw: tests REQ_001.a" == some 0 && indentation? "  --kukw: end\r" == some 2 &&
-  indentation? "\t-- kukw: tests REQ_001.a" == some 1 && indentation? " \t # kukw: implement" "#" == some 3 &&
+  indentation? "\t-- kukw: tests REQ_001.a" == some 1 && indentation? " \t # kukw: follow" "#" == some 3 &&
   indentation? "  def f := 1 -- kukw: end" == none && indentation? "  -- A comment." == none && indentation? "  " == none
 
 /-! ## The range of a comment -/
@@ -54,7 +54,7 @@ meta def indentation? (text : String) (lineComment : String := "--") : Option Na
 -- last line that is not blank, also at the end of the file.
 -- kukw: tests TRACE_008.range; checks LinkRanges.range_spec
 #guard ranges [
-    "-- kukw: implements REQ_001.a",
+    "-- kukw: follows Spec.size",
     "/-- A doc comment. -/",
     "def f := 1",
     "",
@@ -70,16 +70,16 @@ meta def indentation? (text : String) (lineComment : String := "--") : Option Na
 -- structure, and `kukw: end` at its indentation ends only its own.
 -- kukw: tests TRACE_008.range; checks LinkRanges.range_spec
 #guard ranges [
-    "-- kukw: implements user",
+    "-- kukw: follows Spec.User",
     "structure User where",
     "  name : String",
-    "  -- kukw: implements last_login",
+    "  -- kukw: follows Spec.Login",
     "  lastLogin : UInt64",
     "  -- kukw: end",
     "  email : String",
     "  deriving Repr",
     "",
-    "-- kukw: implements REQ_001.a",
+    "-- kukw: follows Spec.size",
     "def f := 1"] == [(1, 8), (4, 5), (10, 11)]
 
 -- Without `kukw: end`, the range of the field goes on after the structure, since
@@ -87,10 +87,10 @@ meta def indentation? (text : String) (lineComment : String := "--") : Option Na
 -- kukw: tests TRACE_008.range; checks LinkRanges.range_spec
 #guard ranges [
     "structure User where",
-    "  -- kukw: implements last_login",
+    "  -- kukw: follows Spec.Login",
     "  lastLogin : UInt64",
     "def f := 1",
-    "-- kukw: implements REQ_001.a",
+    "-- kukw: follows Spec.size",
     "def g := 1"] == [(2, 4), (5, 6)]
 
 -- One `kukw: end` with a lesser indentation ends every range inside, such as
@@ -112,7 +112,7 @@ meta def indentation? (text : String) (lineComment : String := "--") : Option Na
 
 -- A comment of a wrong form ends a range, and has one.
 -- kukw: tests TRACE_008.range; checks LinkRanges.range_spec
-#guard ranges ["-- kukw: implements REQ_001.a", "def f := 1", "-- kukw: implement REQ_001.a", "def g := 1"] ==
+#guard ranges ["-- kukw: follows Spec.size", "def f := 1", "-- kukw: follow Spec.size", "def g := 1"] ==
   [(1, 2), (3, 4)]
 
 /-! ## What the check reports -/
@@ -128,7 +128,7 @@ meta def indentation? (text : String) (lineComment : String := "--") : Option Na
 
 -- It is not reported when it ends the range of a comment of a wrong form.
 -- kukw: tests TRACE_008.useless_end; checks LinkRanges.uselessEnd_mem_problems
-#guard reported ["-- kukw: implement REQ_001.a", "def f := 1", "-- kukw: end"] == #[]
+#guard reported ["-- kukw: follow Spec.size", "def f := 1", "-- kukw: end"] == #[]
 
 -- A link is reported when it stands above another one, also with a blank line
 -- between them, above a `kukw: end`, and at the end of a file.
@@ -147,8 +147,8 @@ meta def indentation? (text : String) (lineComment : String := "--") : Option Na
 -- A comment of a wrong form is not reported for its range, and neither is a doc
 -- comment between two links, which is a line of code here.
 -- kukw: tests TRACE_008.no_code; checks LinkRanges.noCode_mem_problems
-#guard reported ["-- kukw: implement REQ_001.a", "-- kukw: end now"] == #[] &&
-  reported ["-- kukw: implements REQ_001.a", "/-- A doc comment. -/", "-- kukw: implements REQ_001.b", "def f := 1"] == #[]
+#guard reported ["-- kukw: follow Spec.size", "-- kukw: end now"] == #[] &&
+  reported ["-- kukw: follows Spec.size", "/-- A doc comment. -/", "-- kukw: follows Spec.act", "def f := 1"] == #[]
 
 -- kukw: tests TRACE_008.report
 #guard (Problem.uselessEnd "src/a.lean" 3).message ==

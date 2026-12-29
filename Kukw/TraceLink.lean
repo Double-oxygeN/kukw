@@ -91,7 +91,6 @@ namespace Kukw
 
 open Lean Elab Command
 
--- kukw: implements TRACE_001.accepts_link, TRACE_006.accepts_link
 /--
 Links declarations of a spec to the acceptance criterion `<ID>.<name>` of a
 requirement that they formalize: the properties of a Veil model, inside the
@@ -115,7 +114,6 @@ formalizes next_number with NextNumber
 -/
 syntax (name := formalizesCmd) (priority := high) "formalizes " ident (&" as " term)? " with " ident,+ : command
 
--- kukw: implements TRACE_001.accepts_link
 @[inherit_doc formalizesCmd]
 syntax (name := formalizesFormulaCmd) "formalizes " ident &" as " tlfml " with " ident,+ : command
 
@@ -133,7 +131,7 @@ that does nothing.
 -/
 syntax (name := proveProgressBy) "prove_progress_by" ppSpace tacticSeq : command
 
--- kukw: implements TRACE_002.veil_proof; follows RequirementProofs.proved
+-- kukw: follows RequirementProofs.proved
 /--
 The theorems of the verification conditions of the Veil model `mod`, which is
 being elaborated: every verification condition that Veil generates, except the
@@ -165,7 +163,7 @@ meta def veilTemporalProperty? (decl : Name) :
     | return none
   return (mod.temporalProperties.find? (mod.name ++ ·.name == decl)).map (mod, ·)
 
--- kukw: implements VIEW_001.formal_definitions
+-- kukw: end
 /--
 The text of the syntax `stx` as the source being elaborated writes it, from its
 first token to its last, without the whitespace and the comments around it.
@@ -189,14 +187,12 @@ meta def textBetween (start stop : String.Pos.Raw) : CommandElabM String := do
     | first :: rest => "\n".intercalate (first :: rest.map dedent)
     | [] => ""
 
--- kukw: implements VIEW_001.formal_definitions
 /-- The text of the declaration `stx` as the source being elaborated writes it, from its first token to its last, laid out as `textBetween` gives it. -/
 meta def writtenDeclaration (stx : Syntax) : CommandElabM (Option String) := do
   let (some start, some stop) := (stx.getPos?, stx.getTailPos?)
     | return none
   return some (← textBetween start stop)
 
--- kukw: implements VIEW_001.formal_definitions
 /--
 When `decl` is a property or an invariant of the Veil model that is being
 elaborated, its expression, as the model writes it.
@@ -209,7 +205,6 @@ meta def veilPropertyText? (decl : Name) : CommandElabM (Option String) := do
     | return none
   writtenText assertion.term
 
--- kukw: implements TRACE_001.rejects_definition
 /--
 Whether `decl` is a declaration of the Veil model that is being elaborated, as
 Veil records the declarations of the model, such as a property, an action, a
@@ -224,7 +219,6 @@ meta def isVeilModelDeclaration (decl : Name) : CommandElabM Bool := do
   return mod.name.isPrefixOf decl && decl != mod.name &&
     mod._declarations.contains (decl.replacePrefix mod.name .anonymous)
 
--- kukw: implements VIEW_001.formal_definitions
 /--
 When `decl` is an action, a transition, a procedure, the initializer, an
 assumption or a trusted invariant of the Veil model that is being elaborated,
@@ -241,7 +235,6 @@ meta def veilDeclarationText? (decl : Name) : CommandElabM (Option String) := do
     return ← writtenDeclaration a.userSyntax
   return none
 
--- kukw: implements TRACE_006.rejects_other_declaration
 /--
 Whether `decl` is a property, a temporal property or a trusted invariant of a
 Veil model: of the one that is being elaborated, or of another one, as
@@ -257,7 +250,6 @@ meta def isVeilClaim (decl : Name) : CommandElabM Bool := do
   let env ← getEnv
   return (veilPropertyModel? env decl).isSome || (veilTemporalModel? env decl).isSome
 
--- kukw: implements TRACE_001.proposition_needed, TRACE_006.rejects_other_declaration
 /--
 Whether the declaration `decl` was declared as a theorem. While elaborating, a
 theorem of an imported module whose proof is not exported is seen as an axiom,
@@ -267,7 +259,6 @@ records for the original declaration tells them apart.
 meta def isTheorem (decl : Name) : CommandElabM Bool :=
   return wasOriginallyTheorem (← getEnv) decl
 
--- kukw: implements TRACE_006.rejects_other_declaration
 /--
 Whether `decl` is a type, or gives one for its parameters, such as a structure
 with a parameter or a `ghost function` whose result is a type. A proposition is
@@ -302,7 +293,6 @@ meta partial def skipBlockComment (source : String) (start : String.Pos.Raw) : S
     else skip (pos.next source) depth
   if isAt start '/' '-' then skip ((start.next source).next source) 1 else start
 
--- kukw: implements VIEW_001.formal_definitions
 /--
 The declaration of the type `decl` of the module that is being elaborated as the
 source writes it, without its doc comment. That of a `ghost function` is recorded
@@ -315,7 +305,6 @@ meta def typeText? (decl : Name) : CommandElabM (Option String) := do
   let start := skipBlockComment fileMap.source (fileMap.ofPosition ranges.range.pos)
   return some (← textBetween start (fileMap.ofPosition ranges.range.endPos))
 
--- kukw: implements VIEW_001.formal_definitions
 open Veil in
 /--
 Records the text of a `ghost function`, whose place and syntax Veil does not keep,
@@ -330,7 +319,6 @@ meta def elabGhostFunction : CommandElab := fun stx => do
   let some text ← writtenDeclaration stx | return
   modifyEnv (ghostFunctionTextExt.modifyState · (·.insert (mod.name ++ stx[3].getId) text))
 
--- kukw: implements TRACE_006.links, TRACE_006.rejects_other_link, TRACE_006.rejects_other_declaration, TRACE_006.rejects_outside, TRACE_006.rejects_name, TRACE_006.rejects_second_link
 /--
 Links the type written in `declStxs` to the term whose reference name is written
 at `termStx`. `proposition?` is the proposition after `as`, which such a link
@@ -388,7 +376,6 @@ meta def progressStatement (mod : Veil.Module) :
     ← `(Parser.Term.bracketedBinderF| ($(mkIdent `hinv) : $(← apply Veil.assembledInvariantsName #[th, st])))]
   return (binders, ← `(∃ $st':ident, $(← apply Veil.assembledNextStepName #[th, st, st'])))
 
--- kukw: implements TRACE_001.rejects_other_link
 /--
 Fails unless the current namespace is that of the Veil model `mod`. Veil finds
 the definitions of a model by their short names, so a namespace opened inside the
@@ -398,7 +385,6 @@ meta def requireModelNamespace (mod : Veil.Module) (ref : Syntax) (what : String
   unless (← getCurrNamespace) == mod.name do
     throwErrorAt ref "{what} is written directly in the Veil model {mod.name}, not in a namespace opened inside it"
 
--- kukw: implements TRACE_001.accepts_progress
 @[command_elab proveProgressBy, inherit_doc proveProgressBy]
 meta def elabProveProgressBy : CommandElab := fun stx => do
   let some mod ← currentModel?
@@ -421,7 +407,6 @@ meta def abortOnError (x : CommandElabM α) : CommandElabM α := do
   finally
     modify fun s => { s with messages := before ++ s.messages }
 
--- kukw: implements TRACE_001.parameter_names
 /--
 The name of a parameter of the Veil model `mod`, or of one of its actions, that is
 also the name of a definition of the model that Veil names where the parameter is
@@ -437,7 +422,6 @@ meta def ambiguousParameter? (mod : Veil.Module) : Option Name :=
   (ofModel.find? definitions.contains) <|> mod.procedures.findSome? fun procedure =>
     (procedure.params.map (·.name)).find? fun name => name == procedure.name || written.contains name
 
--- kukw: implements TRACE_001.no_lost_declaration
 /--
 Fails unless `#gen_spec` holds for the rest of the Veil model `mod`, one of whose
 properties is linked with its formula at `ref`. Veil keeps the model in the scope of
@@ -484,7 +468,6 @@ meta def temporalStatement (property : Ident) : CommandElabM Term :=
 /-- The name of the definition that Veil makes of a formula after `as`, below the name of the model. It is removed again. -/
 meta def formulaName : Name := `__kukw_formula
 
--- kukw: implements TRACE_001.formula_checked
 open scoped Veil in
 /--
 The definition that Veil gives to the formula `formula`, when it is the one of the
@@ -508,7 +491,7 @@ meta def formulaOf? (mod : Veil.Module) (property : Name) (formula : TSyntax `tl
   finally
     setEnv env
 
--- kukw: implements TRACE_001.formula_proved, TRACE_001.progress_needed, TRACE_001.no_trusted_invariant, TRACE_002.veil_proof; follows RequirementProofs.proof
+-- kukw: follows RequirementProofs.proof
 /--
 Links the temporal property written at `declStx`, of the Veil model that is being
 elaborated, to the criterion of `link`, which is to be proved, with its formula
@@ -554,7 +537,7 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
 
 /-! ## The links -/
 
--- kukw: implements REQ_002.no_link_to_withdrawn, TRACE_001.unresolved, TRACE_001.rejects_other_link; follows RequirementIds.link
+-- kukw: follows RequirementIds.link
 /-- The acceptance criterion written at `criterionStx`, which must be declared and not withdrawn. -/
 meta def resolveCriterion (criterionStx : Ident) : CommandElabM Criterion := do
   let withdrawn := withdrawnRequirementIds (← getEnv)
@@ -571,12 +554,11 @@ meta def resolveCriterion (criterionStx : Ident) : CommandElabM Criterion := do
     | throwErrorAt criterionStx "'{criterion}' is not an acceptance criterion: name one as `<ID>.<name>`, declared with `requirement`"
   return entry
 
--- kukw: implements TRACE_006.one_identifier
+-- kukw: end
 /-- Whether the name written after `formalizes` is that of a term: one identifier, unless it has the form of the ID of a requirement. -/
 meta def namesTerm (stx : Ident) : Bool :=
   stx.getId.isAtomic && (splitRequirementId? stx.getId.toString).isNone
 
--- kukw: implements TRACE_001.formula_needed, TRACE_001.rejects_other_link
 @[command_elab formalizesFormulaCmd, inherit_doc formalizesCmd]
 meta def elabFormalizesFormula : CommandElab := fun stx => do
   let criterionStx : Ident := ⟨stx[1]⟩
@@ -594,7 +576,6 @@ meta def elabFormalizesFormula : CommandElab := fun stx => do
   else
     throwErrorAt stx[5] "a link with `as` names one temporal property, whose formula it states: write one link for each"
 
--- kukw: implements TRACE_001.links, TRACE_001.rejects_other_link, TRACE_001.rejects_definition, TRACE_001.proposition_checked, TRACE_001.proposition_needed, TRACE_001.formula_needed
 @[command_elab formalizesCmd, inherit_doc formalizesCmd]
 meta def elabFormalizes : CommandElab := fun stx => do
   let criterionStx : Ident := ⟨stx[1]⟩

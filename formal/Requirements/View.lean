@@ -90,18 +90,18 @@ requirement VIEW_001 where
     criterion test_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
       shall "show for each criterion that it shows the file, and the first and the last line of the {link_range}, of exactly the well-formed `tests` comments that name it, each with the names after `checks` as written"
-    /-- Each criterion is shown with the file and the range of exactly the well-formed `implements` comments that name it, with their `follows`. -/
+    /-- Each criterion is shown with the file and the range of exactly the well-formed `follows` comments that name one of its own definitions. -/
     criterion implementation_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each criterion that it shows the file, and the first and the last line of the {link_range}, of exactly the well-formed `implements` comments that name it, each with the names after `follows` as written"
-    /-- Each term is shown with the file and the range of exactly the well-formed `implements` comments that name it, with their `follows`. -/
+      shall "show for each criterion that it shows the file, and the first and the last line of the {link_range}, of exactly the well-formed `follows` comments that name a definition that `TRACE_007.own_definitions` gives for the criterion, each with the names after `follows` as written"
+    /-- Each term is shown with the file and the range of exactly the well-formed `follows` comments that name a type that a spec links to it. -/
     criterion term_implementations proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each term that it shows the file, and the first and the last line of the {link_range}, of exactly the well-formed `implements` comments that name it, each with the names after `follows` as written"
+      shall "show for each term that it shows the file, and the first and the last line of the {link_range}, of exactly the well-formed `follows` comments that name a type that a {spec_link} links to the term, each with the names after `follows` as written"
     /-- What `kukw check-links` reports as missing for a criterion or a term is shown as missing here too. -/
     criterion missing_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show as missing exactly what `kukw check-links` reports, for each criterion that it shows, by `TRACE_003.reported`, `TRACE_003.no_property`, `TRACE_005.missing_test`, `TRACE_007.missing_implementation`, `TRACE_007.unused_type` and `TRACE_007.missing_follows`, and, for each term that it shows, by `TRACE_007.unimplemented_term`, `TRACE_007.unfollowed_definition` and `TRACE_007.untyped_term`"
+      shall "show as missing exactly what `kukw check-links` reports, for each criterion that it shows, by `TRACE_003.reported`, `TRACE_003.no_property`, `TRACE_005.missing_test`, `TRACE_007.missing_implementation` and `TRACE_007.unused_type`, and, for each term that it shows, by `TRACE_007.unfollowed_definition` and `TRACE_007.untyped_term`"
     /-- The links of a criterion or a term, and those that are missing, stand below it, each with a label that says what it is. -/
     criterion links_shown tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"

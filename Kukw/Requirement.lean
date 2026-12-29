@@ -70,7 +70,6 @@ namespace Kukw
 
 open Lean Elab Command
 
--- kukw: implements REQ_004.accepts_area
 /--
 Declares a requirement area. Its prefix is used in the IDs of its requirements.
 The doc comment describes the area, and must not be empty.
@@ -82,21 +81,18 @@ requirement_area CORE
 -/
 syntax (name := requirementAreaCmd) (docComment)? "requirement_area " ident : command
 
--- kukw: implements REQ_006.accepts_level, REQ_006.rejects_other_level
 /--
 The verification level of an acceptance criterion, decided for it during
 clarification: `untested`, `tested`, `modelChecked` or `proved`.
 -/
 syntax verificationLevel := &" untested" <|> &" tested" <|> &" modelChecked" <|> &" proved"
 
--- kukw: implements REQ_007.accepts_reference
 /--
 A string that may refer to terms of the glossary: `{name}` refers to the term
 with the reference name `name`, and `\{` is the character `{`.
 -/
 syntax termText := interpolatedStr(ident)
 
--- kukw: implements REQ_007.accepts_term, REQ_007.rejects_other_term
 /--
 Declares a term of the glossary, in the module `Requirements.Glossary`: its
 reference name, optionally the display name with which it is shown, and its
@@ -113,7 +109,6 @@ The slots of a criterion refer to it as `{veil_property}`.
 syntax (name := glossaryTermCmd) "glossary_term " ident " where"
   ppIndent((ppLine &"display" " := " str)? ppLine &"definition" " := " termText) : command
 
--- kukw: implements REQ_005.accepts_pattern, REQ_005.rejects_other_pattern
 /--
 The pattern of EARS of an acceptance criterion: the keywords `where`, `while`,
 `when` or `if`, and `shall`, in this order, each followed by the text of its
@@ -124,14 +119,12 @@ syntax criterionPattern :=
   ppIndent((ppLine &"where " termText)? (ppLine &"while " termText)?
     (ppLine ((&"when " termText) <|> ("if " termText)))? ppLine &"shall " termText)
 
--- kukw: implements REQ_003.accepts_criterion, REQ_005.accepts_pattern, REQ_006.accepts_level
 /--
 An acceptance criterion of a requirement: its statement in the doc comment, its
 name, its verification level, and its pattern of EARS.
 -/
 syntax criterionDecl := (docComment)? &"criterion " ident verificationLevel criterionPattern
 
--- kukw: implements REQ_003.accepts_criterion
 /--
 Declares a clarified requirement. The doc comment is its statement, and the
 name is its ID, made of the prefix of a declared area and a number padded with
@@ -157,7 +150,6 @@ syntax (name := requirementCmd) (docComment)? "requirement " ident " where"
   ppIndent(ppLine &"title" " := " str
     (ppLine &"acceptance" ppIndent((ppLine atomic(criterionDecl))+))?) : command
 
--- kukw: implements REQ_002.reason_required, REQ_003.rejects_no_statement, REQ_003.rejects_other_criterion, REQ_004.no_description
 /--
 The doc comment `doc?` of a command and its text, without the whitespace around
 it. The commands take the doc comment as optional in their syntax, so that a
@@ -173,7 +165,7 @@ meta def requireDocComment (doc? : Option (TSyntax ``Parser.Command.docComment))
     throwErrorAt doc message
   return (doc, text)
 
--- kukw: implements REQ_004.accepts_area, REQ_004.form_message, REQ_004.declared_once; follows RequirementIds.declare_area
+-- kukw: follows RequirementIds.declare_area
 @[command_elab requirementAreaCmd, inherit_doc requirementAreaCmd]
 meta def elabRequirementArea : CommandElab := fun stx => do
   let `($[$doc?:docComment]? requirement_area $area:ident) := stx
@@ -191,13 +183,14 @@ meta def elabRequirementArea : CommandElab := fun stx => do
       { areaPrefix := { text := $(quote areaPrefix.text) }, description := $(quote description) }))
   modifyEnv (requirementAreaExt.addEntry · { areaPrefix, description })
 
+-- kukw: end
 /-- The identifier `stx` as the source writes it, with `«»` if it is written with them, which its name does not keep. -/
 meta def writtenIdent (stx : Syntax) : String :=
   match stx with
   | .ident _ rawVal _ _ => rawVal.toString
   | _ => ""
 
--- kukw: implements REQ_007.unresolved, TRACE_006.unresolved; follows Glossary.resolves
+-- kukw: follows Glossary.resolves
 /--
 Checks that `name`, written at `stx`, is the reference name of a term of the
 glossary that is declared before it, and shows the term there in the editor.
@@ -211,7 +204,7 @@ meta def resolveTerm (stx : Syntax) (name : Name) (hint : String := "") : Comman
     throwErrorAt stx "'{name}' is not a term of the glossary that is declared before it: declare it with `glossary_term {name}` in the module {glossaryModule}{hint}"
   liftCoreM <| addConstInfo stx (glossaryNamespace ++ name)
 
--- kukw: implements REQ_007.accepts_reference, REQ_007.rejects_other_reference
+-- kukw: end
 /--
 Reads `stx`, a text that may refer to terms, without the whitespace around it.
 A reference that is not exactly the reference name of a term that is declared
@@ -247,7 +240,7 @@ meta instance : Quote TextPart where
 meta instance : Quote TermText where
   quote text := Syntax.mkCApp ``TermText.mk #[quote text.parts]
 
--- kukw: implements REQ_007.accepts_term, REQ_007.rejects_other_term, REQ_007.in_glossary, REQ_007.declared_once; follows Glossary.declare
+-- kukw: follows Glossary.declare
 @[command_elab glossaryTermCmd, inherit_doc glossaryTermCmd]
 meta def elabGlossaryTerm : CommandElab := fun stx => do
   let `(glossary_term $id:ident where $[display := $display?:str]? definition := $definitionStx:termText) := stx
@@ -279,11 +272,11 @@ meta def elabGlossaryTerm : CommandElab := fun stx => do
   liftCoreM <| addDocStringCore declName (definition.render fun n => (shown.find? n).getD n.toString)
   modifyEnv (glossaryExt.addEntry · term)
 
+-- kukw: end
 /-- The names of the fields of `Requirement`, which a criterion does not take as its name. -/
 meta def requirementFieldNames : List Name :=
   [`id, `statement, `title, `acceptance]
 
--- kukw: implements REQ_005.rejects_other_pattern
 /--
 The text of the slot `stx` of a pattern, written after `keyword`, in the
 criterion `name`. A slot that is empty or blank is an error.
@@ -294,7 +287,6 @@ meta def readSlot (name : Name) (keyword : String) (stx : TSyntax ``termText) : 
     throwErrorAt stx "the slot after `{keyword}` of criterion '{name}' is empty: write its text"
   return text
 
--- kukw: implements REQ_005.accepts_pattern
 /--
 Reads the pattern `stx` of the criterion `name`: the text of each of its slots.
 The parser has already checked the keywords and their order.
@@ -314,7 +306,6 @@ meta def readPattern (name : Name) (stx : Syntax) : CommandElabM CriterionPatter
   let response ← readSlot name "shall" ⟨stx[4]⟩
   return { feature, state, trigger, response }
 
--- kukw: implements REQ_006.accepts_level
 /-- The verification level `stx`, as the parser accepted it. -/
 meta def readLevel (stx : Syntax) : CommandElabM VerificationLevel := do
   match (stx.find? (·.isAtom)).map (·.getAtomVal.trimAscii.toString) with
@@ -324,7 +315,6 @@ meta def readLevel (stx : Syntax) : CommandElabM VerificationLevel := do
   | some "proved" => return .proved
   | _ => throwErrorAt stx "unknown verification level: write `untested`, `tested`, `modelChecked` or `proved`"
 
--- kukw: implements REQ_003.accepts_criterion, REQ_003.rejects_other_criterion
 /--
 Reads the criterion `stx` of the requirement `id`, and checks its name, its
 statement, its level and its pattern.
@@ -344,7 +334,7 @@ meta def readCriterion (id : Name) (stx : Syntax) : CommandElabM (Ident × Crite
   let pattern ← readPattern name stx[4]
   return (nameStx, { requirementId := id, name, statement, pattern, level })
 
--- kukw: implements REQ_002.never_redeclared, REQ_003.declared_as, REQ_003.unique_name, REQ_004.form_message, REQ_004.declared_area; follows RequirementIds.declare
+-- kukw: follows RequirementIds.declare
 @[command_elab requirementCmd, inherit_doc requirementCmd]
 meta def elabRequirement : CommandElab := fun stx => do
   let id : Ident := ⟨stx[2]⟩
@@ -400,7 +390,7 @@ meta def elabRequirement : CommandElab := fun stx => do
   for (_, criterion) in criteria do
     modifyEnv (criterionExt.addEntry · criterion)
 
--- kukw: implements REQ_002.accepts_withdrawal
+-- kukw: end
 /--
 Withdraws a clarified requirement. It replaces the declaration of the
 requirement, in the module that declares its area, and its doc comment gives
@@ -414,7 +404,7 @@ withdrawn_requirement CORE_002
 -/
 syntax (name := withdrawnRequirementCmd) (docComment)? "withdrawn_requirement " ident : command
 
--- kukw: implements REQ_002.accepts_withdrawal, REQ_002.in_area_module, REQ_002.declared_area, REQ_002.withdrawn_once, REQ_002.not_declared, REQ_004.form_message; follows RequirementIds.withdraw
+-- kukw: follows RequirementIds.withdraw
 @[command_elab withdrawnRequirementCmd, inherit_doc withdrawnRequirementCmd]
 meta def elabWithdrawnRequirement : CommandElab := fun stx => do
   let `($[$doc?:docComment]? withdrawn_requirement $id:ident) := stx

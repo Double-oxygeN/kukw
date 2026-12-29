@@ -50,7 +50,6 @@ structure Config where
 
 namespace Config
 
--- kukw: implements PROJ_001.unknown_keys_warned
 /--
 What the table `t` of `kukw.config.toml` gives: the settings that its keys set,
 or an error that names the file and says why a setting is wrong, and the keys
@@ -67,7 +66,6 @@ def ofTable (t : Lake.Toml.Table) : Config :=
     return { formalBase, code }
   { settings, unknownKeys }
 
--- kukw: implements PROJ_001.invalid_config
 /--
 What the text `input` of `kukw.config.toml` gives. Text that is not valid TOML
 gives an error that names the file and says what is wrong, and no keys.
@@ -85,7 +83,6 @@ def parse (input : String) : BaseIO Config := do
     let messages ← log.toList.mapM (·.toString)
     return { settings := .error s!"{file} is not valid TOML:\n{(String.join messages).trimAsciiEnd}" }
 
--- kukw: implements PROJ_001.unreadable_config
 /--
 An error without the file that it names. Lean prints that file on a line of its
 own, after the message, so a message that names the file itself uses this error
@@ -104,7 +101,6 @@ def withoutFile : IO.Error → IO.Error
   | .interrupted _ code _ => .otherError code "interrupted system call"
   | e => e
 
--- kukw: implements PROJ_001.no_formal_base, PROJ_003.other_reason
 /--
 Whether the path `p` exists, following symbolic links. Unlike
 `System.FilePath.pathExists`, which is `false` for every error, it throws the
@@ -120,7 +116,6 @@ def pathExists (p : System.FilePath) : IO Bool := do
     | .noFileOrDirectory .. | .inappropriateType .. => return false
     | e => throw e
 
--- kukw: implements PROJ_001.unreadable_config, PROJ_003.other_reason
 /--
 Whether the file `p`, which a project may leave out, exists. Unlike
 `pathExists`, it throws an error when `p` is a symbolic link to nothing: the
@@ -133,7 +128,6 @@ def optionalFileExists (p : System.FilePath) : IO Bool := do
   | .ok _ => throw <| IO.userError "it is a symbolic link to a file that does not exist"
   | .error _ => return false
 
--- kukw: implements PROJ_001.unreadable_config, PROJ_001.every_command
 /--
 What `kukw.config.toml` in the working directory, the root of the project,
 gives, or the defaults when there is no such file. It does not look for the

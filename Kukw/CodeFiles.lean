@@ -35,16 +35,16 @@ def entryKeys : List Name := [`files, `lineComment]
 
 /-! ## Matching -/
 
--- kukw: implements code_pattern_component; follows CodeFiles.Pattern.Component
+-- kukw: follows CodeFiles.Pattern.Component
 /-- A component of a pattern, such as `*.lean`. The components of a path, which it matches, are plain strings. -/
 abbrev Pattern.Component := String
 
--- kukw: implements PROJ_002.hidden; follows CodeFiles.hidden
+-- kukw: follows CodeFiles.hidden
 /-- Whether a component of a path is hidden: it starts with `.`, such as `.git`. -/
 def hidden (c : String) : Bool :=
   c.toList.head? == some '.'
 
--- kukw: implements PROJ_002.matching; follows CodeFiles.wild
+-- kukw: follows CodeFiles.wild
 /--
 Whether the characters `cs` of a component match the characters `ps` of a
 component of a pattern, where `*` matches any sequence of characters and every
@@ -60,7 +60,7 @@ def wild : List Char → List Char → Bool
   | p :: ps, c :: cs => p == c && wild ps cs
 termination_by ps cs => ps.length + cs.length
 
--- kukw: implements PROJ_002.matching, PROJ_002.hidden; follows CodeFiles.componentMatches
+-- kukw: follows CodeFiles.componentMatches
 /--
 Whether the component `c` of a path matches the component `p` of a pattern:
 `*` matches any sequence of characters, and a hidden component is matched only
@@ -69,11 +69,11 @@ by a component of a pattern that is hidden too.
 def componentMatches (p : Pattern.Component) (c : String) : Bool :=
   (!hidden c || hidden p) && wild p.toList c.toList
 
--- kukw: implements PROJ_002.matching; follows CodeFiles.doubleStar
+-- kukw: follows CodeFiles.doubleStar
 /-- The component of a pattern that matches zero or more components. -/
 def doubleStar : Pattern.Component := "**"
 
--- kukw: implements PROJ_002.matching, PROJ_002.hidden; follows CodeFiles.pathMatches
+-- kukw: follows CodeFiles.pathMatches
 /--
 Whether the path `cs` matches the components `ps` of a pattern: `**` matches
 zero or more components that are not hidden, and every other component of the
@@ -91,7 +91,7 @@ def pathMatches : List Pattern.Component → List String → Bool
       | c :: cs' => componentMatches p c && pathMatches ps cs'
 termination_by ps cs => ps.length + cs.length
 
--- kukw: implements PROJ_002.unsearchable_directory
+-- kukw: end
 /--
 Whether a path below the directory `dir` may match the components `ps` of a
 pattern, so that the directory is searched. It is true whenever a path below
@@ -107,7 +107,7 @@ termination_by ps cs => ps.length + cs.length
 
 /-! ## Patterns and entries -/
 
--- kukw: implements code_pattern; follows CodeFiles.Pattern
+-- kukw: follows CodeFiles.Pattern
 /-- A pattern of `files`. -/
 structure Pattern where
   /-- The pattern as it is written, such as `!src/Generated/**`. -/
@@ -118,12 +118,12 @@ structure Pattern where
   components : List Pattern.Component
   deriving BEq, Repr, Inhabited
 
--- kukw: implements PROJ_002.selects; follows CodeFiles.Pattern.matches
+-- kukw: follows CodeFiles.Pattern.matches
 /-- Whether the pattern `p` matches the path `path`, given as its components. -/
 def Pattern.matches (p : Pattern) (path : List String) : Bool :=
   pathMatches p.components path
 
--- kukw: implements PROJ_002.accepts_pattern, PROJ_002.rejects_other_pattern; follows CodeFiles.readPattern
+-- kukw: follows CodeFiles.readPattern
 /--
 The pattern written as `s`: a pattern that excludes files when `s` starts with
 `!`, and whose components are those of the rest of `s`, or `none` when the rest
@@ -135,12 +135,12 @@ def readPattern (s : String) : Option Pattern :=
     | _ => (false, s)
   (FormalBaseDir.PlainPath.read? rest).map fun path => { text := s, exclude, components := path.components }
 
--- kukw: implements PROJ_002.accepts_code, PROJ_002.rejects_other_code; follows CodeFiles.lineCommentAllowed
+-- kukw: follows CodeFiles.lineCommentAllowed
 /-- Whether `c` may be the line comment of an entry: it is not empty and has no whitespace. -/
 def lineCommentAllowed (c : String) : Bool :=
   !c.isEmpty && c.toList.all (!·.isWhitespace)
 
--- kukw: implements code_entry; follows CodeFiles.Entry
+-- kukw: follows CodeFiles.Entry
 /-- An entry of `code`: its patterns and the line comment of the files it selects. -/
 structure Entry where
   /-- The patterns of `files`, in the order written. -/
@@ -149,7 +149,7 @@ structure Entry where
   lineComment : String
   deriving BEq, Repr, Inhabited
 
--- kukw: implements PROJ_002.selects; follows CodeFiles.Entry.selects
+-- kukw: follows CodeFiles.Entry.selects
 /--
 Whether the entry `e` selects the path `path`: a pattern of the entry without
 `!` matches it, and no pattern of the entry with `!` matches it.
@@ -157,13 +157,14 @@ Whether the entry `e` selects the path `path`: a pattern of the entry without
 def Entry.selects (e : Entry) (path : List String) : Bool :=
   e.patterns.any (fun p => !p.exclude && p.matches path) && !e.patterns.any (fun p => p.exclude && p.matches path)
 
+-- kukw: end
 /-! ## Reading the setting -/
 
 /-- The message for a value of `code` that is not an array of tables. -/
 private def notEntries : String :=
   "`code` must be an array of tables, each written as `[[code]]` with `files` and `lineComment`"
 
--- kukw: implements PROJ_002.accepts_code, PROJ_002.rejects_other_code; follows CodeFiles.readEntry
+-- kukw: follows CodeFiles.readEntry
 /-- The entry of the table `t` of `code`, or an error that says what is wrong with it, without naming the file. -/
 def readEntry (t : Lake.Toml.Table) : Except String Entry := do
   let texts ← match t.find? `files with
@@ -198,7 +199,7 @@ def read : Option Lake.Toml.Value → Except String (Array Entry)
     | _ => throw notEntries
   | some _ => .error notEntries
 
--- kukw: implements PROJ_001.unknown_keys_warned
+-- kukw: end
 /-- The keys of the entries of the value `v` of `code` that Kukw does not know, such as `code.file`, each once. -/
 def unknownKeys : Option Lake.Toml.Value → Array String
   | some (.array _ vs) => vs.foldl (init := #[]) fun keys v =>
@@ -211,7 +212,7 @@ def unknownKeys : Option Lake.Toml.Value → Array String
 
 /-! ## Finding the files -/
 
--- kukw: implements PROJ_002.one_line_comment; follows CodeFiles.lineCommentOf
+-- kukw: follows CodeFiles.lineCommentOf
 /--
 How Kukw reads the file at the path `path`, outside the directory of the formal
 base: `.ok (some c)` when the entries `entries` select it with the line comment
@@ -226,6 +227,7 @@ def lineCommentOf (entries : Array Entry) (path : List String) : Except (Array S
     if comments.all (· == c) then .ok (some c)
     else .error (comments.foldl (init := #[]) fun cs c => if cs.contains c then cs else cs.push c)
 
+-- kukw: end
 /-- A pattern that is not used. -/
 structure Unused where
   /-- The pattern as it is written. -/
@@ -250,11 +252,11 @@ structure Found where
   unmatched : Array Unused := #[]
   deriving Repr, Inhabited
 
--- kukw: implements PROJ_002.matched_files; follows CodeFiles.lineCommentOf
 /-- The path of the components `cs`, relative to the directory `root`. -/
 private def pathOf (root : System.FilePath) (cs : List String) : System.FilePath :=
   cs.foldl (fun (p : System.FilePath) (c : String) => p / c) root
 
+-- kukw: follows CodeFiles.lineCommentOf
 /--
 The regular files below the directory `dir` of the root of the project `root`,
 given as the components of their paths relative to `root`, that a pattern among
@@ -281,7 +283,7 @@ private partial def search (root : System.FilePath) (patterns : Array Pattern) (
     | _ => pure ()
   return found
 
--- kukw: implements PROJ_002.matched_files, PROJ_002.one_line_comment, PROJ_002.no_symlinks, PROJ_002.no_match_warned, PROJ_002.not_set; follows CodeFiles.codeFiles
+-- kukw: follows CodeFiles.codeFiles
 /--
 Finds the files of the implementation and the tests that the entries `entries`
 select below the root of the project `root`, outside the directory of the formal

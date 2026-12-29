@@ -17,31 +17,32 @@ namespace Kukw.FormalBaseDir
 
 open Lean
 
--- kukw: implements PROJ_001.reads_formal_dir, PROJ_001.default_dir; follows FormalBaseDir.key
+-- kukw: follows FormalBaseDir.key
 /-- The key of the setting that names the directory of the formal base. -/
 def key : Name := `formalDir
 
--- kukw: implements PROJ_001.accepts_path, PROJ_001.rejects_other_path; follows FormalBaseDir.componentAllowed
+-- kukw: follows FormalBaseDir.componentAllowed
 /-- Whether a component may stand in a plain path: it is not empty, `.` or `..`. -/
 def componentAllowed (c : String) : Bool :=
   c != "" && c != "." && c != ".."
 
--- kukw: implements plain_path; follows FormalBaseDir.PlainPath
+-- kukw: follows FormalBaseDir.PlainPath
 /-- A plain path, such as `spec/formal`, as `PlainPath.read?` reads it. -/
 structure PlainPath where
   /-- Its components, such as `["spec", "formal"]`. -/
   components : List String
   deriving BEq, Repr, Inhabited
 
--- kukw: implements PROJ_001.accepts_path, PROJ_001.rejects_other_path; follows FormalBaseDir.allowed
+-- kukw: follows FormalBaseDir.allowed
 /-- The plain path written as `p`: its text split at each `/` into components, all of which are allowed. `none` for any other text. -/
 def PlainPath.read? (p : String) : Option PlainPath :=
   let components := p.splitOn "/"
   if components.all componentAllowed then some { components } else none
 
+-- kukw: end
 /-- The directory of the formal base that `kukw.config.toml` sets, or the default. -/
 structure Setting where
-  -- kukw: implements formal_base_dir; follows FormalBaseDir.Dir
+  -- kukw: follows FormalBaseDir.Dir
   /-- The directory of the formal base, relative to the root of the project. -/
   path : PlainPath := { components := ["formal"] }
   -- kukw: end
@@ -53,7 +54,7 @@ structure Setting where
 def Setting.dir (s : Setting) : System.FilePath :=
   System.mkFilePath s.path.components
 
--- kukw: implements PROJ_001.no_symlink; follows FormalBaseDir.firstLink
+-- kukw: follows FormalBaseDir.firstLink
 /--
 The first directory on the way from the directory `d` down through the
 components `cs` that `isLink` says is a symbolic link, or `none` when there is
@@ -67,7 +68,7 @@ def firstLink [Monad m] (isLink : List String → m Bool) (d : List String) :
       return some (d ++ [c])
     firstLink isLink (d ++ [c]) cs
 
--- kukw: implements PROJ_001.symlink_rejected
+-- kukw: end
 /--
 Whether the path with the components `p`, relative to the working directory, is
 a symbolic link, without following it. A path that does not exist or cannot be
@@ -80,7 +81,7 @@ def isSymlink (p : List String) : IO Bool := do
   catch _ =>
     return false
 
--- kukw: implements PROJ_001.no_symlink; follows FormalBaseDir.readDir
+-- kukw: follows FormalBaseDir.readDir
 /--
 The first directory on the way from the working directory, the root of the
 project, to the directory of the formal base of `s` that is a symbolic link,
@@ -90,7 +91,7 @@ root, or `none` when there is none.
 def Setting.symlink? (s : Setting) : IO (Option (List String)) :=
   firstLink isSymlink [] s.path.components
 
--- kukw: implements PROJ_001.reads_formal_dir, PROJ_001.default_dir, PROJ_001.accepts_path, PROJ_001.rejects_other_path, PROJ_001.inside_root, PROJ_001.unknown_keys_ignored; follows FormalBaseDir.formalDir
+-- kukw: follows FormalBaseDir.formalDir
 /--
 The directory of the formal base that `formalDir` names in the table `t` of
 `kukw.config.toml`, or `formal` when `formalDir` is missing, whatever other keys

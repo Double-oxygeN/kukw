@@ -97,12 +97,13 @@ end FollowModel
 
 end
 
-/-- The names of the definitions among the declarations of this module that a link of `decl`, which is `linked` and names `names`, lets code follow. -/
-meta def followed (decl : Name) (linked : Linked) (names : Array Name) : CommandElabM (Array Name) := do
+/-- The names of the definitions among the declarations of this module that a link of `decl`, which is `linked` and names `names`, lets code follow, or, with `own`, those that show that its criterion is implemented. -/
+meta def followed (decl : Name) (linked : Linked) (names : Array Name) (own : Bool := false) :
+    CommandElabM (Array Name) := do
   let env ← getEnv
   let link : TraceLink := { requirementId := `FOLLOW_001, criterion := `FOLLOW_001.a, decl, linked, names }
   let isOwn (name : Name) := (env.getModuleIdxFor? name).isNone
-  let found := (ofLinks env #[link] isOwn).flatMap (·.2.toArray)
+  let found := (ofLinks env #[link] isOwn).flatMap fun f => (if own then f.own else f.all).toArray
   -- Veil defines helpers for the components of the state, which nothing is told about here.
   return (found.filter fun name => !(`FollowModel.State).isPrefixOf name && !(`FollowModel.Theory).isPrefixOf name).qsort Name.lt
 
@@ -128,21 +129,33 @@ run_cmd do
   expectNames (← followed `FollowTest.claim .theorem #[`FollowTest.Even]) #[`FollowTest.isEven]
   expectNames (← followed `FollowTest.claim .theorem #[`FollowTest.Box, `FollowTest.Box.value, `FollowTest.claim]) #[]
 
+-- Those that the proposition names itself show that the criterion is implemented, and
+-- not `double` or `isSmall`, when only `quadruple` and a type that it names use them.
+-- kukw: tests TRACE_007.own_definitions
+run_cmd do
+  let names ← namesOfTheorem `FollowTest.claim
+  for linked in [Linked.theorem, .modelTheorem] do
+    expectNames (← followed `FollowTest.claim linked names true) (names.filter fun name =>
+      #[`FollowTest.double, `FollowTest.quadruple, `FollowTest.isBig, `FollowTest.half, `FollowTest.Halves, `FollowTest.isSmall].contains name)
+  expectNames (← followed `FollowTest.claim .theorem #[`FollowTest.quadruple, `FollowTest.Small] true) #[`FollowTest.quadruple]
+
 -- A property and a temporal property of a Veil model let code follow what they
 -- name, and the actions and the initializer of their model, but not the property
 -- itself, and no other ghost relation.
--- kukw: tests TRACE_005.followed_definitions, TRACE_005.followed_model, TRACE_005.not_followed
+-- kukw: tests TRACE_005.followed_definitions, TRACE_005.followed_model, TRACE_005.not_followed, TRACE_007.own_definitions
 run_cmd do
   let env := (← getEnv).setExporting false
   let expected := #[`FollowModel.is_set, `FollowModel.set_flag, `FollowModel.keep, `FollowModel.initializer]
   for (decl, linked) in [(`FollowModel.flag_bool, Linked.property #[]), (`FollowModel.set_or_not, .temporal #[] #[])] do
     let some value := (env.find? decl).bind (·.value?) | throwError "{decl} has no value"
     expectNames (← followed decl linked (statedNames value `FollowModel)) expected
+    expectNames (← followed decl linked (statedNames value `FollowModel) true) expected
 
 -- An action that is linked to a criterion is followed itself, but not a property that
 -- is no claim of the criterion, and not a trusted invariant.
--- kukw: tests TRACE_005.followed_model, TRACE_005.not_followed
+-- kukw: tests TRACE_005.followed_model, TRACE_005.not_followed, TRACE_007.own_definitions
 run_cmd do
   expectNames (← followed `FollowModel.keep .modelDeclaration #[]) #[`FollowModel.keep]
+  expectNames (← followed `FollowModel.keep .modelDeclaration #[] true) #[`FollowModel.keep]
   expectNames (← followed `FollowModel.flag_bool .modelDeclaration #[]) #[]
   expectNames (← followed `FollowModel.kept .modelDeclaration #[]) #[]
