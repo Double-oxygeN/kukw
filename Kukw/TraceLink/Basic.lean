@@ -85,20 +85,24 @@ structure TraceLink where
   /--
   The declarations that the claim names, as `statedNames` gives them: the
   proposition or the formula after `as`, or the expression of a property of a Veil
-  model. It is empty for any other declaration, which states no claim.
+  model, with the actions and the components of the model that its text writes. It
+  is empty for any other declaration, which states no claim.
   -/
   names : Array Name := #[]
   deriving Repr, BEq, Inhabited
 
-/-- A trace link to a term of the glossary from the type that represents what the term names in the specs. -/
+/-- A trace link to a term of the glossary from the declaration that represents what the term names in the specs. -/
 structure TermLink where
   /-- The reference name of the term, such as `veil_property`. -/
   term : Name
-  /-- The type that represents what the term names. -/
+  /--
+  The declaration that represents what the term names. A component of the state or
+  the theory of a Veil model has the name that `componentName?` gives.
+  -/
   decl : Name
   /--
-  The declaration of the type as the spec writes it, without its doc comment, or
-  `none` when it has no place in the source.
+  The declaration as the spec writes it, without its doc comment, or `none` when it
+  has no place in the source.
   -/
   text : Option String := none
   deriving Repr, BEq, Inhabited
@@ -137,9 +141,38 @@ def termLinks (env : Environment) : Array TermLink :=
 
 -- kukw: end
 
-/-- The texts of the declarations with `ghost function` of the module that is being elaborated, by their full names. -/
-initialize ghostFunctionTextExt : EnvExtension (NameMap String) ←
+/-- The texts of the ghost relations, the ghost functions, the actions and the components of the Veil models of the module that is being elaborated, by their names, as `componentName?` gives that of a component. -/
+initialize veilTextExt : EnvExtension (NameMap String) ←
   registerEnvExtension (pure {})
+
+/-! ## The components of a Veil model -/
+
+/--
+When the declaration `decl` of `env` is the field that Veil makes of a component of
+the state or the theory of a Veil model, such as `Warehouse.State.reserved_for`, the
+name of the component as a user writes it, such as `Warehouse.reserved_for`. The names
+of the two structures are Veil's, and are written here so that a program that reads
+an environment does not import Veil; the tests check that they agree.
+-/
+def componentName? (env : Environment) (decl : Name) : Option Name :=
+  match privateToUserName decl with
+  | .str (.str model record) component =>
+    if (record == "State" || record == "Theory") && env.contains (model ++ `State) && env.contains (model ++ `Theory) &&
+        env.isProjectionFn decl then some (.str model component)
+    else none
+  | _ => none
+
+/-- The field of the state or the theory of a Veil model of `env` whose component has the name `component`, as `componentName?` gives it. -/
+def componentField? (env : Environment) (component : Name) : Option Name :=
+  match component with
+  | .str model name => [`State, `Theory].findSome? fun record =>
+    let field := .str (model ++ record) name
+    if (componentName? env field).isSome then some field else none
+  | _ => none
+
+/-- Whether the declaration `decl` of `env` is an action of a Veil model, or what initializes it. Veil defines the transition of each below its name; the tests check that it is found. -/
+def isVeilAction (env : Environment) (decl : Name) : Bool :=
+  env.contains (decl ++ `ext ++ `tr)
 
 /--
 The name of the conjunction of the properties and trusted invariants of a Veil
@@ -148,6 +181,9 @@ model, below the name of the model, as `#gen_spec` declares it. It is
 reads an environment does not import Veil; the tests check that they agree.
 -/
 def veilInvariantsName : Name := `Invariants
+
+/-- The name of the conjunction of the assumptions of a Veil model, likewise. It is `Veil.assembledAssumptionsName`. -/
+def veilAssumptionsName : Name := `Assumptions
 
 /-- The name of the theorem of `prove_progress_by`, below the name of the model. -/
 def progressTheoremName : Name := `progress ++ `_proof
@@ -216,16 +252,12 @@ where
     | e => e
 
 /--
-When the declaration `decl` of `env` is a property or a trusted invariant of a
-Veil model, the model, found from the conjunction of the properties and
-trusted invariants of the model, which `#gen_spec` declares and which does not
-tell them apart. A property of a model whose `#gen_spec` has not run yet is not
-found. `formalizes` recognizes the properties linked outside their model with
-it, and `kukw check-links` the properties that a `kukw:` comment names.
+When the declaration `decl` of `env` is a part of the conjunction `conjunction`, such
+as `Invariants`, that `#gen_spec` declares for a Veil model, the model.
 -/
-def veilPropertyModel? (env : Environment) (decl : Name) : Option Name := Id.run do
+private def conjunctModel? (env : Environment) (conjunction decl : Name) : Option Name := Id.run do
   let model := decl.getPrefix
-  let some value := (env.find? (model ++ veilInvariantsName)).bind (·.value?)
+  let some value := (env.find? (model ++ conjunction)).bind (·.value?)
     | return none
   -- The body is a conjunction of applications of the properties, under the
   -- parameters of the model. The definition also uses the state and the
@@ -242,6 +274,21 @@ def veilPropertyModel? (env : Environment) (decl : Name) : Option Name := Id.run
       if e.getAppFn.constName? == some decl then return some model
       pending := rest
   return none
+
+/--
+When the declaration `decl` of `env` is a property or a trusted invariant of a
+Veil model, the model, found from the conjunction of the properties and
+trusted invariants of the model, which `#gen_spec` declares and which does not
+tell them apart. A property of a model whose `#gen_spec` has not run yet is not
+found. `formalizes` recognizes the properties linked outside their model with
+it, and `kukw check-links` the properties that a `kukw:` comment names.
+-/
+def veilPropertyModel? (env : Environment) (decl : Name) : Option Name :=
+  conjunctModel? env veilInvariantsName decl
+
+/-- When the declaration `decl` of `env` is an assumption of a Veil model, the model, found as `veilPropertyModel?` finds that of a property. -/
+def veilAssumptionModel? (env : Environment) (decl : Name) : Option Name :=
+  conjunctModel? env veilAssumptionsName decl
 
 /--
 When the declaration `decl` of `env` is a temporal property of a Veil model that

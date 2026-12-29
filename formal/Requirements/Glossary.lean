@@ -59,6 +59,10 @@ glossary_term verification_level where
 glossary_term area where
   definition := "a group of the requirements of a project, declared with a description and with a prefix of its own, which tells it apart from the other areas"
 
+glossary_term show_next_id where
+  display := "show the next ID"
+  definition := "print the ID that the next requirement of an {area} is to get"
+
 glossary_term area_prefix where
   display := "prefix of an area"
   definition := "what the IDs of the requirements of an {area} start with, before the underscore, such as `CORE` in `CORE_001`"
@@ -77,7 +81,7 @@ glossary_term link_range where
 
 glossary_term spec_link where
   display := "link of a spec"
-  definition := "what is written with `formalizes` in a spec, to say that declarations formalize an acceptance criterion, or that a type represents what a term of the glossary names"
+  definition := "what is written with `formalizes` in a spec, to say that declarations formalize an acceptance criterion, or that a declaration represents what a term of the glossary names"
 
 glossary_term code_entry where
   display := "entry of `code`"

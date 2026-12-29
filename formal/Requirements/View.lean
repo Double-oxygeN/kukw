@@ -26,8 +26,8 @@ requirements of its formal base whose IDs are given, or every requirement with
   the links that are missing;
 - the declarations that formalize each criterion, as the specs write them;
 - the terms of the glossary that its criteria refer to, with their definitions,
-  the type of the specs that represents what each of them names,
-  the implementation that follows this type, and the links that are missing.
+  the declaration of the specs that represents what each of them names,
+  the implementation that follows it, and the links that are missing.
 
 It shows, and does not check: checking is the task of `kukw check-links`.
 -/
@@ -94,14 +94,14 @@ requirement VIEW_001 where
     criterion implementation_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
       shall "show for each criterion that it shows the file, and the first and the last line of the {link_range}, of exactly the well-formed `follows` comments that name a definition that `TRACE_007.own_definitions` gives for the criterion, each with the names after `follows` as written"
-    /-- Each term is shown with the file and the range of exactly the well-formed `follows` comments that name a type that a spec links to it. -/
+    /-- Each term is shown with the file and the range of exactly the well-formed `follows` comments that name a declaration that a spec links to it. -/
     criterion term_implementations proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each term that it shows the file, and the first and the last line of the {link_range}, of exactly the well-formed `follows` comments that name a type that a {spec_link} links to the term, each with the names after `follows` as written"
+      shall "show for each term that it shows the file, and the first and the last line of the {link_range}, of exactly the well-formed `follows` comments that name a declaration that a {spec_link} links to the term, each with the names after `follows` as written"
     /-- What `kukw check-links` reports as missing for a criterion or a term is shown as missing here too. -/
     criterion missing_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show as missing exactly what `kukw check-links` reports, for each criterion that it shows, by `TRACE_003.reported`, `TRACE_003.no_property`, `TRACE_005.missing_test`, `TRACE_007.missing_implementation` and `TRACE_007.unused_type`, and, for each term that it shows, by `TRACE_007.unfollowed_definition` and `TRACE_007.untyped_term`"
+      shall "show as missing exactly what `kukw check-links` reports, for each criterion that it shows, by `TRACE_003.reported`, `TRACE_003.no_property`, `TRACE_005.missing_test`, `TRACE_007.missing_implementation` and `TRACE_007.unused_declaration`, and, for each term that it shows, by `TRACE_007.unfollowed_declaration` and `TRACE_007.unrepresented_term`"
     /-- The links of a criterion or a term, and those that are missing, stand below it, each with a label that says what it is. -/
     criterion links_shown tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
@@ -110,10 +110,10 @@ requirement VIEW_001 where
     criterion malformed_comment proved
       if "`kukw show-requirements` is run at the root of a project with arguments that it accepts and reads a {trace_link_comment} into an error"
       shall "not show the comment, and not report it"
-    /-- Each declaration linked to a criterion or a term is shown with its name, doc comment and module, and, as the spec writes it, the proposition of a theorem, the formula of a temporal property of a Veil model linked with it, the expression of another property, the declaration of a type linked to a term, or the declaration of an action or another declaration of a Veil model whose text Veil keeps. -/
+    /-- Each declaration linked to a criterion or a term is shown with its name, doc comment and module, and, as the spec writes it, the proposition of a theorem, the formula of a temporal property of a Veil model linked with it, the expression of another property, a declaration linked to a term, or the declaration of an action or another declaration of a Veil model whose text Veil keeps. -/
     criterion formal_definitions tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each declaration that links with `formalizes` to a criterion or to a term that it shows its name, its doc comment if it has one, and its module, and, as written in the spec, the proposition after `as` of a theorem, the formula after `as` of a {linked_temporal_property}, the expression of a {linked_property}, the declaration of a type that is linked to a term, without its doc comment, or the text of the declaration of an action, a transition, a procedure, the initializer, an assumption or a trusted invariant of a Veil model linked inside its model, and only its name, its doc comment and its module for any other declaration, such as a ghost relation of a Veil model"
+      shall "show for each declaration that links with `formalizes` to a criterion or to a term that it shows its name, its doc comment if it has one, and its module, and, as written in the spec, the proposition after `as` of a theorem, the formula after `as` of a {linked_temporal_property}, the expression of a {linked_property}, a declaration that is linked to a term, without its doc comment, or the text of the declaration of an action, a transition, a procedure, the initializer, an assumption or a trusted invariant of a Veil model linked inside its model, and only its name, its doc comment and its module for any other declaration, such as a ghost relation of a Veil model that is linked to a criterion"
     /-- A withdrawn requirement is shown as withdrawn, with the reason. -/
     criterion withdrawn tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"

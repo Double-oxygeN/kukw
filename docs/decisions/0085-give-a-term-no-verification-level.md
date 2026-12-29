@@ -27,7 +27,7 @@ This was asked in [#99](https://github.com/Double-oxygeN/kukw/issues/99).
 
 Chosen option: "No level: Kukw checks that the correspondence is there, and a person judges whether it is right", because a term gives a meaning and claims nothing that a test or a proof could show.
 Behavior that is to be tested or proved is stated in a criterion, which may refer to the term.
-What Kukw checks is decided in 0100, "Require a type for each term that a formalized criterion refers to", 0101, "Check that the propositions of a criterion use the types of its terms", and 0109, "Report a term that no criterion refers to", and how a person judges in 0087, "Judge a term on its own, and judge the criteria that refer to it again when its definition changes".
+What Kukw checks is decided in 0116, "Require a declaration for each term that a formalized criterion refers to", 0117, "Check that the propositions of a criterion use the declarations of its terms", and 0109, "Report a term that no criterion refers to", and how a person judges in 0087, "Judge a term on its own, and judge the criteria that refer to it again when its definition changes".
 
 ### Consequences
 

@@ -443,7 +443,7 @@ class CheckLinksTest(unittest.TestCase):
     # one to a criterion. A definition linked to a criterion does not build. The
     # type needs an implementation that follows it, and the term a criterion that
     # refers to it.
-    # kukw: tests TRACE_001.rejects_definition, TRACE_006.accepts_link, TRACE_006.links, TRACE_003.reported, TRACE_007.unfollowed_definition, TRACE_007.unreferenced_term, TRACE_007.unused_type, TRACE_007.type_use, TRACE_007.report, TRACE_003.exit_status; checks MissingLinks.mem_unusedTypes, MissingLinks.mem_unusingCriteria
+    # kukw: tests TRACE_001.rejects_definition, TRACE_006.accepts_link, TRACE_006.links, TRACE_003.reported, TRACE_007.unfollowed_declaration, TRACE_007.unreferenced_term, TRACE_007.unused_declaration, TRACE_007.unused_hint, TRACE_007.declaration_use, TRACE_007.report, TRACE_003.exit_status; checks MissingLinks.mem_unusedDeclarations, MissingLinks.mem_unusingCriteria
     def test_a_type_is_linked_to_a_term(self) -> None:
         source = self.write_glossary()
         spec = self.package / "Specs" / "Fix.lean"
@@ -461,7 +461,7 @@ class CheckLinksTest(unittest.TestCase):
                 unreferenced,
             ],
         )
-        self.assertIn("Checked the implementation of 2 criteria at modelChecked or proved and of 1 term with a type.", self.check_links().stdout)
+        self.assertIn("Checked the implementation of 2 criteria at modelChecked or proved and of 1 term with a declaration.", self.check_links().stdout)
         self.implement("# kukw: follows FixThing\ndef thing(): pass\n")
         self.assertEqual(self.errors(), [third, unreferenced])
         self.refer_to_thing()
@@ -471,7 +471,7 @@ class CheckLinksTest(unittest.TestCase):
             self.errors(),
             [
                 third,
-                "error: no proposition that formalizes these criteria uses the type of the term thing, to which they refer: FIX_001.first",
+                "error: no proposition that formalizes these criteria uses the declaration of the term thing, to which they refer: FIX_001.first; a criterion may speak of another concept than the term, which needs a term of its own",
             ],
         )
         self.assertEqual(self.check_links().returncode, 1)
@@ -479,11 +479,11 @@ class CheckLinksTest(unittest.TestCase):
         self.build()
         self.assertEqual(self.errors(), [third])
 
-    # A type is linked in the module that declares it, and a term once: a second
+    # A declaration is linked in the module that declares it, and a term once: a second
     # link does not build where it sees the first, also through another module,
     # and is reported where it does not.
-    # kukw: tests TRACE_006.rejects_outside, TRACE_006.rejects_second_link, TRACE_007.several_types, TRACE_007.report, TRACE_003.exit_status; checks MissingLinks.mem_severalTypes, MissingLinks.mem_linkedTypes
-    def test_a_term_has_one_type(self) -> None:
+    # kukw: tests TRACE_006.rejects_outside, TRACE_006.rejects_second_link, TRACE_007.several_declarations, TRACE_007.report, TRACE_003.exit_status; checks MissingLinks.mem_severalDeclarations, MissingLinks.mem_linkedDeclarations
+    def test_a_term_has_one_declaration(self) -> None:
         source = self.write_glossary()
         self.refer_to_thing()
         self.implement("# kukw: follows FixThing, OtherThing\ndef thing(): pass\n")
@@ -492,7 +492,7 @@ class CheckLinksTest(unittest.TestCase):
         other = "\npublic abbrev OtherThing := Nat\nformalizes thing with OtherThing\n"
         spec.write_text(source + LINK_THIRD + TYPE, encoding="utf-8")
         self.add_spec("Link", header + "public import Specs.Fix\n\n" + LINK_THING)
-        self.assert_does_not_build("'FixThing' is declared in Specs.Fix: a type is linked in the module that declares it")
+        self.assert_does_not_build("'FixThing' is declared in Specs.Fix: a declaration is linked in the module that declares it")
         spec.write_text(source + LINK_THIRD + TYPE + LINK_THING + USE_THING, encoding="utf-8")
         self.add_spec("Middle", header + "public import Specs.Fix\n")
         self.add_spec("Link", header + "public import Specs.Middle\n" + other)
@@ -502,13 +502,13 @@ class CheckLinksTest(unittest.TestCase):
         self.build()
         self.assertEqual(
             self.errors(),
-            ["error: the term thing is linked more than once, to FixThing, OtherThing: one type represents a term in all specs"],
+            ["error: the term thing is linked more than once, to FixThing, OtherThing: one declaration represents a term in all specs"],
         )
         self.assertEqual(self.check_links().returncode, 1)
 
-    # A term that a criterion at `proved` refers to needs a type.
-    # kukw: tests TRACE_007.untyped_term, TRACE_007.report, TRACE_003.exit_status; checks MissingLinks.mem_untypedTerms, MissingLinks.mem_formalCriteria
-    def test_a_term_of_a_proved_criterion_without_a_type(self) -> None:
+    # A term that a criterion at `proved` refers to needs a declaration.
+    # kukw: tests TRACE_007.unrepresented_term, TRACE_007.report, TRACE_003.exit_status; checks MissingLinks.mem_unrepresentedTerms, MissingLinks.mem_formalCriteria
+    def test_a_term_of_a_proved_criterion_without_a_declaration(self) -> None:
         source = self.write_glossary()
         self.refer_to_thing()
         (self.package / "Specs" / "Fix.lean").write_text(source + LINK_THIRD, encoding="utf-8")
@@ -516,7 +516,7 @@ class CheckLinksTest(unittest.TestCase):
         self.assertEqual(
             self.errors(),
             [
-                "error: no spec links a type to the term thing with `formalizes`, but criteria at modelChecked or proved refer to it: FIX_001.first"
+                "error: no spec links a declaration to the term thing with `formalizes`, but criteria at modelChecked or proved refer to it: FIX_001.first"
             ],
         )
         self.assertEqual(self.check_links().returncode, 1)

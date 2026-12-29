@@ -9,10 +9,10 @@ public import Specs.TraceComments
 /-!
 # Spec: the links that the implementation leaves out
 
-Of which criteria no implementation follows a definition, which types linked to a
-term no implementation follows, which terms no criterion refers to, which terms have
-more than one type or lack one, and of which terms the propositions of a criterion do
-not use the type, as Lean functions on what `kukw check-links` sees of the formal base,
+Of which criteria no implementation follows a definition, which declarations linked to
+a term no implementation follows, which terms no criterion refers to, which terms have
+more than one declaration or lack one, and of which terms the propositions of a
+criterion do not use the declaration, as Lean functions on what `kukw check-links` sees of the formal base,
 on the comments that it reads and on the glossary. It formalizes `TRACE_007`, and what `kukw
 show-requirements` shows as missing (`VIEW_001`) for the criteria and the terms that it
 shows. The tests of the implementation check the claim of each theorem with
@@ -20,11 +20,11 @@ representative values.
 
 The formal base and the comments are those of `TraceComments`, and the glossary is that
 of `Glossary`. That the references of the criteria are those of every slot of each
-criterion of a declared requirement (`REQ_007.readable`), that a link to a term links a
-type, as `formalizes` checks (`TRACE_006.rejects_other_declaration`), and the report
-(`TRACE_007.report`), are at the boundary of the spec. So are the declarations that the
+criterion of a declared requirement (`REQ_007.readable`), that a link to a term links no
+claim, as `formalizes` checks (`TRACE_006.rejects_claim`), and the report
+(`TRACE_007.report`, `TRACE_007.unused_hint`), are at the boundary of the spec. So are the declarations that the
 claim of a link names (`names`) and those that the type of a declaration names
-(`signature`), which Lean gives (`TRACE_007.type_use`), and the definitions that show
+(`signature`), which Lean gives (`TRACE_007.declaration_use`), and the definitions that show
 that the criterion of a link is implemented (`own`, `TRACE_007.own_definitions`).
 
 The links at the end of the module state, for each theorem, the proposition
@@ -46,29 +46,29 @@ variable {Loc : Type}
   | _ => []
 
 /-- The links among `links` of a term to a declaration that no comment among `comments` names after `follows`. -/
-@[expose] def unfollowedDefinitions (links : List SpecLink) (comments : List (Comment Loc)) : List TermLink :=
+@[expose] def unfollowedDeclarations (links : List SpecLink) (comments : List (Comment Loc)) : List TermLink :=
   (linksToTerms links).filter fun l => ∀ x ∈ comments, l.declaration ∉ followedBy x
 
 /-- The terms of `glossary` that `refs`, the references of the criteria, do not reach. -/
 @[expose] def unreferencedTerms (glossary : List Glossary.Term) (refs : List String) : List Glossary.Term :=
   glossary.filter fun t => t.name ∉ Glossary.names (Glossary.reachedTerms glossary refs)
 
-/-- The types that `links` link to the term `t`, in the order of the links. -/
-@[expose] def linkedTypes (links : List SpecLink) (t : String) : List String :=
+/-- The declarations that `links` link to the term `t`, in the order of the links. -/
+@[expose] def linkedDeclarations (links : List SpecLink) (t : String) : List String :=
   ((linksToTerms links).filter (·.term = t)).map (·.declaration)
 
-/-- The terms among `terms` to which more than one of `links` links, each with the types that are linked to it. -/
-@[expose] def severalTypes (terms : List String) (links : List SpecLink) : List (String × List String) :=
-  (terms.filter fun t => 1 < (linkedTypes links t).length).map fun t => (t, linkedTypes links t)
+/-- The terms among `terms` to which more than one of `links` links, each with the declarations that are linked to it. -/
+@[expose] def severalDeclarations (terms : List String) (links : List SpecLink) : List (String × List String) :=
+  (terms.filter fun t => 1 < (linkedDeclarations links t).length).map fun t => (t, linkedDeclarations links t)
 
 /-- The criteria at `modelChecked` or `proved` among `criteria`, each with the terms that its own text refers to, that refer to the term `t`. -/
 @[expose] def formalCriteria (criteria : List (Criterion × List String)) (t : String) : List Criterion :=
   (criteria.filter fun c => (c.1.level = .modelChecked ∨ c.1.level = .proved) ∧ t ∈ c.2).map (·.1)
 
-/-- The terms among `terms` to which none of `links` links a type and to which a criterion at `modelChecked` or `proved` refers, each with these criteria. -/
-@[expose] def untypedTerms (terms : List String) (links : List SpecLink)
+/-- The terms among `terms` to which none of `links` links a declaration and to which a criterion at `modelChecked` or `proved` refers, each with these criteria. -/
+@[expose] def unrepresentedTerms (terms : List String) (links : List SpecLink)
     (criteria : List (Criterion × List String)) : List (String × List Criterion) :=
-  (terms.filter fun t => linkedTypes links t = [] ∧ formalCriteria criteria t ≠ []).map fun t =>
+  (terms.filter fun t => linkedDeclarations links t = [] ∧ formalCriteria criteria t ≠ []).map fun t =>
     (t, formalCriteria criteria t)
 
 /-- Whether a link of what `linked` is states a claim that formalizes a criterion at the level `level`: at `proved`, a theorem or a temporal property, and at `modelChecked`, another property of a Veil model. -/
@@ -82,25 +82,24 @@ variable {Loc : Type}
   (linksToCriteria links).filter fun l => l.criterion = (c.requirementId, c.name) ∧ statesClaim c.level l.linked
 
 /--
-Whether the claim of the link `l` uses the type `d`: among the declarations
-`names l` that the claim names, there is the type, or one in whose own type it
-occurs, where `signature n` are the declarations that the type of `n` names.
+Whether the claim of the link `l` uses the declaration `d`: among the declarations
+`names l` that the claim names, there is `d`, or one in whose own type it occurs, where `signature n` are the declarations that the type of `n` names.
 -/
 @[expose] def uses (names : CriterionLink → List String) (signature : String → List String) (l : CriterionLink)
     (d : String) : Bool :=
   (names l).any fun n => n == d || (signature n).contains d
 
-/-- The criteria among `criteria`, each with the terms that its own text refers to, that refer to the term `t` and have a claim, but none that uses a type that is linked to `t`. -/
+/-- The criteria among `criteria`, each with the terms that its own text refers to, that refer to the term `t` and have a claim, but none that uses a declaration that is linked to `t`. -/
 @[expose] def unusingCriteria (names : CriterionLink → List String) (signature : String → List String)
     (links : List SpecLink) (criteria : List (Criterion × List String)) (t : String) : List Criterion :=
   (criteria.filter fun c => t ∈ c.2 ∧ claimsOf links c.1 ≠ [] ∧
-    ∀ l ∈ claimsOf links c.1, ∀ d ∈ linkedTypes links t, uses names signature l d = false).map (·.1)
+    ∀ l ∈ claimsOf links c.1, ∀ d ∈ linkedDeclarations links t, uses names signature l d = false).map (·.1)
 
-/-- The terms among `terms` to which one of `links` links a type that the claims of a criterion that refers to them do not use, each with these criteria. -/
-@[expose] def unusedTypes (names : CriterionLink → List String) (signature : String → List String)
+/-- The terms among `terms` to which one of `links` links a declaration that the claims of a criterion that refers to them do not use, each with these criteria. -/
+@[expose] def unusedDeclarations (names : CriterionLink → List String) (signature : String → List String)
     (terms : List String) (links : List SpecLink) (criteria : List (Criterion × List String)) :
     List (String × List Criterion) :=
-  (terms.filter fun t => linkedTypes links t ≠ [] ∧ unusingCriteria names signature links criteria t ≠ []).map fun t =>
+  (terms.filter fun t => linkedDeclarations links t ≠ [] ∧ unusingCriteria names signature links criteria t ≠ []).map fun t =>
     (t, unusingCriteria names signature links criteria t)
 
 /--
@@ -125,10 +124,10 @@ theorem mem_followedBy {c : Comment Loc} {d : String} :
 /-! ## What is missing -/
 
 /-- A declaration linked to a term is not followed exactly when no comment of the right form names it after `follows`. -/
-theorem mem_unfollowedDefinitions {links : List SpecLink} {comments : List (Comment Loc)} {l : TermLink} :
-    l ∈ unfollowedDefinitions links comments ↔ .term l ∈ links ∧
+theorem mem_unfollowedDeclarations {links : List SpecLink} {comments : List (Comment Loc)} {l : TermLink} :
+    l ∈ unfollowedDeclarations links comments ↔ .term l ∈ links ∧
       ∀ x ∈ comments, ∀ ds, x.read = some (.ok (.follows ds)) → l.declaration ∉ ds := by
-  simp only [unfollowedDefinitions, mem_linksToTerms, List.mem_filter, decide_eq_true_eq, mem_followedBy, not_exists, not_and]
+  simp only [unfollowedDeclarations, mem_linksToTerms, List.mem_filter, decide_eq_true_eq, mem_followedBy, not_exists, not_and]
 
 /-- A term is not referred to exactly when the references of the criteria do not refer to it, directly or through the definitions of other terms. -/
 theorem mem_unreferencedTerms {ic : TraceCommentText.IdentChars} {glossary : List Glossary.Term}
@@ -139,37 +138,37 @@ theorem mem_unreferencedTerms {ic : TraceCommentText.IdentChars} {glossary : Lis
   · exact hn t ((Glossary.mem_reachedTerms h).mpr ⟨ht, hr⟩) rfl
   · exact hn (he ▸ ((Glossary.mem_reachedTerms h).mp hs).2)
 
-/-! ## The types of terms -/
+/-! ## The declarations of terms -/
 
-/-- The types that are linked to a term are those of the links to it. -/
-theorem mem_linkedTypes {links : List SpecLink} {t d : String} :
-    d ∈ linkedTypes links t ↔ .term ⟨t, d⟩ ∈ links := by
-  simp only [linkedTypes, List.mem_map, List.mem_filter, decide_eq_true_eq, mem_linksToTerms]
+/-- The declarations that are linked to a term are those of the links to it. -/
+theorem mem_linkedDeclarations {links : List SpecLink} {t d : String} :
+    d ∈ linkedDeclarations links t ↔ .term ⟨t, d⟩ ∈ links := by
+  simp only [linkedDeclarations, List.mem_map, List.mem_filter, decide_eq_true_eq, mem_linksToTerms]
   constructor
   · rintro ⟨⟨_, _⟩, ⟨h, rfl⟩, rfl⟩
     exact h
   · exact fun h => ⟨_, ⟨h, rfl⟩, rfl⟩
 
-/-- A term is reported with its types exactly when more than one link links to it. -/
-theorem mem_severalTypes {terms : List String} {links : List SpecLink} {t : String} {ds : List String} :
-    (t, ds) ∈ severalTypes terms links ↔
-      t ∈ terms ∧ 1 < links.countP (fun | .term l => l.term = t | .criterion _ => false) ∧ ds = linkedTypes links t := by
-  have count : (linkedTypes links t).length = links.countP (fun | .term l => l.term = t | .criterion _ => false) := by
-    simp only [linkedTypes, linksToTerms, List.length_map]
+/-- A term is reported with its declarations exactly when more than one link links to it. -/
+theorem mem_severalDeclarations {terms : List String} {links : List SpecLink} {t : String} {ds : List String} :
+    (t, ds) ∈ severalDeclarations terms links ↔
+      t ∈ terms ∧ 1 < links.countP (fun | .term l => l.term = t | .criterion _ => false) ∧ ds = linkedDeclarations links t := by
+  have count : (linkedDeclarations links t).length = links.countP (fun | .term l => l.term = t | .criterion _ => false) := by
+    simp only [linkedDeclarations, linksToTerms, List.length_map]
     induction links with
     | nil => rfl
     | cons l links ih =>
       cases l with
       | criterion _ => simpa using ih
       | term l => by_cases h : l.term = t <;> simp_all
-  simp only [severalTypes, List.mem_map, List.mem_filter, decide_eq_true_eq, Prod.mk.injEq]
+  simp only [severalDeclarations, List.mem_map, List.mem_filter, decide_eq_true_eq, Prod.mk.injEq]
   constructor
   · rintro ⟨_, ⟨h, h'⟩, rfl, rfl⟩
     exact ⟨h, count ▸ h', rfl⟩
   · rintro ⟨h, h', rfl⟩
     exact ⟨t, ⟨h, count.symm ▸ h'⟩, rfl, rfl⟩
 
-/-- The criteria that need a type of a term are those at `modelChecked` or `proved` whose own text refers to it. -/
+/-- The criteria that need a declaration of a term are those at `modelChecked` or `proved` whose own text refers to it. -/
 theorem mem_formalCriteria {criteria : List (Criterion × List String)} {t : String} {c : Criterion} :
     c ∈ formalCriteria criteria t ↔
       (c.level = .modelChecked ∨ c.level = .proved) ∧ ∃ refs, (c, refs) ∈ criteria ∧ t ∈ refs := by
@@ -180,21 +179,21 @@ theorem mem_formalCriteria {criteria : List (Criterion × List String)} {t : Str
   · rintro ⟨hl, refs, h, ht⟩
     exact ⟨(c, refs), ⟨h, hl, ht⟩, rfl⟩
 
-/-- A term is reported as represented by no type exactly when no link links to it and a criterion needs its type, with these criteria. -/
-theorem mem_untypedTerms {terms : List String} {links : List SpecLink}
+/-- A term is reported as represented by no declaration exactly when no link links to it and a criterion needs one, with these criteria. -/
+theorem mem_unrepresentedTerms {terms : List String} {links : List SpecLink}
     {criteria : List (Criterion × List String)} {t : String} {cs : List Criterion} :
-    (t, cs) ∈ untypedTerms terms links criteria ↔
+    (t, cs) ∈ unrepresentedTerms terms links criteria ↔
       t ∈ terms ∧ (∀ d, .term ⟨t, d⟩ ∉ links) ∧ cs ≠ [] ∧ cs = formalCriteria criteria t := by
-  have none_iff : linkedTypes links t = [] ↔ ∀ d, SpecLink.term ⟨t, d⟩ ∉ links := by
-    simp [List.eq_nil_iff_forall_not_mem, mem_linkedTypes]
-  simp only [untypedTerms, List.mem_map, List.mem_filter, decide_eq_true_eq, Prod.mk.injEq]
+  have none_iff : linkedDeclarations links t = [] ↔ ∀ d, SpecLink.term ⟨t, d⟩ ∉ links := by
+    simp [List.eq_nil_iff_forall_not_mem, mem_linkedDeclarations]
+  simp only [unrepresentedTerms, List.mem_map, List.mem_filter, decide_eq_true_eq, Prod.mk.injEq]
   constructor
   · rintro ⟨_, ⟨h, hn, hc⟩, rfl, rfl⟩
     exact ⟨h, none_iff.mp hn, hc, rfl⟩
   · rintro ⟨h, hn, hc, rfl⟩
     exact ⟨t, ⟨h, none_iff.mpr hn, hc⟩, rfl, rfl⟩
 
-/-! ## The use of the types -/
+/-! ## The use of the declarations -/
 
 /-- The claims that formalize a criterion are, at `proved`, those of the linked theorems and temporal properties, and, at `modelChecked`, those of the linked properties. -/
 theorem mem_claimsOf {links : List SpecLink} {c : Criterion} {l : CriterionLink} :
@@ -206,7 +205,7 @@ theorem mem_claimsOf {links : List SpecLink} {c : Criterion} {l : CriterionLink}
   refine and_congr_right fun _ => and_congr_right fun _ => ?_
   cases hc : c.level <;> cases hl : l.linked <;> simp [statesClaim, hl]
 
-/-- A claim uses a type exactly when it names the type, or a declaration in whose own type it occurs. -/
+/-- A claim uses a declaration exactly when it names it, or a declaration in whose own type it occurs. -/
 theorem uses_iff {names : CriterionLink → List String} {signature : String → List String} {l : CriterionLink}
     {d : String} : uses names signature l d = true ↔ d ∈ names l ∨ ∃ n ∈ names l, d ∈ signature n := by
   simp only [uses, List.any_eq_true, Bool.or_eq_true, beq_iff_eq, List.contains_iff_mem]
@@ -218,28 +217,28 @@ theorem uses_iff {names : CriterionLink → List String} {signature : String →
     · exact ⟨d, h, .inl rfl⟩
     · exact ⟨n, hn, .inr h⟩
 
-/-- A criterion does not use the type of a term exactly when its own text refers to the term, a claim formalizes it, and none of its claims uses a type that is linked to the term. -/
+/-- A criterion does not use the declaration of a term exactly when its own text refers to the term, a claim formalizes it, and none of its claims uses a declaration that is linked to the term. -/
 theorem mem_unusingCriteria {names : CriterionLink → List String} {signature : String → List String}
     {links : List SpecLink} {criteria : List (Criterion × List String)} {t : String} {c : Criterion} :
     c ∈ unusingCriteria names signature links criteria t ↔
       (∃ refs, (c, refs) ∈ criteria ∧ t ∈ refs) ∧ claimsOf links c ≠ [] ∧
         ∀ l ∈ claimsOf links c, ∀ d, .term ⟨t, d⟩ ∈ links → uses names signature l d = false := by
-  simp only [unusingCriteria, List.mem_map, List.mem_filter, decide_eq_true_eq, mem_linkedTypes]
+  simp only [unusingCriteria, List.mem_map, List.mem_filter, decide_eq_true_eq, mem_linkedDeclarations]
   constructor
   · rintro ⟨⟨_, refs⟩, ⟨h, ht, hc, hu⟩, rfl⟩
     exact ⟨⟨refs, h, ht⟩, hc, hu⟩
   · rintro ⟨⟨refs, h, ht⟩, hc, hu⟩
     exact ⟨(c, refs), ⟨h, ht, hc, hu⟩, rfl⟩
 
-/-- A term is reported as not used exactly when a link links a type to it and a criterion does not use it, with these criteria. -/
-theorem mem_unusedTypes {names : CriterionLink → List String} {signature : String → List String}
+/-- A term is reported as not used exactly when a link links a declaration to it and a criterion does not use it, with these criteria. -/
+theorem mem_unusedDeclarations {names : CriterionLink → List String} {signature : String → List String}
     {terms : List String} {links : List SpecLink} {criteria : List (Criterion × List String)} {t : String}
     {cs : List Criterion} :
-    (t, cs) ∈ unusedTypes names signature terms links criteria ↔
+    (t, cs) ∈ unusedDeclarations names signature terms links criteria ↔
       t ∈ terms ∧ (∃ d, .term ⟨t, d⟩ ∈ links) ∧ cs ≠ [] ∧ cs = unusingCriteria names signature links criteria t := by
-  have some_iff : linkedTypes links t ≠ [] ↔ ∃ d, SpecLink.term ⟨t, d⟩ ∈ links := by
-    simp [List.eq_nil_iff_forall_not_mem, mem_linkedTypes]
-  simp only [unusedTypes, List.mem_map, List.mem_filter, decide_eq_true_eq, Prod.mk.injEq]
+  have some_iff : linkedDeclarations links t ≠ [] ↔ ∃ d, SpecLink.term ⟨t, d⟩ ∈ links := by
+    simp [List.eq_nil_iff_forall_not_mem, mem_linkedDeclarations]
+  simp only [unusedDeclarations, List.mem_map, List.mem_filter, decide_eq_true_eq, Prod.mk.injEq]
   constructor
   · rintro ⟨_, ⟨h, hn, hc⟩, rfl, rfl⟩
     exact ⟨h, some_iff.mp hn, hc, rfl⟩
@@ -281,10 +280,10 @@ theorem followedBy_malformed {x : Comment Loc} {e : String} (h : x.read = some (
 theorem missing_malformed {own : CriterionLink → List String} {criteria : List Criterion} {links : List SpecLink}
     {comments : List (Comment Loc)} {x : Comment Loc} {e : String} (h : x.read = some (.error e)) :
     missingImplementations own links criteria (x :: comments) = missingImplementations own links criteria comments ∧
-      unfollowedDefinitions links (x :: comments) = unfollowedDefinitions links comments := by
+      unfollowedDeclarations links (x :: comments) = unfollowedDeclarations links comments := by
   have all (d : String) : (∀ y ∈ x :: comments, d ∉ followedBy y) ↔ ∀ y ∈ comments, d ∉ followedBy y := by
     simp [followedBy_malformed h]
-  simp only [missingImplementations, unfollowedDefinitions, all, and_self]
+  simp only [missingImplementations, unfollowedDeclarations, all, and_self]
 
 end MissingLinks
 
@@ -301,56 +300,56 @@ formalizes TRACE_007.missing_implementation
         ∀ l, .criterion l ∈ links → l.criterion = (c.requirementId, c.name) → ∀ d ∈ own l,
           ∀ x ∈ comments, ∀ ds, x.read = some (.ok (.follows ds)) → d ∉ ds
   with mem_missingImplementations
-formalizes TRACE_007.unfollowed_definition
+formalizes TRACE_007.unfollowed_declaration
   as ∀ (Loc : Type) (links : List SpecLink) (comments : List (Comment Loc)) (l : TermLink),
-    l ∈ unfollowedDefinitions links comments ↔ .term l ∈ links ∧
+    l ∈ unfollowedDeclarations links comments ↔ .term l ∈ links ∧
       ∀ x ∈ comments, ∀ ds, x.read = some (.ok (.follows ds)) → l.declaration ∉ ds
-  with mem_unfollowedDefinitions
+  with mem_unfollowedDeclarations
 formalizes TRACE_007.unreferenced_term
   as ∀ (ic : TraceCommentText.IdentChars) (glossary : List Glossary.Term), Glossary.Declared ic glossary →
     ∀ (refs : List String) (t : Glossary.Term),
       t ∈ unreferencedTerms glossary refs ↔ t ∈ glossary ∧ ¬ Glossary.Refers glossary refs t.name
   with mem_unreferencedTerms
-formalizes TRACE_007.several_types
+formalizes TRACE_007.several_declarations
   as ∀ (terms : List String) (links : List SpecLink) (t : String) (ds : List String),
-    (t, ds) ∈ severalTypes terms links ↔
-      t ∈ terms ∧ 1 < links.countP (fun | .term l => l.term = t | .criterion _ => false) ∧ ds = linkedTypes links t
-  with mem_severalTypes
-formalizes TRACE_007.several_types
-  as ∀ (links : List SpecLink) (t d : String), d ∈ linkedTypes links t ↔ .term ⟨t, d⟩ ∈ links
-  with mem_linkedTypes
-formalizes TRACE_007.untyped_term
+    (t, ds) ∈ severalDeclarations terms links ↔
+      t ∈ terms ∧ 1 < links.countP (fun | .term l => l.term = t | .criterion _ => false) ∧ ds = linkedDeclarations links t
+  with mem_severalDeclarations
+formalizes TRACE_007.several_declarations
+  as ∀ (links : List SpecLink) (t d : String), d ∈ linkedDeclarations links t ↔ .term ⟨t, d⟩ ∈ links
+  with mem_linkedDeclarations
+formalizes TRACE_007.unrepresented_term
   as ∀ (terms : List String) (links : List SpecLink) (criteria : List (Criterion × List String)) (t : String)
       (cs : List Criterion),
-    (t, cs) ∈ untypedTerms terms links criteria ↔
+    (t, cs) ∈ unrepresentedTerms terms links criteria ↔
       t ∈ terms ∧ (∀ d, .term ⟨t, d⟩ ∉ links) ∧ cs ≠ [] ∧ cs = formalCriteria criteria t
-  with mem_untypedTerms
-formalizes TRACE_007.untyped_term
+  with mem_unrepresentedTerms
+formalizes TRACE_007.unrepresented_term
   as ∀ (criteria : List (Criterion × List String)) (t : String) (c : Criterion),
     c ∈ formalCriteria criteria t ↔
       (c.level = .modelChecked ∨ c.level = .proved) ∧ ∃ refs, (c, refs) ∈ criteria ∧ t ∈ refs
   with mem_formalCriteria
-formalizes TRACE_007.unused_type
+formalizes TRACE_007.unused_declaration
   as ∀ (names : CriterionLink → List String) (signature : String → List String) (terms : List String)
       (links : List SpecLink) (criteria : List (Criterion × List String)) (t : String) (cs : List Criterion),
-    (t, cs) ∈ unusedTypes names signature terms links criteria ↔
+    (t, cs) ∈ unusedDeclarations names signature terms links criteria ↔
       t ∈ terms ∧ (∃ d, .term ⟨t, d⟩ ∈ links) ∧ cs ≠ [] ∧ cs = unusingCriteria names signature links criteria t
-  with mem_unusedTypes
-formalizes TRACE_007.unused_type
+  with mem_unusedDeclarations
+formalizes TRACE_007.unused_declaration
   as ∀ (names : CriterionLink → List String) (signature : String → List String) (links : List SpecLink)
       (criteria : List (Criterion × List String)) (t : String) (c : Criterion),
     c ∈ unusingCriteria names signature links criteria t ↔
       (∃ refs, (c, refs) ∈ criteria ∧ t ∈ refs) ∧ claimsOf links c ≠ [] ∧
         ∀ l ∈ claimsOf links c, ∀ d, .term ⟨t, d⟩ ∈ links → uses names signature l d = false
   with mem_unusingCriteria
-formalizes TRACE_007.unused_type
+formalizes TRACE_007.unused_declaration
   as ∀ (links : List SpecLink) (c : Criterion) (l : CriterionLink),
     l ∈ claimsOf links c ↔ .criterion l ∈ links ∧ l.criterion = (c.requirementId, c.name) ∧
       ((c.level = .proved ∧ ((∃ s, l.linked = .theorem s ∨ l.linked = .modelTheorem s) ∨
           ∃ t : LinkedTemporalProperty, t.1 = l)) ∨
         (c.level = .modelChecked ∧ ∃ p : LinkedProperty, p.1 = l))
   with mem_claimsOf
-formalizes TRACE_007.unused_type
+formalizes TRACE_007.unused_declaration
   as ∀ (names : CriterionLink → List String) (signature : String → List String) (l : CriterionLink) (d : String),
     uses names signature l d = true ↔ d ∈ names l ∨ ∃ n ∈ names l, d ∈ signature n
   with uses_iff

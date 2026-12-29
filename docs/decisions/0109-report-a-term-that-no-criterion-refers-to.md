@@ -29,7 +29,7 @@ This was asked in [#159](https://github.com/Double-oxygeN/kukw/issues/159).
 
 Chosen option: "A term that no criterion refers to, and a type linked to a term that no code follows", because a term is a word that the glossary defines, and what represents it is asked for only where a claim is formalized.
 
-- A term that a criterion at `modelChecked` or `proved` refers to needs a type, as decided in 0100, "Require a type for each term that a formalized criterion refers to".
+- A term that a criterion at `modelChecked` or `proved` refers to needs a declaration, as decided in 0116, "Require a declaration for each term that a formalized criterion refers to".
 - Several pieces of code that follow one type are no error. They are a sign to consider whether they should share code.
 
 The rules are stated by `TRACE_007`, and what a link to a term shows is described in [docs/formal-base.md](../formal-base.md#links-to-terms).
