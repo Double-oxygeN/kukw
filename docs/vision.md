@@ -49,7 +49,7 @@ flowchart LR
 | Formal spec | Clarified requirements | Veil models of the system and its properties, or Lean definitions and theorems | Agent drafts, human reviews |
 | Model checking | Veil models | Checked models or counterexamples | Tool (Veil) |
 | Proof | Model-checked Veil models, and Lean specs | Lean 4 proofs of the properties | Agent drafts, Lean checks |
-| Implementation & tests | Clarified requirements, and their specs where they exist | Code and tests in the target language, linked to the requirement and its spec | Agent drafts, human reviews |
+| Implementation & tests | Clarified requirements, and their specs where they exist | Code and tests in the target language, the code linked to the spec that it follows, and the tests to the acceptance criteria that they check | Agent drafts, human reviews |
 | Validation & feedback | Implemented requirements and the running system | Validated requirements, or the cause for which a requirement goes back; observations that become new or changed requirements | Agent checks, human decides |
 
 The cases outside normal use that clarification goes through, such as errors of the user and an environment that is not set up, are listed in [docs/clarification.md](clarification.md#cases-outside-normal-use).
