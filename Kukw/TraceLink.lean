@@ -145,6 +145,7 @@ meta def veilConditionTheorems (mod : Veil.Module) : CommandElabM (Array Name) :
     let .induction metadata := vc.metadata | none
     if metadata.kind matches .alternative then none else some (mod.name ++ vc.name)
 
+-- kukw: end
 /--
 When `decl` is an `invariant` or a `safety` property of the Veil model that is
 being elaborated, the theorems of the verification conditions of the model.
@@ -163,7 +164,6 @@ meta def veilTemporalProperty? (decl : Name) :
     | return none
   return (mod.temporalProperties.find? (mod.name ++ ·.name == decl)).map (mod, ·)
 
--- kukw: end
 /--
 The text of the syntax `stx` as the source being elaborated writes it, from its
 first token to its last, without the whitespace and the comments around it.

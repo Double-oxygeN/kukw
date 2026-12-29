@@ -19,8 +19,7 @@ such as Kukw, Veil and other dependencies. Only the declarations of the modules
 `Requirements` and `Specs`, and of the modules below them, belong to the formal base.
 Which modules are read (`CHECK_001.run_at_root`, `TRACE_003.run_at_root`,
 `VIEW_001.run_at_root`), which criteria the declared requirements have, with their
-levels (`REQ_003.readable`, `REQ_006.readable`), which terms are declared
-(`REQ_007.readable`), what Lean records for a declaration
+levels (`REQ_003.readable`, `REQ_006.readable`), what Lean records for a declaration
 (`TRACE_005.reads_formal_base`), and which definitions a link lets code follow
 (`TRACE_005.followed_definitions`, `TRACE_005.followed_model`,
 `TRACE_005.not_followed`), are at the boundary of the specs.
@@ -65,8 +64,6 @@ structure FormalBase where
   withdrawn : List String
   /-- The criteria of the declared requirements. -/
   criteria : List Criterion
-  /-- The reference names of the terms of the glossary. -/
-  terms : List String
   /-- The links of the specs. -/
   links : List SpecLink
   /-- The names of the definitions that a link to a criterion lets code follow: those that its claim uses, or an action of its Veil model. -/

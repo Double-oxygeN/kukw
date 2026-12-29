@@ -83,11 +83,11 @@ structure RequirementArea where
   description : String
   deriving Repr, Inhabited
 
+-- kukw: end
 /-- The prefix of the area as a name. -/
 def RequirementArea.name (area : RequirementArea) : Name :=
   area.areaPrefix.name
 
--- kukw: end
 /-- A part of a text that may refer to terms of the glossary. -/
 inductive TextPart where
   /-- Plain text, as it is read: `\{` in the source is `{` here. -/
