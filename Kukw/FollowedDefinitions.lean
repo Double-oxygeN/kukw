@@ -103,10 +103,12 @@ def ofLink (env : Environment) (isOwn : Name → Bool) (actions : NameMap (Array
   let definitions (names : NameSet) : NameSet := names.foldl (init := {}) fun set name =>
     if isDefinition env isOwn name then set.insert (privateToUserName name) else set
   let result (all own : NameSet) : Followable := { link, all := definitions all, own := definitions own }
+  -- What an action contains is no part of a claim that names the action.
+  let reached := reached env isOwn (link.names.filter (!isVeilAction env ·))
   match link.linked with
-  | .theorem | .modelTheorem => result (reached env isOwn link.names) named
+  | .theorem | .modelTheorem => result reached named
   | .property _ | .temporal .. =>
-    result (ofModel.foldl NameSet.insert (reached env isOwn link.names)) (ofModel.foldl NameSet.insert named)
+    result (ofModel.foldl NameSet.insert reached) (ofModel.foldl NameSet.insert named)
   | .modelDeclaration =>
     let decl := ({} : NameSet).insert link.decl
     result decl decl

@@ -118,7 +118,7 @@ def specLinks (links : Array TraceLink) (criterion : Name) : Array TraceLink :=
   links.filter (·.criterion == criterion)
 
 -- kukw: follows RequirementView.termLinks
-/-- The links among `links` that link a type to the term `term`, in their order. -/
+/-- The links among `links` that link a declaration to the term `term`, in their order. -/
 def linksOfTerm (links : Array TermLink) (term : Name) : Array TermLink :=
   links.filter (·.term == term)
 
@@ -147,7 +147,7 @@ def implementationComments (followable : Array FollowedDefinitions.Followable) (
   followsComments comments fun d => followable.any fun f => f.link.criterion == criterion && f.own.contains d
 
 -- kukw: follows RequirementView.termComments
-/-- The comments among `comments` that follow a type that one of `links` links to the term `term`. -/
+/-- The comments among `comments` that follow a declaration that one of `links` links to the term `term`. -/
 def termComments (links : Array TermLink) (comments : Array Comment) (term : Name) :
     Array ((String × LinkRange) × Array Name) :=
   followsComments comments fun d => (linksOfTerm links term).any (privateToUserName ·.decl == d)
@@ -182,11 +182,11 @@ structure Declaration where
   The proposition after `as` of a theorem, the expression of a property of a
   Veil model linked inside its model, or the declaration of an action or
   another declaration of a Veil model whose text Veil keeps, linked inside its
-  model, or the declaration of a type linked to a term, as the spec writes it.
+  model, or a declaration linked to a term, as the spec writes it.
   -/
   text : Option String := none
   /--
-  Whether `text` is a declaration, of a Veil model or of a type, whose lines keep
+  Whether `text` is a declaration, of a Veil model or of a term, whose lines keep
   their layout, rather than a proposition or an expression written from some column
   on.
   -/
@@ -207,7 +207,7 @@ structure CriterionEntry where
   missing : Bool := false
   /-- Whether a spec formalizes it, but no implementation follows a definition that shows that it is implemented. -/
   unimplemented : Bool := false
-  /-- The terms that it refers to and whose type none of the propositions that formalize it uses. -/
+  /-- The terms that it refers to and whose declaration none of the propositions that formalize it uses. -/
   unused : Array Name := #[]
   deriving Repr, BEq, Inhabited
 
@@ -215,14 +215,14 @@ structure CriterionEntry where
 structure TermEntry where
   /-- The term. -/
   term : GlossaryTerm
-  /-- The type that is linked to it with `formalizes`, or all of them when there is more than one. -/
+  /-- The declaration that is linked to it with `formalizes`, or all of them when there is more than one. -/
   specs : Array Declaration := #[]
-  /-- The comments that follow a type linked to it, with the names after `follows`. -/
+  /-- The comments that follow a declaration linked to it, with the names after `follows`. -/
   implementations : Array ((String × LinkRange) × Array Name) := #[]
-  /-- The types linked to it that no implementation follows. -/
+  /-- The declarations linked to it that no implementation follows. -/
   unfollowed : Array Name := #[]
-  /-- Whether no type is linked to it, although a criterion at `modelChecked` or `proved` refers to it. -/
-  untyped : Bool := false
+  /-- Whether no declaration is linked to it, although a criterion at `modelChecked` or `proved` refers to it. -/
+  unrepresented : Bool := false
   deriving Repr, Inhabited
 
 /-- A requirement, as it is shown. -/
@@ -236,11 +236,12 @@ inductive Entry where
   | withdrawn (withdrawal : WithdrawnRequirement)
   deriving Repr, Inhabited
 
-/-- The declaration `decl` of `env`, as it is shown, with its doc comment, its module, and the text `text`, which is a declaration when `isDeclaration` holds. -/
+/-- The declaration `decl` of `env`, as it is shown, with its doc comment, its module, and the text `text`, which is a declaration when `isDeclaration` holds. Lean knows a component of a Veil model by its field. -/
 def declaration (env : Environment) (decl : Name) (text : Option String) (isDeclaration : Bool) :
     IO Declaration := do
-  let module := (env.getModuleIdxFor? decl).bind fun idx => env.header.moduleNames[idx.toNat]?
-  return { name := privateToUserName decl, doc := ← findDocString? env decl, module, text, isDeclaration }
+  let constant := (componentField? env decl).getD decl
+  let module := (env.getModuleIdxFor? constant).bind fun idx => env.header.moduleNames[idx.toNat]?
+  return { name := privateToUserName decl, doc := ← findDocString? env constant, module, text, isDeclaration }
 
 /--
 What is shown of the requirements with the IDs `ids`, in this order, among the
@@ -258,9 +259,9 @@ def entries (env : Environment) (ids : Array Name) (comments : Array Comment) : 
   let missingNames := missing criteria links comments
   let followable := FollowedDefinitions.ofLinks env links
   let unimplemented := (MissingLinks.missingImplementations followable criteria comments).map (·.fullName)
-  let unfollowed := MissingLinks.unfollowedDefinitions termLinks comments
-  let untyped := (MissingLinks.untypedTerms glossary termLinks criteria).map (·.1.name)
-  let unused := MissingLinks.unusedTypes (MissingLinks.signatures env) glossary termLinks criteria links
+  let unfollowed := MissingLinks.unfollowedDeclarations termLinks comments
+  let unrepresented := (MissingLinks.unrepresentedTerms glossary termLinks criteria).map (·.1.name)
+  let unused := MissingLinks.unusedDeclarations (MissingLinks.signatures env) glossary termLinks criteria links
   let mut shown := #[]
   for id in ids do
     if let some r := requirements.find? (·.id == id) then
@@ -279,7 +280,7 @@ def entries (env : Environment) (ids : Array Name) (comments : Array Comment) : 
         return {
           term, specs, implementations := termComments termLinks comments term.name
           unfollowed := (linksOfTerm unfollowed term.name).map (privateToUserName ·.decl)
-          untyped := untyped.contains term.name : TermEntry }
+          unrepresented := unrepresented.contains term.name : TermEntry }
       shown := shown.push (.declared r entries terms)
     else if let some w := withdrawals.find? (·.id == id) then
       shown := shown.push (.withdrawn w)
@@ -404,7 +405,7 @@ def CriterionEntry.lines (style : Style) (term : Name → String) (e : Criterion
       | _ => "no test names it with `tests`"
     lines := lines.push (missingLine style 4 what)
   for t in e.unused do
-    lines := lines.push (missingLine style 4 s!"no proposition that formalizes it uses the type of {term t}")
+    lines := lines.push (missingLine style 4 s!"no proposition that formalizes it uses the declaration of {term t}")
   if e.unimplemented then
     lines := lines.push (missingLine style 4 "no implementation follows a definition of it with `follows`")
   return lines
@@ -416,7 +417,7 @@ display name, or its reference name when it has none, in a color of its own.
 def termText (style : Style) (terms : Array GlossaryTerm) (name : Name) : String :=
   style.magenta <| ((terms.find? (·.name == name)).map (·.shownName)).getD name.toString
 
-/-- The lines that show the term of `e`: its reference name, its display name if it has one, its definition, with each reference to a term written with `term`, the type that is linked to it, the implementation that follows this type, and the links that are missing. -/
+/-- The lines that show the term of `e`: its reference name, its display name if it has one, its definition, with each reference to a term written with `term`, the declaration that is linked to it, the implementation that follows it, and the links that are missing. -/
 def TermEntry.lines (style : Style) (term : Name → String) (e : TermEntry) : Array String :=
   let t := e.term
   let display := match t.display with
@@ -426,7 +427,7 @@ def TermEntry.lines (style : Style) (term : Name → String) (e : TermEntry) : A
     (if e.specs.isEmpty then #[] else
       #[s!"      {style.bold "Represented by:"}"] ++ e.specs.flatMap (·.lines style 8)) ++
     commentLines style 6 "Implemented at:" "follows" e.implementations ++
-    (if e.untyped then #[missingLine style 6 "no spec links a type to it with `formalizes`"] else #[]) ++
+    (if e.unrepresented then #[missingLine style 6 "no spec links a declaration to it with `formalizes`"] else #[]) ++
     e.unfollowed.map fun decl => missingLine style 6 s!"no implementation follows {decl} with `follows`"
 
 /-- The lines that show the requirement `e`. -/
@@ -440,7 +441,7 @@ def Entry.lines (style : Style) : Entry → Array String
     let levels := (levels.filter (·.1 > 0)).map fun (n, word) => s!"{n} {word}"
     let missingCount := (criteria.filter (·.missing)).size + (criteria.filter (·.unimplemented)).size +
       (criteria.map (·.unused.size)).sum +
-      (terms.filter (·.untyped)).size + (terms.map (·.unfollowed.size)).sum
+      (terms.filter (·.unrepresented)).size + (terms.map (·.unfollowed.size)).sum
     let missingText := if missingCount > 0 then
         s!"{style.boldRed "Missing links:"} {style.red (toString missingCount)}"
       else s!"{style.bold "Missing links:"} {missingCount}"

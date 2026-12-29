@@ -60,6 +60,29 @@ If the requirement or the spec is wrong, the response is to **go back to clarifi
 If the implementation is wrong, the response is to fix the implementation.
 In no case is the spec weakened until it passes.
 
+<a id="terms"></a>
+
+### Terms connect the steps
+
+A proof speaks only of the declarations of a spec.
+What it proves holds of the running system as far as each of these declarations has a counterpart in the code.
+A term of the glossary is the name under which a requirement, a proposition of a spec and the code speak of the same thing, such as "reserved" in a warehouse: the criteria refer to it, one declaration of the specs represents it, the propositions use this declaration, and the code follows it.
+So a reader can follow a word of a requirement to what is proved of it, and to the code of which the proof is meant to hold.
+
+That every word of a proposition is a term is the ideal, and it is not reached at once.
+Terms come up in every step of the cycle, one after another:
+
+| Step | What happens to terms | Example |
+| --- | --- | --- |
+| Requirements, clarification | A word that people may understand in different ways is defined as a term. | Is an item that is "reserved" still in stock? |
+| Formal spec | A declaration is chosen for each term, and shows what the definition left open. A word that a proposition needs and that no requirement explains becomes a term. A word that stands for two things becomes two terms. | An action needs "available": in stock, and reserved for no order. |
+| Model checking, proof | A counterexample or a failed proof shows that a term means something else than was thought. | Two orders reserve one item, because "reserved" said nothing of a second order. |
+| Implementation & tests | The code follows the declarations of the terms. A term that nothing in the code corresponds to asks a question. | No code knows of a "broken truck", only of a report that one is broken. |
+| Validation & feedback | An observation that no criterion explains shows a word that is missing or too vague. | Users take "shipped" to mean that the item has arrived. |
+
+A term makes a difference between people visible, so an obvious word is worth defining too.
+How a term is declared and linked, and what to ask when one is reviewed, is described in [docs/formal-base.md](formal-base.md#glossary).
+
 <a id="validation"></a>
 
 ### Validation and the way back
@@ -68,7 +91,7 @@ The machines check only part of what a verification level claims: that the tests
 That the tests, the spec and the implementation that follows the spec capture what an acceptance criterion means is judged by a person.
 The person judges the artifacts of each criterion with a command of Kukw, which presents questions for its verification level one at a time, to answer with yes or no, and writes a signed record of the criterion when every answer is yes.
 The judgment counts while the requirement and each artifact linked to the criterion have the content that was judged; a change to either makes it stop counting, and the criterion is judged again.
-A term of the glossary is judged on its own in the same way: whether the type that represents it, and the code that follows this type, treat what it names adequately. A change to these asks only for the term to be judged again, unless they are linked to a criterion too; a change to the definition of the term changes what the criteria that refer to it state, so they are judged again too.
+A term of the glossary is judged on its own in the same way: whether the declaration that represents it, and the code that follows this declaration, treat what it names adequately. A change to these asks only for the term to be judged again, unless they are linked to a criterion too; a change to the definition of the term changes what the criteria that refer to it state, so they are judged again too.
 The artifacts may be judged in any step, such as right after a spec or a test is written, or all of them before validation.
 
 Validation starts once a requirement is implemented, each of its acceptance criteria has reached the verification level decided for it, and the judgment of the artifacts of each criterion counts.
@@ -178,7 +201,7 @@ The current level is stated in the [current state](../ROADMAP.md#current-state),
 | --- | --- |
 | Requirement | A statement of what the system must do or satisfy, written in natural language. It gets a stable ID when it is clarified. |
 | Clarification | A question about a requirement and its answer. |
-| Term | A word or phrase that one or more requirements use, defined once in the glossary of the formal base. A spec links to it the type that represents what it names, and code follows this type (see [docs/formal-base.md](formal-base.md#links-to-terms)). |
+| Term | A word or phrase that one or more requirements use, defined once in the glossary of the formal base. A spec links to it the declaration that represents what it names, and code follows this declaration (see [Terms connect the steps](#terms)). |
 | Specification (spec) | A formal description of a requirement, written in Veil or Lean 4. |
 | Property | A statement about a spec that must hold, such as an invariant or a temporal property. |
 | Formal base | The requirements and specs of a target project, which Kukw builds and checks as a Lean package of their own. They live in `formal/` at the root of the project, or in the directory that `kukw.config.toml` sets (see [docs/formal-base.md](formal-base.md)). |

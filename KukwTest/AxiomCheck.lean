@@ -378,15 +378,15 @@ run_cmd withoutModifyingEnv do
 -- The state and the theory of a model, and what Veil derives from its actions,
 -- are not properties: outside the model, they are rejected as definitions are.
 -- kukw: tests TRACE_001.rejects_definition
-/-- error: 'UnprovenTest.Init' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and the type that represents a term of the glossary to the term, `formalizes <term> with <type>` -/
+/-- error: 'UnprovenTest.Init' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and the declaration that represents a term of the glossary to the term, `formalizes <term> with <declaration>` -/
 #guard_msgs in
 formalizes AXIOM_003.it_is_done with UnprovenTest.Init
 -- kukw: tests TRACE_001.rejects_definition
-/-- error: 'UnprovenTest.State' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and the type that represents a term of the glossary to the term, `formalizes <term> with <type>` -/
+/-- error: 'UnprovenTest.State' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and the declaration that represents a term of the glossary to the term, `formalizes <term> with <declaration>` -/
 #guard_msgs in
 formalizes AXIOM_003.it_is_done with UnprovenTest.State
 -- kukw: tests TRACE_001.rejects_definition
-/-- error: 'UnprovenTest.Theory' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and the type that represents a term of the glossary to the term, `formalizes <term> with <type>` -/
+/-- error: 'UnprovenTest.Theory' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and the declaration that represents a term of the glossary to the term, `formalizes <term> with <declaration>` -/
 #guard_msgs in
 formalizes AXIOM_003.it_is_done with UnprovenTest.Theory
 

@@ -36,7 +36,7 @@ In the specs that were looked at, 153 of 399 definitions are accepted.
 - What a type is defined with counts too, such as a predicate in its constraint.
 - A declaration of a Veil model that a spec links to a criterion beside its properties, such as a ghost relation, is accepted too. It is enough for 0108, "Show that a criterion is implemented by the definitions that its propositions name".
 - A theorem, a property, a trusted invariant, and a field or a constructor of a type are not accepted. A type is accepted only where a spec links it to a term.
-- This is wider than what 0102, "Count as a use of a type what a proposition names, and not what definitions contain", counts. There, a use has to be seen in the proposition itself. Here, the question is whether a claim depends on the definition.
+- This is wider than what 0118, "Count as a use of a declaration what a proposition names, and not what definitions contain", counts. There, a use has to be seen in the proposition itself. Here, the question is whether a claim depends on the definition.
 
 The rules are stated by `TRACE_005`, and described in [docs/trace-links.md](../trace-links.md#code-and-definitions).
 This record supersedes 0105.

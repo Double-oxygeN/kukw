@@ -10,13 +10,14 @@ The fixture declares the area `FIX`, with `FIX_001`, whose criterion `first`
 is at `proved` and `second` at `tested`, and the withdrawn `FIX_002`, and then
 the area `ALT`, with `ALT_001`, whose criterion `done` is at `untested` and
 `checked` at `modelChecked`, so that the order of the IDs differs from the
-order of the declarations. The glossary has four terms: `done` refers to
+order of the declarations. The glossary has five terms: `done` refers to
 `other_thing`, whose definition refers to `thing`, `checked` refers to
-`a_model`, and nothing refers to `unused`. The spec with the model links a type
-to `other_thing` and to `a_model`, and no spec links one to `thing`. A spec links
-a theorem to `first`. The project has a test that links to `second` and an
-implementation that follows its spec and the model, which `kukw.config.toml` names, and a
-comment of a wrong form.
+`a_model` and `leading`, and nothing refers to `unused`. The spec with the model
+links a type to `other_thing` and to `a_model`, and a component of the state to
+`leading`, and no spec links a declaration to `thing`. A spec links a theorem to
+`first`. The project has a test that links to `second` and an implementation that
+follows its spec and the model, which `kukw.config.toml` names, and a comment of a
+wrong form.
 
 The cases that only read the project share one project, built once, whose specs
 also have a Veil model with a property linked to `first`, and the property and
@@ -84,6 +85,9 @@ glossary_term other_thing where
 glossary_term a_model where
   display := "a model"
   definition := "what a spec states"
+
+glossary_term leading where
+  definition := "said of what is elected"
 """,
     "Requirements/Fix.lean": """\
 module
@@ -127,7 +131,7 @@ requirement ALT_001 where
       shall "do {other_thing}"
     /-- A model checks it. -/
     criterion checked modelChecked
-      shall "do what {a_model} states"
+      shall "do what {a_model} states of what is {leading}"
 """,
     "Specs.lean": """\
 module
@@ -212,6 +216,7 @@ prove_progress_by
 formalizes FIX_001.first as □ (∀ n, (⟨ elect n ⟩ → ⌜ ¬ leader n ⌝)) with elected_once
 formalizes ALT_001.checked with single_leader, elect
 formalizes a_model with Leaders
+formalizes leading with leader
 
 end Leader
 
@@ -235,6 +240,8 @@ IMPLEMENTATION = "\n".join([
     "def something_else(): pass",
     "# kukw: follows Leader.Leaders",
     "class Model: pass",
+    "# kukw: follows Leader.leader",
+    "leading = {}",
 ]) + "\n"
 
 # The test of the project, which links to the criterion at `tested`, and a
@@ -393,8 +400,9 @@ FIX_001: Two things
     # A criterion at `modelChecked` is shown with the properties and the other
     # declarations of the Veil model that are linked to it inside the model,
     # such as an action, with its declaration as the model writes it. A term is
-    # shown with the declaration of its type as the spec writes it.
-    # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.formal_definitions, VIEW_001.spec_links, VIEW_001.missing_links, VIEW_001.links_shown, VIEW_001.term_shown, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.pattern_sentence, REQ_007.accepts_term, REQ_007.readable, TRACE_006.links; checks RequirementView.mem_specLinks, RequirementView.mem_termLinks, RequirementView.mem_missing, RequirementView.termComments_ranges, MissingLinks.mem_unfollowedDefinitions, MissingLinks.mem_unusedTypes, Glossary.mem_reachedTerms, Glossary.reachedTerms_nodup
+    # shown with the declaration that represents it, as the spec writes it, such as a
+    # component of the state, by its name below the model.
+    # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.formal_definitions, VIEW_001.spec_links, VIEW_001.missing_links, VIEW_001.links_shown, VIEW_001.term_shown, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.pattern_sentence, REQ_007.accepts_term, REQ_007.readable, TRACE_006.links, TRACE_005.component_name; checks RequirementView.mem_specLinks, RequirementView.mem_termLinks, RequirementView.mem_missing, RequirementView.termComments_ranges, MissingLinks.mem_unfollowedDeclarations, MissingLinks.mem_unusedDeclarations, Glossary.mem_reachedTerms, Glossary.reachedTerms_nodup
     def test_shows_the_declarations_of_a_model(self) -> None:
         result = show(self.project, "ALT_001")
         self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
@@ -427,6 +435,13 @@ ALT_001: Something else
           ghost function Leaders : Type := { n : node // leader n }
       Implemented at:
         src/impl.py:5-6; follows Leader.Leaders
+    leading
+      said of what is elected
+      Represented by:
+        Leader.leader, in Specs.Leader
+          relation leader : node → Bool
+      Implemented at:
+        src/impl.py:7-8; follows Leader.leader
 
   ALT_001.done: untested
     Something else is done.
@@ -434,7 +449,7 @@ ALT_001: Something else
 
   ALT_001.checked: modelChecked
     A model checks it.
-    THE SYSTEM SHALL do what a model states
+    THE SYSTEM SHALL do what a model states of what is leading
     Formalized by:
       Leader.single_leader, in Specs.Leader
         leader N ∧ leader M → N = M
@@ -445,9 +460,18 @@ ALT_001: Something else
         }
     Implemented at:
       src/impl.py:3-4; follows Leader.elect
-    Missing: no proposition that formalizes it uses the type of a model
+    Missing: no proposition that formalizes it uses the declaration of a model
 """,
         )
+
+    # `kukw check-links` takes the name of a component of the state as a declaration of
+    # the formal base too, and as one that the proposition of the criterion uses.
+    # kukw: tests TRACE_005.component_name, TRACE_007.declaration_use, TRACE_007.unfollowed_declaration
+    def test_code_follows_a_component_of_the_state(self) -> None:
+        result = subprocess.run([str(KUKW), "check-links"], cwd=self.project, capture_output=True, text=True, env=clean_env())
+        self.assertIn("term a_model", result.stdout)
+        self.assertNotIn("leading", result.stdout)
+        self.assertNotIn("Leader.leader", result.stdout)
 
     # kukw: tests VIEW_001.all_requirements, VIEW_001.withdrawn, VIEW_001.criterion_shown; checks RequirementView.selectAll_perm, RequirementView.selectAll_pairwise
     def test_all_in_the_order_of_the_ids(self) -> None:
@@ -583,20 +607,20 @@ class OwnProjectTest(unittest.TestCase):
                 self.assertIn("  Missing links: 2\n", result.stdout)
                 self.assertEqual([line + "\n" for line in result.stdout.splitlines() if line.startswith("    Missing: ")], [missing, no_test])
 
-    # A term without a type is missing it when a criterion at `modelChecked` or
+    # A term without a declaration is missing it when a criterion at `modelChecked` or
     # `proved` refers to it, also one of a requirement that is not shown. A term
     # that only a definition refers to, such as `thing`, needs none.
-    # kukw: tests VIEW_001.missing_links, VIEW_001.summary; checks MissingLinks.mem_untypedTerms, MissingLinks.mem_formalCriteria
-    def test_a_term_without_a_type(self) -> None:
+    # kukw: tests VIEW_001.missing_links, VIEW_001.summary; checks MissingLinks.mem_unrepresentedTerms, MissingLinks.mem_formalCriteria
+    def test_a_term_without_a_declaration(self) -> None:
         requirement = self.package / "Requirements" / "Fix.lean"
         source = requirement.read_text(encoding="utf-8")
         self.build()
-        untyped = "      Missing: no spec links a type to it with `formalizes`\n"
+        unrepresented = "      Missing: no spec links a declaration to it with `formalizes`\n"
         other_thing = "    other_thing, shown as something else\n      a thing other than the first two\n"
-        # `ALT_001` refers to `other_thing` at `untested`, and to `a_model` at `modelChecked`.
+        # `ALT_001` refers to `other_thing` at `untested`, and to `a_model` and `leading` at `modelChecked`.
         before = show(self.project, "ALT_001").stdout
-        self.assertNotIn(other_thing + untyped, before)
-        self.assertEqual(before.count(untyped), 1, before)
+        self.assertNotIn(other_thing + unrepresented, before)
+        self.assertEqual(before.count(unrepresented), 2, before)
         requirement.write_text(
             source.replace(
                 "public import Kukw.Requirement\n", "public import Kukw.Requirement\npublic import Requirements.Glossary\n"
@@ -605,8 +629,8 @@ class OwnProjectTest(unittest.TestCase):
         )
         self.build()
         after = show(self.project, "ALT_001").stdout
-        self.assertIn(other_thing + untyped, after)
-        self.assertEqual(after.count(untyped), 2, after)
+        self.assertIn(other_thing + unrepresented, after)
+        self.assertEqual(after.count(unrepresented), 3, after)
         missing = [int(text.split("  Missing links: ")[1].split("\n")[0]) for text in (before, after)]
         self.assertEqual(missing[1], missing[0] + 1)
 

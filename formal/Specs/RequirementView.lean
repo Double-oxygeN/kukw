@@ -120,7 +120,7 @@ variable {Loc : Type}
     (comments : List (Comment Loc)) (c : String × String) : List (Loc × List String) :=
   followsComments comments fun d => (linksToCriteria links).any fun l => l.criterion == c && (own l).contains d
 
-/-- The comments that are shown for the term `t` as its implementation: those that follow a type that one of `links` links to it. -/
+/-- The comments that are shown for the term `t` as its implementation: those that follow a declaration that one of `links` links to it. -/
 @[expose] def termComments (links : List SpecLink) (comments : List (Comment Loc)) (t : String) :
     List (Loc × List String) :=
   followsComments comments fun d => (termLinks links t).contains d
@@ -339,7 +339,7 @@ theorem implementationComments_ranges {own : CriterionLink → List String} {lin
   · rintro ⟨f, hf, i, n, ds, h, hx, rfl⟩
     exact ⟨_, ⟨f, hf, i, n, _, h, rfl⟩, ds, rfl, hx, rfl⟩
 
-/-- The comments of the files `files` that are shown for a term are exactly the well-formed `follows` comments that name a type that a spec links to it, each with its file and its range, and with the names after `follows`. -/
+/-- The comments of the files `files` that are shown for a term are exactly the well-formed `follows` comments that name a declaration that a spec links to it, each with its file and its range, and with the names after `follows`. -/
 theorem termComments_ranges {links : List SpecLink} {files : List (String × List Line)} {t : String}
     {p : (String × Range) × List String} :
     p ∈ termComments links (files.flatMap fun f => LinkRanges.comments f.1 f.2) t ↔
@@ -485,15 +485,15 @@ formalizes VIEW_001.missing_links
   with mem_missingImplementations
 formalizes VIEW_001.missing_links
   as ∀ (Loc : Type) (links : List SpecLink) (comments : List (Comment Loc)) (l : TermLink),
-    l ∈ unfollowedDefinitions links comments ↔ .term l ∈ links ∧
+    l ∈ unfollowedDeclarations links comments ↔ .term l ∈ links ∧
       ∀ x ∈ comments, ∀ ds, x.read = some (.ok (.follows ds)) → l.declaration ∉ ds
-  with mem_unfollowedDefinitions
+  with mem_unfollowedDeclarations
 formalizes VIEW_001.missing_links
   as ∀ (terms : List String) (links : List SpecLink) (criteria : List (Criterion × List String)) (t : String)
       (cs : List Criterion),
-    (t, cs) ∈ untypedTerms terms links criteria ↔
+    (t, cs) ∈ unrepresentedTerms terms links criteria ↔
       t ∈ terms ∧ (∀ d, .term ⟨t, d⟩ ∉ links) ∧ cs ≠ [] ∧ cs = formalCriteria criteria t
-  with mem_untypedTerms
+  with mem_unrepresentedTerms
 formalizes VIEW_001.missing_links
   as ∀ (criteria : List (Criterion × List String)) (t : String) (c : Criterion),
     c ∈ formalCriteria criteria t ↔
@@ -502,9 +502,9 @@ formalizes VIEW_001.missing_links
 formalizes VIEW_001.missing_links
   as ∀ (names : CriterionLink → List String) (signature : String → List String) (terms : List String)
       (links : List SpecLink) (criteria : List (Criterion × List String)) (t : String) (cs : List Criterion),
-    (t, cs) ∈ unusedTypes names signature terms links criteria ↔
+    (t, cs) ∈ unusedDeclarations names signature terms links criteria ↔
       t ∈ terms ∧ (∃ d, .term ⟨t, d⟩ ∈ links) ∧ cs ≠ [] ∧ cs = unusingCriteria names signature links criteria t
-  with mem_unusedTypes
+  with mem_unusedDeclarations
 formalizes VIEW_001.missing_links
   as ∀ (names : CriterionLink → List String) (signature : String → List String) (links : List SpecLink)
       (criteria : List (Criterion × List String)) (t : String) (c : Criterion),
@@ -530,7 +530,7 @@ formalizes VIEW_001.malformed_comment
       (comments : List (Comment Loc)) (x : Comment Loc) (e : String),
     x.read = some (.error e) →
       missingImplementations own links criteria (x :: comments) = missingImplementations own links criteria comments ∧
-        unfollowedDefinitions links (x :: comments) = unfollowedDefinitions links comments
+        unfollowedDeclarations links (x :: comments) = unfollowedDeclarations links comments
   with MissingLinks.missing_malformed
 formalizes VIEW_001.terms_shown
   as ∀ (ic : TraceCommentText.IdentChars) (glossary : List Glossary.Term), Glossary.Declared ic glossary →

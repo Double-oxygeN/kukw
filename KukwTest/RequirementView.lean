@@ -225,7 +225,7 @@ meta def withTerms : Entry :=
                  response := { parts := [.text "use ", .term `a, .text " in `{}`"] } } }
   .declared { id := `SHOW_009, title := "Terms", statement := "It has terms." } #[{ criterion, unused := #[`c], unimplemented := true }]
     ((MissingLinks.reachedTerms glossary (MissingLinks.referencesOf #[criterion])).map fun term =>
-      { term, implementations := termComments typeLinks comments term.name, untyped := term.name == `c
+      { term, implementations := termComments typeLinks comments term.name, unrepresented := term.name == `c
         unfollowed := if term.name == `b then #[`Spec.B] else #[]
         specs := if term.name == `b then
           #[{ name := `Spec.B, doc := some "What is b.", «module» := some `Specs.B
@@ -257,12 +257,12 @@ SHOW_009: Terms
       Missing: no implementation follows Spec.B with `follows`
     c, shown as term c
       after term b and term b
-      Missing: no spec links a type to it with `formalizes`
+      Missing: no spec links a declaration to it with `formalizes`
 
   SHOW_009.one: proved
     One.
     IF term c fails, THEN THE SYSTEM SHALL use a in `{}`
-    Missing: no proposition that formalizes it uses the type of term c
+    Missing: no proposition that formalizes it uses the declaration of term c
     Missing: no implementation follows a definition of it with `follows`
 "
 

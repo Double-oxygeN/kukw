@@ -38,7 +38,7 @@ open DeclarationKinds FormalBases SpecLinks
 
 /-- A trace link comment of the right form. -/
 inductive Link where
-  /-- `follows`, with the names of the types or the definitions that the code corresponds to. -/
+  /-- `follows`, with the names of the declarations that the code corresponds to. -/
   | follows (declarations : List String)
   /-- `tests`, with the criteria as pairs of an ID and a name, and the names after `checks`. -/
   | tests (criteria : List (String × String)) (checks : List String)
@@ -70,7 +70,7 @@ inductive Problem (Loc : Type) where
   | unknownDeclaration (loc : Loc) (name : String)
   /-- A name after `checks` that is a declaration of the formal base, but neither a theorem nor a property, a temporal property or a trusted invariant. -/
   | notProposition (loc : Loc) (name : String)
-  /-- A name after `follows` that is a declaration of the formal base, but neither a type linked to a term nor a definition that code can follow. -/
+  /-- A name after `follows` that is a declaration of the formal base, but neither linked to a term nor a definition that code can follow. -/
   | unlinkedDeclaration (loc : Loc) (name : String)
   /-- A criterion at `tested` that no test links to. -/
   | missingTest (criterion : Criterion)

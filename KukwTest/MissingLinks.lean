@@ -42,8 +42,8 @@ meta def missingComments (lines : List String) : Array TraceCommentCheck.Comment
 
 -- A comment that follows a type follows it for every term to which it is linked. A
 -- name after `checks` does not count, and neither does a comment of a wrong form.
--- kukw: tests TRACE_007.unfollowed_definition; checks MissingLinks.mem_unfollowedDefinitions, MissingLinks.mem_followedBy
-#guard (unfollowedDefinitions #[{ term := `a, decl := `Spec.a }, { term := `b, decl := `Spec.a }, { term := `b, decl := `Spec.b },
+-- kukw: tests TRACE_007.unfollowed_declaration; checks MissingLinks.mem_unfollowedDeclarations, MissingLinks.mem_followedBy
+#guard (unfollowedDeclarations #[{ term := `a, decl := `Spec.a }, { term := `b, decl := `Spec.a }, { term := `b, decl := `Spec.b },
       { term := `c, decl := `Spec.c }]
     (missingComments ["-- kukw: follows Spec.a", "-- kukw: tests MISS_001.b; checks Spec.b",
       "-- kukw: follows Spec.c, Spec.gone", "-- kukw: follows Spec.b,"])).map (fun l => (l.term, l.decl)) == #[(`b, `Spec.b)]
@@ -64,16 +64,16 @@ meta def missingComments (lines : List String) : Array TraceCommentCheck.Comment
 -- kukw: tests TRACE_007.unreferenced_term; checks MissingLinks.mem_unreferencedTerms
 #guard (unreferencedTerms missingGlossary missingCriteria).size == 5
 
-/-! ## The types of terms -/
+/-! ## The declarations of terms -/
 
--- A term with more than one link is reported with all its types, also when both
+-- A term with more than one link is reported with all its declarations, also when both
 -- links name the same type.
--- kukw: tests TRACE_007.several_types; checks MissingLinks.mem_severalTypes, MissingLinks.mem_linkedTypes
-#guard (severalTypes missingGlossary #[{ term := `b, decl := `Spec.B }, { term := `a, decl := `Spec.A }, { term := `b, decl := `Spec.B' },
-      { term := `c, decl := `Spec.C }, { term := `c, decl := `Spec.C }]).map (fun (t, types) => (t.name, types)) ==
+-- kukw: tests TRACE_007.several_declarations; checks MissingLinks.mem_severalDeclarations, MissingLinks.mem_linkedDeclarations
+#guard (severalDeclarations missingGlossary #[{ term := `b, decl := `Spec.B }, { term := `a, decl := `Spec.A }, { term := `b, decl := `Spec.B' },
+      { term := `c, decl := `Spec.C }, { term := `c, decl := `Spec.C }]).map (fun (t, decls) => (t.name, decls)) ==
     #[(`b, #[`Spec.B, `Spec.B']), (`c, #[`Spec.C, `Spec.C])]
--- kukw: tests TRACE_007.several_types; checks MissingLinks.mem_severalTypes
-#guard (severalTypes missingGlossary #[]).isEmpty
+-- kukw: tests TRACE_007.several_declarations; checks MissingLinks.mem_severalDeclarations
+#guard (severalDeclarations missingGlossary #[]).isEmpty
 
 /-- Criteria at every verification level that refer to `c`, whose definition refers to `b`, and one at `proved` that also refers to `a`. -/
 meta def referringCriteria : Array Criterion :=
@@ -84,15 +84,15 @@ meta def referringCriteria : Array Criterion :=
 
 -- A criterion at `modelChecked` or `proved` needs a type for each term that one
 -- of its slots refers to, but not for one that only a definition refers to.
--- kukw: tests TRACE_007.untyped_term, VIEW_001.missing_links; checks MissingLinks.mem_untypedTerms, MissingLinks.mem_formalCriteria
-#guard (untypedTerms missingGlossary #[] referringCriteria).map (fun (t, cs) => (t.name, cs.map (·.name))) ==
+-- kukw: tests TRACE_007.unrepresented_term, VIEW_001.missing_links; checks MissingLinks.mem_unrepresentedTerms, MissingLinks.mem_formalCriteria
+#guard (unrepresentedTerms missingGlossary #[] referringCriteria).map (fun (t, cs) => (t.name, cs.map (·.name))) ==
     #[(`a, #[`t]), (`c, #[`r, `s, `t])]
 -- A link of any spec is enough, and a criterion below these levels needs no type.
--- kukw: tests TRACE_007.untyped_term, VIEW_001.missing_links; checks MissingLinks.mem_untypedTerms, MissingLinks.mem_formalCriteria
-#guard (untypedTerms missingGlossary #[{ term := `c, decl := `Spec.C }] referringCriteria).map (·.1.name) == #[`a] &&
-  (untypedTerms missingGlossary #[] (referringCriteria.extract 0 2)).isEmpty
+-- kukw: tests TRACE_007.unrepresented_term, VIEW_001.missing_links; checks MissingLinks.mem_unrepresentedTerms, MissingLinks.mem_formalCriteria
+#guard (unrepresentedTerms missingGlossary #[{ term := `c, decl := `Spec.C }] referringCriteria).map (·.1.name) == #[`a] &&
+  (unrepresentedTerms missingGlossary #[] (referringCriteria.extract 0 2)).isEmpty
 
-/-! ## The use of the types -/
+/-! ## The use of the declarations -/
 
 /-- A link of the declaration `decl` to the criterion `name`, whose claim names `names`. -/
 meta def claim (name decl : Name) (linked : Linked) (names : Array Name := #[]) : TraceLink :=
@@ -105,31 +105,31 @@ meta def signature : Name → Array Name
 
 -- The claims of a criterion at `proved` are those of theorems and temporal
 -- properties, and those of one at `modelChecked` those of properties.
--- kukw: tests TRACE_007.type_use, TRACE_007.unused_type; checks MissingLinks.mem_claimsOf
+-- kukw: tests TRACE_007.declaration_use, TRACE_007.unused_declaration; checks MissingLinks.mem_claimsOf
 #guard
   let links := #[claim `d `thm .theorem, claim `d `about .modelTheorem, claim `d `prop (.property #[]), claim `d `always (.temporal #[] #[]),
     claim `d `act .modelDeclaration, claim `c `thm .theorem, claim `c `prop (.property #[]), claim `c `act .modelDeclaration,
     claim `b `prop (.property #[]), claim `b `thm .theorem]
   missingCriteria.map (fun c => (claimsOf links c).map (·.decl)) == #[#[], #[], #[`prop], #[`thm, `about, `always]]
 
--- A claim uses a type that it names, or that occurs in the type of what it names.
--- kukw: tests TRACE_007.type_use; checks MissingLinks.uses_iff
+-- A claim uses a declaration that it names, or that occurs in the type of what it names.
+-- kukw: tests TRACE_007.declaration_use; checks MissingLinks.uses_iff
 #guard uses signature (claim `d `thm .theorem #[`Spec.A]) `Spec.A && uses signature (claim `d `thm .theorem #[`Spec.field]) `Spec.A &&
   !uses signature (claim `d `thm .theorem #[`Spec.S]) `Spec.A && !uses signature (claim `d `thm .theorem) `Spec.A
 
 -- `s` and `t` refer to `c`, and `t` also to `a`, in a condition. One claim that uses
--- the type is enough. A criterion without a claim is not reported, such as `r`, and
--- neither is a term without a type.
--- kukw: tests TRACE_007.unused_type, VIEW_001.missing_links; checks MissingLinks.mem_unusedTypes, MissingLinks.mem_unusingCriteria
+-- the declaration is enough. A criterion without a claim is not reported, such as `r`, and
+-- neither is a term without a declaration.
+-- kukw: tests TRACE_007.unused_declaration, VIEW_001.missing_links; checks MissingLinks.mem_unusedDeclarations, MissingLinks.mem_unusingCriteria
 #guard
-  let types : Array TermLink := #[{ term := `a, decl := `Spec.A }, { term := `c, decl := `Spec.C }]
-  let unused (types : Array TermLink) (links : Array TraceLink) :=
-    (unusedTypes signature missingGlossary types referringCriteria links).map fun (t, cs) => (t.name, cs.map (·.name))
+  let terms : Array TermLink := #[{ term := `a, decl := `Spec.A }, { term := `c, decl := `Spec.C }]
+  let unused (terms : Array TermLink) (links : Array TraceLink) :=
+    (unusedDeclarations signature missingGlossary terms referringCriteria links).map fun (t, cs) => (t.name, cs.map (·.name))
   let other := claim `s `other .theorem #[`Spec.S]
-  unused types #[other, claim `t `thm .theorem #[`Spec.C]] == #[(`a, #[`t]), (`c, #[`s])] &&
-    unused types #[other, claim `s `thm .theorem #[`Spec.C], claim `t `thm .theorem #[`Spec.field, `Spec.C]] == #[] &&
-    unused types #[claim `r `prop (.property #[]) #[`Spec.S], claim `q `thm .theorem] == #[(`c, #[`r])] &&
-    unused types #[claim `r `act .modelDeclaration] == #[] && unused #[] #[other] == #[]
+  unused terms #[other, claim `t `thm .theorem #[`Spec.C]] == #[(`a, #[`t]), (`c, #[`s])] &&
+    unused terms #[other, claim `s `thm .theorem #[`Spec.C], claim `t `thm .theorem #[`Spec.field, `Spec.C]] == #[] &&
+    unused terms #[claim `r `prop (.property #[]) #[`Spec.S], claim `q `thm .theorem] == #[(`c, #[`r])] &&
+    unused terms #[claim `r `act .modelDeclaration] == #[] && unused #[] #[other] == #[]
 
 /-! ## Criteria without an implementation -/
 
@@ -163,33 +163,33 @@ meta def unimplemented (lines : List String) : Array Name :=
 /-! ## Comments of a wrong form -/
 
 -- A comment of a wrong form names nothing.
--- kukw: tests TRACE_007.missing_implementation, TRACE_007.unfollowed_definition, VIEW_001.malformed_comment; checks MissingLinks.missing_malformed, MissingLinks.followedBy_malformed
+-- kukw: tests TRACE_007.missing_implementation, TRACE_007.unfollowed_declaration, VIEW_001.malformed_comment; checks MissingLinks.missing_malformed, MissingLinks.followedBy_malformed
 #guard
   let wrong := ["-- kukw: follows Spec.act; checks Spec.a", "-- kukw: follows Spec.a,"]
-  unimplemented wrong == #[`c, `d] && (unfollowedDefinitions #[{ term := `a, decl := `Spec.a }] (missingComments wrong)).size == 1
+  unimplemented wrong == #[`c, `d] && (unfollowedDeclarations #[{ term := `a, decl := `Spec.a }] (missingComments wrong)).size == 1
 
 /-! ## The report -/
 
 -- kukw: tests TRACE_007.report
 #guard ({
     criterionCount := 4, termCount := 1, criteria := #[missingCrit `d .proved, missingCrit `c .modelChecked]
-    definitions := #[{ term := `a, decl := `Spec.a }], unreferenced := #[missingGlossary[0]!]
-    repeated := #[(missingGlossary[1]!, #[`Spec.B, `Spec.B'])], untyped := #[(missingGlossary[0]!, #[missingCrit `d .proved, missingCrit `c .modelChecked])]
+    unfollowed := #[{ term := `a, decl := `Spec.a }], unreferenced := #[missingGlossary[0]!]
+    repeated := #[(missingGlossary[1]!, #[`Spec.B, `Spec.B'])], unrepresented := #[(missingGlossary[0]!, #[missingCrit `d .proved, missingCrit `c .modelChecked])]
     unused := #[(missingGlossary[1]!, #[missingCrit `d .proved, missingCrit `c .modelChecked])] } : Result).lines == #[
-  "Checked the implementation of 4 criteria at modelChecked or proved and of 1 term with a type.",
+  "Checked the implementation of 4 criteria at modelChecked or proved and of 1 term with a declaration.",
   "error: MISS_001.d is at proved, but no implementation follows a definition that its propositions name, or an action of its model, with `follows`",
   "error: MISS_001.c is at modelChecked, but no implementation follows a definition that its propositions name, or an action of its model, with `follows`",
   "error: Spec.a is linked to the term a, but no implementation follows it with `follows`",
   "error: no acceptance criterion refers to the term a",
-  "error: the term b is linked more than once, to Spec.B, Spec.B': one type represents a term in all specs",
-  "error: no spec links a type to the term a with `formalizes`, but criteria at modelChecked or proved refer to it: MISS_001.d, MISS_001.c",
-  "error: no proposition that formalizes these criteria uses the type of the term b, to which they refer: MISS_001.d, MISS_001.c"]
+  "error: the term b is linked more than once, to Spec.B, Spec.B': one declaration represents a term in all specs",
+  "error: no spec links a declaration to the term a with `formalizes`, but criteria at modelChecked or proved refer to it: MISS_001.d, MISS_001.c",
+  "error: no proposition that formalizes these criteria uses the declaration of the term b, to which they refer: MISS_001.d, MISS_001.c; a criterion may speak of another concept than the term, which needs a term of its own"]
 
 -- The check passes only when it finds nothing.
 -- kukw: tests TRACE_003.exit_status, TRACE_005.exit_status
 #guard ({} : Result).isOk && !({ criteria := #[missingCrit `d .proved] } : Result).isOk &&
-  !({ definitions := #[{ term := `a, decl := `Spec.a }] } : Result).isOk &&
+  !({ unfollowed := #[{ term := `a, decl := `Spec.a }] } : Result).isOk &&
   !({ unreferenced := #[missingGlossary[0]!] } : Result).isOk &&
   !({ repeated := #[(missingGlossary[0]!, #[`Spec.A, `Spec.A])] } : Result).isOk &&
-  !({ untyped := #[(missingGlossary[0]!, #[missingCrit `d .proved])] } : Result).isOk &&
+  !({ unrepresented := #[(missingGlossary[0]!, #[missingCrit `d .proved])] } : Result).isOk &&
   !({ unused := #[(missingGlossary[0]!, #[missingCrit `d .proved])] } : Result).isOk

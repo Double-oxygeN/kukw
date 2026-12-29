@@ -169,6 +169,7 @@ def Unreadable.message (command : String) (dir : System.FilePath) : Unreadable â
   | .inaccessible mod error =>
     s!"kukw {command}: cannot read the module {mod} of the formal base in {dir}/: {error}"
 
+-- kukw: follows RequirementIds.requirement_module
 /--
 Imports the modules `modules` of the formal base in the directory `dir`, as
 they were last built, without building them. Run at the root of the project.
@@ -196,6 +197,7 @@ def importFormalBase (command : String) (dir : System.FilePath) (modules : Array
     IO.eprintln s!"kukw {command}: cannot read {what}: {e}\nRun `lake build` in {dir}/ first."
     return .error 1
 
+-- kukw: end
 /--
 Prints the next ID of the requirement area `area`, read from the requirements
 that the root module `Requirements` of the formal base imports, as they were
@@ -216,7 +218,6 @@ def nextId (area : String) : IO UInt32 := do
     IO.eprintln s!"kukw next-id: {message}"
     return 1
 
--- kukw: follows RequirementIds.RequirementModules
 /--
 The root modules of the formal base in the directory `dir` that
 `kukw check-links`, `kukw check-axioms` and `kukw show-requirements` read: `Requirements`, and `Specs`
@@ -233,7 +234,6 @@ def rootModules (command : String) (dir : System.FilePath) : IO (Except UInt32 (
       return .error 1
   return .ok (if hasSpecs then #[`Requirements, `Specs] else #[`Requirements])
 
--- kukw: end
 /--
 Finds the files of the implementation and the tests that the setting `code` of
 `settings` selects, below the working directory, the root of the project.

@@ -69,11 +69,12 @@ The invariants of the model support the proofs, and are linked to no criterion.
 The formulas speak of the infinite runs of the model. No state is left out,
 because every state has a next one: a link can always be removed.
 
-Three ghost functions give the types that represent terms, which depend on the
-state or on the imports: `UsedId`, the IDs that are declared or withdrawn, `Area`,
-the areas that are declared, and `RequirementModules`, the modules that the root
-module sees. That an area is told apart from the others by its prefix is not in
-the model, whose areas have no prefix.
+Four declarations of the model represent terms: the ghost relation `used` the term
+"in use", which is said of an ID that is declared or withdrawn, the ghost function
+`Area` the areas that are declared, the ghost relation `requirement_module` the modules
+of the requirements, which the root module sees, and the action `show_next` what `kukw
+next-id` does. That an area is told apart from the others by its prefix is not in the
+model, whose areas have no prefix.
 -/
 
 veil module RequirementIds
@@ -112,12 +113,13 @@ assumption [root_sees_all] ∀ (x : file), sees root x
 ghost relation area_declared (a : area) := ∃ f, area_in a f
 ghost relation declared (a : area) (n : num) := ∃ f, decl_in a n f
 ghost relation withdrawn (a : area) (n : num) := ∃ f, wd_in a n f
+-- The ID is in use: a requirement is declared with it, or it is withdrawn.
+ghost relation used (a : area) (n : num) := declared a n ∨ withdrawn a n
 
--- The types that represent terms of the glossary: an ID in use, an area, and a
--- module of the requirements.
-ghost function UsedId : Type := { i : area × num // declared i.1 i.2 ∨ withdrawn i.1 i.2 }
+-- An area that is declared.
 ghost function Area : Type := { a : area // area_declared a }
-theory ghost function RequirementModules : Type := { f : file // sees root f }
+-- The module is one of the requirements: the root module sees it.
+theory ghost relation requirement_module (f : file) := sees root f
 
 after_init {
   area_in A F := false
@@ -216,14 +218,14 @@ prove_progress_by
 
 -- The number that `kukw next-id` shows is greater than every number in use in the area.
 temporal (only := verify) [next_id_above_used]
-  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ (∃ x : Area, x.1 = a ∧ ∃ f : RequirementModules, area_in a f.1) ∧
-    ∀ i : UsedId, i.1.1 = a → ¬ le n i.1.2 ⌝))
+  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ (∃ x : Area, x.1 = a ∧ ∃ f, requirement_module f ∧ area_in a f) ∧
+    ∀ m, used a m → ¬ le n m ⌝))
 prove_temporal_by [next_id_above_used]
   tclear hInit hNext
   tmonotone
   -- It says the same as the first condition of `show_next`, which confuses Veil.
   clear declare_dec_0
-  simp only [UsedId, Area, RequirementModules, Subtype.exists, Subtype.forall, Prod.forall, exists_prop]
+  simp only [Area, Subtype.exists, exists_prop]
   -- `unveil_temporal` splits a conjunction, and leaves its second part abstract.
   have whole (p q : Prop) : (p ∧ q) = ¬ (p → ¬ q) := by simp
   simp only [whole]
@@ -240,13 +242,12 @@ prove_temporal_by [next_id_above_used]
 
 -- It is the least such number, so it is one more than the highest number in use, and gaps are not filled.
 temporal (only := verify) [next_id_least]
-  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∀ k, (∀ i : UsedId, i.1.1 = a → ¬ le k i.1.2) → le n k ⌝))
+  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∀ k, (∀ m, used a m → ¬ le k m) → le n k ⌝))
 prove_temporal_by [next_id_least]
   tclear hInit hNext
   tmonotone
   -- It says the same as the first condition of `show_next`, which confuses Veil.
   clear declare_dec_0
-  simp only [UsedId, Subtype.forall, Prod.forall]
   unveil_temporal
   have root_sees := hass.2.2
   have above := h.2.1
@@ -260,14 +261,14 @@ prove_temporal_by [next_id_least]
 
 -- The ID that `kukw next-id` shows is not in use.
 temporal (only := verify) [next_id_unused]
-  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ (∃ x : Area, x.1 = a ∧ ∃ f : RequirementModules, area_in a f.1) ∧
-    ¬ ∃ i : UsedId, i.1 = (a, n) ⌝))
+  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ (∃ x : Area, x.1 = a ∧ ∃ f, requirement_module f ∧ area_in a f) ∧
+    ¬ used a n ⌝))
 prove_temporal_by [next_id_unused]
   tclear hInit hNext
   tmonotone
   -- It says the same as the first condition of `show_next`, which confuses Veil.
   clear declare_dec_0
-  simp only [UsedId, Area, RequirementModules, Subtype.exists, exists_prop, exists_eq_right]
+  simp only [Area, Subtype.exists, exists_prop]
   -- `unveil_temporal` splits a conjunction, and leaves its second part abstract.
   have whole (p q : Prop) : (p ∧ q) = ¬ (p → ¬ q) := by simp
   simp only [whole]
@@ -283,12 +284,12 @@ prove_temporal_by [next_id_unused]
 
 -- `kukw next-id` shows an ID only for an area that is declared.
 temporal (only := verify) [next_id_in_declared_area]
-  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∃ x : Area, x.1 = a ∧ ∃ f : RequirementModules, area_in a f.1 ⌝))
+  □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∃ x : Area, x.1 = a ∧ ∃ f, requirement_module f ∧ area_in a f ⌝))
 prove_temporal_by [next_id_in_declared_area]
   tclear hInit hNext
   tmonotone
   clear declare_dec_0
-  simp only [Area, RequirementModules, Subtype.exists, exists_prop]
+  simp only [Area, Subtype.exists, exists_prop]
   unveil_temporal
   grind
 
@@ -313,11 +314,10 @@ prove_temporal_by [never_declared_and_withdrawn]
 
 -- A requirement is declared only with an ID that is not in use, in any module.
 temporal (only := verify) [never_redeclared]
-  □ (∀ a, ∀ n, ∀ f, (⟨ declare a n f ⟩ → ⌜ ¬ ∃ i : UsedId, i.1 = (a, n) ⌝))
+  □ (∀ a, ∀ n, ∀ f, (⟨ declare a n f ⟩ → ⌜ ¬ used a n ⌝))
 prove_temporal_by [never_redeclared]
   tclear hInit hNext
   tmonotone
-  simp only [UsedId, Subtype.exists, exists_prop, exists_eq_right]
   unveil_temporal
   all_goals
     have accepted := fun g => h.2.1 th.root g (hass.2.2 _) (hass.2.2 _)
@@ -326,12 +326,11 @@ prove_temporal_by [never_redeclared]
 
 -- An ID that is in use stays in use.
 temporal (only := verify) [used_stays_used]
-  ∀ a, ∀ n, □ (⌜ ∃ i : UsedId, i.1 = (a, n) ⌝ → ◯ ⌜ ∃ i : UsedId, i.1 = (a, n) ⌝)
+  ∀ a, ∀ n, □ (⌜ used a n ⌝ → ◯ ⌜ used a n ⌝)
 prove_temporal_by [used_stays_used]
   tclear hInit hInv
   tintro a n
   tmonotone
-  simp only [UsedId, Subtype.exists, exists_prop, exists_eq_right]
   unveil_temporal
   clear hass
   rcases hNext with ⟨x, y, h⟩ | ⟨x, y, z, h⟩ | ⟨x, y, z, h⟩ | ⟨x, y, h⟩ | ⟨x, y, h⟩ | ⟨x, y, h⟩
@@ -417,27 +416,28 @@ prove_temporal_by [requirements_see_area]
   unveil_temporal
   grind
 
--- The types that represent what the terms of the glossary name.
-formalizes used_id with UsedId
+-- The declarations that represent what the terms of the glossary name.
+formalizes used_id with used
 formalizes area with Area
-formalizes requirement_modules with RequirementModules
+formalizes requirement_modules with requirement_module
+formalizes show_next_id with show_next
 
 -- The links. Kukw finds the proof of each property: its theorem, the theorem that
 -- every state has a next one, and every theorem that `#gen_theorems` adds for the
 -- verification conditions of the model, which prove its invariants.
 formalizes REQ_001.shows_next
-  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ (∃ x : Area, x.1 = a ∧ ∃ f : RequirementModules, area_in a f.1) ∧
-    ∀ i : UsedId, i.1.1 = a → ¬ le n i.1.2 ⌝))
+  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ (∃ x : Area, x.1 = a ∧ ∃ f, requirement_module f ∧ area_in a f) ∧
+    ∀ m, used a m → ¬ le n m ⌝))
   with next_id_above_used
 formalizes REQ_001.shows_next
-  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∀ k, (∀ i : UsedId, i.1.1 = a → ¬ le k i.1.2) → le n k ⌝))
+  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∀ k, (∀ m, used a m → ¬ le k m) → le n k ⌝))
   with next_id_least
 formalizes REQ_001.fresh
-  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ (∃ x : Area, x.1 = a ∧ ∃ f : RequirementModules, area_in a f.1) ∧
-    ¬ ∃ i : UsedId, i.1 = (a, n) ⌝))
+  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ (∃ x : Area, x.1 = a ∧ ∃ f, requirement_module f ∧ area_in a f) ∧
+    ¬ used a n ⌝))
   with next_id_unused
 formalizes REQ_001.undeclared_no_id
-  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∃ x : Area, x.1 = a ∧ ∃ f : RequirementModules, area_in a f.1 ⌝))
+  as □ (∀ a, ∀ n, (⟨ show_next a n ⟩ → ⌜ ∃ x : Area, x.1 = a ∧ ∃ f, requirement_module f ∧ area_in a f ⌝))
   with next_id_in_declared_area
 formalizes REQ_002.in_area_module
   as □ ⌜ wd_in A N F → ∃ x : Area, x.1 = A ∧ area_in x.1 F ⌝
@@ -446,10 +446,10 @@ formalizes REQ_002.not_declared
   as □ ⌜ ¬ (decl_in A N F ∧ wd_in A N G) ⌝
   with never_declared_and_withdrawn
 formalizes REQ_002.never_redeclared
-  as □ (∀ a, ∀ n, ∀ f, (⟨ declare a n f ⟩ → ⌜ ¬ ∃ i : UsedId, i.1 = (a, n) ⌝))
+  as □ (∀ a, ∀ n, ∀ f, (⟨ declare a n f ⟩ → ⌜ ¬ used a n ⌝))
   with never_redeclared
 formalizes REQ_002.never_redeclared
-  as ∀ a, ∀ n, □ (⌜ ∃ i : UsedId, i.1 = (a, n) ⌝ → ◯ ⌜ ∃ i : UsedId, i.1 = (a, n) ⌝)
+  as ∀ a, ∀ n, □ (⌜ used a n ⌝ → ◯ ⌜ used a n ⌝)
   with used_stays_used
 formalizes REQ_002.withdrawn_once
   as □ (∀ a, ∀ n, ∀ f, (⟨ withdraw a n f ⟩ → ⌜ ¬ withdrawn a n ⌝))

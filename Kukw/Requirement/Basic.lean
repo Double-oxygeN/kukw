@@ -367,7 +367,7 @@ def withdrawnRequirements (env : Environment) : Array WithdrawnRequirement :=
 def withdrawnRequirementIds (env : Environment) : NameSet :=
   (withdrawnRequirements env).foldl (fun set w => set.insert w.id) {}
 
--- kukw: follows RequirementIds.UsedId
+-- kukw: follows RequirementIds.used
 /-- The IDs that are in use in `env`: those of the requirements that are declared or withdrawn. -/
 def usedIds (env : Environment) : NameSet :=
   (withdrawnRequirementIds env).foldl NameSet.insert (requirementIds env)

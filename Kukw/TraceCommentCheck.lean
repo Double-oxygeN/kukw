@@ -21,7 +21,7 @@ them against the formal base of a project, as an environment shows it:
 * a name after `follows` or `checks` that is not a declaration of the formal
   base is reported, and so is a name after `checks` that is neither a theorem
   nor a property or a trusted invariant of a Veil model;
-* a name after `follows` that is neither a type that a spec links to a term, nor a
+* a name after `follows` that is neither linked to a term by a spec, nor a
   definition that a link to a criterion lets code follow, is reported;
 * a criterion at `tested` that no comment of `tests` names is reported.
 
@@ -103,8 +103,8 @@ structure FormalBase where
   withdrawn : NameSet := {}
   /-- The criteria of the declared requirements, in the order they are declared. -/
   criteria : Array Criterion := #[]
-  /-- The types that the specs link to terms, by their names as a `kukw:` comment writes them. -/
-  types : NameSet := {}
+  /-- The declarations that the specs link to terms, by their names as a `kukw:` comment writes them. -/
+  termDeclarations : NameSet := {}
   /-- The definitions that the links to criteria let code follow, by their names as a `kukw:` comment writes them. -/
   definitions : NameSet := {}
   /-- The declarations of the modules of the formal base, by their names as a `kukw:` comment writes them, with what each is. -/
@@ -131,18 +131,21 @@ def declarationKind (env : Environment) (name : Name) (info : ConstantInfo) : De
 What the check sees of the formal base in `env`: its requirements, withdrawals,
 criteria, what its links let code follow, and the declarations of its modules, `Requirements` and `Specs`
 and the modules below them, with `declarationKind`. A private declaration is
-named without its module. The environment is read with the proofs of its
+named without its module, and a component of the state or the theory of a Veil model
+also as `componentName?` names it. The environment is read with the proofs of its
 theorems, so that a theorem whose proof is not exported is a theorem.
 -/
 def FormalBase.ofEnv (env : Environment) : FormalBase :=
   let env := env.setExporting false
   let declarations := env.constants.fold (init := ({} : NameMap DeclarationKind)) fun map name info =>
-    if AxiomCheck.isInFormalBase env name then map.insert (privateToUserName name) (declarationKind env name info)
+    if AxiomCheck.isInFormalBase env name then
+      let map := map.insert (privateToUserName name) (declarationKind env name info)
+      (componentName? env name).elim map (map.insert · .other)
     else map
   { requirements := requirementIds env
     withdrawn := withdrawnRequirementIds env
     criteria := Kukw.criteria env
-    types := (termLinks env).foldl (fun set l => set.insert (privateToUserName l.decl)) {}
+    termDeclarations := (termLinks env).foldl (fun set l => set.insert (privateToUserName l.decl)) {}
     definitions := (FollowedDefinitions.ofLinks env (traceLinks env)).foldl (fun set f => f.all.foldl NameSet.insert set) {}
     declarations }
 
@@ -160,7 +163,7 @@ inductive Problem where
   | unknownDeclaration (loc : Location) (word : String) (name : Name)
   /-- A name after `checks` that is a declaration of the formal base, but neither a theorem nor a property. -/
   | notProposition (loc : Location) (name : Name)
-  /-- A name after `follows` that is a declaration of the formal base, but neither a type linked to a term nor a definition that a link to a criterion lets code follow. -/
+  /-- A name after `follows` that is a declaration of the formal base, but neither linked to a term nor a definition that a link to a criterion lets code follow. -/
   | unlinkedDeclaration (loc : Location) (name : Name)
   /-- A criterion at `tested` that no comment of `tests` names. -/
   | missingTest (criterion : Name)
@@ -169,7 +172,7 @@ inductive Problem where
 -- kukw: follows TraceComments.canFollow
 /-- Whether code can follow the declaration `name`: a spec links it to a term, or a link to a criterion lets code follow it. -/
 def FormalBase.canFollow (fb : FormalBase) (name : Name) : Bool :=
-  fb.types.contains name || fb.definitions.contains name
+  fb.termDeclarations.contains name || fb.definitions.contains name
 
 -- kukw: follows TraceComments.criterionProblems
 /-- What the check reports for the criterion `criterion` after `tests` at `loc`. -/
@@ -281,7 +284,7 @@ def Problem.message : Problem → String
   | .notProposition loc name =>
     s!"error: {loc.file}:{loc.line}: `checks` names {name}, which is neither a theorem nor a property or a trusted invariant of a Veil model"
   | .unlinkedDeclaration loc name =>
-    s!"error: {loc.file}:{loc.line}: `follows` names {name}, which is neither a type that a spec links to a term, nor a definition that a proposition of an acceptance criterion rests on"
+    s!"error: {loc.file}:{loc.line}: `follows` names {name}, which is neither linked to a term by a spec, nor a definition that a proposition of an acceptance criterion rests on"
   | .missingTest c => s!"error: {c} is at tested, but no test links to it with `tests`"
 
 /-- The lines of the report of `result`. -/

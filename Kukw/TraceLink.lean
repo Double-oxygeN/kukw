@@ -59,21 +59,25 @@ as `>` for `<`, so that the proposition says what the theorem says:
 formalizes CORE_002.next_is_greater as ∀ n, n < next n with lt_next
 ```
 
-A criterion states a claim, so nothing else is linked to it. The type that
+A criterion states a claim, so nothing else is linked to it. The declaration that
 represents what a term of the glossary names is linked to the term, by its
-reference name, in the module that declares the type:
+reference name, in the module that declares it:
 
 ```lean
 abbrev NextNumber := { n : Nat // 0 < n }
 formalizes next_number with NextNumber
 ```
 
-A term has one type in all specs. In a Veil model, the type is given by a
-`ghost function`, which may speak of the state:
+It may be of any kind but one that states a claim: a type, a predicate or another
+definition, or, in a Veil model, such as one of a warehouse, an action, a ghost
+relation or a component of the state:
 
 ```lean
-ghost function Leader : Type := { n : node // leader n }
+formalizes reserved with reserved_for
+formalizes shipment with ship
 ```
+
+A term has one declaration in all specs, and a declaration represents one term.
 
 One identifier after `formalizes` is always a term, and a criterion is written
 `<ID>.<name>`.
@@ -102,8 +106,9 @@ declarations of a Veil model, such as its actions, may also be linked inside
 the model, as far as the verification level of the criterion allows;
 `kukw check-links` checks it.
 
-With the reference name of a term of the glossary, links to the term the one type
-that represents what the term names, in the module that declares the type.
+With the reference name of a term of the glossary, links to the term the one
+declaration that represents what the term names, in the module that declares it.
+It may be of any kind but one that states a claim.
 
 ```lean
 formalizes CORE_001.one_leader with single_leader, unique_ids
@@ -250,6 +255,13 @@ meta def isVeilClaim (decl : Name) : CommandElabM Bool := do
   let env ← getEnv
   return (veilPropertyModel? env decl).isSome || (veilTemporalModel? env decl).isSome
 
+/-- Whether `decl` is an assumption of a Veil model: of the one that is being elaborated, or of another one. -/
+meta def isVeilAssumption (decl : Name) : CommandElabM Bool := do
+  if let some mod ← currentModel? then
+    if mod.assertions.any fun a => (a.kind matches .assumption) && mod.name ++ a.name == decl then
+      return true
+  return (veilAssumptionModel? (← getEnv) decl).isSome
+
 /--
 Whether the declaration `decl` was declared as a theorem. While elaborating, a
 theorem of an imported module whose proof is not exported is seen as an axiom,
@@ -260,15 +272,18 @@ meta def isTheorem (decl : Name) : CommandElabM Bool :=
   return wasOriginallyTheorem (← getEnv) decl
 
 /--
-Whether `decl` is a type, or gives one for its parameters, such as a structure
-with a parameter or a `ghost function` whose result is a type. A proposition is
-no type here, and neither is a function that gives one.
+What the declaration `decl` is, when it states a claim, so that it represents no
+term: a theorem, a property, an assumption or a trusted invariant of a Veil model,
+or another declaration whose type is a proposition, such as an axiom. A predicate
+states none, because its type is not a proposition.
 -/
-meta def isType (decl : Name) : CommandElabM Bool :=
-  liftTermElabM do
-    Meta.forallTelescopeReducing (← getConstInfo decl).type fun _ result => do
-      let .sort level ← Meta.whnf result | return false
-      return !level.normalize.isZero
+meta def claimKind? (decl : Name) : CommandElabM (Option String) := do
+  if ← isTheorem decl then return some "a theorem"
+  if ← isVeilClaim decl then return some "a property or a trusted invariant of a Veil model"
+  if ← isVeilAssumption decl then return some "an assumption of a Veil model"
+  if ← liftTermElabM do Meta.isProp (← getConstInfo decl).type then
+    return some "a declaration whose type is a proposition"
+  return none
 
 /-- The module that declares `decl`, when it is not the module that is being elaborated. -/
 meta def otherModule? (decl : Name) : CommandElabM (Option Name) := do
@@ -294,33 +309,73 @@ meta partial def skipBlockComment (source : String) (start : String.Pos.Raw) : S
   if isAt start '/' '-' then skip ((start.next source).next source) 1 else start
 
 /--
-The declaration of the type `decl` of the module that is being elaborated as the
-source writes it, without its doc comment. That of a `ghost function` is recorded
-by `elabGhostFunction`.
+The field of a structure whose name is at `start` in the source being elaborated, with
+its type and its default value, or `none` when it is written in another form, such as in
+parentheses. Lean records only the place of the name.
 -/
-meta def typeText? (decl : Name) : CommandElabM (Option String) := do
-  if let some text := (ghostFunctionTextExt.getState (← getEnv)).find? decl then return some text
+meta def fieldText? (start : String.Pos.Raw) : CommandElabM (Option String) := do
+  let env ← getEnv
+  let source := (← getFileMap).source
+  let scope ← getScope
+  let context : Parser.ParserModuleContext :=
+    { env, options := scope.opts, currNamespace := scope.currNamespace, openDecls := scope.openDecls }
+  let field := (Parser.withPosition Parser.Command.structSimpleBinder).fn.run (Parser.mkInputContext source (← getFileName))
+    context (Parser.getTokenTable env) { cache := Parser.initCacheForInput source, pos := start }
+  if field.hasError then return none
+  let some stop := field.stxStack.back.getTailPos? | return none
+  return some (← textBetween start stop)
+
+/--
+The declaration `decl` of the module that is being elaborated as the source writes it,
+without its doc comment. That of a component of the state or the theory of the Veil
+model that is being elaborated, whose name `component?` is, is kept by Veil, and that
+of a ghost relation or a ghost function is recorded by `elabGhost`.
+-/
+meta def declarationText? (decl : Name) (component? : Option Name) : CommandElabM (Option String) := do
+  if let some component := component? then
+    let some mod ← currentModel? | return none
+    let some declared := mod.signature.find? (mod.name ++ ·.name == component) | return none
+    return ← writtenDeclaration declared.userSyntax
+  if let some text := (ghostTextExt.getState (← getEnv)).find? decl then return some text
+  if let some text := ← veilDeclarationText? decl then return some text
   let some ranges ← findDeclarationRanges? decl | return none
   let fileMap ← getFileMap
+  if (← getEnv).isProjectionFn decl then
+    return ← fieldText? (fileMap.ofPosition ranges.selectionRange.pos)
   let start := skipBlockComment fileMap.source (fileMap.ofPosition ranges.range.pos)
   return some (← textBetween start (fileMap.ofPosition ranges.range.endPos))
 
 open Veil in
 /--
-Records the text of a `ghost function`, whose place and syntax Veil does not keep,
-because a type that it gives is shown as the spec writes it. Its place is not
-recorded as that of a declaration of Lean: `Kukw.VeilState` would then take what
-Veil derives from it for a part of what the spec writes.
+Records the text of a ghost relation or a ghost function, whose place and syntax Veil
+does not keep, because one that represents a term is shown as the spec writes it. Its
+place is not recorded as that of a declaration of Lean: `Kukw.VeilState` would then
+take what Veil derives from it for a part of what the spec writes.
 -/
-@[command_elab Veil.ghostFunctionDefinition]
-meta def elabGhostFunction : CommandElab := fun stx => do
+@[command_elab Veil.ghostRelationDefinition, command_elab Veil.ghostFunctionDefinition]
+meta def elabGhost : CommandElab := fun stx => do
   Veil.elabGhostDefinition stx
   let some mod ← currentModel? | return
   let some text ← writtenDeclaration stx | return
-  modifyEnv (ghostFunctionTextExt.modifyState · (·.insert (mod.name ++ stx[3].getId) text))
+  modifyEnv (ghostTextExt.modifyState · (·.insert (mod.name ++ stx[3].getId) text))
 
 /--
-Links the type written in `declStxs` to the term whose reference name is written
+The declaration written at `stx`, which represents a term. The name of a component of
+the state or the theory of a Veil model, such as `reserved_for` inside the model
+`Warehouse` or `Warehouse.reserved_for`, is no name of Lean, and gives the field that
+Veil makes of it.
+-/
+meta def resolveTermDeclaration (stx : Ident) : CommandElabM Name := do
+  let env ← getEnv
+  let written := stx.getId
+  match [(← getCurrNamespace) ++ written, written].findSome? (componentField? env) with
+  | some field =>
+    liftCoreM <| addConstInfo stx field
+    return field
+  | none => liftCoreM <| realizeGlobalConstNoOverloadWithInfo stx
+
+/--
+Links the declaration written in `declStxs` to the term whose reference name is written
 at `termStx`. `proposition?` is the proposition after `as`, which such a link
 does not have.
 -/
@@ -329,26 +384,45 @@ meta def elabTermLink (termStx : Ident) (proposition? : Option Syntax) (declStxs
   let term := termStx.getId
   resolveTerm termStx term "; an acceptance criterion is written `<ID>.<name>`"
   if let some proposition := proposition? then
-    throwErrorAt proposition "a link to a term has no `as`: a term states no proposition, so write `formalizes {term} with <type>`"
+    throwErrorAt proposition "a link to a term has no `as`: a term states no proposition, so write `formalizes {term} with <declaration>`"
   let declStx := declStxs[0]!
   if h : 1 < declStxs.size then
-    throwErrorAt declStxs[1] "a link to a term names one type, which represents what the term names: when '{term}' stands for several things, define one type for them"
-  let decl ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo declStx
-  let name := privateToUserName decl
-  let claim? ← if ← isTheorem decl then pure (some "a theorem")
-    else if ← isVeilClaim decl then pure (some "a property or a trusted invariant of a Veil model")
-    else pure none
-  if let some claim := claim? then
-    throwErrorAt declStx "'{name}' is {claim}, which states a claim: link it to an acceptance criterion, and to the term '{term}' the type that represents it"
-  unless ← isType decl do
-    throwErrorAt declStx "'{name}' is not a type: link to the term '{term}' a type that represents it, such as `abbrev T := \{ x : α // p x }`, or, in a Veil model, a `ghost function` that gives a type"
+    throwErrorAt declStxs[1] "a link to a term names one declaration, which represents what the term names: when '{term}' stands for several things, define one declaration for them, or a term for each"
+  let decl ← resolveTermDeclaration declStx
+  let component? := componentName? (← getEnv) decl
+  let name := component?.getD (privateToUserName decl)
+  if component?.isNone then
+    if let some claim := ← claimKind? decl then
+      throwErrorAt declStx "'{name}' is {claim}, which states a claim: link it to an acceptance criterion, and to the term '{term}' the declaration that represents it, such as a type, a predicate or an action"
   if let some declaredIn := ← otherModule? decl then
-    throwErrorAt declStx "'{name}' is declared in {declaredIn}: a type is linked in the module that declares it, so link it there, or declare what represents '{term}' here, such as with `abbrev`, and link that"
+    throwErrorAt declStx "'{name}' is declared in {declaredIn}: a declaration is linked in the module that declares it, so link it there, or declare what represents '{term}' here, such as with `abbrev`, and link that"
   unless isPlainName name do
     throwErrorAt declStx "'{name}' has a name that needs `«»`, which a `kukw:` comment cannot name, so that no implementation could follow it: give it a name of identifiers without `«»`"
-  if let some other := (termLinks (← getEnv)).find? (·.term == term) then
-    throwErrorAt declStx "the term '{term}' is already linked to '{privateToUserName other.decl}': one type represents a term in all specs"
-  modifyEnv (specLinkExt.addEntry · (.term { term, decl, text := ← typeText? decl }))
+  let links := termLinks (← getEnv)
+  if let some other := links.find? (·.term == term) then
+    throwErrorAt declStx "the term '{term}' is already linked to '{privateToUserName other.decl}': one declaration represents a term in all specs"
+  let link : TermLink := { term, decl := component?.getD decl, text := ← declarationText? decl component? }
+  if let some other := links.find? (·.decl == link.decl) then
+    throwErrorAt declStx "'{name}' is already linked to the term '{other.term}': a declaration represents one term, because code that follows it names only the declaration. When both words mean the same, use one term, and otherwise declare what represents '{term}' on its own"
+  modifyEnv (specLinkExt.addEntry · (.term link))
+
+/-! ## What a formula writes -/
+
+/--
+The actions, and the components of the state and the theory, of the Veil model `mod`
+that `stx`, a formula or the expression of a property, writes. They are found from the
+text, because the definition that Veil makes of it holds all components of the model and
+the transitions of all actions.
+-/
+meta partial def writtenParts (mod : Veil.Module) (stx : Syntax) : Array Name :=
+  let isPart (name : Name) := mod.signature.any (·.name == name) || mod.procedures.any (·.name == name)
+  let rec go (found : Array Name) : Syntax → Array Name
+    | .ident _ _ written _ =>
+      let part := (written.eraseMacroScopes.replacePrefix mod.name .anonymous).getRoot
+      if isPart part && !found.contains (mod.name ++ part) then found.push (mod.name ++ part) else found
+    | .node _ _ args => args.foldl go found
+    | _ => found
+  go #[] stx
 
 /-! ## The proof of a temporal property -/
 
@@ -533,7 +607,7 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
   if let some problem := ← VeilState.problem? mod then throwErrorAt declStx problem
   modifyEnv (specLinkExt.addEntry · (.criterion { link with
     decl, linked := .temporal #[proof, progress] conditions, text := ← writtenText formula
-    names := statedNames written mod.name }))
+    names := statedNames written mod.name ++ writtenParts mod formula }))
 
 /-! ## The links -/
 
@@ -624,12 +698,14 @@ meta def elabFormalizes : CommandElab := fun stx => do
         let env ← getEnv
         if let some model := (veilPropertyModel? env decl) <|> (veilTemporalModel? env decl) then
           throwErrorAt declStx "'{privateToUserName decl}' is declared in Veil model {privateToUserName model}: link it to a criterion inside the model"
-        throwErrorAt declStx "'{privateToUserName decl}' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and the type that represents a term of the glossary to the term, `formalizes <term> with <type>`"
+        throwErrorAt declStx "'{privateToUserName decl}' is neither a theorem nor a declaration of the Veil model in which it is linked: link a declaration of a Veil model inside the model, and the declaration that represents a term of the glossary to the term, `formalizes <term> with <declaration>`"
       let text ← if modelProof.isSome then veilPropertyText? decl else veilDeclarationText? decl
       -- A property states a claim, and any other declaration of a model none.
       let env ← getEnv
       let claim? := if modelProof.isSome then (env.find? decl).bind (·.value?) else none
-      let names := claim?.elim #[] (statedNames · decl.getPrefix)
+      let property? := (← currentModel?).bind fun mod =>
+        (mod.assertions.find? (mod.name ++ ·.name == decl)).map fun property => writtenParts mod property.term
+      let names := claim?.elim #[] fun claim => statedNames claim decl.getPrefix ++ property?.getD #[]
       modifyEnv (specLinkExt.addEntry · (.criterion { link with decl, linked := modelProof.elim .modelDeclaration .property, text, names }))
 
 end Kukw

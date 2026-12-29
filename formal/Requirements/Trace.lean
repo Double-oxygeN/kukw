@@ -228,7 +228,7 @@ tests of a project against its formal base. It shall report:
   whose requirement is withdrawn;
 - every spec declaration that a comment names and that does not exist in the
   formal base, that `checks` names and that is not a proposition, or that
-  `follows` names and that is neither a type linked to a term nor a definition
+  `follows` names and that is neither linked to a term nor a definition
   that a formalized criterion rests on;
 - every criterion whose decided verification level is `tested` that no comment
   of a test links to.
@@ -256,7 +256,7 @@ requirement TRACE_005 where
     criterion checks_proposition proved
       if "`kukw check-links` is run at the root of a project and a name after `checks` is a declaration of the {formal_base} that is neither a theorem, nor a {veil_property}, nor a {temporal_property}, nor a trusted invariant of a Veil model"
       shall "report it"
-    /-- `kukw check-links` reports each name after `follows` that is neither a type that a spec links to a term, nor a definition that code can follow. -/
+    /-- `kukw check-links` reports each name after `follows` that is neither linked to a term by a spec, nor a definition that code can follow. -/
     criterion follows_linked proved
       if "`kukw check-links` is run at the root of a project, and a name after `follows` is a declaration of the {formal_base} that no {spec_link} links to a term, and that no {spec_link} to an acceptance criterion lets code follow, as `followed_definitions`, `followed_model` and `not_followed` state"
       shall "report it"
@@ -268,6 +268,9 @@ requirement TRACE_005 where
     criterion followed_model tested
       when "declarations of a Veil model are linked to an acceptance criterion"
       shall "let code follow these declarations, except those that `not_followed` names, and, for a {linked_property} or a {linked_temporal_property}, the actions and the initializer of its model"
+    /-- A component of the state or the theory of a Veil model is named below the model, and not by the field that Veil makes of it. -/
+    criterion component_name tested
+      shall "name a component of the state or the theory of a Veil model, after `with` in a {spec_link}, after `follows` and where it shows one, by the name of the model and the name of the component, such as `Warehouse.reserved_for`"
     /-- Code follows no claim, which a test checks, and follows a type only where a spec links it to a term. -/
     criterion not_followed tested
       if "a name after `follows` is a theorem, a {veil_property}, a {temporal_property}, a trusted invariant, a type, or a field or a constructor of a type"
@@ -294,20 +297,21 @@ requirement TRACE_005 where
       shall "exit with status 1 when it reports anything that this requirement states, and with status 0 when it reports nothing here and nothing that `TRACE_003`, `TRACE_007` or `TRACE_008` states"
 
 /--
-Kukw shall let a spec link to a term of the glossary the one type that represents
-what the term names, so that every spec and the implementation treat the term in
-the same way, and so that what represents it is found from the term.
+Kukw shall let a spec link to a term of the glossary the one declaration that
+represents what the term names, of any kind but one that states a claim, so that every
+spec and the implementation treat the term in the same way, and so that what
+represents it is found from the term.
 -/
 requirement TRACE_006 where
-  title := "Link each term of the glossary to one type of the specs"
+  title := "Link each term of the glossary to one declaration of the specs"
   acceptance
-    /-- A spec links a type to a term with `formalizes <term> with <type>`. A type may have parameters, and may be a `ghost function` of a Veil model that gives a type. -/
+    /-- A spec links a declaration to a term with `formalizes <term> with <declaration>`: a type, a predicate, a function, a field or a constructor, or, of a Veil model, an action, a ghost relation, a ghost function or a component of its state or theory. -/
     criterion accepts_link tested
-      shall "accept as a {spec_link} to a term `formalizes` followed by the reference name of a term of the glossary, then `with` and the name of one type that the module of the {spec_link} declares, with or without parameters, such as an `abbrev`, a `structure`, or a `ghost function` of a Veil model that gives a type"
-    /-- `formalizes <term> with <type>` links the type to the term. -/
+      shall "accept as a {spec_link} to a term `formalizes` followed by the reference name of a term of the glossary, then `with` and the name of one declaration that the module of the {spec_link} declares: a type, a predicate, another function or definition, a field or a constructor of a type, or, inside a Veil model, one of its actions, ghost relations, ghost functions, or components of the state or the theory"
+    /-- `formalizes <term> with <declaration>` links the declaration to the term. -/
     criterion links tested
-      when "a spec declares `formalizes <term> with <type>`"
-      shall "link the type to the term `<term>`"
+      when "a spec declares `formalizes <term> with <declaration>`"
+      shall "link the declaration to the term `<term>`"
     /-- One identifier after `formalizes` names a term, never a criterion. -/
     criterion one_identifier tested
       when "a {spec_link} names after `formalizes` one identifier that does not have the form of the ID of a requirement"
@@ -320,31 +324,35 @@ requirement TRACE_006 where
     criterion unresolved tested
       if "the term that a {spec_link} names is not declared in the glossary, or the spec does not import the glossary, or a declaration that the {spec_link} names does not exist"
       shall "report an error"
-    /-- Only a type represents what a term names, so a link of any other declaration to a term is an error. A proposition is not a type here. -/
-    criterion rejects_other_declaration tested
-      if "a {spec_link} to a term names a declaration that is not a type, such as a function, a constructor, a theorem, a proposition or a predicate, or an action, a `ghost relation` or a {veil_property}"
+    /-- What states a claim represents no term, and is linked to a criterion instead. A predicate states none. -/
+    criterion rejects_claim tested
+      if "a {spec_link} to a term names a theorem or another declaration whose type is a proposition, or a {veil_property}, a {temporal_property}, an assumption or a trusted invariant of a Veil model"
       shall "report an error"
-    /-- A type is linked in the module that declares it, so that what represents a term has a name in the specs, and so that the spec that defines it says what it is for. -/
+    /-- A declaration is linked in the module that declares it, so that what represents a term has a name in the specs, and so that the spec that defines it says what it is for. -/
     criterion rejects_outside tested
-      if "a {spec_link} to a term names a type that another module declares, such as a type of Lean, of the implementation or of another spec"
+      if "a {spec_link} to a term names a declaration of another module, such as a type of Lean, of the implementation or of another spec"
       shall "report an error"
     /-- A trace link comment cannot name a declaration whose name needs `«»`, so no implementation could follow it, and a link of it to a term is an error. -/
     criterion rejects_name tested
       if "a {spec_link} to a term names a declaration whose full name has a part that is no identifier without `«»`, such as a name with a space or with a digit at its start"
       shall "report an error"
-    /-- One type represents a term, so a second link to a term is an error where the first one is seen, also when it names the same type. `TRACE_007` states what is reported for the others. -/
+    /-- One declaration represents a term, so a second link to a term is an error where the first one is seen, also when it names the same declaration. `TRACE_007` states what is reported for the others. -/
     criterion rejects_second_link tested
-      if "a {spec_link} names a term to which another {spec_link} in the same module, or in a module that it imports, directly or through the `public import` of other modules, already links a type"
-      shall "report an error that names the type that is already linked"
+      if "a {spec_link} names a term to which another {spec_link} in the same module, or in a module that it imports, directly or through the `public import` of other modules, already links a declaration"
+      shall "report an error that names the declaration that is already linked"
+    /-- A declaration represents one term, because code names only the declaration, so a link of it to a second term is an error. -/
+    criterion rejects_shared tested
+      if "a {spec_link} to a term names a declaration that another {spec_link} in the same module already links to another term"
+      shall "report an error that names the other term"
 
 /--
 Kukw shall report what the implementation of a project leaves out: every
 formalized acceptance criterion of whose definitions no implementation follows
-one, and every type of a spec that is linked to a term and that no
+one, and every declaration of a spec that is linked to a term and that no
 implementation follows. It shall also report every term that no acceptance
 criterion refers to, every term to which the specs link more than once, and every
-term that a criterion to be formalized refers to and that no type represents, or whose type
-none of the propositions that formalize the criterion uses. A criterion that is
+term that a criterion to be formalized refers to and that no declaration represents, or
+whose declaration none of the propositions that formalize the criterion uses. A criterion that is
 not formalized needs no link of the implementation: its tests run the code.
 -/
 requirement TRACE_007 where
@@ -358,8 +366,8 @@ requirement TRACE_007 where
     criterion own_definitions tested
       when "`kukw check-links` finds the definitions that show that an acceptance criterion is implemented"
       shall "take those that `TRACE_005.followed_definitions` and `TRACE_005.followed_model` let code follow for the links to the criterion, except the ones that its propositions name only through other definitions or types"
-    /-- `kukw check-links` reports exactly the types linked to a term that no well-formed `follows` comment names. A term without a type needs no implementation that follows it. -/
-    criterion unfollowed_definition proved
+    /-- `kukw check-links` reports exactly the declarations linked to a term that no well-formed `follows` comment names. A term without a declaration needs no implementation that follows it. -/
+    criterion unfollowed_declaration proved
       when "`kukw check-links` is run at the root of a project"
       shall "report as not followed exactly the declarations that a {spec_link} links to a term and that no well-formed `follows` comment names, each with its term"
     /-- `kukw check-links` reports exactly the terms that no criterion refers to, directly or through the definitions of other terms. -/
@@ -367,25 +375,29 @@ requirement TRACE_007 where
       when "`kukw check-links` is run at the root of a project"
       shall "report as not referred to exactly the terms of the glossary that no acceptance criterion of a declared requirement refers to, directly or through the definitions of other terms"
     /-- `kukw check-links` reports exactly the terms to which the specs link more than once, which a build does not find when no module sees both links. -/
-    criterion several_types proved
+    criterion several_declarations proved
       when "`kukw check-links` is run at the root of a project"
-      shall "report as linked more than once exactly the terms of the glossary to which more than one {spec_link} links, each with the types that are linked to it"
-    /-- `kukw check-links` reports exactly the terms that a criterion at `modelChecked` or `proved` refers to itself and to which no spec links a type. A term that only the definition of another term refers to is not reported. -/
-    criterion untyped_term proved
+      shall "report as linked more than once exactly the terms of the glossary to which more than one {spec_link} links, each with the declarations that are linked to it"
+    /-- `kukw check-links` reports exactly the terms that a criterion at `modelChecked` or `proved` refers to itself and to which no spec links a declaration. A term that only the definition of another term refers to is not reported. -/
+    criterion unrepresented_term proved
       when "`kukw check-links` is run at the root of a project"
-      shall "report as represented by no type exactly the terms of the glossary to which no {spec_link} links a type and to which an acceptance criterion of a declared requirement whose decided {verification_level} is `modelChecked` or `proved` refers in its own text, each with these criteria"
-    /-- `kukw check-links` reports exactly the pairs of a criterion at `modelChecked` or `proved` and a term of its own text whose type none of its propositions uses. A criterion without a proposition, and a term without a type, are reported by `TRACE_003` and `untyped_term` instead. -/
-    criterion unused_type proved
+      shall "report as represented by no declaration exactly the terms of the glossary to which no {spec_link} links a declaration and to which an acceptance criterion of a declared requirement whose decided {verification_level} is `modelChecked` or `proved` refers in its own text, each with these criteria"
+    /-- `kukw check-links` reports exactly the pairs of a criterion at `modelChecked` or `proved` and a term of its own text whose declaration none of its propositions uses. A criterion without a proposition, and a term without a declaration, are reported by `TRACE_003` and `unrepresented_term` instead. -/
+    criterion unused_declaration proved
       when "`kukw check-links` is run at the root of a project"
-      shall "report as not used in a proposition exactly the terms of the glossary to which a {spec_link} links a type and to which an acceptance criterion of a declared requirement whose decided {verification_level} is `modelChecked` or `proved` refers in its own text, when a proposition formalizes the criterion and none of its propositions uses a type that is linked to the term, each with the criterion"
-    /-- A proposition uses a type when it names the type, or a declaration in whose own type it occurs, such as a field of a structure or a function. What only the definition of a declaration contains, or another field of a structure, is not a use, and neither is what an action of a Veil model contains, or a component of its state that the proposition does not name. -/
-    criterion type_use tested
-      when "`kukw check-links` finds the types that a proposition uses"
-      shall "take as the propositions of a criterion at `proved` what the links to it state after `as`, and as those of a criterion at `modelChecked` the expression of each {linked_property}, and take a type as used by a proposition when the proposition names the type, or names a declaration in whose own type the type occurs, such as a field of a structure, a constructor or a function, but not when the type occurs only in the definition of a declaration that the proposition names, in a field of a structure that the proposition does not name, in an action of a Veil model, or in a component of its state that the proposition does not name"
+      shall "report as not used in a proposition exactly the terms of the glossary to which a {spec_link} links a declaration and to which an acceptance criterion of a declared requirement whose decided {verification_level} is `modelChecked` or `proved` refers in its own text, when a proposition formalizes the criterion and none of its propositions uses a declaration that is linked to the term, each with the criterion"
+    /-- The report of a term that is not used says that the criterion may speak of another concept. -/
+    criterion unused_hint tested
+      when "`kukw check-links` reports a term whose declaration no proposition of a criterion uses"
+      shall "say in the report that the criterion may speak of another concept, which needs a term of its own"
+    /-- A proposition uses a declaration when it names it, or names a declaration in whose own type it occurs, such as a field of a structure or a function. What only the definition of a declaration contains, or another field of a structure, is not a use, and neither is what an action of a Veil model contains, or a component of its state that the proposition does not name. -/
+    criterion declaration_use tested
+      when "`kukw check-links` finds whether a proposition uses a declaration"
+      shall "take as the propositions of a criterion at `proved` what the links to it state after `as`, and as those of a criterion at `modelChecked` the expression of each {linked_property}, and take a declaration as used by a proposition when the proposition names it, or names a declaration in whose own type it occurs, such as a field of a structure, a constructor or a function, and when it is an action or a component of the state or the theory of a Veil model only when the text of the proposition writes it, but not when it occurs only in the definition of a declaration that the proposition names, in a field of a structure that the proposition does not name, in an action of a Veil model, or in a component of its state that the proposition does not name"
     /-- The report of `kukw check-links` names what this requirement states, each criterion that is not implemented with its level, and counts the criteria and the terms whose implementation it checked. -/
     criterion report tested
       when "`kukw check-links` is run at the root of a project"
-      shall "name in its report each acceptance criterion, each term and each declaration that this requirement states, with the decided {verification_level} of each criterion that is not implemented, and the numbers of acceptance criteria whose decided {verification_level} is `modelChecked` or `proved` and of terms to which a {spec_link} links a type, whose implementation it checked"
+      shall "name in its report each acceptance criterion, each term and each declaration that this requirement states, with the decided {verification_level} of each criterion that is not implemented, and the numbers of acceptance criteria whose decided {verification_level} is `modelChecked` or `proved` and of terms to which a {spec_link} links a declaration, whose implementation it checked"
 
 /--
 Kukw shall find the lines of code that each `kukw:` trace link comment of the
