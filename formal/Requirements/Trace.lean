@@ -270,7 +270,7 @@ requirement TRACE_005 where
       shall "let code follow these declarations, except those that `not_followed` names, and, for a {linked_property} or a {linked_temporal_property}, the actions and the initializer of its model"
     /-- A component of the state or the theory of a Veil model is named below the model, and not by the field that Veil makes of it. -/
     criterion component_name tested
-      shall "name a component of the state or the theory of a Veil model, after `with` in a {spec_link}, after `follows` and where it shows one, by the name of the model and the name of the component, such as `Warehouse.reserved_for`"
+      shall "name a component of the state or the theory of a Veil model, after `with` in a {spec_link} to a term, after `follows` and where it shows one, by the name of the model and the name of the component, such as `Warehouse.reserved_for`"
     /-- Code follows no claim, which a test checks, and follows a type only where a spec links it to a term. -/
     criterion not_followed tested
       if "a name after `follows` is a theorem, a {veil_property}, a {temporal_property}, a trusted invariant, a type, or a field or a constructor of a type"
@@ -307,7 +307,7 @@ requirement TRACE_006 where
   acceptance
     /-- A spec links a declaration to a term with `formalizes <term> with <declaration>`: a type, a predicate, a function, a field or a constructor, or, of a Veil model, an action, a ghost relation, a ghost function or a component of its state or theory. -/
     criterion accepts_link tested
-      shall "accept as a {spec_link} to a term `formalizes` followed by the reference name of a term of the glossary, then `with` and the name of one declaration that the module of the {spec_link} declares: a type, a predicate, another function or definition, a field or a constructor of a type, or, inside a Veil model, one of its actions, ghost relations, ghost functions, or components of the state or the theory"
+      shall "accept as a {spec_link} to a term `formalizes` followed by the reference name of a term of the glossary, then `with` and the name of one declaration that the module of the {spec_link} declares: a type, a predicate, another function or definition, a field or a constructor of a type, or, of a Veil model, one of the actions, ghost relations, ghost functions, or components of the state or the theory"
     /-- `formalizes <term> with <declaration>` links the declaration to the term. -/
     criterion links tested
       when "a spec declares `formalizes <term> with <declaration>`"

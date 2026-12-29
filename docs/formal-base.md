@@ -273,7 +273,7 @@ formalizes ship with ship
 ```
 
 - A component of the state or the theory of a Veil model is named by the model and its own name, such as `Warehouse.reserved_for`, also in a `kukw:` comment, or, in a link inside the model, by its own name alone, as `TRACE_005` states.
-- A basic type of a Veil model, `type item`, is no declaration of Lean. When a term names it, give it a name with `theory ghost function Cargo : Type := item`, and link that.
+- A basic type of a Veil model, `type item` or `enum zone = { ambient, chilled }`, is no declaration of Lean. When a term names it, give it a name with `theory ghost function Cargo : Type := item`, and link that.
 - A predicate serves better than a type of the values that satisfy it when propositions apply it: `¬ used n` is shorter than `¬ ∃ i : UsedId, i.1 = n`. A type serves better where propositions quantify over the values or a function takes them.
 
 A link does not mean that the declaration can decide whether something is what the term names.
@@ -304,7 +304,7 @@ formalizes plain_path with PlainPath
 - When a term covers several cases, the type covers them all, such as an inductive type with a constructor for each, or a constraint with `∨`.
 - Kukw asks for no proof that a value satisfies the constraint. Whether one does, and whether the constraint is adequate, is judged in review.
 
-In a Veil model, a `ghost function` gives a type that may speak of the state, and is linked inside the model or after it.
+In a Veil model, a `ghost function` gives a type that may speak of the state. Like the other declarations of a model, it is linked inside the model or after it.
 It is declared before `#gen_spec`, and it is explained in a comment with `--`, because Veil accepts no doc comment there:
 
 ```lean

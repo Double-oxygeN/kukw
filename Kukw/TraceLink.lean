@@ -327,16 +327,16 @@ meta def fieldText? (start : String.Pos.Raw) : CommandElabM (Option String) := d
 
 /--
 The declaration `decl` of the module that is being elaborated as the source writes it,
-without its doc comment. That of a component of the state or the theory of the Veil
-model that is being elaborated, whose name `component?` is, is kept by Veil, and that
-of a ghost relation or a ghost function is recorded by `elabGhost`.
+without its doc comment. `component?` is the name of the component of a Veil model whose
+field `decl` is. `elabGhost` and `elabGenSpec` record the texts of a model, also for the
+links after its end, and Veil keeps those of its components and its actions until then.
 -/
 meta def declarationText? (decl : Name) (component? : Option Name) : CommandElabM (Option String) := do
+  if let some text := (veilTextExt.getState (← getEnv)).find? (component?.getD decl) then return some text
   if let some component := component? then
     let some mod ← currentModel? | return none
     let some declared := mod.signature.find? (mod.name ++ ·.name == component) | return none
     return ← writtenDeclaration declared.userSyntax
-  if let some text := (ghostTextExt.getState (← getEnv)).find? decl then return some text
   if let some text := ← veilDeclarationText? decl then return some text
   let some ranges ← findDeclarationRanges? decl | return none
   let fileMap ← getFileMap
@@ -357,7 +357,20 @@ meta def elabGhost : CommandElab := fun stx => do
   Veil.elabGhostDefinition stx
   let some mod ← currentModel? | return
   let some text ← writtenDeclaration stx | return
-  modifyEnv (ghostTextExt.modifyState · (·.insert (mod.name ++ stx[3].getId) text))
+  modifyEnv (veilTextExt.modifyState · (·.insert (mod.name ++ stx[3].getId) text))
+
+open Veil in
+/--
+Records, at `#gen_spec`, after which the model has no further ones, the texts of the
+components and the actions of a Veil model, which Veil forgets at the end of the model.
+-/
+@[command_elab Veil.genSpec]
+meta def elabGenSpec : CommandElab := fun stx => do
+  Veil.elabGenSpec stx
+  let some mod ← currentModel? | return
+  for (name, declared) in mod.signature.map (fun c => (c.name, c.userSyntax)) ++ mod.procedures.map (fun p => (p.name, p.userSyntax)) do
+    if let some text := ← writtenDeclaration declared then
+      modifyEnv (veilTextExt.modifyState · (·.insert (mod.name ++ name) text))
 
 /--
 The declaration written at `stx`, which represents a term. The name of a component of
@@ -412,7 +425,8 @@ meta def elabTermLink (termStx : Ident) (proposition? : Option Syntax) (declStxs
 The actions, and the components of the state and the theory, of the Veil model `mod`
 that `stx`, a formula or the expression of a property, writes. They are found from the
 text, because the definition that Veil makes of it holds all components of the model and
-the transitions of all actions.
+the transitions of all actions. A name that Lean looks up in a type or a function is none
+of them: a constructor such as `.loaded`, a field, or the name of an argument.
 -/
 meta partial def writtenParts (mod : Veil.Module) (stx : Syntax) : Array Name :=
   let isPart (name : Name) := mod.signature.any (·.name == name) || mod.procedures.any (·.name == name)
@@ -420,7 +434,15 @@ meta partial def writtenParts (mod : Veil.Module) (stx : Syntax) : Array Name :=
     | .ident _ _ written _ =>
       let part := (written.eraseMacroScopes.replacePrefix mod.name .anonymous).getRoot
       if isPart part && !found.contains (mod.name ++ part) then found.push (mod.name ++ part) else found
-    | .node _ _ args => args.foldl go found
+    | .node _ kind args =>
+      let args :=
+        if kind == ``Parser.Term.dotIdent || kind == ``Parser.Term.structInstLVal then #[]
+        -- `e.field`, `e |>.field …` and `(name := e)`.
+        else if kind == ``Parser.Term.proj then args.eraseIdxIfInBounds 2
+        else if kind == ``Parser.Term.pipeProj then args.eraseIdxIfInBounds 2
+        else if kind == ``Parser.Term.namedArgument then args.eraseIdxIfInBounds 1
+        else args
+      args.foldl go found
     | _ => found
   go #[] stx
 

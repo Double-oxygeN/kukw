@@ -141,8 +141,8 @@ def termLinks (env : Environment) : Array TermLink :=
 
 -- kukw: end
 
-/-- The texts of the declarations with `ghost relation` and `ghost function` of the module that is being elaborated, by their full names. -/
-initialize ghostTextExt : EnvExtension (NameMap String) ←
+/-- The texts of the ghost relations, the ghost functions, the actions and the components of the Veil models of the module that is being elaborated, by their names, as `componentName?` gives that of a component. -/
+initialize veilTextExt : EnvExtension (NameMap String) ←
   registerEnvExtension (pure {})
 
 /-! ## The components of a Veil model -/

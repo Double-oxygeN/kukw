@@ -458,6 +458,18 @@ expect_term_link formalizes test_set with State.flag records TermTest.flag "indi
 #guard_msgs in
 formalizes test_set with near_refl
 
+-- The actions and the components that a text writes are found by their names, but not where
+-- Lean looks a name up elsewhere: a constructor, a field, or the name of an argument.
+-- kukw: tests TRACE_007.declaration_use
+run_cmd do
+  let some mod ← currentModel? | Lean.throwError "no model"
+  for (written, expected) in [(← `(near flag true ∧ TermTest.flag), #[`TermTest.near, `TermTest.flag]),
+      (← `(is_set ∧ ∀ k : Kind, k = .flag), #[]), (← `(x.flag ∧ (f x).flag ∧ Kind.set_flag), #[]),
+      (← `(x |>.flag near), #[`TermTest.near]), (← `(g (flag := near)), #[`TermTest.near]),
+      (← `(({ flag := near } : Kind)), #[`TermTest.near]), (← `(set_flag), #[`TermTest.set_flag])] do
+    unless writtenParts mod written == expected do
+      Lean.throwError m!"{written} is seen to write {writtenParts mod written}"
+
 -- A `ghost function` gives a type that may speak of the state of the model.
 -- kukw: tests TRACE_006.accepts_link, TRACE_006.links
 formalizes test_set with SetFlag
@@ -468,6 +480,18 @@ formalizes test_set with SetFlag
 formalizes test_set with flag_kept
 
 end TermTest
+
+in_glossary_module glossary_term test_later where
+  definition := "what is linked after a model"
+
+-- After the end of its model, a declaration is linked and recorded in the same way.
+-- kukw: tests TRACE_006.accepts_link, TRACE_006.links, TRACE_005.component_name, VIEW_001.formal_definitions
+expect_term_link formalizes test_later with TermTest.set_flag records TermTest.set_flag "action set_flag {
+  flag := true
+}"
+expect_term_link formalizes test_later with TermTest.is_set records TermTest.is_set "ghost relation is_set := flag = true"
+expect_term_link formalizes test_later with TermTest.near records TermTest.near "immutable relation near :
+  Bool → Bool → Bool"
 
 -- Outside its model, an assumption is recognized too.
 -- kukw: tests TRACE_006.rejects_claim

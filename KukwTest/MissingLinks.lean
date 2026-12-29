@@ -38,10 +38,11 @@ meta def missingGlossary : Array GlossaryTerm := #[
 meta def missingComments (lines : List String) : Array TraceCommentCheck.Comment :=
   TraceCommentCheck.read "a.lean" "--" ("\n".intercalate lines)
 
-/-! ## Types that no implementation follows -/
+/-! ## Declarations that no implementation follows -/
 
--- A comment that follows a type follows it for every term to which it is linked. A
--- name after `checks` does not count, and neither does a comment of a wrong form.
+-- A comment that follows a declaration follows it for every link of it to a term, also
+-- when there are several, which `formalizes` rejects. A name after `checks` does not
+-- count, and neither does a comment of a wrong form.
 -- kukw: tests TRACE_007.unfollowed_declaration; checks MissingLinks.mem_unfollowedDeclarations, MissingLinks.mem_followedBy
 #guard (unfollowedDeclarations #[{ term := `a, decl := `Spec.a }, { term := `b, decl := `Spec.a }, { term := `b, decl := `Spec.b },
       { term := `c, decl := `Spec.c }]
@@ -67,7 +68,7 @@ meta def missingComments (lines : List String) : Array TraceCommentCheck.Comment
 /-! ## The declarations of terms -/
 
 -- A term with more than one link is reported with all its declarations, also when both
--- links name the same type.
+-- links name the same declaration.
 -- kukw: tests TRACE_007.several_declarations; checks MissingLinks.mem_severalDeclarations, MissingLinks.mem_linkedDeclarations
 #guard (severalDeclarations missingGlossary #[{ term := `b, decl := `Spec.B }, { term := `a, decl := `Spec.A }, { term := `b, decl := `Spec.B' },
       { term := `c, decl := `Spec.C }, { term := `c, decl := `Spec.C }]).map (fun (t, decls) => (t.name, decls)) ==
@@ -82,12 +83,12 @@ meta def referringCriteria : Array Criterion :=
     { missingCrit `t .proved with pattern := {
         state := some { parts := [.term `a, .text " holds"] }, response := { parts := [.text "use ", .term `c, .term `c] } } }]
 
--- A criterion at `modelChecked` or `proved` needs a type for each term that one
+-- A criterion at `modelChecked` or `proved` needs a declaration for each term that one
 -- of its slots refers to, but not for one that only a definition refers to.
 -- kukw: tests TRACE_007.unrepresented_term, VIEW_001.missing_links; checks MissingLinks.mem_unrepresentedTerms, MissingLinks.mem_formalCriteria
 #guard (unrepresentedTerms missingGlossary #[] referringCriteria).map (fun (t, cs) => (t.name, cs.map (·.name))) ==
     #[(`a, #[`t]), (`c, #[`r, `s, `t])]
--- A link of any spec is enough, and a criterion below these levels needs no type.
+-- A link of any spec is enough, and a criterion below these levels needs none.
 -- kukw: tests TRACE_007.unrepresented_term, VIEW_001.missing_links; checks MissingLinks.mem_unrepresentedTerms, MissingLinks.mem_formalCriteria
 #guard (unrepresentedTerms missingGlossary #[{ term := `c, decl := `Spec.C }] referringCriteria).map (·.1.name) == #[`a] &&
   (unrepresentedTerms missingGlossary #[] (referringCriteria.extract 0 2)).isEmpty
