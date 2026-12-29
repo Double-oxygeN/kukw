@@ -201,10 +201,10 @@ USE_THING = "public theorem thing_is_one (t : FixThing) : t.1 = 1 := t.2\nformal
 GLOSSARY = 'module\n\npublic import Kukw.Requirement\n\nglossary_term thing where\n  definition := "what is done"\n'
 CONFIG = '[[code]]\nfiles = ["src/*.py", "tests/*.py"]\nlineComment = "#"\n'
 
-# The implementation of the project, which links to every criterion of `FIX_001`,
-# and what a case adds to it for the criteria of `FIX_002`.
-IMPLEMENTATION = "# kukw: implements FIX_001.first, FIX_001.second, FIX_001.third; follows firstThing\ndef things(): pass\n"
-IMPLEMENTATION_LEVELS = "# kukw: implements FIX_002.checked, FIX_002.proved_too, FIX_002.untested_one\ndef levels(): pass\n"
+# The implementation of the project, which follows the definition of the propositions of
+# `FIX_001`, and what a case adds to it for the model of the criteria of `FIX_002`.
+IMPLEMENTATION = "# kukw: follows firstThing\ndef things(): pass\n"
+IMPLEMENTATION_LEVELS = "# kukw: follows Fix.set_flag\ndef levels(): pass\n"
 
 # The test of the project, which links to the criterion at `tested`.
 TEST = "# kukw: tests FIX_001.second\ndef test_second(): pass\n"
@@ -441,9 +441,9 @@ class CheckLinksTest(unittest.TestCase):
 
     # A type is linked to a term of the glossary, and the link is not counted as
     # one to a criterion. A definition linked to a criterion does not build. The
-    # term needs an implementation, which follows the type, and a criterion that
+    # type needs an implementation that follows it, and the term a criterion that
     # refers to it.
-    # kukw: tests TRACE_001.rejects_definition, TRACE_006.accepts_link, TRACE_006.links, TRACE_003.reported, TRACE_007.unimplemented_term, TRACE_007.unfollowed_definition, TRACE_007.unreferenced_term, TRACE_007.unused_type, TRACE_007.type_use, TRACE_007.report, TRACE_003.exit_status; checks MissingLinks.mem_unusedTypes, MissingLinks.mem_unusingCriteria
+    # kukw: tests TRACE_001.rejects_definition, TRACE_006.accepts_link, TRACE_006.links, TRACE_003.reported, TRACE_007.unfollowed_definition, TRACE_007.unreferenced_term, TRACE_007.unused_type, TRACE_007.type_use, TRACE_007.report, TRACE_003.exit_status; checks MissingLinks.mem_unusedTypes, MissingLinks.mem_unusingCriteria
     def test_a_type_is_linked_to_a_term(self) -> None:
         source = self.write_glossary()
         spec = self.package / "Specs" / "Fix.lean"
@@ -457,13 +457,12 @@ class CheckLinksTest(unittest.TestCase):
             self.errors(),
             [
                 third,
-                "error: the term thing has no implementation: no comment names it with `implements`",
                 "error: FixThing is linked to the term thing, but no implementation follows it with `follows`",
                 unreferenced,
             ],
         )
-        self.assertIn("Checked the implementation of 3 criteria and 1 term.", self.check_links().stdout)
-        self.implement("# kukw: implements thing; follows FixThing\ndef thing(): pass\n")
+        self.assertIn("Checked the implementation of 2 criteria at modelChecked or proved and of 1 term with a type.", self.check_links().stdout)
+        self.implement("# kukw: follows FixThing\ndef thing(): pass\n")
         self.assertEqual(self.errors(), [third, unreferenced])
         self.refer_to_thing()
         self.build()
@@ -487,7 +486,7 @@ class CheckLinksTest(unittest.TestCase):
     def test_a_term_has_one_type(self) -> None:
         source = self.write_glossary()
         self.refer_to_thing()
-        self.implement("# kukw: implements thing; follows FixThing, OtherThing\ndef thing(): pass\n")
+        self.implement("# kukw: follows FixThing, OtherThing\ndef thing(): pass\n")
         spec = self.package / "Specs" / "Fix.lean"
         header = "module\n\npublic import Kukw.TraceLink\npublic import Requirements.Glossary\n"
         other = "\npublic abbrev OtherThing := Nat\nformalizes thing with OtherThing\n"
@@ -512,7 +511,6 @@ class CheckLinksTest(unittest.TestCase):
     def test_a_term_of_a_proved_criterion_without_a_type(self) -> None:
         source = self.write_glossary()
         self.refer_to_thing()
-        self.implement("# kukw: implements thing\ndef thing(): pass\n")
         (self.package / "Specs" / "Fix.lean").write_text(source + LINK_THIRD, encoding="utf-8")
         self.build()
         self.assertEqual(
@@ -550,7 +548,6 @@ class CheckLinksTest(unittest.TestCase):
         self.remove_specs()
         with (self.package / "Requirements" / "Fix.lean").open("a", encoding="utf-8") as file:
             file.write(LEVELS)
-        self.implement(IMPLEMENTATION_LEVELS)
         self.lake("build", "Requirements")
         result = self.check_links()
         self.assertEqual((result.returncode, result.stderr), (1, ""), result.stdout)

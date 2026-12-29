@@ -9,10 +9,10 @@ public import Kukw.AxiomCheck
 # Finding the definitions that code can follow
 
 `Kukw.FollowedDefinitions.ofLink` finds, for a link of a spec to an acceptance
-criterion, the definitions of the formal base that code that implements the
-criterion can name after `follows`: those that the claim of the link uses, and the
-actions of the Veil model of a linked property. `kukw check-links` compares the
-names after `follows` with them.
+criterion, the definitions of the formal base that code can name after `follows`:
+those that the claim of the link uses, and the actions of the Veil model of a linked
+property. `kukw check-links` compares the names after `follows` with them. Those that
+the claim names itself, and these actions, show that the criterion is implemented.
 -/
 
 public section
@@ -21,7 +21,6 @@ namespace Kukw.FollowedDefinitions
 
 open Lean
 
--- kukw: implements TRACE_005.not_followed
 /-- Whether a value of the type `type` is a type, for all parameters: a proposition is none, and neither is a predicate. -/
 private def givesType : Expr → Bool
   | .forallE _ _ body _ => givesType body
@@ -44,7 +43,6 @@ def isDefinition (env : Environment) (isOwn : Name → Bool) (name : Name) : Boo
     | some info => (info.isDefinition || info matches .opaqueInfo _ | .inductInfo _) && !givesType info.type
     | none => false
 
--- kukw: implements TRACE_005.followed_definitions
 /-- The declarations that the declaration `name` of the formal base of `env` names: in the value of a definition, and in the constructors of a structure or an inductive type or predicate, such as in the constraint of a field. -/
 private def namesIn (env : Environment) (isOwn : Name → Bool) (name : Name) : Array Name :=
   if !isOwn name then #[] else
@@ -66,7 +64,6 @@ where
       if seen.contains name then go rest seen
       else go ((namesIn env isOwn name).toList ++ rest) (seen.insert name)
 
--- kukw: implements TRACE_005.followed_model
 /--
 The actions of the Veil models of `env`, and what initializes them, by the names of
 the models. Veil defines the transition of each below its name, and this name is
@@ -82,32 +79,47 @@ def modelActions (env : Environment) (isOwn : Name → Bool) : NameMap (Array Na
       else map
     | _ => map
 
--- kukw: implements TRACE_005.followed_definitions, TRACE_005.followed_model
-/--
-The definitions that the link `link` lets code follow, by their names as a `kukw:`
-comment writes them, where `actions` are those of `modelActions`: those that its
-claim names, directly or through definitions and types, and for a property the actions of its
-model, or the declaration itself when it states no claim, such as an action. The
-environment `env` is to be read with the values that its modules do not export.
--/
-def ofLink (env : Environment) (isOwn : Name → Bool) (actions : NameMap (Array Name)) (link : TraceLink) : NameSet :=
-  let ofModel := (actions.find? link.decl.getPrefix).getD #[]
-  let candidates := match link.linked with
-    | .theorem | .modelTheorem => reached env isOwn link.names
-    | .property _ | .temporal .. => ofModel.foldl NameSet.insert (reached env isOwn link.names)
-    | .modelDeclaration => ({} : NameSet).insert link.decl
-  candidates.foldl (init := {}) fun set name =>
-    if isDefinition env isOwn name then set.insert (privateToUserName name) else set
+/-- What a link of a spec to a criterion lets code follow, by the names as a `kukw:` comment writes them. -/
+structure Followable where
+  /-- The link. -/
+  link : TraceLink
+  /-- The definitions that code can follow. -/
+  all : NameSet
+  /-- Those among them that show that the criterion is implemented. -/
+  own : NameSet
 
 /--
-The definitions that each link among `links` lets code follow, as `ofLink` finds them
-in `env`. `isOwn` finds the declarations of the formal base.
+What the link `link` lets code follow, where `actions` are those of `modelActions`:
+the definitions that its claim names, directly or through definitions and types, and
+for a property the actions of its model, or the declaration itself when it states no
+claim, such as an action. Those that the claim names only through others do not show
+that the criterion is implemented. The environment `env` is to be read with the values
+that its modules do not export.
+-/
+def ofLink (env : Environment) (isOwn : Name → Bool) (actions : NameMap (Array Name)) (link : TraceLink) :
+    Followable :=
+  let named := link.names.foldl NameSet.insert {}
+  let ofModel := (actions.find? link.decl.getPrefix).getD #[]
+  let definitions (names : NameSet) : NameSet := names.foldl (init := {}) fun set name =>
+    if isDefinition env isOwn name then set.insert (privateToUserName name) else set
+  let result (all own : NameSet) : Followable := { link, all := definitions all, own := definitions own }
+  match link.linked with
+  | .theorem | .modelTheorem => result (reached env isOwn link.names) named
+  | .property _ | .temporal .. =>
+    result (ofModel.foldl NameSet.insert (reached env isOwn link.names)) (ofModel.foldl NameSet.insert named)
+  | .modelDeclaration =>
+    let decl := ({} : NameSet).insert link.decl
+    result decl decl
+
+/--
+What each link among `links` lets code follow, as `ofLink` finds it in `env`. `isOwn`
+finds the declarations of the formal base.
 -/
 def ofLinks (env : Environment) (links : Array TraceLink)
-    (isOwn : Name → Bool := AxiomCheck.isInFormalBase env) : Array (TraceLink × NameSet) :=
+    (isOwn : Name → Bool := AxiomCheck.isInFormalBase env) : Array Followable :=
   let env := env.setExporting false
   let actions := modelActions env isOwn
-  links.map fun link => (link, ofLink env isOwn actions link)
+  links.map (ofLink env isOwn actions)
 
 end Kukw.FollowedDefinitions
 

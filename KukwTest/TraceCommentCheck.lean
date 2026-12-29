@@ -35,20 +35,17 @@ meta def crit (id name : Name) (level : VerificationLevel) : Criterion :=
 /--
 A fictional formal base: `REQ_001` with the criteria `a`, at `proved`, and `b`
 and `c`, at `tested`; `REQ_003` with the criteria `d`, at `untested`, and `e`,
-at `modelChecked`; the withdrawn `REQ_002`; the terms `thing` and `other`; and a
-theorem, a property of a Veil model, a definition, which `REQ_001.a` lets the code
-follow, an action, which `REQ_003.e` lets it follow, a type, linked to `thing`, and
-a helper, which nothing lets it follow.
+at `modelChecked`; the withdrawn `REQ_002`; and a theorem, a property of a Veil
+model, a definition and an action, which the links to criteria let code follow, a
+type, linked to a term, and a helper, which nothing lets code follow.
 -/
 meta def fb : FormalBase where
   requirements := .ofList [`REQ_001, `REQ_003]
   withdrawn := .ofList [`REQ_002]
   criteria := #[crit `REQ_001 `a .proved, crit `REQ_001 `b .tested,
     crit `REQ_001 `c .tested, crit `REQ_003 `d .untested, crit `REQ_003 `e .modelChecked]
-  terms := .ofList [`thing, `other]
-  followable := (∅ : NameMap NameSet)
-    |>.insert `REQ_001.a (.ofList [`Spec.size]) |>.insert `REQ_003.e (.ofList [`Spec.act])
-    |>.insert `thing (.ofList [`Spec.Thing])
+  types := .ofList [`Spec.Thing]
+  definitions := .ofList [`Spec.size, `Spec.act]
   declarations := (∅ : NameMap DeclarationKind)
     |>.insert `Spec.thm .theorem |>.insert `Spec.prop .property |>.insert `Spec.temporal .temporal
     |>.insert `Spec.Thing .other |>.insert `Spec.helper .other |>.insert `Spec.size .other |>.insert `Spec.act .other
@@ -66,13 +63,13 @@ meta def at_ (line : Nat) : Location := { file := "a.lean", line }
 -- read; the rest of it is a trace link when it starts with the marker.
 -- kukw: tests TRACE_005.reads_comments
 #guard (read "a.lean" "--" (text [
-    "-- kukw: implements REQ_001.a",
+    "-- kukw: follows Spec.size",
     "  -- kukw: tests REQ_001.b",
-    "def f := 1 -- kukw: implements REQ_002.a",
+    "def f := 1 -- kukw: follows Spec.gone",
     "-- An ordinary comment.",
-    "\t--kukw: implements REQ_003.d",
+    "\t--kukw: follows Spec.act",
     "",
-    "-- kukw: implements thing\r"])).map (fun c => (c.loc.line, c.range.last, c.read matches .ok _)) ==
+    "-- kukw: follows Spec.Thing\r"])).map (fun c => (c.loc.line, c.range.last, c.read matches .ok _)) ==
   #[(1, 5, true), (2, 4, true), (5, 5, true), (7, 7, true)]
 
 -- A line of a string or of a block comment is read too, and a line comment of
@@ -80,51 +77,42 @@ meta def at_ (line : Nat) : Location := { file := "a.lean", line }
 -- kukw: tests TRACE_005.reads_comments
 #guard (read "a.lean" "--" (text [
     "/-",
-    "-- kukw: implements REQ_001",
+    "-- kukw: follows Spec.size",
     "-/",
     "def s := \"",
     "-- kukw: tests REQ_001.b",
     "\"",
-    "# kukw: implements REQ_002"])).map (·.loc.line) == #[2, 5]
+    "# kukw: follows Spec.gone"])).map (·.loc.line) == #[2, 5]
 
 -- The line comment of the file decides which lines are read.
 -- kukw: tests TRACE_005.reads_comments
 #guard (read "s.py" "#" (text [
     "#!/usr/bin/env python3",
     "# kukw: tests REQ_001.b",
-    "-- kukw: implements REQ_001",
-    "x = 1  # kukw: implements REQ_002"])).map (·.loc) == #[{ file := "s.py", line := 2 }]
+    "-- kukw: follows Spec.size",
+    "x = 1  # kukw: follows Spec.gone"])).map (·.loc) == #[{ file := "s.py", line := 2 }]
 
 -- A trace link of a wrong form is read with its error.
 -- kukw: tests TRACE_005.reads_comments
-#guard (read "a.lean" "--" "-- kukw: implement REQ_001").map (·.read matches .error _) == #[true]
+#guard (read "a.lean" "--" "-- kukw: follow Spec.size").map (·.read matches .error _) == #[true]
 
 /-! ## The check -/
 
 -- kukw: tests TRACE_005.malformed, TRACE_005.nothing_else; checks TraceComments.malformed_mem_problems, TraceComments.mem_problems, TraceComments.mem_commentProblems
-#guard check ["-- kukw: implement REQ_001", "-- kukw: tests REQ_001.b"] ==
-  #[.malformed (at_ 1) "malformed trace link comment: unknown kind `implement`: expected `implements`, `tests` or `end`",
+#guard check ["-- kukw: follow Spec.size", "-- kukw: tests REQ_001.b"] ==
+  #[.malformed (at_ 1) "malformed trace link comment: unknown kind `follow`: expected `follows`, `tests` or `end`",
     .missingTest `REQ_001.c]
-
--- kukw: tests TRACE_005.term_resolved, TRACE_005.nothing_else; checks TraceComments.undeclaredTerm_mem_problems, TraceComments.mem_termProblems
-#guard check ["-- kukw: tests REQ_001.b, REQ_001.c", "-- kukw: implements thing, gone, other"] ==
-  #[.undeclaredTerm (at_ 2) `gone]
 
 -- A criterion that is not declared, of a requirement that is declared or not,
 -- and a criterion of a withdrawn requirement.
 -- kukw: tests TRACE_005.criterion_resolved, TRACE_005.nothing_else; checks TraceComments.undeclaredCriterion_mem_problems, TraceComments.withdrawnCriterion_mem_problems, TraceComments.mem_criterionProblems
 #guard check ["-- kukw: tests REQ_001.b, REQ_001.c, REQ_001.x, REQ_009.b, REQ_002.b, REQ_003.d"] ==
-  #[.undeclaredCriterion (at_ 1) "tests" `REQ_001.x, .undeclaredCriterion (at_ 1) "tests" `REQ_009.b,
-    .withdrawnCriterion (at_ 1) "tests" `REQ_002.b]
-
--- The criteria after `implements` are resolved in the same way.
--- kukw: tests TRACE_005.criterion_resolved, TRACE_005.nothing_else; checks TraceComments.undeclaredCriterion_mem_problems, TraceComments.withdrawnCriterion_mem_problems, TraceComments.mem_criterionProblems
-#guard check ["-- kukw: tests REQ_001.b, REQ_001.c", "-- kukw: implements REQ_001.a, REQ_001.x, REQ_002.b, REQ_003.d"] ==
-  #[.undeclaredCriterion (at_ 2) "implements" `REQ_001.x, .withdrawnCriterion (at_ 2) "implements" `REQ_002.b]
+  #[.undeclaredCriterion (at_ 1) `REQ_001.x, .undeclaredCriterion (at_ 1) `REQ_009.b,
+    .withdrawnCriterion (at_ 1) `REQ_002.b]
 
 -- kukw: tests TRACE_005.declaration_resolved, TRACE_005.nothing_else; checks TraceComments.unknownDeclaration_mem_problems, TraceComments.mem_declarationProblems
 #guard check ["-- kukw: tests REQ_001.b, REQ_001.c; checks Spec.thm, Spec.missing",
-    "-- kukw: implements thing; follows Spec.Thing, Spec.other, Kukw.traceLinks"] ==
+    "-- kukw: follows Spec.Thing, Spec.other, Kukw.traceLinks"] ==
   #[.unknownDeclaration (at_ 1) "checks" `Spec.missing, .unknownDeclaration (at_ 2) "follows" `Spec.other,
     .unknownDeclaration (at_ 2) "follows" `Kukw.traceLinks]
 
@@ -134,33 +122,25 @@ meta def at_ (line : Nat) : Location := { file := "a.lean", line }
 #guard check ["-- kukw: tests REQ_001.b, REQ_001.c; checks Spec.thm, Spec.prop, Spec.Thing"] ==
   #[.notProposition (at_ 1) `Spec.Thing]
 
--- `follows` names a definition that one of the criteria that the comment names lets
--- the code follow, or a type that is linked to one of the terms that it names: not
--- one of another criterion or term, not one of none, and no theorem and no property.
--- kukw: tests TRACE_005.follows_linked, TRACE_005.nothing_else; checks TraceComments.unlinkedDeclaration_mem_problems, TraceComments.mem_commentProblems
-#guard check ["-- kukw: tests REQ_001.b, REQ_001.c", "-- kukw: implements REQ_001.a, REQ_003.d; follows Spec.size, Spec.act, Spec.Thing, Spec.helper, Spec.thm, Spec.prop",
-    "-- kukw: implements other, thing; follows Spec.Thing, Spec.size"] ==
-  #[.unlinkedDeclaration (at_ 2) `Spec.act, .unlinkedDeclaration (at_ 2) `Spec.Thing,
-    .unlinkedDeclaration (at_ 2) `Spec.helper, .unlinkedDeclaration (at_ 2) `Spec.thm,
-    .unlinkedDeclaration (at_ 2) `Spec.prop, .unlinkedDeclaration (at_ 3) `Spec.size]
-
--- When something that the comment names is not declared, only this is reported,
--- and so is a declaration that does not exist, once.
--- kukw: tests TRACE_005.follows_linked, TRACE_005.nothing_else; checks TraceComments.unlinkedDeclaration_mem_problems, TraceComments.unknownDeclaration_mem_problems
-#guard check ["-- kukw: tests REQ_001.b, REQ_001.c", "-- kukw: implements REQ_001.x; follows Spec.prop",
-    "-- kukw: implements gone; follows Spec.Thing", "-- kukw: implements thing; follows Spec.missing"] ==
-  #[.undeclaredCriterion (at_ 2) "implements" `REQ_001.x, .undeclaredTerm (at_ 3) `gone,
-    .unknownDeclaration (at_ 4) "follows" `Spec.missing]
+-- `follows` names a definition that a link to a criterion lets code follow, or a type
+-- that is linked to a term: no helper, no theorem and no property. A declaration that
+-- does not exist is reported once.
+-- kukw: tests TRACE_005.follows_linked, TRACE_005.nothing_else; checks TraceComments.unlinkedDeclaration_mem_problems, TraceComments.mem_commentProblems, TraceComments.mem_followProblems
+#guard check ["-- kukw: tests REQ_001.b, REQ_001.c", "-- kukw: follows Spec.size, Spec.helper, Spec.thm, Spec.prop, Spec.temporal",
+    "-- kukw: follows Spec.Thing, Spec.helper", "-- kukw: follows Spec.missing"] ==
+  #[.unlinkedDeclaration (at_ 2) `Spec.helper, .unlinkedDeclaration (at_ 2) `Spec.thm,
+    .unlinkedDeclaration (at_ 2) `Spec.prop, .unlinkedDeclaration (at_ 2) `Spec.temporal,
+    .unlinkedDeclaration (at_ 3) `Spec.helper, .unknownDeclaration (at_ 4) "follows" `Spec.missing]
 
 -- Only a criterion at `tested` is reported for lack of a test, not one at
 -- `untested`, `modelChecked` or `proved`. A `tests` comment of the right form
 -- counts, also when a name after `checks` does not resolve; one of a wrong form,
--- and an `implements` comment, do not.
+-- and a `follows` comment, do not.
 -- kukw: tests TRACE_005.missing_test, TRACE_005.nothing_else; checks TraceComments.missingTest_mem_problems, TraceComments.missingTest_not_mem_problems
 #guard check [] == #[.missingTest `REQ_001.b, .missingTest `REQ_001.c]
 -- kukw: tests TRACE_005.missing_test; checks TraceComments.missingTest_mem_problems, TraceComments.mem_testedBy
 #guard check ["-- kukw: tests REQ_001.b; checks Spec.missing", "-- kukw: tests REQ_001.c,",
-    "-- kukw: implements REQ_001.c"] ==
+    "-- kukw: follows Spec.size"] ==
   #[.unknownDeclaration (at_ 1) "checks" `Spec.missing,
     .malformed (at_ 2) "malformed trace link comment: an empty reference after `tests` in `REQ_001.c,`",
     .missingTest `REQ_001.c]
@@ -168,10 +148,10 @@ meta def at_ (line : Nat) : Location := { file := "a.lean", line }
 -- A comment whose references and declarations all resolve is not reported,
 -- and neither is a line that is not a trace link.
 -- `kukw: end` names nothing, so nothing is reported for it here.
--- kukw: tests TRACE_005.nothing_else; checks TraceComments.commentProblems_implements_eq_nil, TraceComments.commentProblems_implementsTerms_eq_nil, TraceComments.commentProblems_tests_eq_nil, TraceComments.problems_cons_of_read_none
-#guard check ["-- kukw: implements REQ_001.a, REQ_003.e; follows Spec.act, Spec.size", "-- kukw: implements thing; follows Spec.Thing",
+-- kukw: tests TRACE_005.nothing_else; checks TraceComments.commentProblems_follows_eq_nil, TraceComments.commentProblems_tests_eq_nil, TraceComments.problems_cons_of_read_none
+#guard check ["-- kukw: follows Spec.act, Spec.size", "-- kukw: follows Spec.Thing, Spec.size",
     "-- kukw: tests REQ_001.a, REQ_001.b, REQ_003.d, REQ_003.e; checks Spec.prop",
-    "-- kukw: tests REQ_001.c", "-- kukw: end", "-- see kukw: implements REQ_009.a", "-- An ordinary comment."] == #[]
+    "-- kukw: tests REQ_001.c", "-- kukw: end", "-- see kukw: follows Spec.gone", "-- An ordinary comment."] == #[]
 
 /-! ## The formal base of an environment -/
 
@@ -201,23 +181,19 @@ run_cmd do
 -- the numbers of the comments, the files and the criteria at `tested`.
 /-- What the check reports for comments of every kind of problem. -/
 meta def everyProblem : Array Problem :=
-  check ["-- kukw: implement REQ_001", "-- kukw: implements REQ_009.a, REQ_002.b",
-    "-- kukw: tests REQ_001.x, REQ_002.b; checks Spec.Thing, Spec.missing",
-    "-- kukw: implements thing; follows Spec.gone, Spec.helper", "-- kukw: implements gone"]
+  check ["-- kukw: follow Spec.size", "-- kukw: follows Spec.gone, Spec.helper",
+    "-- kukw: tests REQ_001.x, REQ_002.b; checks Spec.Thing, Spec.missing", "-- kukw: follows Spec.size, Spec.Thing"]
 
 -- kukw: tests TRACE_005.report
-#guard ({ fileCount := some 2, commentCount := 5, testedCount := 2, problems := everyProblem } : Result).lines == #[
-  "Checked 5 trace link comments in 2 files, and the tests of 2 criteria at tested.",
-  "error: a.lean:1: malformed trace link comment: unknown kind `implement`: expected `implements`, `tests` or `end`",
-  "error: a.lean:2: `implements` names REQ_009.a, which is not an acceptance criterion of a declared requirement",
-  "error: a.lean:2: `implements` names REQ_002.b, whose requirement REQ_002 is withdrawn",
+#guard ({ fileCount := some 2, commentCount := 4, testedCount := 2, problems := everyProblem } : Result).lines == #[
+  "Checked 4 trace link comments in 2 files, and the tests of 2 criteria at tested.",
+  "error: a.lean:1: malformed trace link comment: unknown kind `follow`: expected `follows`, `tests` or `end`",
+  "error: a.lean:2: `follows` names Spec.gone, which is not a declaration of the formal base",
+  "error: a.lean:2: `follows` names Spec.helper, which is neither a type that a spec links to a term, nor a definition that a proposition of an acceptance criterion rests on",
   "error: a.lean:3: `tests` names REQ_001.x, which is not an acceptance criterion of a declared requirement",
   "error: a.lean:3: `tests` names REQ_002.b, whose requirement REQ_002 is withdrawn",
   "error: a.lean:3: `checks` names Spec.Thing, which is neither a theorem nor a property or a trusted invariant of a Veil model",
   "error: a.lean:3: `checks` names Spec.missing, which is not a declaration of the formal base",
-  "error: a.lean:4: `follows` names Spec.gone, which is not a declaration of the formal base",
-  "error: a.lean:4: `follows` names Spec.helper, which is neither a definition that a criterion that the comment names lets the code follow, nor a type linked to a term that it names",
-  "error: a.lean:5: `implements` names gone, which is not a term of the glossary",
   "error: REQ_001.b is at tested, but no test links to it with `tests`",
   "error: REQ_001.c is at tested, but no test links to it with `tests`"]
 

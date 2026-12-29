@@ -93,18 +93,18 @@ lines of this file that start with `--`, does not read them.
 -/
 meta def comments : Array TraceCommentCheck.Comment :=
   TraceCommentCheck.read "Test.lean" "--" <| "\n".intercalate [
-    "-- kukw: implements SHOW_001.first, SHOW_004.set; follows Spec.one, Spec.two",
+    "-- kukw: follows Spec.one, Spec.two",
     "def a := 1",
     "-- kukw: tests SHOW_001.second, SHOW_002.done; checks Spec.three, Spec.missing",
     "#guard a == 1",
     "#guard a != 2",
-    "-- kukw: implements SHOW_001.first",
+    "-- kukw: follows Spec.gone, Spec.two",
     "def b := 1",
     "-- kukw: tests SHOW_001.second extra",
     "#guard b == 1",
     "-- kukw: tests SHOW_009.none",
     "#guard b != 2",
-    "-- kukw: implements b; follows Spec.B",
+    "-- kukw: follows Spec.B",
     "structure B where"]
 
 /-! ## The arguments -/
@@ -153,19 +153,35 @@ run_cmd do
 #guard (testComments comments `SHOW_001.second).map (fun ((_, range), ds) => (range.first, range.last, ds)) == #[(3, 5, #[`Spec.three, `Spec.missing])]
 -- kukw: tests VIEW_001.test_links; checks RequirementView.testComments_ranges
 #guard (testComments comments `SHOW_001.first).isEmpty
+
+/-- What the links to three criteria let code follow: `Spec.gone` and `Spec.B` do not show that `SHOW_001.first` is implemented, and nothing shows it for `SHOW_002.done`. -/
+meta def followable : Array FollowedDefinitions.Followable :=
+  let link (criterion decl : Lean.Name) : TraceLink := { requirementId := criterion.getPrefix, criterion, decl, linked := .theorem }
+  #[{ link := link `SHOW_001.first `thm, all := .ofList [`Spec.one, `Spec.gone, `Spec.B], own := .ofList [`Spec.one] },
+    { link := link `SHOW_001.first `other, all := .ofList [`Spec.two], own := .ofList [`Spec.two] },
+    { link := link `SHOW_001.third `thm, all := .ofList [`Spec.one, `Spec.gone], own := .ofList [`Spec.gone] },
+    { link := link `SHOW_002.done `thm, all := .ofList [`Spec.one], own := {} }]
+
+-- A criterion is shown with each comment that names one of its own definitions, once,
+-- with all the names of the comment, and not with one that names only a helper.
 -- kukw: tests VIEW_001.implementation_links; checks RequirementView.implementationComments_ranges
-#guard (implementationComments comments `SHOW_001.first).map (fun ((_, range), ds) => (range.first, range.last, ds)) == #[(1, 2, #[`Spec.one, `Spec.two]), (6, 7, #[])]
--- kukw: tests VIEW_001.implementation_links; checks RequirementView.implementationComments_ranges
-#guard (implementationComments comments `SHOW_002.done).isEmpty
+#guard
+  let shown (c : Lean.Name) := (implementationComments followable comments c).map fun ((_, range), ds) => (range.first, range.last, ds)
+  shown `SHOW_001.first == #[(1, 2, #[`Spec.one, `Spec.two]), (6, 7, #[`Spec.gone, `Spec.two])] &&
+    shown `SHOW_001.third == #[(6, 7, #[`Spec.gone, `Spec.two])] && shown `SHOW_002.done == #[] && shown `SHOW_001.second == #[]
+
+/-- A link of a type to the term `b`. -/
+meta def typeLinks : Array TermLink := #[{ term := `b, decl := `Spec.B }]
+
 -- kukw: tests VIEW_001.term_implementations; checks RequirementView.termComments_ranges
-#guard (implementationComments comments `b).map (fun ((_, range), ds) => (range.first, range.last, ds)) == #[(12, 13, #[`Spec.B])] &&
-  (implementationComments comments `a).isEmpty
+#guard (termComments typeLinks comments `b).map (fun ((_, range), ds) => (range.first, range.last, ds)) == #[(12, 13, #[`Spec.B])] &&
+  (termComments typeLinks comments `a).isEmpty
 
 -- The fourth comment has a wrong form: it is neither shown nor reported.
 -- kukw: tests VIEW_001.malformed_comment; checks RequirementView.testComments_malformed, RequirementView.implementationComments_malformed, RequirementView.missing_malformed
 #guard comments.size == 6 && (comments[3]!.read matches .error _) &&
   testComments comments `SHOW_001.second == testComments (comments.eraseIdx! 3) `SHOW_001.second &&
-  implementationComments comments `SHOW_001.first == implementationComments (comments.eraseIdx! 3) `SHOW_001.first
+  implementationComments followable comments `SHOW_001.first == implementationComments followable (comments.eraseIdx! 3) `SHOW_001.first
 
 -- The criteria at `proved` that no spec links to, those at `modelChecked` to
 -- which no property of a Veil model is linked inside its model, and those at
@@ -204,23 +220,24 @@ meta def glossary : Array GlossaryTerm := #[
 /-- A requirement whose criterion refers to `c` and `a`, as it is shown. -/
 meta def withTerms : Entry :=
   let criterion : Criterion := {
-    requirementId := `SHOW_009, name := `one, statement := "One.", level := .untested,
+    requirementId := `SHOW_009, name := `one, statement := "One.", level := .proved,
     pattern := { trigger := some (.unwanted { parts := [.term `c, .text " fails"] }),
                  response := { parts := [.text "use ", .term `a, .text " in `{}`"] } } }
-  .declared { id := `SHOW_009, title := "Terms", statement := "It has terms." } #[{ criterion, unused := #[`c] }]
+  .declared { id := `SHOW_009, title := "Terms", statement := "It has terms." } #[{ criterion, unused := #[`c], unimplemented := true }]
     ((MissingLinks.reachedTerms glossary (MissingLinks.referencesOf #[criterion])).map fun term =>
-      { term, implementations := implementationComments comments term.name, unimplemented := term.name == `c, untyped := term.name == `c
+      { term, implementations := termComments typeLinks comments term.name, untyped := term.name == `c
         unfollowed := if term.name == `b then #[`Spec.B] else #[]
         specs := if term.name == `b then
           #[{ name := `Spec.B, doc := some "What is b.", «module» := some `Specs.B
               text := some "structure B where\n  value : Nat", isDeclaration := true }] else #[] })
 
--- A term is shown with the type and the implementation that are linked to it, if
--- there are any, and with the links that are missing.
+-- A term is shown with the type that is linked to it and the implementation that follows
+-- this type, if there are any, and with the links that are missing. The criterion lacks
+-- two, which count as two.
 -- kukw: tests VIEW_001.pattern_sentence, VIEW_001.term_shown, VIEW_001.links_shown, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.missing_links, VIEW_001.summary, VIEW_001.formal_definitions
 #guard render false true #[withTerms] == "\
 SHOW_009: Terms
-  Criteria: 1 untested
+  Criteria: 1 proved
   Missing links: 4
 
   It has terms.
@@ -241,12 +258,12 @@ SHOW_009: Terms
     c, shown as term c
       after term b and term b
       Missing: no spec links a type to it with `formalizes`
-      Missing: no implementation names it with `implements`
 
-  SHOW_009.one: untested
+  SHOW_009.one: proved
     One.
     IF term c fails, THEN THE SYSTEM SHALL use a in `{}`
     Missing: no proposition that formalizes it uses the type of term c
+    Missing: no implementation follows a definition of it with `follows`
 "
 
 -- With colors, a term is in magenta, which nothing else in the sentence is.
@@ -281,7 +298,7 @@ meta def shownText (color : Bool) (commentsRead : Bool) : Lean.Elab.Command.Comm
 meta def expected : String := "\
 SHOW_001: Three things
   Criteria: 2 proved, 1 tested
-  Missing links: 5
+  Missing links: 2
 
   The system shall do three things.
 
@@ -294,31 +311,25 @@ SHOW_001: Three things
         ∀ n : Nat, n + 0 = n
       importedLtSucc, in KukwTest.TraceLink.Imported
         ∀ n : Nat, n < n + 1
-    Implemented at:
-      Test.lean:1-2; follows Spec.one, Spec.two
-      Test.lean:6-7
-    Missing: Test.lean:1 names no definition of it with `follows`
-    Missing: Test.lean:6 names no definition of it with `follows`
+    Missing: no implementation follows a definition of it with `follows`
 
   SHOW_001.second: tested
     The second thing is done.
     IF the second thing goes wrong, THEN THE SYSTEM SHALL report it
     Tested at:
       Test.lean:3-5; checks Spec.three, Spec.missing
-    Missing: no implementation names it with `implements`
 
   SHOW_001.third: proved
     The third thing holds.
     THE SYSTEM SHALL do the third thing
     Missing: no spec links to it with `formalizes`
-    Missing: no implementation names it with `implements`
 
 SHOW_003: withdrawn
   Replaced by SHOW_002.
 
 SHOW_002: Not tested
   Criteria: 1 untested
-  Missing links: 1
+  Missing links: 0
 
   The system shall do something that is not tested.
 
@@ -327,7 +338,6 @@ SHOW_002: Not tested
     WHILE システムが動いている, THE SYSTEM SHALL 何かをする
     Tested at:
       Test.lean:3-5; checks Spec.three, Spec.missing
-    Missing: no implementation names it with `implements`
 
 SHOW_004: A flag
   Criteria: 2 modelChecked
@@ -345,7 +355,7 @@ SHOW_004: A flag
         action set_flag {
           flag := true
         }
-    Missing: no implementation names it with `implements`
+    Missing: no implementation follows a definition of it with `follows`
 
   SHOW_004.set: modelChecked
     The flag is set.
@@ -355,8 +365,6 @@ SHOW_004: A flag
         action set_flag {
           flag := true
         }
-    Implemented at:
-      Test.lean:1-2; follows Spec.one, Spec.two
     Missing: no property of a Veil model is linked to it inside its model
 "
 
@@ -368,7 +376,7 @@ SHOW_004: A flag
 -- comments of imported declarations are not loaded, so the theorem of another
 -- module is shown without its doc comment here; `scripts/test-show-requirements.py`
 -- checks it with the command.
--- kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.links_shown, VIEW_001.formal_definitions, VIEW_001.withdrawn, VIEW_001.not_wrapped, VIEW_001.missing_links, VIEW_001.spec_links, VIEW_001.test_links, VIEW_001.implementation_links
+-- kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.links_shown, VIEW_001.formal_definitions, VIEW_001.withdrawn, VIEW_001.not_wrapped, VIEW_001.missing_links, VIEW_001.spec_links, VIEW_001.test_links
 run_cmd do
   let text ← shownText false true
   unless text == expected do
@@ -393,8 +401,7 @@ run_cmd do
     "\x1b[36mWHERE\x1b[0m the first feature is included, \x1b[36mWHILE\x1b[0m the system is on",
     "\x1b[36mIF\x1b[0m the second thing goes wrong, \x1b[36mTHEN THE SYSTEM SHALL\x1b[0m report it",
     "  \x1b[1mCriteria:\x1b[0m 2 proved, 1 tested\n",
-    "  \x1b[1;31mMissing links:\x1b[0m \x1b[31m5\x1b[0m\n",
-    "    \x1b[1mImplemented at:\x1b[0m\n",
+    "  \x1b[1;31mMissing links:\x1b[0m \x1b[31m2\x1b[0m\n",
     "    \x1b[1mFormalized by:\x1b[0m\n",
     "    \x1b[1mTested at:\x1b[0m\n",
     "    \x1b[1;31mMissing:\x1b[0m \x1b[31mno spec links to it with `formalizes`\x1b[0m\n"]

@@ -12,8 +12,8 @@ public import Kukw.FollowedDefinitions
 `Kukw.MissingLinks.check` finds, from the formal base of a project and the
 `kukw:` comments of its implementation:
 
-* the acceptance criteria, at every verification level, and the terms of the
-  glossary that no comment names after `implements`;
+* the acceptance criteria at `modelChecked` or `proved` that a proposition formalizes,
+  and of whose own definitions no comment names one after `follows`;
 * the types that a spec links to a term and that no comment names after
   `follows`;
 * the terms that no acceptance criterion refers to, directly or through the
@@ -23,9 +23,7 @@ public import Kukw.FollowedDefinitions
 * the terms without a type that a criterion at `modelChecked` or `proved` refers
   to in its own text;
 * the terms that such a criterion refers to and whose type none of the propositions
-  that formalize it uses;
-* the comments that name such a criterion after `implements`, but after `follows` no
-  definition that it lets the code follow.
+  that formalize it uses.
 
 `kukw check-links` reports them, and `kukw show-requirements` shows them for the
 requirements that it shows. A comment of a wrong form names nothing.
@@ -36,11 +34,11 @@ public section
 namespace Kukw.MissingLinks
 
 open Lean
-open Kukw.TraceCommentCheck (Comment Location)
+open Kukw.TraceCommentCheck (Comment)
 
 /-! ## The terms that criteria refer to -/
 
--- kukw: implements VIEW_001.terms_shown, TRACE_007.unreferenced_term; follows Glossary.reachedTerms
+-- kukw: follows Glossary.reachedTerms
 /--
 The terms among `glossary`, in their order, that `names` refer to, directly or
 through the definitions of other terms, each once. In `glossary`, each term
@@ -52,62 +50,43 @@ def reachedTerms (glossary : Array GlossaryTerm) (names : List Name) : Array Glo
     if needed.contains t.name then (needed ++ t.definition.terms, t :: reached) else (needed, reached)
   reached.toArray
 
+-- kukw: end
 /-- The reference names of the terms that the slots of the criteria `criteria` refer to. -/
 def referencesOf (criteria : Array Criterion) : List Name :=
   criteria.toList.flatMap (·.pattern.slots.flatMap (·.terms))
 
--- kukw: implements TRACE_007.unreferenced_term; follows MissingLinks.unreferencedTerms
+-- kukw: follows MissingLinks.unreferencedTerms
 /-- The terms among `glossary` that no criterion among `criteria` refers to, directly or through the definitions of other terms. -/
 def unreferencedTerms (glossary : Array GlossaryTerm) (criteria : Array Criterion) : Array GlossaryTerm :=
   let reached := reachedTerms glossary (referencesOf criteria)
   glossary.filter fun t => !reached.any (·.name == t.name)
 
-/-! ## What no implementation names -/
+/-! ## What no implementation follows -/
 
--- kukw: implements TRACE_007.missing_implementation, TRACE_007.unimplemented_term, VIEW_001.missing_links; follows MissingLinks.implementedBy, MissingLinks.implementedTermsBy
-/-- What the well-formed `implements` comments among `comments` name after `implements`: criteria, by their full names, and terms, by their reference names. -/
-def implemented (comments : Array Comment) : NameSet :=
-  comments.foldl (init := {}) fun set c =>
-    match c.read with
-    | .ok { kind := .implements, references, .. } => references.foldl NameSet.insert set
-    | _ => set
-
--- kukw: implements TRACE_007.unfollowed_definition, VIEW_001.missing_links; follows MissingLinks.followedBy
-/-- What the well-formed `implements` comments among `comments` name after `follows`. -/
+-- kukw: follows MissingLinks.followedBy
+/-- What the well-formed `follows` comments among `comments` name. -/
 def followed (comments : Array Comment) : NameSet :=
   comments.foldl (init := {}) fun set c =>
     match c.read with
-    | .ok { kind := .implements, declarations, .. } => declarations.foldl NameSet.insert set
+    | .ok { kind := .follows, declarations, .. } => declarations.foldl NameSet.insert set
     | _ => set
 
--- kukw: implements TRACE_007.missing_implementation, VIEW_001.missing_links; follows MissingLinks.missingImplementations
-/-- The criteria among `criteria` that no well-formed `implements` comment among `comments` names, whatever their level is. -/
-def missingImplementations (criteria : Array Criterion) (comments : Array Comment) : Array Criterion :=
-  let named := implemented comments
-  criteria.filter (!named.contains ·.fullName)
-
--- kukw: implements TRACE_007.unimplemented_term, VIEW_001.missing_links; follows MissingLinks.unimplementedTerms
-/-- The terms among `terms` that no well-formed `implements` comment among `comments` names. -/
-def unimplementedTerms (terms : Array GlossaryTerm) (comments : Array Comment) : Array GlossaryTerm :=
-  let named := implemented comments
-  terms.filter (!named.contains ·.name)
-
--- kukw: implements TRACE_007.unfollowed_definition, VIEW_001.missing_links; follows MissingLinks.unfollowedDefinitions
-/-- The links among `links` of a term to a declaration that no well-formed `implements` comment among `comments` names after `follows`. -/
+-- kukw: follows MissingLinks.unfollowedDefinitions
+/-- The links among `links` of a term to a declaration that no well-formed `follows` comment among `comments` names. -/
 def unfollowedDefinitions (links : Array TermLink) (comments : Array Comment) : Array TermLink :=
   let named := followed comments
   links.filter fun l => !named.contains (privateToUserName l.decl)
 
 /-! ## The types of terms -/
 
--- kukw: implements TRACE_007.several_types; follows MissingLinks.severalTypes
+-- kukw: follows MissingLinks.severalTypes
 /-- The terms among `terms` to which more than one of `links` links, each with the types that are linked to it. -/
 def severalTypes (terms : Array GlossaryTerm) (links : Array TermLink) : Array (GlossaryTerm × Array Name) :=
   terms.filterMap fun t =>
     let types := (links.filter (·.term == t.name)).map (·.decl)
     if types.size > 1 then some (t, types) else none
 
--- kukw: implements TRACE_007.untyped_term, VIEW_001.missing_links; follows MissingLinks.untypedTerms
+-- kukw: follows MissingLinks.untypedTerms
 /--
 The terms among `terms` to which none of `links` links a type and to which a
 criterion among `criteria` at `modelChecked` or `proved` refers in its own text,
@@ -120,7 +99,7 @@ def untypedTerms (terms : Array GlossaryTerm) (links : Array TermLink) (criteria
     let needing := formal.filter fun c => (referencesOf #[c]).contains t.name
     if needing.isEmpty || links.any (·.term == t.name) then none else some (t, needing)
 
--- kukw: implements TRACE_007.unused_type, TRACE_007.type_use; follows MissingLinks.claimsOf
+-- kukw: follows MissingLinks.claimsOf
 /--
 The links among `links` whose claims formalize the criterion `c`: at `proved`, those
 that state what they prove after `as`, and at `modelChecked`, those of the
@@ -133,7 +112,7 @@ def claimsOf (links : Array TraceLink) (c : Criterion) : Array TraceLink :=
     | .modelChecked, .property _ => true
     | _, _ => false
 
--- kukw: implements TRACE_007.unused_type, TRACE_007.type_use; follows MissingLinks.uses
+-- kukw: follows MissingLinks.uses
 /--
 Whether the claim of the link `link` uses the type `type`: it names the type, or a
 declaration in whose own type, as `signature` gives the names in it, the type occurs.
@@ -141,7 +120,7 @@ declaration in whose own type, as `signature` gives the names in it, the type oc
 def uses (signature : Name → Array Name) (link : TraceLink) (type : Name) : Bool :=
   link.names.any fun name => name == type || (signature name).contains type
 
--- kukw: implements TRACE_007.unused_type, VIEW_001.missing_links; follows MissingLinks.unusedTypes
+-- kukw: follows MissingLinks.unusedTypes
 /--
 The terms among `terms` to which one of `termLinks` links a type, each with the
 criteria among `criteria` that refer to the term in their own text and of whose
@@ -159,7 +138,7 @@ def unusedTypes (signature : Name → Array Name) (terms : Array GlossaryTerm) (
       references.contains t.name && !claims.any fun l => types.any (uses signature l)
     if types.isEmpty || unusing.isEmpty then none else some (t, unusing.map (·.1))
 
--- kukw: implements TRACE_007.type_use
+-- kukw: end
 /--
 The names in the type of each declaration of `env`. The environment is read with
 the declarations that their modules do not export.
@@ -168,44 +147,33 @@ def signatures (env : Environment) : Name → Array Name :=
   let env := env.setExporting false
   fun name => (env.find? name).elim #[] (·.type.getUsedConstants)
 
-/-! ## The definitions that code follows -/
+/-! ## The criteria that are not implemented -/
 
--- kukw: implements TRACE_007.missing_follows, VIEW_001.missing_links; follows MissingLinks.missingFollows
+-- kukw: follows MissingLinks.missingImplementations
 /--
-The comments among `comments` that name a criterion among `criteria` after
-`implements`, but after `follows` none of the definitions that the links to it let
-the code follow, each with the criterion. `followable` are the links of the specs, each
-with the definitions that it lets the code follow. A criterion without a claim is
-not among them, and neither is one below `modelChecked`.
+The criteria among `criteria` that a claim formalizes, and of whose own definitions no
+well-formed `follows` comment among `comments` names one. `followable` is what the
+links of the specs let code follow. A criterion without a claim is not among them, and
+neither is one below `modelChecked`.
 -/
-def missingFollows (followable : Array (TraceLink × NameSet)) (criteria : Array Criterion) (comments : Array Comment) :
-    Array (Location × Criterion) :=
-  let links := followable.map (·.1)
-  let claimed : NameMap (Criterion × NameSet) := criteria.foldl (init := {}) fun map c =>
-    if (claimsOf links c).isEmpty then map else
-      let names := followable.foldl (init := {}) fun set (l, names) =>
-        if l.criterion == c.fullName then names.foldl NameSet.insert set else set
-      map.insert c.fullName (c, names)
-  comments.flatMap fun x =>
-    match x.read with
-    | .ok { kind := .implements, references, declarations } =>
-      references.toList.eraseDups.toArray.filterMap fun ref => do
-        let (c, names) ← claimed.find? ref
-        if declarations.any names.contains then none else some (x.loc, c)
-    | _ => #[]
+def missingImplementations (followable : Array FollowedDefinitions.Followable) (criteria : Array Criterion)
+    (comments : Array Comment) : Array Criterion :=
+  let named := followed comments
+  let links := followable.map (·.link)
+  criteria.filter fun c => !(claimsOf links c).isEmpty &&
+    !followable.any fun f => f.link.criterion == c.fullName && f.own.any named.contains
 
+-- kukw: end
 /-! ## The check -/
 
 /-- What `check` found. -/
 structure Result where
-  /-- The number of criteria whose implementation it checked. -/
+  /-- The number of criteria at `modelChecked` or `proved`, whose implementation it checked. -/
   criterionCount : Nat := 0
-  /-- The number of terms whose implementation it checked. -/
+  /-- The number of terms with a type, whose implementation it checked. -/
   termCount : Nat := 0
-  /-- The criteria that no implementation is linked to. -/
+  /-- The formalized criteria of whose own definitions no implementation follows one. -/
   criteria : Array Criterion := #[]
-  /-- The terms that no implementation is linked to. -/
-  terms : Array GlossaryTerm := #[]
   /-- The links to terms whose type no implementation follows. -/
   definitions : Array TermLink := #[]
   /-- The terms that no criterion refers to. -/
@@ -216,31 +184,26 @@ structure Result where
   untyped : Array (GlossaryTerm × Array Criterion) := #[]
   /-- The terms whose type no claim of a criterion that refers to them uses, with these criteria. -/
   unused : Array (GlossaryTerm × Array Criterion) := #[]
-  /-- The comments that follow no definition of a criterion at `modelChecked` or `proved` that they name, with the criterion. -/
-  unfollowing : Array (Location × Criterion) := #[]
   deriving Repr, Inhabited
 
 /-- Whether the check passed. -/
 def Result.isOk (result : Result) : Bool :=
-  result.criteria.isEmpty && result.terms.isEmpty && result.definitions.isEmpty && result.unreferenced.isEmpty &&
-    result.repeated.isEmpty && result.untyped.isEmpty && result.unused.isEmpty &&
-    result.unfollowing.isEmpty
+  result.criteria.isEmpty && result.definitions.isEmpty && result.unreferenced.isEmpty &&
+    result.repeated.isEmpty && result.untyped.isEmpty && result.unused.isEmpty
 
-/-- Finds the links that the comments `comments` leave out, for the criteria, the terms and the links of the specs of `env`, the terms that no criterion refers to, those with several types or without one that they need, those whose type is not used, and the comments that follow no definition of a criterion. -/
+/-- Finds the links that the comments `comments` leave out, for the criteria, the terms and the links of the specs of `env`, the terms that no criterion refers to, those with several types or without one that they need, and those whose type is not used. -/
 def check (env : Environment) (comments : Array Comment) : Result :=
   let criteria := Kukw.criteria env
   let glossary := glossaryTerms env
   let links := termLinks env
-  { criterionCount := criteria.size
-    termCount := glossary.size
-    criteria := missingImplementations criteria comments
-    terms := unimplementedTerms glossary comments
+  { criterionCount := (criteria.filter (·.level matches .modelChecked | .proved)).size
+    termCount := (glossary.filter fun t => links.any (·.term == t.name)).size
+    criteria := missingImplementations (FollowedDefinitions.ofLinks env (traceLinks env)) criteria comments
     definitions := unfollowedDefinitions links comments
     unreferenced := unreferencedTerms glossary criteria
     repeated := severalTypes glossary links
     untyped := untypedTerms glossary links criteria
-    unused := unusedTypes (signatures env) glossary links criteria (traceLinks env)
-    unfollowing := missingFollows (FollowedDefinitions.ofLinks env (traceLinks env)) criteria comments }
+    unused := unusedTypes (signatures env) glossary links criteria (traceLinks env) }
 
 /-- `names`, separated by commas. -/
 private def commaSeparated (names : Array Name) : String :=
@@ -250,18 +213,15 @@ private def commaSeparated (names : Array Name) : String :=
 private def count (n : Nat) (singular plural : String) : String :=
   s!"{n} {if n == 1 then singular else plural}"
 
--- kukw: implements TRACE_007.report
 /-- The lines of the report of `result`. -/
 def Result.lines (result : Result) : Array String :=
-  #[s!"Checked the implementation of {count result.criterionCount "criterion" "criteria"} and {count result.termCount "term" "terms"}."] ++
-    result.criteria.map (s!"error: {·.fullName} has no implementation: no comment names it with `implements`") ++
-    result.terms.map (s!"error: the term {·.name} has no implementation: no comment names it with `implements`") ++
+  #[s!"Checked the implementation of {count result.criterionCount "criterion" "criteria"} at modelChecked or proved and of {count result.termCount "term" "terms"} with a type."] ++
+    result.criteria.map (fun c => s!"error: {c.fullName} is at {c.level.text}, but no implementation follows a definition that its propositions name, or an action of its model, with `follows`") ++
     result.definitions.map (fun l => s!"error: {privateToUserName l.decl} is linked to the term {l.term}, but no implementation follows it with `follows`") ++
     result.unreferenced.map (s!"error: no acceptance criterion refers to the term {·.name}") ++
     result.repeated.map (fun (t, types) => s!"error: the term {t.name} is linked more than once, to {commaSeparated (types.map privateToUserName)}: one type represents a term in all specs") ++
     result.untyped.map (fun (t, criteria) => s!"error: no spec links a type to the term {t.name} with `formalizes`, but criteria at modelChecked or proved refer to it: {commaSeparated (criteria.map (·.fullName))}") ++
-    result.unused.map (fun (t, criteria) => s!"error: no proposition that formalizes these criteria uses the type of the term {t.name}, to which they refer: {commaSeparated (criteria.map (·.fullName))}") ++
-    result.unfollowing.map (fun (loc, c) => s!"error: {loc.file}:{loc.line}: `implements` names {c.fullName}, which a spec formalizes, but `follows` names no definition that it lets the code follow: name the one that the code corresponds to, or a criterion at tested when the specs do not cover the code")
+    result.unused.map (fun (t, criteria) => s!"error: no proposition that formalizes these criteria uses the type of the term {t.name}, to which they refer: {commaSeparated (criteria.map (·.fullName))}")
 
 end Kukw.MissingLinks
 

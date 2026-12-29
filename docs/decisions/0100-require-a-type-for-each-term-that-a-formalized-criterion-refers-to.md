@@ -7,7 +7,7 @@ date: 2026-12-27
 
 ## Context and Problem Statement
 
-0104, "Link claims to criteria, types to terms, and code to definitions", has a spec link a type to a term, but does not require that a term has one.
+0107, "Let the implementation name only the declarations that it follows", has a spec link a type to a term, but does not require that a term has one.
 Some terms are treated by code alone, such as those of criteria that only tests check.
 A criterion at `modelChecked` or `proved` is formalized, and its proposition has to speak of what its terms name.
 In the requirements that were looked at, 77 of 177 criteria were at these levels, and one term that three of them refer to had no declaration in a spec, which nothing reported.

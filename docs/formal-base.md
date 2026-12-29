@@ -48,7 +48,7 @@ An arrow points from a library to a library it may import.
 - `Requirements` imports from Kukw only the commands that declare requirements, `Kukw.Requirement`, and does not import Veil, so that requirements are built without Veil.
 - `Specs` imports Veil, the requirements its links need, and from Kukw only what Kukw provides for writing specs, such as `Kukw.TraceLink`.
 - A spec does not import the implementation it models: the implementation follows the model, not the other way round.
-- The implementation and the tests of the project do not depend on the formal base. They live where the language of the project puts them, and link to the requirements with trace links, as `TRACE_004` states, not by importing them.
+- The implementation and the tests of the project do not depend on the formal base. They live where the language of the project puts them, and link to the formal base with trace links, as `TRACE_004` states, not by importing them.
 
 <a id="lean-module-system"></a>
 
@@ -124,17 +124,17 @@ These are guidelines for writing criteria, not rules that every criterion has to
 
 The verification level of a criterion is how strongly it is guaranteed. The levels are ordered from the weakest to the strongest:
 
-| Level | Meaning | What links to the criterion, besides its implementation |
+| Level | Meaning | What links to the criterion |
 | --- | --- | --- |
 | `untested` | Clarified, and not tested. | Theorems and declarations of Veil models, as below, or nothing. |
 | `tested` | Tests check it. | Tests, with `tests` comments ([docs/trace-links.md](trace-links.md)); a spec may link theorems and declarations of Veil models, as below. |
 | `modelChecked` | Properties of a Veil model formalize it, and model checking checks them. | Only declarations of Veil models, each linked inside its model, at least one of them a property. |
 | `proved` | A spec formalizes it, and its proofs are complete. | Theorems with their propositions, and temporal properties of Veil models linked inside their models with their formulas ([Propositions in Veil's temporal logic](#temporal-propositions)), whose proofs are complete. |
 
-At every level, the implementation links to the criterion, with `implements` comments ([docs/trace-links.md](trace-links.md#what-a-comment-names)), and a spec links to it only theorems, with their propositions, and declarations of a Veil model inside that model, as `TRACE_001` states. A type that represents what a term of the [glossary](#glossary) names is linked to the term instead.
+At `modelChecked` and `proved`, the implementation follows the definitions of the propositions, with `follows` comments ([docs/trace-links.md](trace-links.md#what-a-comment-names)). At every level, a spec links to the criterion only theorems, with their propositions, and declarations of a Veil model inside that model, as `TRACE_001` states. A type that represents what a term of the [glossary](#glossary) names is linked to the term instead.
 
 - The level of each criterion is decided during clarification, for each criterion on its own: the project chooses how strongly each criterion is to be guaranteed (see [docs/vision.md](vision.md#formalize-what-matters)). A criterion is decided at `modelChecked` or `proved` only when a spec can formalize it.
-- `kukw check-links` reports a criterion at `proved` that no spec links to, a criterion at `modelChecked` to which no property of a Veil model is linked, and every link that the level of its criterion does not allow, as `TRACE_003` states, a criterion at `tested` that no test names, as `TRACE_005` states, and a criterion at any level that no implementation names, or, at `modelChecked` or `proved`, whose propositions do not use the type of a term that it refers to ([below](#use-of-types)), as `TRACE_007` states.
+- `kukw check-links` reports a criterion at `proved` that no spec links to, a criterion at `modelChecked` to which no property of a Veil model is linked, and every link that the level of its criterion does not allow, as `TRACE_003` states, a criterion at `tested` that no test names, as `TRACE_005` states, and a formalized criterion at `modelChecked` or `proved` of whose definitions no implementation follows one, or whose propositions do not use the type of a term that it refers to ([below](#use-of-types)), as `TRACE_007` states.
 - `kukw check-axioms` checks that the proofs of what is linked to a criterion at `proved` are complete, as `TRACE_002` and `CHECK_001` state. Below `proved`, a proof may depend on `sorryAx`.
 
 <a id="ears-and-veil"></a>
@@ -218,7 +218,7 @@ Write the formula from the criterion, not from the proof that exists. These form
 ### Glossary
 
 The glossary defines the terms of the requirements, each once, so that a term, and how the specs and the implementation treat what it names, is reviewed in one place.
-A term that a single requirement uses is defined here too, so that the specs and the implementation can link to it.
+A term that a single requirement uses is defined here too, so that the specs can link to it.
 A term is declared with the `glossary_term` command of `Kukw.Requirement`, as `REQ_007` states:
 
 ```lean
@@ -237,7 +237,7 @@ A criterion refers to it in a slot, such as `if "the {formal_base} is {not_built
 - A term has a reference name, a definition, and optionally a display name. References and links use the reference name, which is one identifier of Lean without `«»`; the display name and the definition may be in any language. `kukw show-requirements` shows a reference as the display name, or as the reference name when there is none, and with a color of its own when it shows colors. It also shows the terms that the criteria of a requirement refer to, with their definitions, as `VIEW_001` states.
 - A definition may refer to other terms, as a slot does. A term is declared before the definitions that refer to it.
 - The display name is put into the sentence as it is, so it is worded to fit there, and a criterion is worded so that it needs no inflection.
-- The definition is worded as what a user of the system observes. It names no type of a spec and no function of the implementation: these link to the term.
+- The definition is worded as what a user of the system observes. It names no type of a spec and no function of the implementation: a spec links its type to the term, and the implementation follows the type.
 - A term has no verification level. Behavior that is to be tested or proved is stated in a criterion, which may refer to the term.
 - A criterion refers to a term in the text of its slots, and Lean resolves the reference when the formal base is built. Doc comments and the statement of a requirement hold no references: they name a term in plain words. A term written in plain words, without a reference, is not found by a machine: review checks it.
 - For each term that a criterion at `modelChecked` or `proved` refers to in its own text, a proposition that formalizes the criterion uses the type that represents the term, so that nothing that the criterion speaks of is left out of the claim. `kukw check-links` reports a term whose type is not used ([The use of the types of terms](#use-of-types)).
@@ -245,29 +245,29 @@ A criterion refers to it in a slot, such as `if "the {formal_base} is {not_built
 - A type is linked in the module that declares it. A type of Lean, of a library or of the implementation is not linked itself, but gets a name in the spec, such as `abbrev LastLogin := Nat`. So the spec says in one place what represents the term, and when an implementation detail changes, the change stays there. A type whose name needs `«»` is an error too, because no `kukw:` comment could follow it.
 - A term has one type in all specs. A second link does not build where it sees the first one, and `kukw check-links` reports the others, as `TRACE_007` states. When several specs treat a term, the type is declared in a module that they import.
 - A term that a criterion at `modelChecked` or `proved` refers to in its own text needs a type, and `kukw check-links` reports it when it has none. Another term may have no type. `kukw show-requirements` shows the type under the term, as the spec writes it, and says when a type that is needed is missing or not used, as `VIEW_001` states.
-- The implementation names the terms that it treats ([docs/trace-links.md](trace-links.md#what-a-comment-names)). Kukw reports a term that no implementation is linked to, a type linked to a term that no implementation follows, and a term that no criterion refers to, directly or through the definitions of other terms, as `TRACE_007` states. Whether the treatment is adequate is judged by a person ([docs/vision.md](vision.md#validation)).
+- Code that represents what a term names, such as a type, follows the type of the specs ([docs/trace-links.md](trace-links.md#what-a-comment-names)). Kukw reports a type linked to a term that no implementation follows, and a term that no criterion refers to, directly or through the definitions of other terms, as `TRACE_007` states. Whether the treatment is adequate is judged by a person ([docs/vision.md](vision.md#validation)).
 
 <a id="links-to-terms"></a>
 
 #### What a link to a term shows
 
-A link to a term shows how the system treats what the term names: a spec links the type that represents it, and the implementation the code that does.
-It does not mean that the type or the code can decide whether something is what the term names.
+A link to a term shows how the system treats what the term names: a spec links the type that represents it, and the code that represents it follows that type.
+It does not mean that the type can decide whether something is what the term names.
 
 For example, a requirement says that a user who has not logged in for 365 days since the last login date and time is deleted, and "last login date and time" is a term.
-A system that records this time as Unix time, and compares numbers, links the type to the term:
+A system that records this time as Unix time, and compares numbers, has a type for it, which follows the type that a spec links to the term:
 
 ```lean
--- kukw: implements last_login
+-- kukw: follows Users.LastLogin
 /-- When a user logged in last, as Unix time. -/
 abbrev LastLoginDateTime := UInt64
 ```
 
 - Whether the treatment is adequate is judged in review. A type for dates, or a string, might do as well, as long as the requirement is met.
-- A spec that treats the term gives the type that represents it a name of its own, and links that, as the example does for the implementation. The two need not be the same type.
-- What the system has to decide, such as whether it accepts a value, is stated in a requirement, by its criteria. The code that decides it names the criterion, not the term.
-- Several pieces of code may be linked to one term, and all follow the one type of the specs. When they treat the term in different ways, review considers whether they should share code.
-- When nothing in the code treats a term, the requirements and the implementation may be drifting apart, or the term is too vague: ask what it consists of, and how it is used in practice.
+- A spec that treats the term gives the type that represents it a name of its own, as the example does for the implementation, and links that. The two need not be the same type.
+- What the system has to decide, such as whether it accepts a value, is stated in a requirement, by its criteria. The code that decides it follows a definition, not the type.
+- Several pieces of code may follow the one type of the specs. When they treat the term in different ways, review considers whether they should share code.
+- When nothing in the code follows the type of a term, the requirements and the implementation may be drifting apart, or the term is too vague: ask what it consists of, and how it is used in practice.
 
 When only some values of a type are meant, the spec defines a type of these values, with the constraint that they satisfy.
 What the constraint is written with, such as a function, is not linked itself:

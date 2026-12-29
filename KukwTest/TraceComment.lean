@@ -31,45 +31,34 @@ meta def failsWith (text part : String) : Bool :=
 /-! ## The marker -/
 
 -- kukw: tests TRACE_004.marker; checks TraceCommentText.read_eq_none_iff
-#guard (readOk? " kukw: implements REQ_001.a").isSome && (readOk? "Kukw: implements REQ_001.a").isSome &&
-  (readOk? "KUKW: implements REQ_001.a").isSome && (readOk? "\tkukw:implements REQ_001.a").isSome
+#guard (readOk? " kukw: follows Spec.a").isSome && (readOk? "Kukw: follows Spec.a").isSome &&
+  (readOk? "KUKW: tests REQ_001.a").isSome && (readOk? "\tkukw:follows Spec.a").isSome
 
 -- Other text is not a trace link, and not an error.
 -- kukw: tests TRACE_004.not_a_link; checks TraceCommentText.read_eq_none_iff
 #guard (TraceComment.parse? " The next number.").isNone && (TraceComment.parse? "").isNone &&
-  (TraceComment.parse? " see kukw: implements REQ_001.a").isNone && (TraceComment.parse? " kukw implements REQ_001.a").isNone
+  (TraceComment.parse? " see kukw: follows Spec.a").isNone && (TraceComment.parse? " kukw follows Spec.a").isNone
 
 /-! ## References -/
-
--- kukw: tests TRACE_004.references, TRACE_004.read; checks TraceCommentText.read_text
-#guard readOk? " kukw: implements REQ_001.shows_next" == some { kind := .implements, references := #[`REQ_001.shows_next] }
-
--- One identifier that is not the ID of a requirement is the reference name of a term.
--- kukw: tests TRACE_004.references, TRACE_004.read; checks TraceCommentText.read_text
-#guard readOk? " kukw: implements used_id, α₁,req_001" ==
-  some { kind := .implements, references := #[`used_id, `α₁, `req_001] } &&
-  TraceComment.isTerm `used_id && !TraceComment.isTerm `REQ_001.shows_next
-
--- Whitespace around the items does not matter.
--- kukw: tests TRACE_004.references, TRACE_004.read; checks TraceCommentText.read_text, TraceCommentText.strip_body_of_read
-#guard readOk? " kukw: implements REQ_002.a, CORE_1000.b ,REQ_001.c" ==
-  some { kind := .implements, references := #[`REQ_002.a, `CORE_1000.b, `REQ_001.c] }
 
 -- kukw: tests TRACE_004.references, TRACE_004.read; checks TraceCommentText.read_text
 #guard readOk? " kukw: tests REQ_001.highest_plus_one, REQ_001.first_is_001" ==
   some { kind := .tests, references := #[`REQ_001.highest_plus_one, `REQ_001.first_is_001] }
 
+-- Whitespace around the items does not matter.
+-- kukw: tests TRACE_004.references, TRACE_004.read; checks TraceCommentText.read_text, TraceCommentText.strip_body_of_read
+#guard readOk? " kukw: tests REQ_002.a, CORE_1000.b ,REQ_001.c" ==
+  some { kind := .tests, references := #[`REQ_002.a, `CORE_1000.b, `REQ_001.c] }
+
 /-! ## Spec declarations -/
 
 -- kukw: tests TRACE_004.spec_declarations, TRACE_004.read; checks TraceCommentText.read_text
-#guard readOk? " kukw: implements REQ_001.a, REQ_002.b; follows RequirementIdText.lt_nextNumber, RequirementIds.withdrawn_once" ==
-  some { kind := .implements, references := #[`REQ_001.a, `REQ_002.b],
-         declarations := #[`RequirementIdText.lt_nextNumber, `RequirementIds.withdrawn_once] }
+#guard readOk? " kukw: follows RequirementIdText.nextNumber" ==
+  some { kind := .follows, declarations := #[`RequirementIdText.nextNumber] }
 
--- kukw: tests TRACE_004.spec_declarations, TRACE_004.read; checks TraceCommentText.read_text
-#guard readOk? " kukw: implements used_id; follows RequirementIds.declared, RequirementIds.withdrawn" ==
-  some { kind := .implements, references := #[`used_id],
-         declarations := #[`RequirementIds.declared, `RequirementIds.withdrawn] }
+-- kukw: tests TRACE_004.spec_declarations, TRACE_004.read; checks TraceCommentText.read_text, TraceCommentText.strip_body_of_read
+#guard readOk? " kukw: follows  RequirementIdText.nextNumber,RequirementIds.show_next " ==
+  some { kind := .follows, declarations := #[`RequirementIdText.nextNumber, `RequirementIds.show_next] }
 
 -- kukw: tests TRACE_004.spec_declarations, TRACE_004.read; checks TraceCommentText.read_text, TraceCommentText.strip_body_of_read
 #guard readOk? " kukw: tests REQ_001.highest_plus_one;checks RequirementIdText.lt_nextNumber " ==
@@ -79,7 +68,8 @@ meta def failsWith (text part : String) : Bool :=
 -- A name of one component, and a name with primes and digits.
 -- kukw: tests TRACE_004.spec_declarations; checks TraceCommentText.read_text
 #guard (readOk? " kukw: tests REQ_001.a; checks lt_nextNumber, Spec.v2.foo'").map (·.declarations) ==
-  some #[`lt_nextNumber, `Spec.v2.foo']
+  some #[`lt_nextNumber, `Spec.v2.foo'] &&
+  (readOk? " kukw: follows nextNumber, Spec.v2.foo'").map (·.declarations) == some #[`nextNumber, `Spec.v2.foo']
 
 -- Neither whitespace nor a comma, a semicolon or a dot is a character of an
 -- identifier, as the spec of the text of a trace link assumes.
@@ -89,64 +79,53 @@ meta def failsWith (text part : String) : Bool :=
 /-! ## The end of ranges -/
 
 -- kukw: tests TRACE_004.range_end, TRACE_004.read; checks TraceCommentText.read_eq_rangeEnd_iff, TraceCommentText.read_text
-#guard readOk? " kukw: end" == some { kind := .rangeEnd, references := #[] } &&
-  readOk? "KUKW:end \r" == some { kind := .rangeEnd, references := #[] }
+#guard readOk? " kukw: end" == some { kind := .rangeEnd } &&
+  readOk? "KUKW:end \r" == some { kind := .rangeEnd }
 
 -- kukw: tests TRACE_004.range_end, TRACE_004.malformed, TRACE_004.malformed_message; checks TraceCommentText.read_eq_rangeEnd_iff, TraceCommentText.read_eq_error
 #guard failsWith " kukw: end REQ_001.a" "`end` stands alone: nothing comes after it" &&
   failsWith " kukw: end; follows Spec.foo" "`end` stands alone" && failsWith " kukw: end;" "`end` stands alone" &&
-  failsWith " kukw: End" "unknown kind `End`: expected `implements`, `tests` or `end`"
+  failsWith " kukw: End" "unknown kind `End`: expected `follows`, `tests` or `end`"
 
 /-! ## Errors -/
 
 -- A trace link of a wrong form is read into an error, which says what is wrong.
 
 -- kukw: tests TRACE_004.malformed, TRACE_004.malformed_message; checks TraceCommentText.read_eq_error, TraceCommentText.strip_body_of_read
-#guard failsWith " kukw: implement REQ_001" "unknown kind `implement`" &&
-  failsWith " kukw: Tests REQ_001.a" "unknown kind `Tests`" && failsWith " kukw:" "no kind"
+#guard failsWith " kukw: follow Spec.a" "unknown kind `follow`: expected `follows`, `tests` or `end`" &&
+  failsWith " kukw: Tests REQ_001.a" "unknown kind `Tests`" && failsWith " kukw:" "no kind" &&
+  failsWith " kukw: implements REQ_001.a; follows Spec.a" "unknown kind `implements`"
 
 -- kukw: tests TRACE_004.malformed, TRACE_004.malformed_message; checks TraceCommentText.read_eq_error, TraceCommentText.strip_body_of_read
-#guard failsWith " kukw: implements" "no reference after `implements`" &&
+#guard failsWith " kukw: tests" "no reference after `tests`" &&
   failsWith " kukw: tests ; checks Spec.foo" "no reference after `tests`" &&
-  failsWith " kukw: implements REQ_001.a,, REQ_002.b" "an empty reference" &&
-  failsWith " kukw: implements used_id," "an empty reference"
+  failsWith " kukw: tests REQ_001.a,, REQ_002.b" "an empty reference" &&
+  failsWith " kukw: tests REQ_001.a," "an empty reference"
 
+-- A requirement alone does not say which part of it the test checks.
 -- kukw: tests TRACE_004.malformed, TRACE_004.malformed_message; checks TraceCommentText.read_eq_error, TraceCommentText.strip_body_of_read
-#guard failsWith " kukw: implements REQ_001.a.b" "`REQ_001.a.b` is neither an acceptance criterion nor a term" &&
-  failsWith " kukw: implements REQ_1.a" "`REQ_1.a` is neither an acceptance criterion nor a term" &&
-  failsWith " kukw: implements «used id»" "`«used id»` is neither an acceptance criterion nor a term" &&
-  failsWith " kukw: implements REQ_001.a REQ_002.b" "`REQ_001.a REQ_002.b` is neither an acceptance criterion nor a term"
-
--- A requirement alone does not say which part of it the code implements.
--- kukw: tests TRACE_004.malformed, TRACE_004.malformed_message; checks TraceCommentText.read_eq_error, TraceCommentText.valid_of_read
-#guard failsWith " kukw: implements REQ_001" "`REQ_001` is a requirement: `implements` names its acceptance criteria, such as `REQ_001.name`, or terms" &&
-  failsWith " kukw: implements REQ_002.a, REQ_001; follows Spec.foo" "`REQ_001` is a requirement"
-
--- A comment names criteria or terms, in either order not both.
--- kukw: tests TRACE_004.malformed, TRACE_004.malformed_message; checks TraceCommentText.read_eq_error, TraceCommentText.valid_of_read
-#guard failsWith " kukw: implements REQ_001.a, used_id" "`REQ_001.a` is an acceptance criterion and `used_id` is a term: a comment names criteria or terms, not both" &&
-  failsWith " kukw: implements used_id, REQ_001.a" "a comment names criteria or terms, not both"
-
--- kukw: tests TRACE_004.malformed, TRACE_004.malformed_message; checks TraceCommentText.read_eq_error, TraceCommentText.strip_body_of_read
-#guard failsWith " kukw: tests REQ_001" "`REQ_001` is not an acceptance criterion" &&
+#guard failsWith " kukw: tests REQ_001" "`REQ_001` is not an acceptance criterion: `tests` names criteria, such as `REQ_001.name`" &&
   failsWith " kukw: tests used_id" "`used_id` is not an acceptance criterion" &&
+  failsWith " kukw: tests REQ_1.a" "`REQ_1.a` is not an acceptance criterion" &&
   failsWith " kukw: tests REQ_001.a.b" "`REQ_001.a.b` is not an acceptance criterion" &&
+  failsWith " kukw: tests REQ_001.a REQ_002.b" "`REQ_001.a REQ_002.b` is not an acceptance criterion" &&
   failsWith " kukw: tests REQ_001.1st" "`REQ_001.1st` is not an acceptance criterion"
 
 -- kukw: tests TRACE_004.malformed, TRACE_004.malformed_message; checks TraceCommentText.read_eq_error, TraceCommentText.strip_body_of_read
-#guard failsWith " kukw: implements REQ_001.a; checks Spec.foo" "`checks` is written after `tests`, not after `implements`" &&
-  failsWith " kukw: tests REQ_001.a; follows Spec.foo" "`follows` is written after `implements`, not after `tests`" &&
-  failsWith " kukw: implements REQ_001.a; uses Spec.foo" "expected `follows` after the semicolon, but found `uses`" &&
-  failsWith " kukw: implements used_id;" "nothing after the semicolon"
+#guard failsWith " kukw: tests REQ_001.a; follows Spec.foo" "expected `checks` after the semicolon, but found `follows`" &&
+  failsWith " kukw: tests REQ_001.a;" "nothing after the semicolon: expected `checks`" &&
+  failsWith " kukw: follows Spec.foo; checks Spec.bar" "a semicolon after `follows`" &&
+  failsWith " kukw: follows Spec.foo;" "a semicolon after `follows`"
 
 -- kukw: tests TRACE_004.malformed, TRACE_004.malformed_message; checks TraceCommentText.read_eq_error, TraceCommentText.strip_body_of_read
-#guard failsWith " kukw: implements REQ_001.a; follows" "no declaration after `follows`" &&
-  failsWith " kukw: tests REQ_001.a; checks Spec.foo," "an empty declaration" &&
+#guard failsWith " kukw: follows" "no declaration after `follows`" &&
+  failsWith " kukw: follows Spec.foo," "an empty declaration after `follows`" &&
+  failsWith " kukw: follows Spec.foo bar" "`Spec.foo bar` is not the full name of a declaration" &&
+  failsWith " kukw: tests REQ_001.a; checks" "no declaration after `checks`" &&
   failsWith " kukw: tests REQ_001.a; checks Spec..foo" "`Spec..foo` is not the full name of a declaration" &&
-  failsWith " kukw: tests REQ_001.a; checks Spec.foo bar" "`Spec.foo bar` is not the full name of a declaration" &&
   failsWith " kukw: tests REQ_001.a; checks Spec.«foo»" "`Spec.«foo»` is not the full name of a declaration" &&
   failsWith " kukw: tests REQ_001.a; checks Spec.foo; checks Spec.bar" "more than one semicolon"
 
 -- Every error says that the comment is a malformed trace link.
 -- kukw: tests TRACE_004.malformed, TRACE_004.malformed_message; checks TraceCommentText.read_eq_error, TraceCommentText.strip_body_of_read
-#guard failsWith " kukw: implement REQ_001" "malformed trace link comment: "
+#guard failsWith " kukw: follow Spec.a" "malformed trace link comment: "

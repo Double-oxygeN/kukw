@@ -16,7 +16,6 @@ namespace Kukw.VeilNames
 
 open Lean
 
--- kukw: implements TRACE_001.variable_names
 /-- The names of the variables that Veil binds around what the source writes, or that it means where the source has bound others, without those that start with `__veil_` or that it names after a component of the state. -/
 def veilVariables : List Name :=
   [

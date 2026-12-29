@@ -104,7 +104,7 @@ inductive Problem where
   | .comment _ (.ok .rangeEnd) => true
   | _ => false
 
-/-- Whether the line `l` is a comment that names criteria or terms. -/
+/-- Whether the line `l` is a well-formed trace link comment other than `kukw: end`. -/
 @[expose] def Line.isLink : Line → Bool
   | .comment _ (.ok .rangeEnd) => false
   | .comment _ (.ok _) => true
@@ -441,7 +441,7 @@ theorem uselessEnd_mem_problems {ls : List Line} {i : Nat} :
       have := hb k b hk (by rw [ht hki, hl])
       simp [this] at hc
 
-/-- A comment is reported for lack of code exactly when it names criteria or terms and no line of its range is code. -/
+/-- A comment is reported for lack of code exactly when it is well formed and not `kukw: end`, and no line of its range is code. -/
 theorem noCode_mem_problems {ls : List Line} {i : Nat} :
     .noCode i ∈ problems ls ↔ (∃ n l, ls[i]? = some (.comment n (.ok l)) ∧ l ≠ .rangeEnd) ∧
       ∀ k, (range ls i).first ≤ k → k ≤ (range ls i).last → ls[k]? ≠ some .code := by

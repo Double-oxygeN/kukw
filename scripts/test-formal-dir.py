@@ -184,8 +184,8 @@ class FormalDirTest(unittest.TestCase):
         expected = {
             "next-id": "FIX_002\n",
             "show-requirements": "FIX_001: Hold\n",
-            "check-links": "Checked the implementation of 1 criterion and 0 terms.\n"
-            "error: FIX_001.holds has no implementation: no comment names it with `implements`\n",
+            "check-links": "Checked the implementation of 1 criterion at modelChecked or proved and of 0 terms with a type.\n"
+            "error: FIX_001.holds is at proved, but no implementation follows a definition that its propositions name, or an action of its model, with `follows`\n",
         }.get(args[0], "No problems found.")
         status = 1 if args[0] == "check-links" else 0
         self.assertEqual((result.returncode, result.stderr), (status, stderr), result.stdout)

@@ -143,7 +143,6 @@ def message (model name taker : Name) : MessageData :=
 def problem? (mod : Veil.Module) : CommandElabM (Option MessageData) :=
   return (misledDeclarations (← getEnv) mod.name)[0]?.map fun (name, taker) => message mod.name name taker
 
--- kukw: implements TRACE_001.ghost_state
 /--
 Reports, at the end of the file, what `misledDeclarations` finds in each Veil model of
 the file, where it is declared. No `#guard_msgs` can be in front of the end of the file.

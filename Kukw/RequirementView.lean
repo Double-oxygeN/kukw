@@ -13,9 +13,8 @@ public import Kukw.MissingLinks
 What `kukw show-requirements` shows: the requirements of the formal base of a
 project whose IDs are given, or all of them, each with its acceptance criteria,
 the terms that these refer to, with the declarations of the specs that are linked
-to them, the links to the criteria from the specs, the implementation and the
-tests, the links that are missing, and the declarations that formalize the
-criteria, as the specs write them.
+to them, the implementation and the tests of the criteria, the links that are
+missing, and the declarations that formalize the criteria, as the specs write them.
 
 `Kukw.RequirementView.Arguments.parse` reads the arguments of the command,
 `selectGiven` and `selectAll` choose the requirements, `entries` collects what
@@ -45,7 +44,6 @@ structure Arguments where
   color : Option Bool := none
   deriving Repr, BEq, Inhabited
 
--- kukw: implements VIEW_001.accepts_arguments, VIEW_001.rejects_other_arguments
 /--
 Reads the arguments `args` of `kukw show-requirements`: one or more IDs of
 requirements, or `--all`, together with at most one of `--color` and
@@ -71,7 +69,7 @@ def Arguments.parse (args : List String) : Option Arguments := do
 
 /-! ## Which requirements are shown -/
 
--- kukw: implements VIEW_001.given_requirements; follows RequirementView.firstOccurrences
+-- kukw: follows RequirementView.firstOccurrences
 /-- Each element of `ids` once, at the place where it first appears. -/
 def firstOccurrences (ids : Array Name) : Array Name := Id.run do
   let mut seen : NameSet := {}
@@ -82,7 +80,7 @@ def firstOccurrences (ids : Array Name) : Array Name := Id.run do
       out := out.push id
   return out
 
--- kukw: implements VIEW_001.given_requirements, VIEW_001.undeclared_id; follows RequirementView.selectGiven
+-- kukw: follows RequirementView.selectGiven
 /--
 The requirements that are shown for the IDs `args`, among the IDs `known` of
 the declared and withdrawn requirements: each given ID once, in the order in
@@ -93,37 +91,38 @@ def selectGiven (known : NameSet) (args : Array Name) : Except (Array Name) (Arr
   let unknown := args.filter (!known.contains ·)
   if unknown.isEmpty then .ok (firstOccurrences args) else .error (firstOccurrences unknown)
 
+-- kukw: end
 /-- The prefix of the area and the number of the requirement ID `id`, such as `("REQ", 1)` for `REQ_001`. An ID of another form is taken as a prefix with the number 0. -/
 def idKey (id : Name) : String × Nat :=
   match splitRequirementId? id.toString with
   | some (area, number) => (area.text, number.toNat!)
   | none => (id.toString, 0)
 
--- kukw: implements VIEW_001.all_requirements; follows RequirementView.Id.le
+-- kukw: follows RequirementView.Id.le
 /-- Whether the requirement ID `a` comes before `b`, or is `b`: by the prefix of the area, then by the number. -/
 def idLe (a b : Name) : Bool :=
   let (areaA, numberA) := idKey a
   let (areaB, numberB) := idKey b
   decide (areaA < areaB) || (areaA == areaB && numberA ≤ numberB)
 
--- kukw: implements VIEW_001.all_requirements; follows RequirementView.selectAll
+-- kukw: follows RequirementView.selectAll
 /-- The requirements that `--all` shows, among the IDs `ids` of the declared and withdrawn requirements: all of them, in the order of `idLe`. -/
 def selectAll (ids : Array Name) : Array Name :=
   (ids.toList.mergeSort idLe).toArray
 
 /-! ## Which links are shown -/
 
--- kukw: implements VIEW_001.spec_links; follows RequirementView.specLinks
+-- kukw: follows RequirementView.specLinks
 /-- The links among `links` that link a declaration to the criterion `criterion`, in their order. -/
 def specLinks (links : Array TraceLink) (criterion : Name) : Array TraceLink :=
   links.filter (·.criterion == criterion)
 
--- kukw: implements VIEW_001.term_links; follows RequirementView.termLinks
+-- kukw: follows RequirementView.termLinks
 /-- The links among `links` that link a type to the term `term`, in their order. -/
 def linksOfTerm (links : Array TermLink) (term : Name) : Array TermLink :=
   links.filter (·.term == term)
 
--- kukw: implements VIEW_001.test_links, VIEW_001.malformed_comment; follows RequirementView.testComments
+-- kukw: follows RequirementView.testComments
 /-- The well-formed `tests` comments among `comments` that name the criterion `criterion`, with their files, their ranges and the names after `checks`, in their order. -/
 def testComments (comments : Array Comment) (criterion : Name) : Array ((String × LinkRange) × Array Name) :=
   comments.filterMap fun c =>
@@ -132,16 +131,28 @@ def testComments (comments : Array Comment) (criterion : Name) : Array ((String 
       if references.contains criterion then some ((c.loc.file, c.range), declarations) else none
     | _ => none
 
--- kukw: implements VIEW_001.implementation_links, VIEW_001.term_implementations, VIEW_001.malformed_comment; follows RequirementView.implementationComments, RequirementView.termComments
-/-- The well-formed `implements` comments among `comments` that name `ref`, a criterion by its full name or a term by its reference name, with their files, their ranges and the names after `follows`, in their order. -/
-def implementationComments (comments : Array Comment) (ref : Name) : Array ((String × LinkRange) × Array Name) :=
+-- kukw: follows RequirementView.followsComments
+/-- The well-formed `follows` comments among `comments` that name a declaration for which `shown` holds, with their files, their ranges and all the names after `follows`, in their order. -/
+def followsComments (comments : Array Comment) (shown : Name → Bool) : Array ((String × LinkRange) × Array Name) :=
   comments.filterMap fun c =>
     match c.read with
-    | .ok { kind := .implements, references, declarations } =>
-      if references.contains ref then some ((c.loc.file, c.range), declarations) else none
+    | .ok { kind := .follows, declarations, .. } =>
+      if declarations.any shown then some ((c.loc.file, c.range), declarations) else none
     | _ => none
 
--- kukw: implements VIEW_001.missing_links; follows RequirementView.missing
+-- kukw: follows RequirementView.implementationComments
+/-- The comments among `comments` that follow a definition that shows, for a link among `followable` to the criterion `criterion`, that it is implemented. -/
+def implementationComments (followable : Array FollowedDefinitions.Followable) (comments : Array Comment)
+    (criterion : Name) : Array ((String × LinkRange) × Array Name) :=
+  followsComments comments fun d => followable.any fun f => f.link.criterion == criterion && f.own.contains d
+
+-- kukw: follows RequirementView.termComments
+/-- The comments among `comments` that follow a type that one of `links` links to the term `term`. -/
+def termComments (links : Array TermLink) (comments : Array Comment) (term : Name) :
+    Array ((String × LinkRange) × Array Name) :=
+  followsComments comments fun d => (linksOfTerm links term).any (privateToUserName ·.decl == d)
+
+-- kukw: follows RequirementView.missing
 /--
 The full names of the criteria among `criteria` that are missing the link that
 their level asks for: those
@@ -156,6 +167,7 @@ def missing (criteria : Array Criterion) (links : Array TraceLink) (comments : A
   let withoutTest := TraceCommentCheck.missingTests { criteria } comments
   (unlinked ++ withoutProperty ++ withoutTest).foldl (fun set c => set.insert c.fullName) {}
 
+-- kukw: end
 /-! ## What is shown -/
 
 /-- A declaration that links to a criterion or to a term with `formalizes`, as it is shown. -/
@@ -189,16 +201,14 @@ structure CriterionEntry where
   specs : Array Declaration := #[]
   /-- The well-formed `tests` comments that name it, with the names after `checks`. -/
   tests : Array ((String × LinkRange) × Array Name) := #[]
-  /-- The well-formed `implements` comments that name it, with the names after `follows`. -/
+  /-- The comments that follow a definition that shows that it is implemented, with the names after `follows`. -/
   implementations : Array ((String × LinkRange) × Array Name) := #[]
   /-- Whether it is missing the link that its level asks for: at `proved` with no spec, at `modelChecked` with no property, or at `tested` with no test. -/
   missing : Bool := false
-  /-- Whether no implementation is linked to it. -/
+  /-- Whether a spec formalizes it, but no implementation follows a definition that shows that it is implemented. -/
   unimplemented : Bool := false
   /-- The terms that it refers to and whose type none of the propositions that formalize it uses. -/
   unused : Array Name := #[]
-  /-- Where the `implements` comments are that name it and follow no definition that it lets the code follow. -/
-  unfollowing : Array TraceCommentCheck.Location := #[]
   deriving Repr, BEq, Inhabited
 
 /-- A term of the glossary, as it is shown. -/
@@ -207,10 +217,8 @@ structure TermEntry where
   term : GlossaryTerm
   /-- The type that is linked to it with `formalizes`, or all of them when there is more than one. -/
   specs : Array Declaration := #[]
-  /-- The well-formed `implements` comments that name it, with the names after `follows`. -/
+  /-- The comments that follow a type linked to it, with the names after `follows`. -/
   implementations : Array ((String × LinkRange) × Array Name) := #[]
-  /-- Whether no implementation is linked to it. -/
-  unimplemented : Bool := false
   /-- The types linked to it that no implementation follows. -/
   unfollowed : Array Name := #[]
   /-- Whether no type is linked to it, although a criterion at `modelChecked` or `proved` refers to it. -/
@@ -228,14 +236,12 @@ inductive Entry where
   | withdrawn (withdrawal : WithdrawnRequirement)
   deriving Repr, Inhabited
 
--- kukw: implements VIEW_001.formal_definitions
 /-- The declaration `decl` of `env`, as it is shown, with its doc comment, its module, and the text `text`, which is a declaration when `isDeclaration` holds. -/
 def declaration (env : Environment) (decl : Name) (text : Option String) (isDeclaration : Bool) :
     IO Declaration := do
   let module := (env.getModuleIdxFor? decl).bind fun idx => env.header.moduleNames[idx.toNat]?
   return { name := privateToUserName decl, doc := ← findDocString? env decl, module, text, isDeclaration }
 
--- kukw: implements VIEW_001.formal_definitions, VIEW_001.withdrawn
 /--
 What is shown of the requirements with the IDs `ids`, in this order, among the
 requirements of `env`, with the trace link comments `comments` of the
@@ -250,12 +256,11 @@ def entries (env : Environment) (ids : Array Name) (comments : Array Comment) : 
   let termLinks := Kukw.termLinks env
   let glossary := glossaryTerms env
   let missingNames := missing criteria links comments
-  let unimplementedCriteria := (MissingLinks.missingImplementations criteria comments).map (·.fullName)
-  let unimplementedTerms := (MissingLinks.unimplementedTerms glossary comments).map (·.name)
+  let followable := FollowedDefinitions.ofLinks env links
+  let unimplemented := (MissingLinks.missingImplementations followable criteria comments).map (·.fullName)
   let unfollowed := MissingLinks.unfollowedDefinitions termLinks comments
   let untyped := (MissingLinks.untypedTerms glossary termLinks criteria).map (·.1.name)
   let unused := MissingLinks.unusedTypes (MissingLinks.signatures env) glossary termLinks criteria links
-  let unfollowing := MissingLinks.missingFollows (FollowedDefinitions.ofLinks env links) criteria comments
   let mut shown := #[]
   for id in ids do
     if let some r := requirements.find? (·.id == id) then
@@ -266,15 +271,13 @@ def entries (env : Environment) (ids : Array Name) (comments : Array Comment) : 
           declaration env link.decl link.text (link.linked matches .modelDeclaration)
         entries := entries.push
           { criterion := c, specs, tests := testComments comments c.fullName,
-            implementations := implementationComments comments c.fullName,
-            missing := missingNames.contains c.fullName, unimplemented := unimplementedCriteria.contains c.fullName
-            unused := (unused.filter (·.2.contains c)).map (·.1.name)
-            unfollowing := (unfollowing.filter (·.2 == c)).map (·.1) }
+            implementations := implementationComments followable comments c.fullName,
+            missing := missingNames.contains c.fullName, unimplemented := unimplemented.contains c.fullName
+            unused := (unused.filter (·.2.contains c)).map (·.1.name) }
       let terms ← (MissingLinks.reachedTerms glossary (MissingLinks.referencesOf ownCriteria)).mapM fun term => do
         let specs ← (linksOfTerm termLinks term.name).mapM fun link => declaration env link.decl link.text true
         return {
-          term, specs, implementations := implementationComments comments term.name
-          unimplemented := unimplementedTerms.contains term.name
+          term, specs, implementations := termComments termLinks comments term.name
           unfollowed := (linksOfTerm unfollowed term.name).map (privateToUserName ·.decl)
           untyped := untyped.contains term.name : TermEntry }
       shown := shown.push (.declared r entries terms)
@@ -334,15 +337,6 @@ def indentedSource (indent : Nat) (text : String) : Array String :=
     let rest := rest.map fun line => if line.trimAscii.isEmpty then "" else (line.drop shared).toString
     indented indent first ++ rest.toArray.flatMap (indented (indent + 2))
 
--- kukw: implements VIEW_001.criterion_shown
-/-- How a verification level is written, as a criterion gives it. -/
-def levelText : VerificationLevel → String
-  | .untested => "untested"
-  | .tested => "tested"
-  | .modelChecked => "modelChecked"
-  | .proved => "proved"
-
--- kukw: implements VIEW_001.pattern_sentence
 /--
 The pattern `p` of a criterion, written out as one English sentence: the
 clauses of its slots in the order `WHERE`, `WHILE`, `WHEN` or `IF`, then
@@ -363,9 +357,6 @@ def patternSentence (p : CriterionPattern) (keyword : String → String := id)
   let shall := if p.trigger matches some (.unwanted _) then "THEN THE SYSTEM SHALL" else "THE SYSTEM SHALL"
   ", ".intercalate (clauses ++ [clause shall p.response])
 
-/-- What is missing where no implementation is linked to a criterion or a term. -/
-def noImplementation : String := "no implementation names it with `implements`"
-
 /-- The line that says that the link `what` is missing, after `indent` spaces. -/
 def missingLine (style : Style) (indent : Nat) (what : String) : String :=
   "".pushn ' ' indent ++ s!"{style.boldRed "Missing:"} {style.red what}"
@@ -383,7 +374,6 @@ def commentLines (style : Style) (indent : Nat) (label word : String) (comments 
     #["".pushn ' ' indent ++ style.bold label] ++
       comments.map fun ((file, range), ds) => "".pushn ' ' (indent + 2) ++ commentText word file range ds
 
--- kukw: implements VIEW_001.formal_definitions
 /-- The lines that show the linked declaration `d`, after `indent` spaces: its name and its module, its doc comment, and its text. -/
 def Declaration.lines (style : Style) (indent : Nat) (d : Declaration) : Array String := Id.run do
   let module := match d.module with
@@ -396,11 +386,10 @@ def Declaration.lines (style : Style) (indent : Nat) (d : Declaration) : Array S
     lines := lines ++ if d.isDeclaration then indented (indent + 2) text else indentedSource (indent + 2) text
   return lines
 
--- kukw: implements VIEW_001.criterion_shown, VIEW_001.links_shown
 /-- The lines that show the criterion `e`, with each reference to a term written with `term`. -/
 def CriterionEntry.lines (style : Style) (term : Name → String) (e : CriterionEntry) : Array String := Id.run do
   let c := e.criterion
-  let mut lines := #[s!"  {style.bold c.fullName.toString}: {levelText c.level}"]
+  let mut lines := #[s!"  {style.bold c.fullName.toString}: {c.level.text}"]
   lines := lines ++ indented 4 c.statement
   lines := lines.push s!"    {patternSentence c.pattern style.cyan term}"
   unless e.specs.isEmpty do
@@ -416,13 +405,10 @@ def CriterionEntry.lines (style : Style) (term : Name → String) (e : Criterion
     lines := lines.push (missingLine style 4 what)
   for t in e.unused do
     lines := lines.push (missingLine style 4 s!"no proposition that formalizes it uses the type of {term t}")
-  for loc in e.unfollowing do
-    lines := lines.push (missingLine style 4 s!"{loc.file}:{loc.line} names no definition of it with `follows`")
   if e.unimplemented then
-    lines := lines.push (missingLine style 4 noImplementation)
+    lines := lines.push (missingLine style 4 "no implementation follows a definition of it with `follows`")
   return lines
 
--- kukw: implements VIEW_001.term_color, VIEW_001.pattern_sentence
 /--
 How a reference to the term `name` is shown among the terms `terms`: with its
 display name, or its reference name when it has none, in a color of its own.
@@ -430,8 +416,7 @@ display name, or its reference name when it has none, in a color of its own.
 def termText (style : Style) (terms : Array GlossaryTerm) (name : Name) : String :=
   style.magenta <| ((terms.find? (·.name == name)).map (·.shownName)).getD name.toString
 
--- kukw: implements VIEW_001.term_shown, VIEW_001.links_shown
-/-- The lines that show the term of `e`: its reference name, its display name if it has one, its definition, with each reference to a term written with `term`, the type and the implementation that are linked to it, and the links that are missing. -/
+/-- The lines that show the term of `e`: its reference name, its display name if it has one, its definition, with each reference to a term written with `term`, the type that is linked to it, the implementation that follows this type, and the links that are missing. -/
 def TermEntry.lines (style : Style) (term : Name → String) (e : TermEntry) : Array String :=
   let t := e.term
   let display := match t.display with
@@ -442,10 +427,8 @@ def TermEntry.lines (style : Style) (term : Name → String) (e : TermEntry) : A
       #[s!"      {style.bold "Represented by:"}"] ++ e.specs.flatMap (·.lines style 8)) ++
     commentLines style 6 "Implemented at:" "follows" e.implementations ++
     (if e.untyped then #[missingLine style 6 "no spec links a type to it with `formalizes`"] else #[]) ++
-    (if e.unimplemented then #[missingLine style 6 noImplementation] else #[]) ++
     e.unfollowed.map fun decl => missingLine style 6 s!"no implementation follows {decl} with `follows`"
 
--- kukw: implements VIEW_001.summary, VIEW_001.withdrawn
 /-- The lines that show the requirement `e`. -/
 def Entry.lines (style : Style) : Entry → Array String
   | .withdrawn w =>
@@ -453,11 +436,11 @@ def Entry.lines (style : Style) : Entry → Array String
   | .declared r criteria terms => Id.run do
     let term := termText style (terms.map (·.term))
     let levels := [VerificationLevel.proved, .modelChecked, .tested, .untested].map fun level =>
-      ((criteria.filter (·.criterion.level == level)).size, levelText level)
+      ((criteria.filter (·.criterion.level == level)).size, level.text)
     let levels := (levels.filter (·.1 > 0)).map fun (n, word) => s!"{n} {word}"
     let missingCount := (criteria.filter (·.missing)).size + (criteria.filter (·.unimplemented)).size +
-      (criteria.map (·.unused.size)).sum + (criteria.map (·.unfollowing.size)).sum +
-      (terms.filter (·.untyped)).size + (terms.filter (·.unimplemented)).size + (terms.map (·.unfollowed.size)).sum
+      (criteria.map (·.unused.size)).sum +
+      (terms.filter (·.untyped)).size + (terms.map (·.unfollowed.size)).sum
     let missingText := if missingCount > 0 then
         s!"{style.boldRed "Missing links:"} {style.red (toString missingCount)}"
       else s!"{style.bold "Missing links:"} {missingCount}"
@@ -475,7 +458,6 @@ def Entry.lines (style : Style) : Entry → Array String
       lines := lines ++ e.lines style term
     return lines
 
--- kukw: implements VIEW_001.not_wrapped, PROJ_002.not_set_reported
 /--
 The text that `kukw show-requirements` prints for the requirements `shown`, with
 colors when `color` holds. `commentsRead` is false when `code` in

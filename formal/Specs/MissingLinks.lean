@@ -9,12 +9,11 @@ public import Specs.TraceComments
 /-!
 # Spec: the links that the implementation leaves out
 
-Which criteria and which terms no implementation is linked to, which declarations linked
-to a term no implementation follows, which terms no criterion refers to, which terms
-have more than one type or lack one, of which terms the propositions of a criterion do
-not use the type, and which comments follow no definition of a criterion that they name,
-as Lean functions on what `kukw check-links` sees of the formal base, on the comments
-that it reads and on the glossary. It formalizes `TRACE_007`, and what `kukw
+Of which criteria no implementation follows a definition, which types linked to a
+term no implementation follows, which terms no criterion refers to, which terms have
+more than one type or lack one, and of which terms the propositions of a criterion do
+not use the type, as Lean functions on what `kukw check-links` sees of the formal base,
+on the comments that it reads and on the glossary. It formalizes `TRACE_007`, and what `kukw
 show-requirements` shows as missing (`VIEW_001`) for the criteria and the terms that it
 shows. The tests of the implementation check the claim of each theorem with
 representative values.
@@ -25,9 +24,8 @@ criterion of a declared requirement (`REQ_007.readable`), that a link to a term 
 type, as `formalizes` checks (`TRACE_006.rejects_other_declaration`), and the report
 (`TRACE_007.report`), are at the boundary of the spec. So are the declarations that the
 claim of a link names (`names`) and those that the type of a declaration names
-(`signature`), which Lean gives (`TRACE_007.type_use`), and the definitions that a link
-lets code follow (`followable`, `TRACE_005.followed_definitions`,
-`TRACE_005.followed_model`, `TRACE_005.not_followed`).
+(`signature`), which Lean gives (`TRACE_007.type_use`), and the definitions that show
+that the criterion of a link is implemented (`own`, `TRACE_007.own_definitions`).
 
 The links at the end of the module state, for each theorem, the proposition
 that formalizes an acceptance criterion of `TRACE_007`.
@@ -41,32 +39,11 @@ open FormalBases SpecLinks TraceComments
 
 variable {Loc : Type}
 
-/-- The criteria that a comment names after `implements`, if it is a trace link of the right form that names criteria. -/
-@[expose] def implementedBy (c : Comment Loc) : List (String × String) :=
-  match c.read with
-  | some (.ok (.implements crs _)) => crs
-  | _ => []
-
-/-- The terms that a comment names after `implements`, if it is a trace link of the right form that names terms. -/
-@[expose] def implementedTermsBy (c : Comment Loc) : List String :=
-  match c.read with
-  | some (.ok (.implementsTerms ts _)) => ts
-  | _ => []
-
 /-- The declarations that a comment names after `follows`, if it is a trace link of the right form. -/
 @[expose] def followedBy (c : Comment Loc) : List String :=
   match c.read with
-  | some (.ok (.implements _ ds)) => ds
-  | some (.ok (.implementsTerms _ ds)) => ds
+  | some (.ok (.follows ds)) => ds
   | _ => []
-
-/-- The criteria among `criteria` that no comment among `comments` names after `implements`. -/
-@[expose] def missingImplementations (criteria : List Criterion) (comments : List (Comment Loc)) : List Criterion :=
-  criteria.filter fun c => ∀ x ∈ comments, (c.requirementId, c.name) ∉ implementedBy x
-
-/-- The terms among `terms` that no comment among `comments` names after `implements`. -/
-@[expose] def unimplementedTerms (terms : List String) (comments : List (Comment Loc)) : List String :=
-  terms.filter fun t => ∀ x ∈ comments, t ∉ implementedTermsBy x
 
 /-- The links among `links` of a term to a declaration that no comment among `comments` names after `follows`. -/
 @[expose] def unfollowedDefinitions (links : List SpecLink) (comments : List (Comment Loc)) : List TermLink :=
@@ -127,59 +104,30 @@ occurs, where `signature n` are the declarations that the type of `n` names.
     (t, unusingCriteria names signature links criteria t)
 
 /--
-The locations of the comments among `comments` that name a criterion among
-`criteria` after `implements`, but after `follows` none of the definitions that the
-links to the criterion let the code follow, each with the criterion. `followable l`
-are the definitions that the link `l` lets it follow. A criterion without a claim
-is not among them.
+The criteria among `criteria` that a claim formalizes, and for which no comment among
+`comments` names after `follows` one of their own definitions. `own l` are the
+definitions that show, for the link `l`, that its criterion is implemented. A criterion
+without a claim is not among them.
 -/
-@[expose] def missingFollows (followable : CriterionLink → List String) (links : List SpecLink)
-    (criteria : List Criterion) (comments : List (Comment Loc)) : List (Loc × Criterion) :=
-  comments.flatMap fun x =>
-    (criteria.filter fun c => (c.requirementId, c.name) ∈ implementedBy x ∧ claimsOf links c ≠ [] ∧
-      ∀ l ∈ linksToCriteria links, l.criterion = (c.requirementId, c.name) → ∀ d ∈ followable l, d ∉ followedBy x).map fun c => (x.loc, c)
+@[expose] def missingImplementations (own : CriterionLink → List String) (links : List SpecLink)
+    (criteria : List Criterion) (comments : List (Comment Loc)) : List Criterion :=
+  criteria.filter fun c => claimsOf links c ≠ [] ∧
+    ∀ l ∈ linksToCriteria links, l.criterion = (c.requirementId, c.name) → ∀ d ∈ own l, ∀ x ∈ comments, d ∉ followedBy x
 
 /-! ## What a comment names -/
 
-/-- The criteria that a comment names after `implements` are those of a comment of `implements` of the right form. -/
-theorem mem_implementedBy {c : Comment Loc} {r : String × String} :
-    r ∈ implementedBy c ↔ ∃ crs ds, c.read = some (.ok (.implements crs ds)) ∧ r ∈ crs := by
-  unfold implementedBy
-  split <;> simp_all
-
-/-- The terms that a comment names after `implements` are those of a comment of `implements` of the right form. -/
-theorem mem_implementedTermsBy {c : Comment Loc} {t : String} :
-    t ∈ implementedTermsBy c ↔ ∃ ts ds, c.read = some (.ok (.implementsTerms ts ds)) ∧ t ∈ ts := by
-  unfold implementedTermsBy
-  split <;> simp_all
-
-/-- The declarations that a comment names after `follows` are those of a comment of `implements` of the right form. -/
+/-- The declarations that a comment names after `follows` are those of a comment of `follows` of the right form. -/
 theorem mem_followedBy {c : Comment Loc} {d : String} :
-    d ∈ followedBy c ↔ ∃ ds, ((∃ crs, c.read = some (.ok (.implements crs ds))) ∨
-      ∃ ts, c.read = some (.ok (.implementsTerms ts ds))) ∧ d ∈ ds := by
+    d ∈ followedBy c ↔ ∃ ds, c.read = some (.ok (.follows ds)) ∧ d ∈ ds := by
   unfold followedBy
   split <;> simp_all
 
 /-! ## What is missing -/
 
-/-- A criterion lacks an implementation exactly when no comment of the right form names it after `implements`, at every level. -/
-theorem mem_missingImplementations {criteria : List Criterion} {comments : List (Comment Loc)} {id name : String}
-    {level : VerificationLevels.Level} :
-    ⟨id, name, level⟩ ∈ missingImplementations criteria comments ↔ ⟨id, name, level⟩ ∈ criteria ∧
-      ∀ x ∈ comments, ∀ crs ds, x.read = some (.ok (.implements crs ds)) → (id, name) ∉ crs := by
-  simp only [missingImplementations, List.mem_filter, decide_eq_true_eq, mem_implementedBy, not_exists, not_and]
-
-/-- A term lacks an implementation exactly when no comment of the right form names it after `implements`. -/
-theorem mem_unimplementedTerms {terms : List String} {comments : List (Comment Loc)} {t : String} :
-    t ∈ unimplementedTerms terms comments ↔ t ∈ terms ∧
-      ∀ x ∈ comments, ∀ ts ds, x.read = some (.ok (.implementsTerms ts ds)) → t ∉ ts := by
-  simp only [unimplementedTerms, List.mem_filter, decide_eq_true_eq, mem_implementedTermsBy, not_exists, not_and]
-
 /-- A declaration linked to a term is not followed exactly when no comment of the right form names it after `follows`. -/
 theorem mem_unfollowedDefinitions {links : List SpecLink} {comments : List (Comment Loc)} {l : TermLink} :
     l ∈ unfollowedDefinitions links comments ↔ .term l ∈ links ∧
-      ∀ x ∈ comments, ∀ ds, ((∃ crs, x.read = some (.ok (.implements crs ds))) ∨
-        ∃ ts, x.read = some (.ok (.implementsTerms ts ds))) → l.declaration ∉ ds := by
+      ∀ x ∈ comments, ∀ ds, x.read = some (.ok (.follows ds)) → l.declaration ∉ ds := by
   simp only [unfollowedDefinitions, mem_linksToTerms, List.mem_filter, decide_eq_true_eq, mem_followedBy, not_exists, not_and]
 
 /-- A term is not referred to exactly when the references of the criteria do not refer to it, directly or through the definitions of other terms. -/
@@ -298,7 +246,7 @@ theorem mem_unusedTypes {names : CriterionLink → List String} {signature : Str
   · rintro ⟨h, hn, hc, rfl⟩
     exact ⟨t, ⟨h, some_iff.mpr hn, hc⟩, rfl, rfl⟩
 
-/-! ## The definitions that code follows -/
+/-! ## The criteria that are not implemented -/
 
 /-- Only a criterion at `modelChecked` or `proved` has a claim. -/
 theorem level_of_claimsOf {links : List SpecLink} {c : Criterion} (h : claimsOf links c ≠ []) :
@@ -309,52 +257,34 @@ theorem level_of_claimsOf {links : List SpecLink} {c : Criterion} (h : claimsOf 
   · exact .inl h
 
 /--
-A comment is reported with a criterion exactly when it is a comment of
-`implements` of the right form that names the criterion, the criterion is at
-`modelChecked` or `proved` and has a claim, and the comment names after `follows` no
-definition that a link to the criterion lets the code follow.
+A criterion lacks an implementation exactly when it is at `modelChecked` or `proved`
+and has a claim, and no comment of the right form names after `follows` a definition
+that shows, for a link to the criterion, that it is implemented.
 -/
-theorem mem_missingFollows {followable : CriterionLink → List String} {links : List SpecLink}
-    {criteria : List Criterion} {comments : List (Comment Loc)} {loc : Loc} {c : Criterion} :
-    (loc, c) ∈ missingFollows followable links criteria comments ↔
+theorem mem_missingImplementations {own : CriterionLink → List String} {links : List SpecLink}
+    {criteria : List Criterion} {comments : List (Comment Loc)} {c : Criterion} :
+    c ∈ missingImplementations own links criteria comments ↔
       c ∈ criteria ∧ (c.level = .modelChecked ∨ c.level = .proved) ∧ claimsOf links c ≠ [] ∧
-        ∃ x ∈ comments, x.loc = loc ∧ ∃ crs ds, x.read = some (.ok (.implements crs ds)) ∧
-          (c.requirementId, c.name) ∈ crs ∧ ∀ l, .criterion l ∈ links → l.criterion = (c.requirementId, c.name) →
-            ∀ d ∈ followable l, d ∉ ds := by
-  simp only [missingFollows, List.mem_flatMap, List.mem_map, List.mem_filter, decide_eq_true_eq, Prod.mk.injEq,
-    mem_linksToCriteria]
-  constructor
-  · rintro ⟨x, hx, c, ⟨hc, hi, hn, hf⟩, rfl, rfl⟩
-    obtain ⟨crs, ds, hr, hi⟩ := mem_implementedBy.mp hi
-    have hds : followedBy x = ds := by simp [followedBy, hr]
-    exact ⟨hc, level_of_claimsOf hn, hn, x, hx, rfl, crs, ds, hr, hi, hds ▸ hf⟩
-  · rintro ⟨hc, -, hn, x, hx, rfl, crs, ds, hr, hi, hf⟩
-    have hds : followedBy x = ds := by simp [followedBy, hr]
-    exact ⟨x, hx, c, ⟨hc, mem_implementedBy.mpr ⟨crs, ds, hr, hi⟩, hn, hds ▸ hf⟩, rfl, rfl⟩
+        ∀ l, .criterion l ∈ links → l.criterion = (c.requirementId, c.name) → ∀ d ∈ own l,
+          ∀ x ∈ comments, ∀ ds, x.read = some (.ok (.follows ds)) → d ∉ ds := by
+  simp only [missingImplementations, List.mem_filter, decide_eq_true_eq, mem_linksToCriteria, mem_followedBy,
+    not_exists, not_and]
+  exact ⟨fun ⟨hc, hn, h⟩ => ⟨hc, level_of_claimsOf hn, hn, h⟩, fun ⟨hc, _, hn, h⟩ => ⟨hc, hn, h⟩⟩
 
 /-! ## Comments of a wrong form -/
 
-/-- A comment of a wrong form names nothing after `implements` and `follows`. -/
-theorem named_malformed {x : Comment Loc} {e : String} (h : x.read = some (.error e)) :
-    implementedBy x = [] ∧ implementedTermsBy x = [] ∧ followedBy x = [] := by
-  simp [implementedBy, implementedTermsBy, followedBy, h]
+/-- A comment of a wrong form follows nothing. -/
+theorem followedBy_malformed {x : Comment Loc} {e : String} (h : x.read = some (.error e)) : followedBy x = [] := by
+  simp [followedBy, h]
 
 /-- A comment of a wrong form changes nothing in what lacks an implementation. -/
-theorem missing_malformed {criteria : List Criterion} {terms : List String} {links : List SpecLink}
+theorem missing_malformed {own : CriterionLink → List String} {criteria : List Criterion} {links : List SpecLink}
     {comments : List (Comment Loc)} {x : Comment Loc} {e : String} (h : x.read = some (.error e)) :
-    missingImplementations criteria (x :: comments) = missingImplementations criteria comments ∧
-      unimplementedTerms terms (x :: comments) = unimplementedTerms terms comments ∧
+    missingImplementations own links criteria (x :: comments) = missingImplementations own links criteria comments ∧
       unfollowedDefinitions links (x :: comments) = unfollowedDefinitions links comments := by
-  obtain ⟨h₁, h₂, h₃⟩ := named_malformed h
-  simp [missingImplementations, unimplementedTerms, unfollowedDefinitions, h₁, h₂, h₃]
-
-/-- A comment of a wrong form is not reported for a criterion whose definitions it does not follow. -/
-theorem missingFollows_malformed {followable : CriterionLink → List String} {criteria : List Criterion}
-    {links : List SpecLink} {comments : List (Comment Loc)} {x : Comment Loc} {e : String}
-    (h : x.read = some (.error e)) :
-    missingFollows followable links criteria (x :: comments) = missingFollows followable links criteria comments := by
-  obtain ⟨h₁, -, -⟩ := named_malformed h
-  simp [missingFollows, h₁]
+  have all (d : String) : (∀ y ∈ x :: comments, d ∉ followedBy y) ↔ ∀ y ∈ comments, d ∉ followedBy y := by
+    simp [followedBy_malformed h]
+  simp only [missingImplementations, unfollowedDefinitions, all, and_self]
 
 end MissingLinks
 
@@ -364,21 +294,17 @@ section
 open FormalBases SpecLinks TraceComments MissingLinks
 
 formalizes TRACE_007.missing_implementation
-  as ∀ (Loc : Type) (criteria : List Criterion) (comments : List (Comment Loc)) (id name : String)
-      (level : VerificationLevels.Level),
-    ⟨id, name, level⟩ ∈ missingImplementations criteria comments ↔ ⟨id, name, level⟩ ∈ criteria ∧
-      ∀ x ∈ comments, ∀ crs ds, x.read = some (.ok (.implements crs ds)) → (id, name) ∉ crs
+  as ∀ (Loc : Type) (own : CriterionLink → List String) (links : List SpecLink) (criteria : List Criterion)
+      (comments : List (Comment Loc)) (c : Criterion),
+    c ∈ missingImplementations own links criteria comments ↔
+      c ∈ criteria ∧ (c.level = .modelChecked ∨ c.level = .proved) ∧ claimsOf links c ≠ [] ∧
+        ∀ l, .criterion l ∈ links → l.criterion = (c.requirementId, c.name) → ∀ d ∈ own l,
+          ∀ x ∈ comments, ∀ ds, x.read = some (.ok (.follows ds)) → d ∉ ds
   with mem_missingImplementations
-formalizes TRACE_007.unimplemented_term
-  as ∀ (Loc : Type) (terms : List String) (comments : List (Comment Loc)) (t : String),
-    t ∈ unimplementedTerms terms comments ↔ t ∈ terms ∧
-      ∀ x ∈ comments, ∀ ts ds, x.read = some (.ok (.implementsTerms ts ds)) → t ∉ ts
-  with mem_unimplementedTerms
 formalizes TRACE_007.unfollowed_definition
   as ∀ (Loc : Type) (links : List SpecLink) (comments : List (Comment Loc)) (l : TermLink),
     l ∈ unfollowedDefinitions links comments ↔ .term l ∈ links ∧
-      ∀ x ∈ comments, ∀ ds, ((∃ crs, x.read = some (.ok (.implements crs ds))) ∨
-        ∃ ts, x.read = some (.ok (.implementsTerms ts ds))) → l.declaration ∉ ds
+      ∀ x ∈ comments, ∀ ds, x.read = some (.ok (.follows ds)) → l.declaration ∉ ds
   with mem_unfollowedDefinitions
 formalizes TRACE_007.unreferenced_term
   as ∀ (ic : TraceCommentText.IdentChars) (glossary : List Glossary.Term), Glossary.Declared ic glossary →
@@ -428,14 +354,5 @@ formalizes TRACE_007.unused_type
   as ∀ (names : CriterionLink → List String) (signature : String → List String) (l : CriterionLink) (d : String),
     uses names signature l d = true ↔ d ∈ names l ∨ ∃ n ∈ names l, d ∈ signature n
   with uses_iff
-formalizes TRACE_007.missing_follows
-  as ∀ (Loc : Type) (followable : CriterionLink → List String) (links : List SpecLink) (criteria : List Criterion)
-      (comments : List (Comment Loc)) (loc : Loc) (c : Criterion),
-    (loc, c) ∈ missingFollows followable links criteria comments ↔
-      c ∈ criteria ∧ (c.level = .modelChecked ∨ c.level = .proved) ∧ claimsOf links c ≠ [] ∧
-        ∃ x ∈ comments, x.loc = loc ∧ ∃ crs ds, x.read = some (.ok (.implements crs ds)) ∧
-          (c.requirementId, c.name) ∈ crs ∧ ∀ l, .criterion l ∈ links → l.criterion = (c.requirementId, c.name) →
-            ∀ d ∈ followable l, d ∉ ds
-  with mem_missingFollows
 
 end

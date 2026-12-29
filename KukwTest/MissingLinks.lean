@@ -38,30 +38,15 @@ meta def missingGlossary : Array GlossaryTerm := #[
 meta def missingComments (lines : List String) : Array TraceCommentCheck.Comment :=
   TraceCommentCheck.read "a.lean" "--" ("\n".intercalate lines)
 
-/-! ## Criteria without an implementation -/
-
--- A criterion at every level needs an implementation, and a test is none.
--- kukw: tests TRACE_007.missing_implementation; checks MissingLinks.mem_missingImplementations
-#guard (missingImplementations missingCriteria #[]).map (·.name) == #[`a, `b, `c, `d]
--- kukw: tests TRACE_007.missing_implementation; checks MissingLinks.mem_missingImplementations, MissingLinks.mem_implementedBy
-#guard (missingImplementations missingCriteria (missingComments ["-- kukw: implements MISS_001.a, MISS_001.d; follows Spec.gone",
-    "-- kukw: tests MISS_001.b", "-- kukw: implements c"])).map (·.name) == #[`b, `c]
-
-/-! ## Terms without an implementation -/
-
--- kukw: tests TRACE_007.unimplemented_term; checks MissingLinks.mem_unimplementedTerms
-#guard (unimplementedTerms missingGlossary (missingComments ["-- kukw: implements a, c", "-- kukw: implements b; follows Spec.b",
-    "-- kukw: implements MISS_001.last"])).map (·.name) == #[`other, `last]
-
 /-! ## Types that no implementation follows -/
 
--- A type linked to two terms is followed when a comment names it for one
--- of them. A name after `checks` does not count.
--- kukw: tests TRACE_007.unfollowed_definition; checks MissingLinks.mem_unfollowedDefinitions
+-- A comment that follows a type follows it for every term to which it is linked. A
+-- name after `checks` does not count, and neither does a comment of a wrong form.
+-- kukw: tests TRACE_007.unfollowed_definition; checks MissingLinks.mem_unfollowedDefinitions, MissingLinks.mem_followedBy
 #guard (unfollowedDefinitions #[{ term := `a, decl := `Spec.a }, { term := `b, decl := `Spec.a }, { term := `b, decl := `Spec.b },
       { term := `c, decl := `Spec.c }]
-    (missingComments ["-- kukw: implements a; follows Spec.a", "-- kukw: tests MISS_001.b; checks Spec.b",
-      "-- kukw: implements MISS_001.c; follows Spec.c"])).map (fun l => (l.term, l.decl)) == #[(`b, `Spec.b)]
+    (missingComments ["-- kukw: follows Spec.a", "-- kukw: tests MISS_001.b; checks Spec.b",
+      "-- kukw: follows Spec.c, Spec.gone", "-- kukw: follows Spec.b,"])).map (fun l => (l.term, l.decl)) == #[(`b, `Spec.b)]
 
 /-! ## Terms that no criterion refers to -/
 
@@ -146,66 +131,65 @@ meta def signature : Name → Array Name
     unused types #[claim `r `prop (.property #[]) #[`Spec.S], claim `q `thm .theorem] == #[(`c, #[`r])] &&
     unused types #[claim `r `act .modelDeclaration] == #[] && unused #[] #[other] == #[]
 
-/-! ## The definitions that code follows -/
+/-! ## Criteria without an implementation -/
 
-/-- Links with the definitions that they let the code follow: `d` has two claims, and `c` one and an action; `a` and `b` have none. -/
-meta def followableLinks : Array (TraceLink × NameSet) := #[
-  (claim `d `thm .theorem, .ofList [`Spec.size]), (claim `d `always (.temporal #[] #[]), .ofList [`Spec.act, `Spec.set]),
-  (claim `c `prop (.property #[]), .ofList [`Spec.act]), (claim `c `act .modelDeclaration, .ofList [`Spec.other]),
-  (claim `b `thm .theorem, .ofList [`Spec.size])]
+/-- What the link `link` lets code follow: `own`, which show that its criterion is implemented, and `others`. -/
+meta def following (link : TraceLink) (own : List Name) (others : List Name := []) : FollowedDefinitions.Followable :=
+  { link, all := .ofList (own ++ others), own := .ofList own }
 
-/-- The lines of the comments `lines` that follow no definition of a criterion that they name, with the criterion. -/
-meta def unfollowing (lines : List String) : Array (Nat × Name) :=
-  (missingFollows followableLinks missingCriteria (missingComments lines)).map fun (loc, c) => (loc.line, c.name)
+/-- Links with what they let code follow: `d` has two claims, and `c` one and an action; `a` has none, and `b`, at `tested`, a theorem. -/
+meta def followableLinks : Array FollowedDefinitions.Followable := #[
+  following (claim `d `thm .theorem) [`Spec.size] [`Spec.helper], following (claim `d `always (.temporal #[] #[])) [`Spec.act, `Spec.set],
+  following (claim `c `prop (.property #[])) [`Spec.act], following (claim `c `act .modelDeclaration) [`Spec.other],
+  following (claim `b `thm .theorem) [`Spec.shown]]
 
--- One definition of one of the links to it is enough, for each criterion that the
--- comment names, also of a link that states no claim, such as one of an action. A criterion without a claim, or below `modelChecked`, asks for none, and
--- neither does a comment of a test, of a term or of a wrong form.
--- kukw: tests TRACE_007.missing_follows, VIEW_001.missing_links; checks MissingLinks.mem_missingFollows, MissingLinks.level_of_claimsOf, MissingLinks.missingFollows_malformed
-#guard unfollowing ["-- kukw: implements MISS_001.d", "-- kukw: implements MISS_001.d, MISS_001.d; follows Spec.gone",
-    "-- kukw: implements MISS_001.d; follows Spec.set", "-- kukw: implements MISS_001.c, MISS_001.d; follows Spec.size",
-    "-- kukw: implements MISS_001.c, MISS_001.d; follows Spec.act", "-- kukw: implements MISS_001.c; follows Spec.other",
-    "-- kukw: implements MISS_001.a, MISS_001.b", "-- kukw: tests MISS_001.d", "-- kukw: implements c", "-- kukw: implements MISS_001"] ==
-  #[(1, `d), (2, `d), (4, `c)]
--- kukw: tests TRACE_007.missing_follows; checks MissingLinks.mem_missingFollows
-#guard (missingFollows #[(claim `d `act .modelDeclaration, .ofList [`Spec.act])] missingCriteria
-  (missingComments ["-- kukw: implements MISS_001.d"])).isEmpty
+/-- The criteria that lack an implementation with the comments `lines`. -/
+meta def unimplemented (lines : List String) : Array Name :=
+  (missingImplementations followableLinks missingCriteria (missingComments lines)).map (·.name)
+
+-- Only a criterion at `modelChecked` or `proved` needs an implementation. One definition
+-- of one of the links to it is enough, also of a link that states no claim, such as one
+-- of an action, but not a helper that its claims name only through others. A test follows
+-- nothing.
+-- kukw: tests TRACE_007.missing_implementation, VIEW_001.missing_links; checks MissingLinks.mem_missingImplementations, MissingLinks.level_of_claimsOf
+#guard unimplemented [] == #[`c, `d] && unimplemented ["-- kukw: follows Spec.size"] == #[`c] &&
+  unimplemented ["-- kukw: follows Spec.gone, Spec.set"] == #[`c] && unimplemented ["-- kukw: follows Spec.act"] == #[] &&
+  unimplemented ["-- kukw: follows Spec.other"] == #[`d] && unimplemented ["-- kukw: follows Spec.helper"] == #[`c, `d] &&
+  unimplemented ["-- kukw: tests MISS_001.d; checks Spec.size"] == #[`c, `d]
+-- A criterion without a claim is not reported.
+-- kukw: tests TRACE_007.missing_implementation; checks MissingLinks.mem_missingImplementations
+#guard (missingImplementations #[following (claim `d `act .modelDeclaration) [`Spec.act]] missingCriteria #[]).isEmpty
 
 /-! ## Comments of a wrong form -/
 
 -- A comment of a wrong form names nothing.
--- kukw: tests TRACE_007.missing_implementation, TRACE_007.unimplemented_term, TRACE_007.unfollowed_definition, VIEW_001.malformed_comment; checks MissingLinks.missing_malformed
+-- kukw: tests TRACE_007.missing_implementation, TRACE_007.unfollowed_definition, VIEW_001.malformed_comment; checks MissingLinks.missing_malformed, MissingLinks.followedBy_malformed
 #guard
-  let wrong := missingComments ["-- kukw: implements MISS_001.a, a; follows Spec.a", "-- kukw: implements MISS_001"]
-  (missingImplementations missingCriteria wrong).size == 4 && (unimplementedTerms missingGlossary wrong).size == 5 &&
-    (unfollowedDefinitions #[{ term := `a, decl := `Spec.a }] wrong).size == 1
+  let wrong := ["-- kukw: follows Spec.act; checks Spec.a", "-- kukw: follows Spec.a,"]
+  unimplemented wrong == #[`c, `d] && (unfollowedDefinitions #[{ term := `a, decl := `Spec.a }] (missingComments wrong)).size == 1
 
 /-! ## The report -/
 
 -- kukw: tests TRACE_007.report
 #guard ({
-    criterionCount := 4, termCount := 1, criteria := #[missingCrit `b .tested], terms := #[missingGlossary[0]!]
+    criterionCount := 4, termCount := 1, criteria := #[missingCrit `d .proved, missingCrit `c .modelChecked]
     definitions := #[{ term := `a, decl := `Spec.a }], unreferenced := #[missingGlossary[0]!]
     repeated := #[(missingGlossary[1]!, #[`Spec.B, `Spec.B'])], untyped := #[(missingGlossary[0]!, #[missingCrit `d .proved, missingCrit `c .modelChecked])]
-    unused := #[(missingGlossary[1]!, #[missingCrit `d .proved, missingCrit `c .modelChecked])]
-    unfollowing := #[({ file := "a.lean", line := 3 }, missingCrit `d .proved)] } : Result).lines == #[
-  "Checked the implementation of 4 criteria and 1 term.",
-  "error: MISS_001.b has no implementation: no comment names it with `implements`",
-  "error: the term a has no implementation: no comment names it with `implements`",
+    unused := #[(missingGlossary[1]!, #[missingCrit `d .proved, missingCrit `c .modelChecked])] } : Result).lines == #[
+  "Checked the implementation of 4 criteria at modelChecked or proved and of 1 term with a type.",
+  "error: MISS_001.d is at proved, but no implementation follows a definition that its propositions name, or an action of its model, with `follows`",
+  "error: MISS_001.c is at modelChecked, but no implementation follows a definition that its propositions name, or an action of its model, with `follows`",
   "error: Spec.a is linked to the term a, but no implementation follows it with `follows`",
   "error: no acceptance criterion refers to the term a",
   "error: the term b is linked more than once, to Spec.B, Spec.B': one type represents a term in all specs",
   "error: no spec links a type to the term a with `formalizes`, but criteria at modelChecked or proved refer to it: MISS_001.d, MISS_001.c",
-  "error: no proposition that formalizes these criteria uses the type of the term b, to which they refer: MISS_001.d, MISS_001.c",
-  "error: a.lean:3: `implements` names MISS_001.d, which a spec formalizes, but `follows` names no definition that it lets the code follow: name the one that the code corresponds to, or a criterion at tested when the specs do not cover the code"]
+  "error: no proposition that formalizes these criteria uses the type of the term b, to which they refer: MISS_001.d, MISS_001.c"]
 
 -- The check passes only when it finds nothing.
 -- kukw: tests TRACE_003.exit_status, TRACE_005.exit_status
-#guard ({} : Result).isOk && !({ criteria := #[missingCrit `b .tested] } : Result).isOk &&
-  !({ terms := #[missingGlossary[0]!] } : Result).isOk &&
+#guard ({} : Result).isOk && !({ criteria := #[missingCrit `d .proved] } : Result).isOk &&
   !({ definitions := #[{ term := `a, decl := `Spec.a }] } : Result).isOk &&
   !({ unreferenced := #[missingGlossary[0]!] } : Result).isOk &&
   !({ repeated := #[(missingGlossary[0]!, #[`Spec.A, `Spec.A])] } : Result).isOk &&
   !({ untyped := #[(missingGlossary[0]!, #[missingCrit `d .proved])] } : Result).isOk &&
-  !({ unused := #[(missingGlossary[0]!, #[missingCrit `d .proved])] } : Result).isOk &&
-  !({ unfollowing := #[({ file := "a.lean", line := 3 }, missingCrit `d .proved)] } : Result).isOk
+  !({ unused := #[(missingGlossary[0]!, #[missingCrit `d .proved])] } : Result).isOk
