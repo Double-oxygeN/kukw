@@ -231,9 +231,9 @@ meta def withTerms : Entry :=
           #[{ name := `Spec.B, doc := some "What is b.", «module» := some `Specs.B
               text := some "structure B where\n  value : Nat", isDeclaration := true }] else #[] })
 
--- A term is shown with the type and the implementation that are linked to it, if
--- there are any, and with the links that are missing. The criterion lacks two, which
--- count as two.
+-- A term is shown with the type that is linked to it and the implementation that follows
+-- this type, if there are any, and with the links that are missing. The criterion lacks
+-- two, which count as two.
 -- kukw: tests VIEW_001.pattern_sentence, VIEW_001.term_shown, VIEW_001.links_shown, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.missing_links, VIEW_001.summary, VIEW_001.formal_definitions
 #guard render false true #[withTerms] == "\
 SHOW_009: Terms

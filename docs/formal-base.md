@@ -48,7 +48,7 @@ An arrow points from a library to a library it may import.
 - `Requirements` imports from Kukw only the commands that declare requirements, `Kukw.Requirement`, and does not import Veil, so that requirements are built without Veil.
 - `Specs` imports Veil, the requirements its links need, and from Kukw only what Kukw provides for writing specs, such as `Kukw.TraceLink`.
 - A spec does not import the implementation it models: the implementation follows the model, not the other way round.
-- The implementation and the tests of the project do not depend on the formal base. They live where the language of the project puts them, and link to the requirements with trace links, as `TRACE_004` states, not by importing them.
+- The implementation and the tests of the project do not depend on the formal base. They live where the language of the project puts them, and link to the formal base with trace links, as `TRACE_004` states, not by importing them.
 
 <a id="lean-module-system"></a>
 
@@ -251,7 +251,7 @@ A criterion refers to it in a slot, such as `if "the {formal_base} is {not_built
 
 #### What a link to a term shows
 
-A link to a term shows how the system treats what the term names: a spec links the type that represents it, and a type of the implementation follows that type.
+A link to a term shows how the system treats what the term names: a spec links the type that represents it, and the code that represents it follows that type.
 It does not mean that the type can decide whether something is what the term names.
 
 For example, a requirement says that a user who has not logged in for 365 days since the last login date and time is deleted, and "last login date and time" is a term.
@@ -264,7 +264,7 @@ abbrev LastLoginDateTime := UInt64
 ```
 
 - Whether the treatment is adequate is judged in review. A type for dates, or a string, might do as well, as long as the requirement is met.
-- A spec that treats the term gives the type that represents it a name of its own, and links that, as the example does for the implementation. The two need not be the same type.
+- A spec that treats the term gives the type that represents it a name of its own, as the example does for the implementation, and links that. The two need not be the same type.
 - What the system has to decide, such as whether it accepts a value, is stated in a requirement, by its criteria. The code that decides it follows a definition, not the type.
 - Several pieces of code may follow the one type of the specs. When they treat the term in different ways, review considers whether they should share code.
 - When nothing in the code follows the type of a term, the requirements and the implementation may be drifting apart, or the term is too vague: ask what it consists of, and how it is used in practice.

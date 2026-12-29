@@ -22,12 +22,12 @@ requirements of its formal base whose IDs are given, or every requirement with
   at each verification level and of its missing links;
 - each of its acceptance criteria, with its pattern of EARS written out as one
   sentence, and its verification level;
-- the links of each criterion, from the specs, the implementation and the
-  tests, and the links that are missing;
+- the links of the specs and the tests to each criterion, its implementation, and
+  the links that are missing;
 - the declarations that formalize each criterion, as the specs write them;
 - the terms of the glossary that its criteria refer to, with their definitions,
   the type of the specs that represents what each of them names,
-  the implementation that is linked to them, and the links that are missing.
+  the implementation that follows this type, and the links that are missing.
 
 It shows, and does not check: checking is the task of `kukw check-links`.
 -/

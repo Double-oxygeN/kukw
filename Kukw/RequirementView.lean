@@ -13,9 +13,8 @@ public import Kukw.MissingLinks
 What `kukw show-requirements` shows: the requirements of the formal base of a
 project whose IDs are given, or all of them, each with its acceptance criteria,
 the terms that these refer to, with the declarations of the specs that are linked
-to them, the links to the criteria from the specs, the implementation and the
-tests, the links that are missing, and the declarations that formalize the
-criteria, as the specs write them.
+to them, the implementation and the tests of the criteria, the links that are
+missing, and the declarations that formalize the criteria, as the specs write them.
 
 `Kukw.RequirementView.Arguments.parse` reads the arguments of the command,
 `selectGiven` and `selectAll` choose the requirements, `entries` collects what
@@ -417,7 +416,7 @@ display name, or its reference name when it has none, in a color of its own.
 def termText (style : Style) (terms : Array GlossaryTerm) (name : Name) : String :=
   style.magenta <| ((terms.find? (·.name == name)).map (·.shownName)).getD name.toString
 
-/-- The lines that show the term of `e`: its reference name, its display name if it has one, its definition, with each reference to a term written with `term`, the type and the implementation that are linked to it, and the links that are missing. -/
+/-- The lines that show the term of `e`: its reference name, its display name if it has one, its definition, with each reference to a term written with `term`, the type that is linked to it, the implementation that follows this type, and the links that are missing. -/
 def TermEntry.lines (style : Style) (term : Name → String) (e : TermEntry) : Array String :=
   let t := e.term
   let display := match t.display with
