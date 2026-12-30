@@ -154,16 +154,17 @@ run_cmd do
 -- kukw: tests VIEW_001.test_links; checks RequirementView.testComments_ranges
 #guard (testComments comments `SHOW_001.first).isEmpty
 
-/-- What the links to three criteria let code follow: `Spec.gone` and `Spec.B` do not show that `SHOW_001.first` is implemented, and nothing shows it for `SHOW_002.done`. -/
-meta def followable : Array FollowedDefinitions.Followable :=
+/-- What the links to three criteria let code follow, and the words of their claims: `Spec.gone` and `Spec.B` do not show that `SHOW_001.first` is implemented, and nothing shows it for `SHOW_002.done`. -/
+meta def followable : Array FollowedDeclarations.Followable :=
   let link (criterion decl : Lean.Name) : TraceLink := { requirementId := criterion.getPrefix, criterion, decl, linked := .theorem }
-  #[{ link := link `SHOW_001.first `thm, all := .ofList [`Spec.one, `Spec.gone, `Spec.B], own := .ofList [`Spec.one] },
-    { link := link `SHOW_001.first `other, all := .ofList [`Spec.two], own := .ofList [`Spec.two] },
-    { link := link `SHOW_001.third `thm, all := .ofList [`Spec.one, `Spec.gone], own := .ofList [`Spec.gone] },
-    { link := link `SHOW_002.done `thm, all := .ofList [`Spec.one], own := {} }]
+  #[{ link := link `SHOW_001.first `thm, all := .ofList [`Spec.one, `Spec.gone, `Spec.B], words := #[`Spec.B, `Spec.one], shows := .ofList [`Spec.one] },
+    { link := link `SHOW_001.first `other, all := .ofList [`Spec.two], words := #[`Spec.two, `Spec.B, `Spec.other], shows := .ofList [`Spec.two] },
+    { link := link `SHOW_001.third `thm, all := .ofList [`Spec.one, `Spec.gone], words := #[`Spec.gone], shows := .ofList [`Spec.gone] },
+    { link := link `SHOW_002.done `thm, all := .ofList [`Spec.one], words := #[`Spec.one], shows := {} }]
 
--- A criterion is shown with each comment that names one of its own definitions, once,
--- with all the names of the comment, and not with one that names only a helper.
+-- A criterion is shown with each comment that names a declaration that shows that it is
+-- implemented, once, with all the names of the comment, and not with one that names only
+-- a helper or a type.
 -- kukw: tests VIEW_001.implementation_links; checks RequirementView.implementationComments_ranges
 #guard
   let shown (c : Lean.Name) := (implementationComments followable comments c).map fun ((_, range), ds) => (range.first, range.last, ds)
@@ -173,6 +174,28 @@ meta def followable : Array FollowedDefinitions.Followable :=
 /-- A link of a type to the term `b`. -/
 meta def typeLinks : Array TermLink := #[{ term := `b, decl := `Spec.B }]
 
+-- The words of a criterion are those of all its claims, each once, in the order in which
+-- they are first written. A criterion below `modelChecked` has none, also when a theorem
+-- is linked to it, and neither has a claim of another criterion.
+-- kukw: tests VIEW_001.words, VIEW_001.words_shown; checks RequirementView.mem_words, RequirementView.nodup_words
+#guard
+  let criterion (requirementId name : Lean.Name) (level : VerificationLevel) : Criterion :=
+    { requirementId, name, statement := "", pattern := { response := "do it" }, level }
+  words followable (criterion `SHOW_001 `first .proved) == #[`Spec.B, `Spec.one, `Spec.two, `Spec.other] &&
+    words followable (criterion `SHOW_001 `third .proved) == #[`Spec.gone] &&
+    words followable (criterion `SHOW_002 `done .untested) == #[] && words followable (criterion `SHOW_001 `first .modelChecked) == #[]
+
+-- A word has the term to which a link links it, if there is one.
+-- kukw: tests VIEW_001.words; checks RequirementView.termOf_iff
+#guard termOf typeLinks `Spec.B == some `b && termOf typeLinks `Spec.one == none && termOf #[] `Spec.B == none
+
+-- A word is shown with each well-formed `follows` comment that names it.
+-- kukw: tests VIEW_001.words; checks RequirementView.wordComments_ranges
+#guard
+  let shown (word : Lean.Name) := (wordComments comments word).map fun ((_, range), ds) => (range.first, range.last, ds)
+  shown `Spec.two == #[(1, 2, #[`Spec.one, `Spec.two]), (6, 7, #[`Spec.gone, `Spec.two])] && shown `Spec.B == #[(12, 13, #[`Spec.B])] &&
+    shown `Spec.other == #[] && shown `Spec.three == #[]
+
 -- kukw: tests VIEW_001.term_implementations; checks RequirementView.termComments_ranges
 #guard (termComments typeLinks comments `b).map (fun ((_, range), ds) => (range.first, range.last, ds)) == #[(12, 13, #[`Spec.B])] &&
   (termComments typeLinks comments `a).isEmpty
@@ -181,7 +204,8 @@ meta def typeLinks : Array TermLink := #[{ term := `b, decl := `Spec.B }]
 -- kukw: tests VIEW_001.malformed_comment; checks RequirementView.testComments_malformed, RequirementView.implementationComments_malformed, RequirementView.missing_malformed
 #guard comments.size == 6 && (comments[3]!.read matches .error _) &&
   testComments comments `SHOW_001.second == testComments (comments.eraseIdx! 3) `SHOW_001.second &&
-  implementationComments followable comments `SHOW_001.first == implementationComments followable (comments.eraseIdx! 3) `SHOW_001.first
+  implementationComments followable comments `SHOW_001.first == implementationComments followable (comments.eraseIdx! 3) `SHOW_001.first &&
+  wordComments comments `Spec.two == wordComments (comments.eraseIdx! 3) `Spec.two
 
 -- The criteria at `proved` that no spec links to, those at `modelChecked` to
 -- which no property of a Veil model is linked inside its model, and those at
@@ -217,13 +241,20 @@ meta def glossary : Array GlossaryTerm := #[
   { name := `other, definition := { parts := [.term `a] } },
   { name := `c, display := some "term c", definition := { parts := [.text "after ", .term `b, .text " and ", .term `b] } }]
 
+/-- Words with and without a term, and with and without code, as they are shown. -/
+meta def shownWords : Array WordEntry := #[
+  { name := `Spec.B, term := some "term b", implementations := wordComments comments `Spec.B },
+  { name := `Spec.other },
+  { name := `Spec.two, implementations := wordComments comments `Spec.two },
+  { name := `Spec.A, term := some "a" }]
+
 /-- A requirement whose criterion refers to `c` and `a`, as it is shown. -/
 meta def withTerms : Entry :=
   let criterion : Criterion := {
     requirementId := `SHOW_009, name := `one, statement := "One.", level := .proved,
     pattern := { trigger := some (.unwanted { parts := [.term `c, .text " fails"] }),
                  response := { parts := [.text "use ", .term `a, .text " in `{}`"] } } }
-  .declared { id := `SHOW_009, title := "Terms", statement := "It has terms." } #[{ criterion, unused := #[`c], unimplemented := true }]
+  .declared { id := `SHOW_009, title := "Terms", statement := "It has terms." } #[{ criterion, unused := #[`c], unimplemented := true, words := shownWords }]
     ((MissingLinks.reachedTerms glossary (MissingLinks.referencesOf #[criterion])).map fun term =>
       { term, implementations := termComments typeLinks comments term.name, unrepresented := term.name == `c
         unfollowed := if term.name == `b then #[`Spec.B] else #[]
@@ -233,8 +264,9 @@ meta def withTerms : Entry :=
 
 -- A term is shown with the type that is linked to it and the implementation that follows
 -- this type, if there are any, and with the links that are missing. The criterion lacks
--- two, which count as two.
--- kukw: tests VIEW_001.pattern_sentence, VIEW_001.term_shown, VIEW_001.links_shown, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.missing_links, VIEW_001.summary, VIEW_001.formal_definitions
+-- two, which count as two. A word without a term or without code is shown as such, and
+-- is not counted.
+-- kukw: tests VIEW_001.words, VIEW_001.words_shown, VIEW_001.pattern_sentence, VIEW_001.term_shown, VIEW_001.links_shown, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.missing_links, VIEW_001.summary, VIEW_001.formal_definitions
 #guard render false true #[withTerms] == "\
 SHOW_009: Terms
   Criteria: 1 proved
@@ -262,8 +294,16 @@ SHOW_009: Terms
   SHOW_009.one: proved
     One.
     IF term c fails, THEN THE SYSTEM SHALL use a in `{}`
+    Words of the propositions:
+      Spec.B: represents term b
+        followed at Test.lean:12-13
+      Spec.other: represents no term, and no code follows it
+      Spec.two: represents no term
+        followed at Test.lean:1-2
+        followed at Test.lean:6-7
+      Spec.A: represents a, and no code follows it
     Missing: no proposition that formalizes it uses the declaration of term c
-    Missing: no implementation follows a definition of it with `follows`
+    Missing: no implementation follows a predicate, a function or an action of its propositions with `follows`
 "
 
 -- With colors, a term is in magenta, which nothing else in the sentence is.
@@ -311,7 +351,7 @@ SHOW_001: Three things
         ∀ n : Nat, n + 0 = n
       importedLtSucc, in KukwTest.TraceLink.Imported
         ∀ n : Nat, n < n + 1
-    Missing: no implementation follows a definition of it with `follows`
+    Missing: no implementation follows a predicate, a function or an action of its propositions with `follows`
 
   SHOW_001.second: tested
     The second thing is done.
@@ -355,7 +395,7 @@ SHOW_004: A flag
         action set_flag {
           flag := true
         }
-    Missing: no implementation follows a definition of it with `follows`
+    Missing: no implementation follows a predicate, a function or an action of its propositions with `follows`
 
   SHOW_004.set: modelChecked
     The flag is set.

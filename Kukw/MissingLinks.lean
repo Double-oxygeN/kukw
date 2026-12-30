@@ -4,7 +4,7 @@ public import Lean
 public import Kukw.Requirement.Basic
 public import Kukw.TraceLink.Basic
 public import Kukw.TraceCommentCheck
-public import Kukw.FollowedDefinitions
+public import Kukw.FollowedDeclarations
 
 /-!
 # Finding the links that are missing or repeated
@@ -13,7 +13,7 @@ public import Kukw.FollowedDefinitions
 `kukw:` comments of its implementation:
 
 * the acceptance criteria at `modelChecked` or `proved` that a proposition formalizes,
-  and of whose own definitions no comment names one after `follows`;
+  and of whose predicates, functions and actions no comment names one after `follows`;
 * the declarations that a spec links to a term and that no comment names after
   `follows`;
 * the terms that no acceptance criterion refers to, directly or through the
@@ -114,8 +114,9 @@ def claimsOf (links : Array TraceLink) (c : Criterion) : Array TraceLink :=
 
 -- kukw: follows MissingLinks.uses
 /--
-Whether the claim of the link `link` uses the declaration `decl`: it names it, or a
-declaration in whose own type, as `signature` gives the names in it, `decl` occurs.
+Whether the claim of the link `link` uses the declaration `decl`: it names it, also as a field
+or a constructor that only its text writes, or a declaration in whose own type, as
+`signature` gives the names in it, `decl` occurs.
 -/
 def uses (signature : Name → Array Name) (link : TraceLink) (decl : Name) : Bool :=
   link.names.any fun name => name == decl || (signature name).contains decl
@@ -153,17 +154,17 @@ def signatures (env : Environment) : Name → Array Name :=
 
 -- kukw: follows MissingLinks.missingImplementations
 /--
-The criteria among `criteria` that a claim formalizes, and of whose own definitions no
-well-formed `follows` comment among `comments` names one. `followable` is what the
-links of the specs let code follow. A criterion without a claim is not among them, and
+The criteria among `criteria` that a claim formalizes, and for which no well-formed
+`follows` comment among `comments` names a declaration that shows that they are
+implemented. `followable` is what the links of the specs let code follow. A criterion without a claim is not among them, and
 neither is one below `modelChecked`.
 -/
-def missingImplementations (followable : Array FollowedDefinitions.Followable) (criteria : Array Criterion)
+def missingImplementations (followable : Array FollowedDeclarations.Followable) (criteria : Array Criterion)
     (comments : Array Comment) : Array Criterion :=
   let named := followed comments
   let links := followable.map (·.link)
   criteria.filter fun c => !(claimsOf links c).isEmpty &&
-    !followable.any fun f => f.link.criterion == c.fullName && f.own.any named.contains
+    !followable.any fun f => f.link.criterion == c.fullName && f.shows.any named.contains
 
 -- kukw: end
 /-! ## The check -/
@@ -174,7 +175,7 @@ structure Result where
   criterionCount : Nat := 0
   /-- The number of terms with a declaration, whose implementation it checked. -/
   termCount : Nat := 0
-  /-- The formalized criteria of whose own definitions no implementation follows one. -/
+  /-- The formalized criteria of whose predicates, functions and actions no implementation follows one. -/
   criteria : Array Criterion := #[]
   /-- The links to terms whose declaration no implementation follows. -/
   unfollowed : Array TermLink := #[]
@@ -200,7 +201,7 @@ def check (env : Environment) (comments : Array Comment) : Result :=
   let links := termLinks env
   { criterionCount := (criteria.filter (·.level matches .modelChecked | .proved)).size
     termCount := (glossary.filter fun t => links.any (·.term == t.name)).size
-    criteria := missingImplementations (FollowedDefinitions.ofLinks env (traceLinks env)) criteria comments
+    criteria := missingImplementations (FollowedDeclarations.ofLinks env (traceLinks env)) criteria comments
     unfollowed := unfollowedDeclarations links comments
     unreferenced := unreferencedTerms glossary criteria
     repeated := severalDeclarations glossary links
@@ -218,7 +219,7 @@ private def count (n : Nat) (singular plural : String) : String :=
 /-- The lines of the report of `result`. -/
 def Result.lines (result : Result) : Array String :=
   #[s!"Checked the implementation of {count result.criterionCount "criterion" "criteria"} at modelChecked or proved and of {count result.termCount "term" "terms"} with a declaration."] ++
-    result.criteria.map (fun c => s!"error: {c.fullName} is at {c.level.text}, but no implementation follows a definition that its propositions name, or an action of its model, with `follows`") ++
+    result.criteria.map (fun c => s!"error: {c.fullName} is at {c.level.text}, but no implementation follows a predicate, a function or an action that its propositions write, or an action of a model whose property writes none, with `follows`") ++
     result.unfollowed.map (fun l => s!"error: {privateToUserName l.decl} is linked to the term {l.term}, but no implementation follows it with `follows`") ++
     result.unreferenced.map (s!"error: no acceptance criterion refers to the term {·.name}") ++
     result.repeated.map (fun (t, decls) => s!"error: the term {t.name} is linked more than once, to {commaSeparated (decls.map privateToUserName)}: one declaration represents a term in all specs") ++

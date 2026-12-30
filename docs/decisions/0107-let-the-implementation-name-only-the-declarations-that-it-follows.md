@@ -43,7 +43,7 @@ Chosen option: "The implementation names only the declarations that it follows",
 - What the code names does not depend on its form, such as whether it is a type or a function. Whether it corresponds to the declaration is judged by a person.
 - A spec links to a criterion theorems, with their propositions, and declarations of a Veil model, inside that model. It links to a term the type that represents what the term names, in the module that declares the type. A link to a term needs no proof, because a term claims nothing (0085, "Give a term no verification level").
 - Tests name criteria, and the claims of the specs that they check, as decided in 0110, "Name the claims that a test checks after a semicolon".
-- Which definitions code can follow is decided in 0111, "Let code follow the definitions that the propositions of any criterion use".
+- Which declarations code can follow is decided in 0121, "Let code follow the definitions and the types that the propositions of any criterion use".
 
 The links of specs are stated by `TRACE_001` and `TRACE_006`, and those of the implementation and the tests by `TRACE_004`, `TRACE_005` and `TRACE_007`.
 What a comment names is described in [docs/trace-links.md](../trace-links.md#what-a-comment-names).

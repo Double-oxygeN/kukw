@@ -363,7 +363,7 @@ class SharedProjectTest(unittest.TestCase):
         headers = [line for line in result.stdout.splitlines() if line and not line.startswith(" ")]
         self.assertEqual(headers, ["FIX_001: Two things", "ALT_001: Something else"])
 
-    # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.pattern_sentence, VIEW_001.spec_links, VIEW_001.test_links, VIEW_001.implementation_links, VIEW_001.formal_definitions, VIEW_001.reads_comments, VIEW_001.malformed_comment, VIEW_001.not_wrapped; checks RequirementView.mem_specLinks, RequirementView.testComments_ranges, RequirementView.implementationComments_ranges, RequirementView.testComments_malformed
+    # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.pattern_sentence, VIEW_001.spec_links, VIEW_001.test_links, VIEW_001.implementation_links, VIEW_001.words, VIEW_001.words_shown, TRACE_007.written_words, VIEW_001.formal_definitions, VIEW_001.reads_comments, VIEW_001.malformed_comment, VIEW_001.not_wrapped; checks RequirementView.mem_specLinks, RequirementView.testComments_ranges, RequirementView.implementationComments_ranges, RequirementView.mem_words, RequirementView.termOf_iff, RequirementView.wordComments_ranges, RequirementView.testComments_malformed
     def test_shows_a_requirement_with_its_criteria_and_links(self) -> None:
         result = show(self.project, "FIX_001")
         self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
@@ -385,6 +385,13 @@ FIX_001: Two things
         ∀ n : Nat, firstThing n = n
       Leader.elected_once, in Specs.Leader
         □ (∀ n, (⟨ elect n ⟩ → ⌜ ¬ leader n ⌝))
+    Words of the propositions:
+      firstThing: represents no term
+        followed at src/impl.py:1-2
+      Leader.elect: represents no term
+        followed at src/impl.py:3-4
+      Leader.leader: represents leading
+        followed at src/impl.py:7-8
     Implemented at:
       src/impl.py:1-2; follows firstThing
       src/impl.py:3-4; follows Leader.elect
@@ -401,8 +408,9 @@ FIX_001: Two things
     # declarations of the Veil model that are linked to it inside the model,
     # such as an action, with its declaration as the model writes it. A term is
     # shown with the declaration that represents it, as the spec writes it, such as a
-    # component of the state, by its name below the model.
-    # kukw: tests VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.formal_definitions, VIEW_001.spec_links, VIEW_001.missing_links, VIEW_001.links_shown, VIEW_001.term_shown, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.pattern_sentence, REQ_007.accepts_term, REQ_007.readable, TRACE_006.links, TRACE_005.component_name; checks RequirementView.mem_specLinks, RequirementView.mem_termLinks, RequirementView.mem_missing, RequirementView.termComments_ranges, MissingLinks.mem_unfollowedDeclarations, MissingLinks.mem_unusedDeclarations, Glossary.mem_reachedTerms, Glossary.reachedTerms_nodup
+    # component of the state, by its name below the model. A property that writes no action
+    # is implemented by the code of any action of its model.
+    # kukw: tests TRACE_007.shows_implementation, VIEW_001.words, VIEW_001.words_shown, VIEW_001.summary, VIEW_001.criterion_shown, VIEW_001.formal_definitions, VIEW_001.spec_links, VIEW_001.missing_links, VIEW_001.links_shown, VIEW_001.term_shown, VIEW_001.terms_shown, VIEW_001.term_links, VIEW_001.term_implementations, VIEW_001.pattern_sentence, REQ_007.accepts_term, REQ_007.readable, TRACE_006.links, TRACE_005.component_name; checks RequirementView.mem_specLinks, RequirementView.mem_termLinks, RequirementView.mem_missing, RequirementView.termComments_ranges, MissingLinks.mem_unfollowedDeclarations, MissingLinks.mem_unusedDeclarations, Glossary.mem_reachedTerms, Glossary.reachedTerms_nodup
     def test_shows_the_declarations_of_a_model(self) -> None:
         result = show(self.project, "ALT_001")
         self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
@@ -458,6 +466,9 @@ ALT_001: Something else
           require ∀ m, ¬ leader m
           leader n := true
         }
+    Words of the propositions:
+      Leader.leader: represents leading
+        followed at src/impl.py:7-8
     Implemented at:
       src/impl.py:3-4; follows Leader.elect
     Missing: no proposition that formalizes it uses the declaration of a model
@@ -585,14 +596,14 @@ class OwnProjectTest(unittest.TestCase):
         self.assertEqual((result.returncode, result.stdout, result.stderr), (1, "", stderr))
 
     # A criterion at `proved` needs a spec, and once it has one, an implementation that
-    # follows a definition of it. One at `tested` needs only a test.
+    # follows a function of its propositions. One at `tested` needs only a test.
     # kukw: tests VIEW_001.missing_links, VIEW_001.exit_status, VIEW_001.summary; checks RequirementView.mem_missing, RequirementView.mem_missing_of_tested, MissingLinks.mem_missingImplementations
     def test_missing_links(self) -> None:
         spec = self.package / "Specs" / "Fix.lean"
         source = spec.read_text(encoding="utf-8")
         no_spec = "    Missing: no spec links to it with `formalizes`\n"
         no_test = "    Missing: no test names it with `tests`\n"
-        no_implementation = "    Missing: no implementation follows a definition of it with `follows`\n"
+        no_implementation = "    Missing: no implementation follows a predicate, a function or an action of its propositions with `follows`\n"
         (self.project / "tests" / "test_fix.py").write_text("def test_second(): pass\n", encoding="utf-8")
         (self.project / "src" / "impl.py").write_text("def first(): pass\n", encoding="utf-8")
         for text, missing in [
@@ -634,7 +645,8 @@ class OwnProjectTest(unittest.TestCase):
         missing = [int(text.split("  Missing links: ")[1].split("\n")[0]) for text in (before, after)]
         self.assertEqual(missing[1], missing[0] + 1)
 
-    # kukw: tests PROJ_002.not_set_reported, VIEW_001.missing_links
+    # A word without a term and without code is no missing link, also when no comments are read.
+    # kukw: tests PROJ_002.not_set_reported, VIEW_001.missing_links, VIEW_001.words_shown
     def test_without_code(self) -> None:
         (self.project / "kukw.config.toml").unlink()
         self.build()
@@ -645,8 +657,59 @@ class OwnProjectTest(unittest.TestCase):
             result.stdout,
         )
         self.assertNotIn("Implemented at:", result.stdout)
+        self.assertIn(
+            "    Words of the propositions:\n      firstThing: represents no term, and no code follows it\n", result.stdout
+        )
         self.assertIn("  Missing links: 2\n", result.stdout)
         self.assertIn("    Missing: no test names it with `tests`\n", result.stdout)
+
+    # A constructor and a field that represent a term are shown themselves, and others as
+    # their type. None of them shows that the criterion is implemented.
+    # kukw: tests TRACE_007.written_words, TRACE_007.shows_implementation, VIEW_001.words
+    def test_a_part_of_a_type_that_represents_a_term(self) -> None:
+        (self.package / "Specs" / "Fix.lean").write_text(
+            """\
+module
+
+public import Kukw.TraceLink
+public import Requirements.Fix
+public import Requirements.Glossary
+
+public section
+
+inductive Status where
+  | waiting
+  | shipped
+
+structure Order where
+  status : Status
+  count : Nat
+
+theorem first_holds (o : Order) (_ : o.status = .shipped) (_ : Status.waiting = .shipped) : o.count = 1 := by
+  contradiction
+formalizes thing with Status.shipped
+formalizes other_thing with Order.status
+formalizes FIX_001.first
+  as ∀ o : Order, o.status = .shipped → Status.waiting = .shipped → o.count = 1 with first_holds
+""",
+            encoding="utf-8",
+        )
+        (self.project / "src" / "impl.py").write_text("# kukw: follows Status.shipped\nSHIPPED = 1\n", encoding="utf-8")
+        self.build()
+        result = show(self.project, "FIX_001")
+        self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
+        self.assertIn(
+            """\
+    Words of the propositions:
+      Order: represents no term, and no code follows it
+      Order.status: represents something else, and no code follows it
+      Status.shipped: represents thing
+        followed at src/impl.py:1-2
+      Status: represents no term, and no code follows it
+""",
+            result.stdout,
+        )
+        self.assertIn("    Missing: no implementation follows a predicate, a function or an action", result.stdout)
 
     # kukw: tests PROJ_002.unreadable_file
     def test_a_file_that_is_not_utf8(self) -> None:

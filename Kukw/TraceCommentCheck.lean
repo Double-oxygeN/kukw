@@ -6,7 +6,7 @@ public import Kukw.TraceLink.Basic
 public import Kukw.TraceComment
 public import Kukw.LinkRange
 public import Kukw.AxiomCheck
-public import Kukw.FollowedDefinitions
+public import Kukw.FollowedDeclarations
 
 /-!
 # Checking the trace link comments of the implementation and the tests
@@ -21,8 +21,8 @@ them against the formal base of a project, as an environment shows it:
 * a name after `follows` or `checks` that is not a declaration of the formal
   base is reported, and so is a name after `checks` that is neither a theorem
   nor a property or a trusted invariant of a Veil model;
-* a name after `follows` that is neither linked to a term by a spec, nor a
-  definition that a link to a criterion lets code follow, is reported;
+* a name after `follows` that is neither linked to a term by a spec, nor one that a
+  link to a criterion lets code follow, is reported;
 * a criterion at `tested` that no comment of `tests` names is reported.
 
 `kukw check-links` runs it on the files that `code` in `kukw.config.toml`
@@ -45,6 +45,7 @@ structure Location where
   line : Nat
   deriving BEq, Repr, Inhabited
 
+-- kukw: follows TraceComments.Comment
 /-- A trace link comment, as `Kukw.TraceComment.parse?` reads it, at its location, with its range. -/
 structure Comment where
   /-- Where the comment is. -/
@@ -74,6 +75,7 @@ def read (file lineComment text : String) : Array Comment := Id.run do
 
 /-! ## The formal base -/
 
+-- kukw: follows DeclarationKinds.Kind
 /-- What a declaration of the formal base is, as the check sees it. -/
 inductive DeclarationKind where
   /-- A theorem. -/
@@ -105,8 +107,8 @@ structure FormalBase where
   criteria : Array Criterion := #[]
   /-- The declarations that the specs link to terms, by their names as a `kukw:` comment writes them. -/
   termDeclarations : NameSet := {}
-  /-- The definitions that the links to criteria let code follow, by their names as a `kukw:` comment writes them. -/
-  definitions : NameSet := {}
+  /-- The declarations that the links to criteria let code follow, by their names as a `kukw:` comment writes them. -/
+  followable : NameSet := {}
   /-- The declarations of the modules of the formal base, by their names as a `kukw:` comment writes them, with what each is. -/
   declarations : NameMap DeclarationKind := {}
 
@@ -146,11 +148,12 @@ def FormalBase.ofEnv (env : Environment) : FormalBase :=
     withdrawn := withdrawnRequirementIds env
     criteria := Kukw.criteria env
     termDeclarations := (termLinks env).foldl (fun set l => set.insert (privateToUserName l.decl)) {}
-    definitions := (FollowedDefinitions.ofLinks env (traceLinks env)).foldl (fun set f => f.all.foldl NameSet.insert set) {}
+    followable := (FollowedDeclarations.ofLinks env (traceLinks env)).foldl (fun set f => f.all.foldl NameSet.insert set) {}
     declarations }
 
 /-! ## The check -/
 
+-- kukw: follows TraceComments.Problem
 /-- What the check reports. -/
 inductive Problem where
   /-- A trace link comment of a wrong form, with its error. -/
@@ -163,7 +166,7 @@ inductive Problem where
   | unknownDeclaration (loc : Location) (word : String) (name : Name)
   /-- A name after `checks` that is a declaration of the formal base, but neither a theorem nor a property. -/
   | notProposition (loc : Location) (name : Name)
-  /-- A name after `follows` that is a declaration of the formal base, but neither linked to a term nor a definition that a link to a criterion lets code follow. -/
+  /-- A name after `follows` that is a declaration of the formal base, but neither linked to a term nor one that a link to a criterion lets code follow. -/
   | unlinkedDeclaration (loc : Location) (name : Name)
   /-- A criterion at `tested` that no comment of `tests` names. -/
   | missingTest (criterion : Name)
@@ -172,7 +175,7 @@ inductive Problem where
 -- kukw: follows TraceComments.canFollow
 /-- Whether code can follow the declaration `name`: a spec links it to a term, or a link to a criterion lets code follow it. -/
 def FormalBase.canFollow (fb : FormalBase) (name : Name) : Bool :=
-  fb.termDeclarations.contains name || fb.definitions.contains name
+  fb.termDeclarations.contains name || fb.followable.contains name
 
 -- kukw: follows TraceComments.criterionProblems
 /-- What the check reports for the criterion `criterion` after `tests` at `loc`. -/
@@ -284,7 +287,7 @@ def Problem.message : Problem → String
   | .notProposition loc name =>
     s!"error: {loc.file}:{loc.line}: `checks` names {name}, which is neither a theorem nor a property or a trusted invariant of a Veil model"
   | .unlinkedDeclaration loc name =>
-    s!"error: {loc.file}:{loc.line}: `follows` names {name}, which is neither linked to a term by a spec, nor a definition that a proposition of an acceptance criterion rests on"
+    s!"error: {loc.file}:{loc.line}: `follows` names {name}, which is neither linked to a term by a spec, nor a definition, a type, or an action or a component of a Veil model that a proposition of an acceptance criterion rests on"
   | .missingTest c => s!"error: {c} is at tested, but no test links to it with `tests`"
 
 /-- The lines of the report of `result`. -/

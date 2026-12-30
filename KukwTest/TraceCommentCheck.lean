@@ -45,7 +45,7 @@ meta def fb : FormalBase where
   criteria := #[crit `REQ_001 `a .proved, crit `REQ_001 `b .tested,
     crit `REQ_001 `c .tested, crit `REQ_003 `d .untested, crit `REQ_003 `e .modelChecked]
   termDeclarations := .ofList [`Spec.Thing]
-  definitions := .ofList [`Spec.size, `Spec.act]
+  followable := .ofList [`Spec.size, `Spec.act]
   declarations := (∅ : NameMap DeclarationKind)
     |>.insert `Spec.thm .theorem |>.insert `Spec.prop .property |>.insert `Spec.temporal .temporal
     |>.insert `Spec.Thing .other |>.insert `Spec.helper .other |>.insert `Spec.size .other |>.insert `Spec.act .other
@@ -122,7 +122,7 @@ meta def at_ (line : Nat) : Location := { file := "a.lean", line }
 #guard check ["-- kukw: tests REQ_001.b, REQ_001.c; checks Spec.thm, Spec.prop, Spec.Thing"] ==
   #[.notProposition (at_ 1) `Spec.Thing]
 
--- `follows` names a definition that a link to a criterion lets code follow, or a
+-- `follows` names a declaration that a link to a criterion lets code follow, or a
 -- declaration that is linked to a term: no helper, no theorem and no property. A declaration that
 -- does not exist is reported once.
 -- kukw: tests TRACE_005.follows_linked, TRACE_005.nothing_else; checks TraceComments.unlinkedDeclaration_mem_problems, TraceComments.mem_commentProblems, TraceComments.mem_followProblems
@@ -189,7 +189,7 @@ meta def everyProblem : Array Problem :=
   "Checked 4 trace link comments in 2 files, and the tests of 2 criteria at tested.",
   "error: a.lean:1: malformed trace link comment: unknown kind `follow`: expected `follows`, `tests` or `end`",
   "error: a.lean:2: `follows` names Spec.gone, which is not a declaration of the formal base",
-  "error: a.lean:2: `follows` names Spec.helper, which is neither linked to a term by a spec, nor a definition that a proposition of an acceptance criterion rests on",
+  "error: a.lean:2: `follows` names Spec.helper, which is neither linked to a term by a spec, nor a definition, a type, or an action or a component of a Veil model that a proposition of an acceptance criterion rests on",
   "error: a.lean:3: `tests` names REQ_001.x, which is not an acceptance criterion of a declared requirement",
   "error: a.lean:3: `tests` names REQ_002.b, whose requirement REQ_002 is withdrawn",
   "error: a.lean:3: `checks` names Spec.Thing, which is neither a theorem nor a property or a trusted invariant of a Veil model",

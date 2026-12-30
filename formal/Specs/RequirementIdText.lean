@@ -16,9 +16,8 @@ error for another form says (`REQ_004.form_message`) are at the boundary of the 
 
 The links at the end of the module state, for each theorem that formalizes an
 acceptance criterion of `REQ_001` or `REQ_004`, the proposition that it proves.
-The other theorems, `prefixChar_ne_underscore`, `ne_underscore_of_isAreaPrefix`,
-`takeWhile_dropWhile_underscore` and `isAreaPrefix_iff`, are lemmas of these
-proofs, and `idText_eq` restates the definition of `idText`. The tests of
+The other theorems, `prefixChar_ne_underscore`, `ne_underscore_of_isAreaPrefix`
+and `takeWhile_dropWhile_underscore`, are lemmas of these proofs, and `idText_eq` restates the definition of `idText`. The tests of
 the implementation check the claim of each linked theorem with representative
 values; the lemmas are checked only through the theorems whose proofs use them.
 -/
@@ -313,6 +312,14 @@ formalizes REQ_004.rejects_other_prefix
   as ∀ area : AreaPrefix, ∃ c cs, area.1.toList = c :: cs ∧ ('A' ≤ c ∧ c ≤ 'Z') ∧
     ∀ d ∈ cs, ('A' ≤ d ∧ d ≤ 'Z') ∨ ('0' ≤ d ∧ d ≤ '9')
   with form_of_isAreaPrefix
+formalizes REQ_004.accepts_prefix
+  as ∀ area : String, isAreaPrefix area = true ↔ ∃ c cs, area.toList = c :: cs ∧ ('A' ≤ c ∧ c ≤ 'Z') ∧
+    ∀ d ∈ cs, ('A' ≤ d ∧ d ≤ 'Z') ∨ ('0' ≤ d ∧ d ≤ '9')
+  with isAreaPrefix_iff
+formalizes REQ_004.rejects_other_prefix
+  as ∀ area : String, isAreaPrefix area = true ↔ ∃ c cs, area.toList = c :: cs ∧ ('A' ≤ c ∧ c ≤ 'Z') ∧
+    ∀ d ∈ cs, ('A' ≤ d ∧ d ≤ 'Z') ∨ ('0' ≤ d ∧ d ≤ '9')
+  with isAreaPrefix_iff
 
 formalizes REQ_004.accepts_id
   as ∀ (area : AreaPrefix) (n : Nat), 1 ≤ n → readId (idText area n) = some (area, n)

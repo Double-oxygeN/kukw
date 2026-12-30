@@ -60,7 +60,7 @@ jobs:
       # only by declarations that its level allows; every `kukw:` comment of
       # the files that `kukw.config.toml` names resolves in the formal base,
       # and every criterion at tested has a test that links to it; and the
-      # implementation follows a definition of every formalized criterion, and
-      # every declaration that a spec links to a term.
+      # implementation follows a predicate, a function or an action of every
+      # formalized criterion, and every declaration that a spec links to a term.
       - name: Check the trace links to the formal base
         run: lake exe kukw check-links

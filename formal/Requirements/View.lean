@@ -25,6 +25,8 @@ requirements of its formal base whose IDs are given, or every requirement with
 - the links of the specs and the tests to each criterion, its implementation, and
   the links that are missing;
 - the declarations that formalize each criterion, as the specs write them;
+- the words of the propositions of each formalized criterion, each with the term
+  that it represents and the implementation that follows it;
 - the terms of the glossary that its criteria refer to, with their definitions,
   the declaration of the specs that represents what each of them names,
   the implementation that follows it, and the links that are missing.
@@ -90,10 +92,18 @@ requirement VIEW_001 where
     criterion test_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
       shall "show for each criterion that it shows the file, and the first and the last line of the {link_range}, of exactly the well-formed `tests` comments that name it, each with the names after `checks` as written"
-    /-- Each criterion is shown with the file and the range of exactly the well-formed `follows` comments that name one of its own definitions. -/
+    /-- Each criterion is shown with the file and the range of exactly the well-formed `follows` comments that show that it is implemented. -/
     criterion implementation_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each criterion that it shows the file, and the first and the last line of the {link_range}, of exactly the well-formed `follows` comments that name a definition that `TRACE_007.own_definitions` gives for the criterion, each with the names after `follows` as written"
+      shall "show for each criterion that it shows the file, and the first and the last line of the {link_range}, of exactly the well-formed `follows` comments that name a declaration that `TRACE_007.shows_implementation` gives for the criterion, each with the names after `follows` as written"
+    /-- Each formalized criterion is shown with the words of its propositions, each once, with the term that it represents, and the comments that follow it. -/
+    criterion words proved
+      when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
+      shall "show for each criterion that it shows whose decided {verification_level} is `modelChecked` or `proved` exactly the words of its propositions that `TRACE_007.written_words` gives, each once, with the term to which a {spec_link} links it, if there is one, and the file, and the first and the last line of the {link_range}, of exactly the well-formed `follows` comments that name it"
+    /-- The words stand below the criterion. A word that represents no term, or that no comment follows, is shown as such, and not as a missing link, also when `code` is not set. -/
+    criterion words_shown tested
+      when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
+      shall "show the words of the propositions below their criterion in the order in which they are first written, say of each that represents no term and of each that no comment follows that this is so, and count neither as a missing link"
     /-- Each term is shown with the file and the range of exactly the well-formed `follows` comments that name a declaration that a spec links to it. -/
     criterion term_implementations proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"

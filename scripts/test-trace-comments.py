@@ -110,9 +110,11 @@ public import Requirements.Fix
 
 namespace Fix
 
+public abbrev Count := Nat
+
 private def inner : Nat := 1
 
-public def size : Nat := inner
+public def size : Count := inner
 
 public theorem holds_thm : size = 1 := by rfl
 
@@ -296,25 +298,26 @@ class TraceCommentsTest(unittest.TestCase):
                 "Checked 7 trace link comments in 2 files, and the tests of 2 criteria at tested.",
                 "error: src/Main.lean:7: `follows` names Fix.gone, which is not a declaration of the formal base",
                 "error: src/Main.lean:7: `follows` names Kukw.traceLinks, which is not a declaration of the formal base",
-                "error: src/Main.lean:9: `follows` names Fix.holds_thm, which is neither linked to a term by a spec, nor a definition that a proposition of an acceptance criterion rests on",
-                "error: src/Main.lean:9: `follows` names Fix.helper, which is neither linked to a term by a spec, nor a definition that a proposition of an acceptance criterion rests on",
+                "error: src/Main.lean:9: `follows` names Fix.holds_thm, which is neither linked to a term by a spec, nor a definition, a type, or an action or a component of a Veil model that a proposition of an acceptance criterion rests on",
+                "error: src/Main.lean:9: `follows` names Fix.helper, which is neither linked to a term by a spec, nor a definition, a type, or an action or a component of a Veil model that a proposition of an acceptance criterion rests on",
                 "error: tests/test_main.py:3: `checks` names Fix.helper, which is neither a theorem nor a property or a trusted invariant of a Veil model",
                 "error: FIX_001.printed is at tested, but no test links to it with `tests`",
             ]
         )
 
     # Code can follow a definition that only another definition uses, also a private one,
-    # which is named without its module, but this does not show that the criterion is
-    # implemented, and neither does a type that represents a term.
-    # kukw: tests TRACE_005.followed_definitions, TRACE_005.reads_formal_base, TRACE_007.missing_implementation, TRACE_007.own_definitions, TRACE_007.report, TRACE_003.exit_status; checks TraceComments.commentProblems_follows_eq_nil, MissingLinks.mem_missingImplementations
+    # which is named without its module, and a type that represents no term, but this does
+    # not show that the criterion is implemented, and neither does a type that represents
+    # a term.
+    # kukw: tests TRACE_005.followed_declarations, TRACE_005.follows_linked, TRACE_005.reads_formal_base, TRACE_007.missing_implementation, TRACE_007.shows_implementation, TRACE_007.report, TRACE_003.exit_status; checks TraceComments.commentProblems_follows_eq_nil, MissingLinks.mem_missingImplementations
     def test_reports_a_criterion_of_which_code_follows_only_a_helper(self) -> None:
-        self.write("src/Main.lean", ["-- kukw: follows Fix.inner", "def a := 0", "-- kukw: follows Fix.inner, Fix.Thing", "def b := 0"])
+        self.write("src/Main.lean", ["-- kukw: follows Fix.inner, Fix.Count", "def a := 0", "-- kukw: follows Fix.inner, Fix.Thing", "def b := 0"])
         self.assert_reports_all(
             [
                 "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
                 "Checked 4 trace link comments in 2 files, and the tests of 2 criteria at tested.",
             ],
-            ["error: FIX_001.holds is at proved, but no implementation follows a definition that its propositions name, or an action of its model, with `follows`"],
+            ["error: FIX_001.holds is at proved, but no implementation follows a predicate, a function or an action that its propositions write, or an action of a model whose property writes none, with `follows`"],
         )
 
     # Every problem of every comment is reported in one run.
@@ -341,7 +344,7 @@ class TraceCommentsTest(unittest.TestCase):
                 "error: src/Main.lean:1: malformed trace link comment: unknown kind `follow`: expected `follows`, `tests` or `end`",
                 "error: src/Main.lean:2: malformed trace link comment: an empty declaration after `follows` in `Fix.size,`",
                 "error: src/Main.lean:3: `follows` names Fix.gone, which is not a declaration of the formal base",
-                "error: src/Main.lean:3: `follows` names Fix.helper, which is neither linked to a term by a spec, nor a definition that a proposition of an acceptance criterion rests on",
+                "error: src/Main.lean:3: `follows` names Fix.helper, which is neither linked to a term by a spec, nor a definition, a type, or an action or a component of a Veil model that a proposition of an acceptance criterion rests on",
                 "error: tests/test_main.py:2: `tests` names FIX_001.gone, which is not an acceptance criterion of a declared requirement",
                 "error: tests/test_main.py:2: `tests` names FIX_002.shown, whose requirement FIX_002 is withdrawn",
                 "error: tests/test_main.py:2: `checks` names Fix.helper, which is neither a theorem nor a property or a trusted invariant of a Veil model",
@@ -352,7 +355,7 @@ class TraceCommentsTest(unittest.TestCase):
                 NO_CODE.format("tests/test_main.py:2"),
             ],
             [
-                "error: FIX_001.holds is at proved, but no implementation follows a definition that its propositions name, or an action of its model, with `follows`",
+                "error: FIX_001.holds is at proved, but no implementation follows a predicate, a function or an action that its propositions write, or an action of a model whose property writes none, with `follows`",
                 "error: Fix.Thing is linked to the term thing, but no implementation follows it with `follows`",
             ],
         )
@@ -419,7 +422,7 @@ class TraceCommentsTest(unittest.TestCase):
             [
                 "Checked the links to 1 criterion at proved and 0 criteria at modelChecked.",
                 "Checked 6 trace link comments in 2 files, and the tests of 2 criteria at tested.",
-                "error: tests/test_main.py:9: `follows` names Fix.helper, which is neither linked to a term by a spec, nor a definition that a proposition of an acceptance criterion rests on",
+                "error: tests/test_main.py:9: `follows` names Fix.helper, which is neither linked to a term by a spec, nor a definition, a type, or an action or a component of a Veil model that a proposition of an acceptance criterion rests on",
             ]
         )
 
@@ -440,7 +443,7 @@ class TraceCommentsTest(unittest.TestCase):
                         "error: FIX_001.printed is at tested, but no test links to it with `tests`",
                     ],
                     [
-                        "error: FIX_001.holds is at proved, but no implementation follows a definition that its propositions name, or an action of its model, with `follows`",
+                        "error: FIX_001.holds is at proved, but no implementation follows a predicate, a function or an action that its propositions write, or an action of a model whose property writes none, with `follows`",
                         "error: Fix.Thing is linked to the term thing, but no implementation follows it with `follows`",
                     ],
                 )

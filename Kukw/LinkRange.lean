@@ -29,7 +29,7 @@ structure LinkRange where
 
 namespace LinkRange
 
--- kukw: end
+-- kukw: follows LinkRanges.Line
 /-- A line of a file of the implementation or the tests. -/
 inductive Line where
   /-- A line of whitespace alone. -/
@@ -80,6 +80,7 @@ def range (lines : Array Line) (i : Nat) : LinkRange := Id.run do
 -- kukw: end
 /-! ## The check -/
 
+-- kukw: follows LinkRanges.Problem
 /-- What the check of the ranges of a file reports, with the line of the comment, from 1. -/
 inductive Problem where
   /-- A `kukw: end` that ends no range. -/

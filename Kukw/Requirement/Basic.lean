@@ -167,6 +167,7 @@ def CriterionPattern.slots (p : CriterionPattern) : List TermText :=
     | none => []
   p.feature.toList ++ p.state.toList ++ trigger ++ [p.response]
 
+-- kukw: follows FormalBases.Criterion
 /--
 An acceptance criterion of a requirement. It is declared in the `acceptance`
 section of the `requirement` command, as `<ID>.<name>`, such as
@@ -185,6 +186,7 @@ structure Criterion where
   level : VerificationLevel
   deriving Repr, DecidableEq, Inhabited
 
+-- kukw: end
 /-- The full name of the criterion, `<ID>.<name>`, which links use. -/
 def Criterion.fullName (c : Criterion) : Name :=
   c.requirementId ++ c.name
@@ -213,6 +215,7 @@ structure WithdrawnRequirement where
   reason : String
   deriving Repr, Inhabited
 
+-- kukw: follows Glossary.Term
 /--
 A term of the glossary. It is declared with the `glossary_term` command, as
 `Kukw.Glossary.<name>`, a namespace of its own, so that no other declaration is
@@ -227,6 +230,7 @@ structure GlossaryTerm where
   definition : TermText
   deriving Repr, DecidableEq, Inhabited
 
+-- kukw: end
 /-- How the term is shown where a text refers to it: its display name, or its reference name when it has none. -/
 def GlossaryTerm.shownName (t : GlossaryTerm) : String :=
   t.display.getD t.name.toString
@@ -283,7 +287,7 @@ def isPlainName (name : Name) : Bool :=
 def isValidTermName (s : String) : Bool :=
   isPlainIdent s && (splitRequirementId? s).isNone
 
--- kukw: end
+-- kukw: follows RequirementIds.area_in
 /-- The declared requirement areas, with their descriptions. -/
 initialize requirementAreaExt : SimplePersistentEnvExtension RequirementArea NameSet ←
   registerSimplePersistentEnvExtension {
@@ -293,6 +297,7 @@ initialize requirementAreaExt : SimplePersistentEnvExtension RequirementArea Nam
       modules.foldl (fun set entries => entries.foldl (fun set area => set.insert area.name) set) {}
   }
 
+-- kukw: follows RequirementIds.decl_in
 /--
 The declared requirements, with their statements and titles, and without their
 acceptance criteria, which `criterionExt` records.
@@ -305,6 +310,7 @@ initialize requirementExt : SimplePersistentEnvExtension Requirement NameSet ←
       modules.foldl (fun set entries => entries.foldl (fun set r => set.insert r.id) set) {}
   }
 
+-- kukw: end
 /-- The acceptance criteria of the declared requirements, with their verification levels. -/
 initialize criterionExt : SimplePersistentEnvExtension Criterion (Array Criterion) ←
   registerSimplePersistentEnvExtension {
@@ -313,6 +319,7 @@ initialize criterionExt : SimplePersistentEnvExtension Criterion (Array Criterio
     addImportedFn := fun modules => modules.foldl (· ++ ·) #[]
   }
 
+-- kukw: follows RequirementIds.wd_in
 /-- The withdrawn requirements, with the reasons of their withdrawals. -/
 initialize withdrawnRequirementExt : SimplePersistentEnvExtension WithdrawnRequirement NameSet ←
   registerSimplePersistentEnvExtension {
@@ -321,6 +328,7 @@ initialize withdrawnRequirementExt : SimplePersistentEnvExtension WithdrawnRequi
     addImportedFn := fun modules => modules.foldl (fun set entries => entries.foldl (fun set w => set.insert w.id) set) {}
   }
 
+-- kukw: end
 /-- The terms of the glossary, with their display names and definitions. -/
 initialize glossaryExt : SimplePersistentEnvExtension GlossaryTerm NameSet ←
   registerSimplePersistentEnvExtension {
@@ -351,10 +359,12 @@ gives.
 def declaredRequirements (env : Environment) : Array Requirement :=
   allEntries requirementExt env
 
+-- kukw: follows RequirementIds.declared
 /-- The IDs of the requirements declared in `env`. -/
 def requirementIds (env : Environment) : NameSet :=
   (declaredRequirements env).foldl (fun set r => set.insert r.id) {}
 
+-- kukw: end
 /-- The acceptance criteria of the requirements declared in `env`, with their verification levels, in the order they are declared. -/
 def criteria (env : Environment) : Array Criterion :=
   allEntries criterionExt env
@@ -363,6 +373,7 @@ def criteria (env : Environment) : Array Criterion :=
 def withdrawnRequirements (env : Environment) : Array WithdrawnRequirement :=
   allEntries withdrawnRequirementExt env
 
+-- kukw: follows RequirementIds.withdrawn
 /-- The IDs of the requirements withdrawn in `env`. -/
 def withdrawnRequirementIds (env : Environment) : NameSet :=
   (withdrawnRequirements env).foldl (fun set w => set.insert w.id) {}

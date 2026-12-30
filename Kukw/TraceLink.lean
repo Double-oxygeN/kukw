@@ -436,32 +436,213 @@ meta def elabTermLink (termStx : Ident) (proposition? : Option Syntax) (declStxs
     throwErrorAt declStx "'{name}' is already linked to the term '{other.term}': a declaration represents one term, because code that follows it names only the declaration. When both words mean the same, use one term, and otherwise declare what represents '{term}' on its own"
   modifyEnv (specLinkExt.addEntry · (.term link))
 
-/-! ## What a formula writes -/
+/-! ## What a claim writes -/
+
+/-- The names `found`, each with its place in the text, in the order of the places, each name once. Names without a place come first. -/
+meta def inWrittenOrder (found : Array (Option String.Pos.Raw × Name)) : Array Name :=
+  let place (p : Option String.Pos.Raw × Name) : Nat := p.1.elim 0 (·.byteIdx)
+  (found.toList.mergeSort fun a b => place a ≤ place b).foldl (init := #[]) fun names (_, name) =>
+    if names.contains name then names else names.push name
+
+/--
+Whether the text writes the function that a term with a syntax of the kind `kind`
+elaborates to, by its name or with a notation. A term of another kind may elaborate to
+something that Lean adds, such as `(x : T)` to a coercion, or `_` to what it finds.
+-/
+meta def writesFunction (kind : SyntaxNodeKind) : Bool :=
+  !(`Lean.Parser).isPrefixOf kind || #[``Parser.Term.dotIdent, ``Parser.Term.proj, Parser.Term.identProjKind,
+    ``Parser.Term.structInst, ``Parser.Term.binop, ``Parser.Term.binop_lazy, ``Parser.Term.unop, ``Parser.Term.leftact,
+    ``Parser.Term.rightact, ``Parser.Term.binrel, ``Parser.Term.binrel_no_prop].contains kind
+
+/--
+Runs `x`, which elaborates a proposition, and gives also the declarations that its
+text writes, in the order in which it writes them: those that Lean records for an
+identifier, a field or a notation of the text.
+-/
+meta partial def withWritten (x : TermElabM α) : TermElabM (α × Array Name) := do
+  let before ← getInfoState
+  modifyInfoState ({ · with enabled := true, trees := {} })
+  try
+    let result ← x
+    let state ← getInfoState
+    let found ← state.trees.foldlM (init := #[]) fun found tree => go state.assignment found tree
+    return (result, inWrittenOrder found)
+  finally
+    modifyInfoState fun state => { state with enabled := before.enabled, trees := before.trees ++ state.trees }
+where
+  /-- Adds to `found` what the tree of Lean's records writes. A hole stands for the tree of a term that was elaborated later. -/
+  go (assignment : PersistentHashMap MVarId InfoTree) (found : Array (Option String.Pos.Raw × Name)) :
+      InfoTree → TermElabM (Array (Option String.Pos.Raw × Name))
+    | .context _ tree => go assignment found tree
+    | .hole id => (assignment.find? id).elim (pure found) (go assignment found)
+    | .node info children => do
+      let name? ← match info with
+        | .ofTermInfo term =>
+          if writesFunction term.stx.getKind then pure (← instantiateMVars term.expr).getAppFn.constName? else pure none
+        | .ofFieldInfo field => pure (some field.projName)
+        | _ => pure none
+      children.foldlM (go assignment) (name?.elim found fun name => found.push (info.stx.getPos?, name))
+
+/-- Where Lean looks up an identifier of a text. -/
+inductive LookUp where
+  /-- Among the declarations, or as the name of a variable that the text does not bind itself. -/
+  | declaration
+  /-- In a type: a constructor such as `.loaded`, or a field such as in `e.field`. -/
+  | inType
+  /--
+  Likewise, but where Lean does not keep it in what it elaborates: a constructor in a
+  pattern, or a field of a structure in braces. There the type alone tells of it.
+  -/
+  | inPattern
+  /-- Among the variables that the text binds itself, with fields behind it, such as `i.number`. -/
+  | variable
+
+/-- The first part of the name `name`, with its macro scopes, which tell a variable that a macro adds from one that the text names. -/
+meta def rootWithScopes (name : Name) : Name :=
+  let view := extractMacroScopes name
+  { view with name := view.name.getRoot }.review
+
+/--
+The names of the variables that `stx` binds: the binders of `∀` or of a function, what
+`let` declares, or a pattern. An identifier of a pattern that names a constructor, or
+another declaration that a pattern can apply, binds none.
+-/
+meta partial def boundNames (stx : Syntax) : CommandElabM (Array Name) := do
+  match stx with
+  | .ident _ _ name _ =>
+    if !name.eraseMacroScopes.isAtomic then return #[]
+    let env ← getEnv
+    let isPattern := (← resolveGlobalName name).any fun (decl, fields) =>
+      fields.isEmpty && (env.isConstructor decl || hasMatchPatternAttribute env decl)
+    return if isPattern then #[] else #[name]
+  | .node _ kind args =>
+    if #[``Parser.Term.explicitBinder, ``Parser.Term.implicitBinder, ``Parser.Term.strictImplicitBinder,
+        ``Parser.Term.instBinder, ``Parser.Term.typeAscription].contains kind then
+      args[1]?.elim (pure #[]) boundNames
+    else if kind == ``Parser.Term.dotIdent || kind == ``Parser.Term.structInstLVal then return #[]
+    else if kind == ``Parser.Term.namedArgument then args[3]?.elim (pure #[]) boundNames
+    else args.flatMapM boundNames
+  | _ => return #[]
+
+/--
+The identifiers that `stx` writes, in their order, each with where Lean looks it up.
+The name of an argument is not among them. The notations of `stx` are replaced by what they stand
+for, so that `∀`, functions, `let`, `have` and the patterns of `match` bind all variables.
+-/
+meta partial def writtenIdents (stx : Syntax) : CommandElabM (Array (Syntax × LookUp)) :=
+  go #[] none #[] stx
+where
+  /-- Adds the identifiers of a syntax to `found`, where the variables `bound` are bound, and all of them looked up as `inside?` says when it is given. -/
+  go (bound : Array Name) (inside? : Option LookUp) (found : Array (Syntax × LookUp)) :
+      Syntax → CommandElabM (Array (Syntax × LookUp))
+    | stx@(.ident _ _ name _) =>
+      return found.push (stx, inside?.getD (if bound.contains (rootWithScopes name) then .variable else .declaration))
+    | .node _ kind args => do
+      if kind == ``Parser.Term.dotIdent then args.foldlM (go bound (some (inside?.getD .inType))) found
+      else if kind == ``Parser.Term.structInstLVal then args.foldlM (go bound (some .inPattern)) found
+      -- `e.field` and `e |>.field …`.
+      else if kind == ``Parser.Term.proj || kind == ``Parser.Term.pipeProj then
+        args.zipIdx.foldlM (fun found (arg, i) => go bound (if i == 2 then some .inType else inside?) found arg) found
+      -- `(name := e)`.
+      else if kind == ``Parser.Term.namedArgument then (args.eraseIdxIfInBounds 1).foldlM (go bound inside?) found
+      -- `∀ binders, e`, `fun binders => e` and `(binder) → e`.
+      else if let some binders := if kind == ``Parser.Term.forall then args[1]?
+          else if kind == ``Parser.Term.basicFun || kind == ``Parser.Term.depArrow then args[0]? else none then
+        args.foldlM (go (bound ++ (← boundNames binders)) inside?) found
+      -- `| patterns => e`.
+      else if kind == ``Parser.Term.matchAlt then
+        let bound := bound ++ (← args[1]?.elim (pure #[]) boundNames)
+        let found ← args[1]?.elim (pure found) (inPattern bound found)
+        (args.extract 2 args.size).foldlM (go bound inside?) found
+      -- `let declaration; e` and `have declaration; e`. What is declared is seen only in `e`.
+      else if kind == ``Parser.Term.let || kind == ``Parser.Term.have then
+        let some (declaration, i) := args.zipIdx.find? (·.1.getKind == ``Parser.Term.letDecl) | args.foldlM (go bound inside?) found
+        let written := declaration[0]
+        let declared ← boundNames written[0]
+        let isPattern := written.getKind == ``Parser.Term.letPatDecl
+        let found ← if isPattern then inPattern (bound ++ declared) found written[0] else pure found
+        let arguments ← if isPattern then pure #[] else boundNames written[1]
+        let found ← (written.getArgs.extract 1 written.getNumArgs).foldlM (go (bound ++ arguments) inside?) found
+        (args.extract (i + 1) args.size).foldlM (go (bound ++ declared) inside?) found
+      else args.foldlM (go bound inside?) found
+    | _ => return found
+  /-- `go` for a pattern: `.loaded` in it stands for a constructor that only its type tells of. -/
+  inPattern (bound : Array Name) (found : Array (Syntax × LookUp)) (pattern : Syntax) : CommandElabM (Array (Syntax × LookUp)) := do
+    return found ++ (← go bound none #[] pattern).map fun
+      | (stx, .inType) => (stx, .inPattern)
+      | written => written
+
+/-- The action, or the component of the state or the theory, of the Veil model `mod` that the identifier `written` names, or whose field it names, by its name below the model. -/
+meta def modelPart? (mod : Veil.Module) (written : Name) : Option Name :=
+  let part := (written.eraseMacroScopes.replacePrefix mod.name .anonymous).getRoot
+  if mod.signature.any (·.name == part) || mod.procedures.any (·.name == part) then some (mod.name ++ part) else none
 
 /--
 The actions, and the components of the state and the theory, of the Veil model `mod`
 that `stx`, a formula or the expression of a property, writes. They are found from the
 text, because the definition that Veil makes of it holds all components of the model and
 the transitions of all actions. A name that Lean looks up in a type or a function is none
-of them: a constructor such as `.loaded`, a field, or the name of an argument.
+of them: a constructor such as `.loaded`, a field, or the name of an argument. Neither is
+a variable that `stx` binds. The notations of `stx` are replaced by what they stand for.
 -/
-meta partial def writtenParts (mod : Veil.Module) (stx : Syntax) : Array Name :=
-  let isPart (name : Name) := mod.signature.any (·.name == name) || mod.procedures.any (·.name == name)
-  let rec go (found : Array Name) : Syntax → Array Name
-    | .ident _ _ written _ =>
-      let part := (written.eraseMacroScopes.replacePrefix mod.name .anonymous).getRoot
-      if isPart part && !found.contains (mod.name ++ part) then found.push (mod.name ++ part) else found
-    | .node _ kind args =>
-      let args :=
-        if kind == ``Parser.Term.dotIdent || kind == ``Parser.Term.structInstLVal then #[]
-        -- `e.field`, `e |>.field …` and `(name := e)`.
-        else if kind == ``Parser.Term.proj then args.eraseIdxIfInBounds 2
-        else if kind == ``Parser.Term.pipeProj then args.eraseIdxIfInBounds 2
-        else if kind == ``Parser.Term.namedArgument then args.eraseIdxIfInBounds 1
-        else args
-      args.foldl go found
-    | _ => found
-  go #[] stx
+meta def writtenParts (mod : Veil.Module) (stx : Syntax) : CommandElabM (Array Name) := do
+  return (← writtenIdents stx).foldl (init := #[]) fun found (stx, lookUp) =>
+    match if lookUp matches .declaration then modelPart? mod stx.getId else none with
+    | some part => if found.contains part then found else found.push part
+    | none => found
+
+/-- `stx`, a term, with its notations replaced by what they stand for, as far as they are macros. -/
+meta partial def expandNotations (stx : Syntax) : CommandElabM Syntax := do
+  let .node info kind args := stx | return stx
+  if let some (_, .ok expanded) := ← liftMacroM (expandMacroImpl? (← getEnv) stx) then
+    return ← expandNotations expanded
+  return .node info kind (← args.mapM expandNotations)
+
+/--
+What `stx`, a formula or the expression of a property of the Veil model `mod`, whose
+notations are replaced by what they stand for, writes
+among the declarations `names` that the claim names, in the order in which it writes them.
+Veil elaborates the text together with what it adds, so an identifier that `stx` does not
+bind as a variable is looked up by its name. A field and a constructor are found also
+when the claim names only their type. In a pattern or in braces, they are found by their last names among
+those whose structure the claim builds or takes apart, or which it matches: Lean names the constructor
+in the claim, or in the type of the function that it makes of the pattern.
+-/
+meta def writtenInModel (mod : Veil.Module) (names : Array Name) (stx : Syntax) : CommandElabM (Array Name) := do
+  let env ← getEnv
+  let types := names.foldl (fun types name => types.insert (typeOfPart env name)) ({} : NameSet)
+  let allEnv := env.setExporting false
+  let constructors := names.foldl (init := ({} : NameSet)) fun found name =>
+    let inType := if isVeilAction env name then #[] else (allEnv.find? name).elim #[] (·.type.getUsedConstants)
+    (inType.push name).foldl (fun found name => if allEnv.isConstructor name then found.insert name else found) found
+  let partsOfTypes := constructors.toArray.flatMap fun constructor =>
+    let type := typeOfPart allEnv constructor
+    if types.contains type then
+      ((getStructureInfo? env type).elim #[] (·.fieldNames)).map (type ++ ·) |>.push constructor
+    else #[]
+  let mut found := #[]
+  for (stx, lookUp) in ← writtenIdents stx do
+    let .ident _ _ written preresolved := stx | continue
+    let parts := written.eraseMacroScopes.components.map toString
+    let endingWith (names : Array Name) (parts : List String) := names.filter fun name => match name with
+      | .str _ last => parts.contains last
+      | _ => false
+    let written ← match lookUp with
+      | .inType => pure (endingWith names parts)
+      | .inPattern => pure (endingWith partsOfTypes parts)
+      | .variable => pure (endingWith names (parts.drop 1))
+      | .declaration =>
+        if let some part := modelPart? mod written then
+          pure ((if names.contains part then #[part] else #[]) ++ endingWith names (parts.drop 1))
+        else
+          let resolved := (← resolveGlobalName written) ++ preresolved.filterMap fun
+            | .decl name fields => some (name, fields)
+            | _ => none
+          let named := (resolved.map (·.1)).toArray.filter fun name => types.contains (typeOfPart env name)
+          pure (named ++ endingWith names (if resolved.isEmpty then parts.drop 1 else resolved.flatMap (·.2)))
+    for name in written do
+      found := found.push (stx.getPos?, name)
+  return inWrittenOrder found
 
 /-! ## The proof of a temporal property -/
 
@@ -644,9 +825,13 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
     throwErrorAt declStx "the invariants of the model are not proved{if missing.isEmpty then "" else s!": nothing proves the verification conditions {names}"}: run `#gen_theorems` before the link"
   if let some problem := VeilNames.problem? mod then throwErrorAt declStx problem
   if let some problem := ← VeilState.problem? mod then throwErrorAt declStx problem
-  modifyEnv (specLinkExt.addEntry · (.criterion { link with
-    decl, linked := .temporal #[proof, progress] conditions, text := ← writtenText formula
-    names := statedNames written mod.name ++ writtenParts mod formula }))
+  let expanded ← expandNotations (← `([tlfml| $formula]))
+  let names := statedNames written mod.name ++ (← writtenParts mod expanded)
+  let written ← writtenInModel mod names expanded
+  let text ← writtenText formula
+  modifyEnv fun env => specLinkExt.addEntry env (.criterion { link with
+    decl, linked := .temporal #[proof, progress] conditions, text
+    names := withPartsOfTypes env names written, written })
 
 /-! ## The links -/
 
@@ -709,9 +894,11 @@ meta def elabFormalizes : CommandElab := fun stx => do
         if ← isVeilClaim decl then
           throwErrorAt declStx "'{privateToUserName decl}' is a property of a Veil model: `as` states the formula of a temporal property, such as `□ ⌜ … ⌝`, in a link to a criterion to be proved"
         throwErrorAt declStx "'{privateToUserName decl}' is not a theorem: `as` states the proposition that a theorem proves"
-      let names ← liftTermElabM do
-        let expected ← Term.elabType proposition
-        Term.synthesizeSyntheticMVarsNoPostponing
+      let (names, written) ← liftTermElabM do
+        let (expected, written) ← withWritten do
+          let expected ← Term.elabType proposition
+          Term.synthesizeSyntheticMVarsNoPostponing
+          return expected
         let expected ← instantiateMVars expected
         if expected.hasExprMVar then
           throwErrorAt proposition "the proposition has holes: state it in full, as theorem '{privateToUserName decl}' states it"
@@ -720,9 +907,10 @@ meta def elabFormalizes : CommandElab := fun stx => do
         -- the proposition states what the theorem states, not what it computes to.
         unless ← Meta.withReducible (Meta.isDefEq type expected) do
           throwErrorAt proposition "theorem '{privateToUserName decl}' does not prove the proposition: it proves{indentExpr type}"
-        return statedNames expected
+        return (statedNames expected, written)
       let text ← writtenText proposition
-      modifyEnv (specLinkExt.addEntry · (.criterion { link with decl, linked := .theorem, text, names }))
+      modifyEnv fun env => specLinkExt.addEntry env (.criterion { link with
+        decl, linked := .theorem, text, names := withPartsOfTypes env names written, written })
     else
       throwErrorAt stx[4] "a link with `as` names one theorem, which proves the proposition: write one link for each proposition"
   | none =>
@@ -743,9 +931,14 @@ meta def elabFormalizes : CommandElab := fun stx => do
       let env ← getEnv
       let claim? := if modelProof.isSome then (env.find? decl).bind (·.value?) else none
       let property? := (← currentModel?).bind fun mod =>
-        (mod.assertions.find? (mod.name ++ ·.name == decl)).map fun property => writtenParts mod property.term
-      let names := claim?.elim #[] fun claim => statedNames claim decl.getPrefix ++ property?.getD #[]
-      modifyEnv (specLinkExt.addEntry · (.criterion { link with decl, linked := modelProof.elim .modelDeclaration .property, text, names }))
+        (mod.assertions.find? (mod.name ++ ·.name == decl)).map fun property => (mod, property.term)
+      let property? ← property?.mapM fun (mod, term) => return (mod, ← expandNotations term)
+      let parts ← property?.elim (pure #[]) fun (mod, term) => writtenParts mod term
+      let names := claim?.elim #[] fun claim => statedNames claim decl.getPrefix ++ parts
+      let written ← property?.elim (pure #[]) fun (mod, term) => writtenInModel mod names term
+      modifyEnv fun env => specLinkExt.addEntry env (.criterion { link with
+        decl, linked := modelProof.elim .modelDeclaration .property, text
+        names := withPartsOfTypes env names written, written })
 
 end Kukw
 
