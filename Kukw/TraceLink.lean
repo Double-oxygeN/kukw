@@ -53,7 +53,8 @@ checks them.
 
 A link to a theorem proved by hand states, with `as`, the proposition that the
 theorem proves, and Lean checks it, unfolding only reducible definitions, such
-as `>` for `<`, so that the proposition says what the theorem says:
+as `>` for `<`, and the functions that Lean makes for `match`, so that the
+proposition says what the theorem says:
 
 ```lean
 formalizes CORE_002.next_is_greater as ∀ n, n < next n with lt_next
@@ -728,6 +729,19 @@ meta def requireSpecKept (mod : Veil.Module) (ref : Syntax) : CommandElabM Unit 
   if models.any fun outer => outer.name == mod.name && outer._specFinalizedAt.isNone then
     throwErrorAt ref "Veil forgets the `#gen_spec` of the model {mod.name} when the scope in which it is written ends, and takes further declarations then: write `#gen_spec` directly in the model, not in a `section` opened inside it"
 
+/--
+Whether the type `type` of a theorem is the proposition `proposition`, unfolding
+only reducible definitions, such as `>` for `<`, and matchers, the functions that
+Lean makes for `match`. So the proposition states what the theorem states, not
+what it computes to. Lean may give the proposition another matcher than the
+theorem for the same `match`, always when the theorem is imported, and no one
+writes a matcher, so its name makes no difference.
+-/
+meta def isPropositionOf (type proposition : Expr) : MetaM Bool :=
+  Meta.withReducible <| Meta.withCanUnfoldPred (fun config info => do
+    if Meta.isMatcherCore (← getEnv) info.name then return true
+    Meta.canUnfoldDefault config info) <| Meta.isDefEq type proposition
+
 /-- Whether `thm` is a theorem that states what `statement` elaborates to, which has no holes, unfolding only reducible definitions. -/
 meta def theoremStates (thm : Name) (statement : TermElabM Expr) : CommandElabM Bool := do
   unless (← getEnv).contains thm && (← isTheorem thm) do return false
@@ -903,9 +917,7 @@ meta def elabFormalizes : CommandElab := fun stx => do
         if expected.hasExprMVar then
           throwErrorAt proposition "the proposition has holes: state it in full, as theorem '{privateToUserName decl}' states it"
         let type ← Meta.inferType (← Meta.mkConstWithFreshMVarLevels decl)
-        -- Only reducible definitions are unfolded, such as `>` for `<`, so that
-        -- the proposition states what the theorem states, not what it computes to.
-        unless ← Meta.withReducible (Meta.isDefEq type expected) do
+        unless ← isPropositionOf type expected do
           throwErrorAt proposition "theorem '{privateToUserName decl}' does not prove the proposition: it proves{indentExpr type}"
         return (statedNames expected, written)
       let text ← writtenText proposition
