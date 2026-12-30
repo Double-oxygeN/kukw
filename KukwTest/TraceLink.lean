@@ -132,6 +132,76 @@ formalizes LINK_002.greater as ∀ k : Nat, k + 1 > k with lt_succ'
 -- kukw: tests TRACE_001.accepts_link, TRACE_001.links, TRACE_001.proposition_checked
 formalizes LINK_002.greater as ∀ n : Nat, n < n + 1 with importedLtSucc
 
+namespace MatchTest
+
+/-- The mode of a fictional machine. -/
+public inductive Mode where | idle | busy | off
+
+/-- The state of a fictional door, with instances whose functions have a `match` too. -/
+public inductive Door where | opened | closed
+deriving Repr, Hashable
+
+public theorem wildcard (m : Mode) : match m with | .idle => True | _ => 0 = 0 := by cases m <;> trivial
+public theorem ifLet (m : Mode) : if let .idle := m then True else 0 = 0 := by cases m <;> trivial
+public theorem isIdle (m : Mode) : m matches .idle ∨ True := .inr trivial
+public theorem derived (d : Door) : match d with | .opened => True | .closed => 0 = 0 := by cases d <;> trivial
+
+-- Lean makes a function of its own for a `match`, and may give the proposition
+-- another one than the theorem. They are the same when they are written the same.
+-- kukw: tests TRACE_001.proposition_checked
+formalizes LINK_002.greater as ∀ m : Mode, match m with | .idle => True | _ => 0 = 0 with wildcard
+-- kukw: tests TRACE_001.proposition_checked
+formalizes LINK_002.greater as ∀ m : Mode, if let .idle := m then True else 0 = 0 with ifLet
+-- kukw: tests TRACE_001.proposition_checked
+formalizes LINK_002.greater as ∀ m : Mode, m matches .idle ∨ True with isIdle
+-- kukw: tests TRACE_001.proposition_checked
+formalizes LINK_002.greater as ∀ d : Door, match d with | .opened => True | .closed => 0 = 0 with derived
+-- kukw: tests TRACE_001.proposition_checked
+formalizes LINK_002.greater
+  as ∀ l : ImportedLamp, match l with | .on => True | .off => 0 = 0 | .blinking => 1 = 1 with importedMatch
+-- kukw: tests TRACE_001.proposition_checked
+formalizes LINK_002.greater as ∀ l : ImportedLamp, match l with | .on => True | _ => 0 = 0 with importedWildcard
+
+/-- A definition that the alternative of a `match` does not unfold. -/
+@[expose] public def Same (n : Nat) : Prop := n = n
+public theorem same (m : Mode) (n : Nat) : match m with | .idle => Same n | _ => True := by
+  cases m <;> simp [Same]
+
+-- A `match` with another pattern, with another proposition in an alternative, or
+-- with one that holds only once a definition is unfolded, is not the same.
+-- kukw: tests TRACE_001.proposition_checked
+/--
+error: theorem 'MatchTest.same' does not prove the proposition: it proves
+  ∀ (m : Mode) (n : Nat),
+    match m with
+    | Mode.idle => Same n
+    | x => True
+-/
+#guard_msgs in
+formalizes LINK_002.greater as ∀ (m : Mode) (n : Nat), match m with | .busy => Same n | _ => True with same
+-- kukw: tests TRACE_001.proposition_checked
+/--
+error: theorem 'MatchTest.same' does not prove the proposition: it proves
+  ∀ (m : Mode) (n : Nat),
+    match m with
+    | Mode.idle => Same n
+    | x => True
+-/
+#guard_msgs in
+formalizes LINK_002.greater as ∀ (m : Mode) (n : Nat), match m with | .idle => Same (n + 1) | _ => True with same
+-- kukw: tests TRACE_001.proposition_checked
+/--
+error: theorem 'MatchTest.same' does not prove the proposition: it proves
+  ∀ (m : Mode) (n : Nat),
+    match m with
+    | Mode.idle => Same n
+    | x => True
+-/
+#guard_msgs in
+formalizes LINK_002.greater as ∀ (m : Mode) (n : Nat), match m with | .idle => n = n | _ => True with same
+
+end MatchTest
+
 /-- A definition that the proposition of a link does not unfold. -/
 @[expose] public def double (n : Nat) : Nat := n + n
 

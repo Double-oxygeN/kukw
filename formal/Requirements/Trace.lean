@@ -44,9 +44,9 @@ requirement TRACE_001 where
     criterion rejects_definition tested
       if "a {spec_link} to a criterion names a declaration that is neither a theorem nor a declaration of a Veil model linked inside that model, such as a definition, or a {veil_property} or a {temporal_property} linked outside its model"
       shall "report an error"
-    /-- The proposition after `as` must be the type of the theorem, unfolding only reducible definitions; otherwise the link is an error. -/
+    /-- The proposition after `as` must be the type of the theorem, unfolding only reducible definitions and the functions that Lean makes for `match`; otherwise the link is an error. -/
     criterion proposition_checked tested
-      if "a {spec_link} states as a proposition `<P>` that is not the type of the theorem after `with`, unfolding only reducible definitions, such as `>` for `<`, so that a proposition that holds only once a definition is computed does not match"
+      if "a {spec_link} states as a proposition `<P>` that is not the type of the theorem after `with`, unfolding only reducible definitions, such as `>` for `<`, and the functions that Lean makes for `match`, so that a proposition that holds only once a definition is computed does not match"
       shall "report an error"
     /-- A link to a theorem without `as`, or a link with `as` and a proposition to a declaration that is not a theorem, is an error. -/
     criterion proposition_needed tested
