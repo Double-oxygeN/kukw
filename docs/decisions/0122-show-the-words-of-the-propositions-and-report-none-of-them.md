@@ -48,7 +48,7 @@ The rules are stated by `VIEW_001`, and described in [docs/formal-base.md](../fo
 ### `kukw check-links` reports each word without a term or without code as an error
 
 * Good, because the ideal is enforced.
-* Bad, because terms and links would be made only to satisfy the check. In the specs that were looked at, 128 of 147 words represent no term, and 33 have no code.
+* Bad, because terms and links would be made only to satisfy the check. In the specs that were looked at, 127 of 146 words represent no term, and 33 have no code.
 
 ### `kukw check-links` prints how many words have a term, and how many have code
 

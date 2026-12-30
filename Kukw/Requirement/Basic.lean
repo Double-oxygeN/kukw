@@ -167,7 +167,7 @@ def CriterionPattern.slots (p : CriterionPattern) : List TermText :=
     | none => []
   p.feature.toList ++ p.state.toList ++ trigger ++ [p.response]
 
--- kukw: follows CriterionLinks.Criterion, FormalBases.Criterion
+-- kukw: follows FormalBases.Criterion
 /--
 An acceptance criterion of a requirement. It is declared in the `acceptance`
 section of the `requirement` command, as `<ID>.<name>`, such as
