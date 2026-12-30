@@ -121,8 +121,9 @@ end TextTest
 public theorem lt_succ' (n : Nat) : n < n + 1 := Nat.lt_succ_self n
 
 -- A theorem is linked with the proposition that it proves. Only reducible
--- definitions are unfolded, such as `>` for `<`; implicit binders, the names of
--- bound variables and the notation of numbers do not matter.
+-- definitions, such as `>` for `<`, and the functions that Lean makes for `match`
+-- are unfolded; implicit binders, the names of bound variables and the notation
+-- of numbers do not matter.
 -- kukw: tests TRACE_001.proposition_checked
 formalizes LINK_002.greater as ∀ n : Nat, n < Nat.succ n with lt_succ'
 -- kukw: tests TRACE_001.proposition_checked
