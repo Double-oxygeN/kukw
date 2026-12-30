@@ -32,10 +32,11 @@ At the boundary of the spec are:
   `VIEW_001.rejects_other_arguments`), the files and their lines
   (`VIEW_001.reads_comments`), the formal base (`VIEW_001.run_at_root`), that the
   references of a requirement are those of every slot of each of its criteria
-  (`REQ_007.readable`), what a link links, as in `SpecLinks`, and the definitions that
-  show that a criterion is implemented (`TRACE_007.own_definitions`);
+  (`REQ_007.readable`), what a link links, as in `SpecLinks`, the declarations that
+  show that a criterion is implemented (`shows`, `TRACE_007.shows_implementation`), and the
+  words that a claim writes (`written`, `TRACE_007.written_words`);
 - the text of the output (`VIEW_001.summary`, `VIEW_001.criterion_shown`,
-  `VIEW_001.pattern_sentence`, `VIEW_001.term_shown`, `VIEW_001.links_shown`,
+  `VIEW_001.pattern_sentence`, `VIEW_001.term_shown`, `VIEW_001.links_shown`, `VIEW_001.words_shown`,
   `VIEW_001.formal_definitions`, `VIEW_001.withdrawn`, `VIEW_001.not_wrapped`), its
   colors (`VIEW_001.term_color`, `VIEW_001.colors_on_terminal`,
   `VIEW_001.no_colors_elsewhere`, `VIEW_001.no_color_variable`,
@@ -115,15 +116,27 @@ variable {Loc : Type}
     | some (.ok (.follows ds)) => if ds.any shown then some (x.loc, ds) else none
     | _ => none
 
-/-- The comments that are shown for the criterion `c` as its implementation: those that follow a definition that shows, for a link among `links` to it, that it is implemented, as `own` gives them. -/
-@[expose] def implementationComments (own : CriterionLink → List String) (links : List SpecLink)
+/-- The comments that are shown for the criterion `c` as its implementation: those that follow a declaration that shows, for a link among `links` to it, that it is implemented, as `shows` gives them. -/
+@[expose] def implementationComments (shows : CriterionLink → List String) (links : List SpecLink)
     (comments : List (Comment Loc)) (c : String × String) : List (Loc × List String) :=
-  followsComments comments fun d => (linksToCriteria links).any fun l => l.criterion == c && (own l).contains d
+  followsComments comments fun d => (linksToCriteria links).any fun l => l.criterion == c && (shows l).contains d
 
 /-- The comments that are shown for the term `t` as its implementation: those that follow a declaration that one of `links` links to it. -/
 @[expose] def termComments (links : List SpecLink) (comments : List (Comment Loc)) (t : String) :
     List (Loc × List String) :=
   followsComments comments fun d => (termLinks links t).contains d
+
+/-- The words that are shown for the criterion `c`: those that the claims among `links` that formalize it write, as `written` gives them, each once, in the order in which they are first written. -/
+@[expose] def words (written : CriterionLink → List String) (links : List SpecLink) (c : Criterion) : List String :=
+  firstOccurrences ((MissingLinks.claimsOf links c).flatMap written)
+
+/-- The term that is shown for the word `w`: the one to which a link among `links` links it, if there is one. -/
+@[expose] def termOf (links : List SpecLink) (w : String) : Option String :=
+  ((linksToTerms links).find? (·.declaration == w)).map (·.term)
+
+/-- The comments that are shown for the word `w`: the well-formed `follows` comments among `comments` that name it. -/
+@[expose] def wordComments (comments : List (Comment Loc)) (w : String) : List (Loc × List String) :=
+  followsComments comments (· == w)
 
 /--
 The criteria among `criteria` that are shown as missing the link that their
@@ -324,12 +337,12 @@ theorem testComments_ranges {files : List (String × List Line)} {c : String × 
   · rintro ⟨f, hf, i, n, xs, ds, h, hx, rfl⟩
     exact ⟨_, ⟨f, hf, i, n, _, h, rfl⟩, xs, ds, rfl, hx, rfl⟩
 
-/-- The comments of the files `files` that are shown for a criterion as its implementation are exactly the well-formed `follows` comments that name a definition that shows, for a link to the criterion, that it is implemented, each with its file and its range, and with the names after `follows`. -/
-theorem implementationComments_ranges {own : CriterionLink → List String} {links : List SpecLink}
+/-- The comments of the files `files` that are shown for a criterion as its implementation are exactly the well-formed `follows` comments that name a declaration that shows, for a link to the criterion, that it is implemented, each with its file and its range, and with the names after `follows`. -/
+theorem implementationComments_ranges {shows : CriterionLink → List String} {links : List SpecLink}
     {files : List (String × List Line)} {c : String × String} {p : (String × Range) × List String} :
-    p ∈ implementationComments own links (files.flatMap fun f => LinkRanges.comments f.1 f.2) c ↔
+    p ∈ implementationComments shows links (files.flatMap fun f => LinkRanges.comments f.1 f.2) c ↔
       ∃ f ∈ files, ∃ i n ds, f.2[i]? = some (.comment n (.ok (.follows ds))) ∧
-        (∃ d ∈ ds, ∃ l, .criterion l ∈ links ∧ l.criterion = c ∧ d ∈ own l) ∧ p = ((f.1, range f.2 i), ds) := by
+        (∃ d ∈ ds, ∃ l, .criterion l ∈ links ∧ l.criterion = c ∧ d ∈ shows l) ∧ p = ((f.1, range f.2 i), ds) := by
   simp only [implementationComments, mem_followsComments, List.mem_flatMap, LinkRanges.mem_comments, List.any_eq_true, mem_linksToCriteria,
     Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem]
   constructor
@@ -347,6 +360,45 @@ theorem termComments_ranges {links : List SpecLink} {files : List (String × Lis
         (∃ d ∈ ds, .term ⟨t, d⟩ ∈ links) ∧ p = ((f.1, range f.2 i), ds) := by
   simp only [termComments, mem_followsComments, List.mem_flatMap, LinkRanges.mem_comments, List.contains_iff_mem,
     mem_termLinks]
+  constructor
+  · rintro ⟨_, ⟨f, hf, i, n, r, h, rfl⟩, ds, hr, hx, rfl⟩
+    cases hr
+    exact ⟨f, hf, i, n, ds, h, hx, rfl⟩
+  · rintro ⟨f, hf, i, n, ds, h, hx, rfl⟩
+    exact ⟨_, ⟨f, hf, i, n, _, h, rfl⟩, ds, rfl, hx, rfl⟩
+
+/-- The words shown for a criterion are exactly those that a claim that formalizes it writes, and only a criterion at `modelChecked` or `proved` has any. -/
+theorem mem_words {written : CriterionLink → List String} {links : List SpecLink} {c : Criterion} {w : String} :
+    w ∈ words written links c ↔
+      (c.level = .modelChecked ∨ c.level = .proved) ∧ ∃ l ∈ MissingLinks.claimsOf links c, w ∈ written l := by
+  simp only [words, mem_firstOccurrences, List.mem_flatMap]
+  exact ⟨fun ⟨l, hl, h⟩ => ⟨MissingLinks.level_of_claimsOf (List.ne_nil_of_mem hl), l, hl, h⟩, fun ⟨_, h⟩ => h⟩
+
+/-- No word is shown twice for a criterion. -/
+theorem nodup_words (written : CriterionLink → List String) (links : List SpecLink) (c : Criterion) :
+    (words written links c).Nodup :=
+  nodup_firstOccurrences _
+
+/-- The term shown for a word is one to which a spec links it, and none is shown exactly when there is none. -/
+theorem termOf_iff {links : List SpecLink} {w : String} :
+    (∀ t, termOf links w = some t → .term ⟨t, w⟩ ∈ links) ∧
+      (termOf links w = none ↔ ∀ t, .term ⟨t, w⟩ ∉ links) := by
+  constructor
+  · intro t h
+    simp only [termOf, Option.map_eq_some_iff] at h
+    obtain ⟨⟨t', d⟩, hf, rfl⟩ := h
+    have hd := List.find?_some hf
+    simp only [beq_iff_eq] at hd
+    subst hd
+    exact mem_linksToTerms.mp (List.mem_of_find?_eq_some hf)
+  · simp only [termOf, Option.map_eq_none_iff, List.find?_eq_none, mem_linksToTerms, beq_iff_eq]
+    exact ⟨fun h t ht => h _ ht rfl, fun h ⟨t, d⟩ ht hd => h t (hd ▸ ht)⟩
+
+/-- The comments of the files `files` that are shown for a word are exactly the well-formed `follows` comments that name it, each with its file and its range, and with the names after `follows`. -/
+theorem wordComments_ranges {files : List (String × List Line)} {w : String} {p : (String × Range) × List String} :
+    p ∈ wordComments (files.flatMap fun f => LinkRanges.comments f.1 f.2) w ↔
+      ∃ f ∈ files, ∃ i n ds, f.2[i]? = some (.comment n (.ok (.follows ds))) ∧ w ∈ ds ∧ p = ((f.1, range f.2 i), ds) := by
+  simp only [wordComments, mem_followsComments, List.mem_flatMap, LinkRanges.mem_comments, beq_iff_eq, exists_eq_right]
   constructor
   · rintro ⟨_, ⟨f, hf, i, n, r, h, rfl⟩, ds, hr, hx, rfl⟩
     cases hr
@@ -384,12 +436,13 @@ theorem testComments_malformed {comments : List (Comment Loc)} {x : Comment Loc}
     testComments (x :: comments) c = testComments comments c := by
   simp [testComments, h]
 
-/-- A comment of a wrong form changes none of the comments that are shown for a criterion or a term as its implementation. -/
-theorem implementationComments_malformed {own : CriterionLink → List String} {links : List SpecLink}
+/-- A comment of a wrong form changes none of the comments that are shown for a criterion, a term or a word as its implementation. -/
+theorem implementationComments_malformed {shows : CriterionLink → List String} {links : List SpecLink}
     {comments : List (Comment Loc)} {x : Comment Loc} {e : String} (h : x.read = some (.error e)) :
-    (∀ c, implementationComments own links (x :: comments) c = implementationComments own links comments c) ∧
-      ∀ t, termComments links (x :: comments) t = termComments links comments t := by
-  simp [implementationComments, termComments, followsComments, h]
+    (∀ c, implementationComments shows links (x :: comments) c = implementationComments shows links comments c) ∧
+      (∀ t, termComments links (x :: comments) t = termComments links comments t) ∧
+        ∀ w, wordComments (x :: comments) w = wordComments comments w := by
+  simp [implementationComments, termComments, wordComments, followsComments, h]
 
 /-- A comment of a wrong form changes none of the criteria that are shown as missing a link. -/
 theorem missing_malformed {criteria : List Criterion} {links : List SpecLink}
@@ -444,11 +497,11 @@ formalizes VIEW_001.test_links
         p = ((f.1, range f.2 i), ds)
   with testComments_ranges
 formalizes VIEW_001.implementation_links
-  as ∀ (own : CriterionLink → List String) (links : List SpecLink) (files : List (String × List Line))
+  as ∀ (shows : CriterionLink → List String) (links : List SpecLink) (files : List (String × List Line))
       (c : String × String) (p : (String × Range) × List String),
-    p ∈ implementationComments own links (files.flatMap fun f => LinkRanges.comments f.1 f.2) c ↔
+    p ∈ implementationComments shows links (files.flatMap fun f => LinkRanges.comments f.1 f.2) c ↔
       ∃ f ∈ files, ∃ i n ds, f.2[i]? = some (.comment n (.ok (.follows ds))) ∧
-        (∃ d ∈ ds, ∃ l, .criterion l ∈ links ∧ l.criterion = c ∧ d ∈ own l) ∧ p = ((f.1, range f.2 i), ds)
+        (∃ d ∈ ds, ∃ l, .criterion l ∈ links ∧ l.criterion = c ∧ d ∈ shows l) ∧ p = ((f.1, range f.2 i), ds)
   with implementationComments_ranges
 formalizes VIEW_001.term_implementations
   as ∀ (links : List SpecLink) (files : List (String × List Line)) (t : String) (p : (String × Range) × List String),
@@ -456,6 +509,23 @@ formalizes VIEW_001.term_implementations
       ∃ f ∈ files, ∃ i n ds, f.2[i]? = some (.comment n (.ok (.follows ds))) ∧
         (∃ d ∈ ds, .term ⟨t, d⟩ ∈ links) ∧ p = ((f.1, range f.2 i), ds)
   with termComments_ranges
+formalizes VIEW_001.words
+  as ∀ (written : CriterionLink → List String) (links : List SpecLink) (c : Criterion) (w : String),
+    w ∈ words written links c ↔
+      (c.level = .modelChecked ∨ c.level = .proved) ∧ ∃ l ∈ claimsOf links c, w ∈ written l
+  with mem_words
+formalizes VIEW_001.words
+  as ∀ (written : CriterionLink → List String) (links : List SpecLink) (c : Criterion), (words written links c).Nodup
+  with nodup_words
+formalizes VIEW_001.words
+  as ∀ (links : List SpecLink) (w : String), (∀ t, termOf links w = some t → .term ⟨t, w⟩ ∈ links) ∧
+    (termOf links w = none ↔ ∀ t, .term ⟨t, w⟩ ∉ links)
+  with termOf_iff
+formalizes VIEW_001.words
+  as ∀ (files : List (String × List Line)) (w : String) (p : (String × Range) × List String),
+    p ∈ wordComments (files.flatMap fun f => LinkRanges.comments f.1 f.2) w ↔
+      ∃ f ∈ files, ∃ i n ds, f.2[i]? = some (.comment n (.ok (.follows ds))) ∧ w ∈ ds ∧ p = ((f.1, range f.2 i), ds)
+  with wordComments_ranges
 formalizes VIEW_001.missing_links
   as ∀ (Loc : Type) (criteria : List Criterion) (links : List SpecLink)
       (comments : List (Comment Loc)) (c : Criterion),
@@ -476,11 +546,11 @@ formalizes VIEW_001.malformed_comment
       testComments (x :: comments) c = testComments comments c
   with testComments_malformed
 formalizes VIEW_001.missing_links
-  as ∀ (Loc : Type) (own : CriterionLink → List String) (links : List SpecLink) (criteria : List Criterion)
+  as ∀ (Loc : Type) (shows : CriterionLink → List String) (links : List SpecLink) (criteria : List Criterion)
       (comments : List (Comment Loc)) (c : Criterion),
-    c ∈ missingImplementations own links criteria comments ↔
+    c ∈ missingImplementations shows links criteria comments ↔
       c ∈ criteria ∧ (c.level = .modelChecked ∨ c.level = .proved) ∧ claimsOf links c ≠ [] ∧
-        ∀ l, .criterion l ∈ links → l.criterion = (c.requirementId, c.name) → ∀ d ∈ own l,
+        ∀ l, .criterion l ∈ links → l.criterion = (c.requirementId, c.name) → ∀ d ∈ shows l,
           ∀ x ∈ comments, ∀ ds, x.read = some (.ok (.follows ds)) → d ∉ ds
   with mem_missingImplementations
 formalizes VIEW_001.missing_links
@@ -513,11 +583,12 @@ formalizes VIEW_001.missing_links
         ∀ l ∈ claimsOf links c, ∀ d, .term ⟨t, d⟩ ∈ links → uses names signature l d = false
   with mem_unusingCriteria
 formalizes VIEW_001.malformed_comment
-  as ∀ (Loc : Type) (own : CriterionLink → List String) (links : List SpecLink) (comments : List (Comment Loc))
+  as ∀ (Loc : Type) (shows : CriterionLink → List String) (links : List SpecLink) (comments : List (Comment Loc))
       (x : Comment Loc) (e : String),
     x.read = some (.error e) →
-      (∀ c, implementationComments own links (x :: comments) c = implementationComments own links comments c) ∧
-        ∀ t, termComments links (x :: comments) t = termComments links comments t
+      (∀ c, implementationComments shows links (x :: comments) c = implementationComments shows links comments c) ∧
+        (∀ t, termComments links (x :: comments) t = termComments links comments t) ∧
+          ∀ w, wordComments (x :: comments) w = wordComments comments w
   with implementationComments_malformed
 formalizes VIEW_001.malformed_comment
   as ∀ (Loc : Type) (criteria : List Criterion) (links : List SpecLink)
@@ -526,10 +597,10 @@ formalizes VIEW_001.malformed_comment
       missing criteria links (x :: comments) = missing criteria links comments
   with RequirementView.missing_malformed
 formalizes VIEW_001.malformed_comment
-  as ∀ (Loc : Type) (own : CriterionLink → List String) (criteria : List Criterion) (links : List SpecLink)
+  as ∀ (Loc : Type) (shows : CriterionLink → List String) (criteria : List Criterion) (links : List SpecLink)
       (comments : List (Comment Loc)) (x : Comment Loc) (e : String),
     x.read = some (.error e) →
-      missingImplementations own links criteria (x :: comments) = missingImplementations own links criteria comments ∧
+      missingImplementations shows links criteria (x :: comments) = missingImplementations shows links criteria comments ∧
         unfollowedDeclarations links (x :: comments) = unfollowedDeclarations links comments
   with MissingLinks.missing_malformed
 formalizes VIEW_001.terms_shown

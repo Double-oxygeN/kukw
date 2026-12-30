@@ -14,7 +14,9 @@ What `kukw show-requirements` shows: the requirements of the formal base of a
 project whose IDs are given, or all of them, each with its acceptance criteria,
 the terms that these refer to, with the declarations of the specs that are linked
 to them, the implementation and the tests of the criteria, the links that are
-missing, and the declarations that formalize the criteria, as the specs write them.
+missing, the declarations that formalize the criteria, as the specs write them, and
+the words of their propositions, with the terms that they represent and the code that
+follows them.
 
 `Kukw.RequirementView.Arguments.parse` reads the arguments of the command,
 `selectGiven` and `selectAll` choose the requirements, `entries` collects what
@@ -141,16 +143,31 @@ def followsComments (comments : Array Comment) (shown : Name → Bool) : Array (
     | _ => none
 
 -- kukw: follows RequirementView.implementationComments
-/-- The comments among `comments` that follow a definition that shows, for a link among `followable` to the criterion `criterion`, that it is implemented. -/
-def implementationComments (followable : Array FollowedDefinitions.Followable) (comments : Array Comment)
+/-- The comments among `comments` that follow a declaration that shows, for a link among `followable` to the criterion `criterion`, that it is implemented. -/
+def implementationComments (followable : Array FollowedDeclarations.Followable) (comments : Array Comment)
     (criterion : Name) : Array ((String × LinkRange) × Array Name) :=
-  followsComments comments fun d => followable.any fun f => f.link.criterion == criterion && f.own.contains d
+  followsComments comments fun d => followable.any fun f => f.link.criterion == criterion && f.shows.contains d
 
 -- kukw: follows RequirementView.termComments
 /-- The comments among `comments` that follow a declaration that one of `links` links to the term `term`. -/
 def termComments (links : Array TermLink) (comments : Array Comment) (term : Name) :
     Array ((String × LinkRange) × Array Name) :=
   followsComments comments fun d => (linksOfTerm links term).any (privateToUserName ·.decl == d)
+
+-- kukw: follows RequirementView.words
+/-- The words that the claims among the links of `followable` that formalize the criterion `c` write, each once, in the order in which they are first written. A criterion below `modelChecked` has none. -/
+def words (followable : Array FollowedDeclarations.Followable) (c : Criterion) : Array Name :=
+  firstOccurrences ((followable.filter fun f => !(MissingLinks.claimsOf #[f.link] c).isEmpty).flatMap (·.words))
+
+-- kukw: follows RequirementView.termOf
+/-- The term to which one of `links` links the declaration `word`, if there is one. -/
+def termOf (links : Array TermLink) (word : Name) : Option Name :=
+  (links.find? (privateToUserName ·.decl == word)).map (·.term)
+
+-- kukw: follows RequirementView.wordComments
+/-- The comments among `comments` that follow the declaration `word`. -/
+def wordComments (comments : Array Comment) (word : Name) : Array ((String × LinkRange) × Array Name) :=
+  followsComments comments (· == word)
 
 -- kukw: follows RequirementView.missing
 /--
@@ -193,6 +210,16 @@ structure Declaration where
   isDeclaration : Bool := false
   deriving Repr, BEq, Inhabited
 
+/-- A word of the propositions of a criterion, as it is shown. -/
+structure WordEntry where
+  /-- The declaration, by its name as a `kukw:` comment writes it. -/
+  name : Name
+  /-- The term that it represents, as a reference to the term is shown, if there is one. -/
+  term : Option String := none
+  /-- The comments that follow it, with the names after `follows`. -/
+  implementations : Array ((String × LinkRange) × Array Name) := #[]
+  deriving Repr, BEq, Inhabited
+
 /-- An acceptance criterion, as it is shown. -/
 structure CriterionEntry where
   /-- The criterion. -/
@@ -201,11 +228,13 @@ structure CriterionEntry where
   specs : Array Declaration := #[]
   /-- The well-formed `tests` comments that name it, with the names after `checks`. -/
   tests : Array ((String × LinkRange) × Array Name) := #[]
-  /-- The comments that follow a definition that shows that it is implemented, with the names after `follows`. -/
+  /-- The words of the propositions that formalize it. -/
+  words : Array WordEntry := #[]
+  /-- The comments that follow a declaration that shows that it is implemented, with the names after `follows`. -/
   implementations : Array ((String × LinkRange) × Array Name) := #[]
   /-- Whether it is missing the link that its level asks for: at `proved` with no spec, at `modelChecked` with no property, or at `tested` with no test. -/
   missing : Bool := false
-  /-- Whether a spec formalizes it, but no implementation follows a definition that shows that it is implemented. -/
+  /-- Whether a spec formalizes it, but no implementation follows a declaration that shows that it is implemented. -/
   unimplemented : Bool := false
   /-- The terms that it refers to and whose declaration none of the propositions that formalize it uses. -/
   unused : Array Name := #[]
@@ -257,7 +286,7 @@ def entries (env : Environment) (ids : Array Name) (comments : Array Comment) : 
   let termLinks := Kukw.termLinks env
   let glossary := glossaryTerms env
   let missingNames := missing criteria links comments
-  let followable := FollowedDefinitions.ofLinks env links
+  let followable := FollowedDeclarations.ofLinks env links
   let unimplemented := (MissingLinks.missingImplementations followable criteria comments).map (·.fullName)
   let unfollowed := MissingLinks.unfollowedDeclarations termLinks comments
   let unrepresented := (MissingLinks.unrepresentedTerms glossary termLinks criteria).map (·.1.name)
@@ -270,8 +299,12 @@ def entries (env : Environment) (ids : Array Name) (comments : Array Comment) : 
       for c in ownCriteria do
         let specs ← (specLinks links c.fullName).mapM fun link =>
           declaration env link.decl link.text (link.linked matches .modelDeclaration)
+        let words := (words followable c).map fun word =>
+          { name := word, implementations := wordComments comments word
+            term := (termOf termLinks word).map fun name =>
+              ((glossary.find? (·.name == name)).map (·.shownName)).getD name.toString : WordEntry }
         entries := entries.push
-          { criterion := c, specs, tests := testComments comments c.fullName,
+          { criterion := c, specs, words, tests := testComments comments c.fullName,
             implementations := implementationComments followable comments c.fullName,
             missing := missingNames.contains c.fullName, unimplemented := unimplemented.contains c.fullName
             unused := (unused.filter (·.2.contains c)).map (·.1.name) }
@@ -387,6 +420,16 @@ def Declaration.lines (style : Style) (indent : Nat) (d : Declaration) : Array S
     lines := lines ++ if d.isDeclaration then indented (indent + 2) text else indentedSource (indent + 2) text
   return lines
 
+/-- The lines that show the word `w`: the term that it represents, and the comments that follow it, or that it has none of these. -/
+def WordEntry.lines (style : Style) (indent : Nat) (w : WordEntry) : Array String :=
+  let term := match w.term with
+    | some term => s!"represents {style.magenta term}"
+    | none => style.dim "represents no term"
+  let followed := if w.implementations.isEmpty then s!", {style.dim "and no code follows it"}" else ""
+  #["".pushn ' ' indent ++ s!"{w.name}: {term}{followed}"] ++
+    w.implementations.map fun ((file, range), _) =>
+      "".pushn ' ' (indent + 2) ++ s!"followed at {file}:{range.first}-{range.last}"
+
 /-- The lines that show the criterion `e`, with each reference to a term written with `term`. -/
 def CriterionEntry.lines (style : Style) (term : Name → String) (e : CriterionEntry) : Array String := Id.run do
   let c := e.criterion
@@ -396,6 +439,9 @@ def CriterionEntry.lines (style : Style) (term : Name → String) (e : Criterion
   unless e.specs.isEmpty do
     lines := lines.push s!"    {style.bold "Formalized by:"}"
     lines := lines ++ e.specs.flatMap (·.lines style 6)
+  unless e.words.isEmpty do
+    lines := lines.push s!"    {style.bold "Words of the propositions:"}"
+    lines := lines ++ e.words.flatMap (·.lines style 6)
   lines := lines ++ commentLines style 4 "Implemented at:" "follows" e.implementations
   lines := lines ++ commentLines style 4 "Tested at:" "checks" e.tests
   if e.missing then
@@ -407,7 +453,7 @@ def CriterionEntry.lines (style : Style) (term : Name → String) (e : Criterion
   for t in e.unused do
     lines := lines.push (missingLine style 4 s!"no proposition that formalizes it uses the declaration of {term t}")
   if e.unimplemented then
-    lines := lines.push (missingLine style 4 "no implementation follows a definition of it with `follows`")
+    lines := lines.push (missingLine style 4 "no implementation follows a predicate, a function or an action of its propositions with `follows`")
   return lines
 
 /--

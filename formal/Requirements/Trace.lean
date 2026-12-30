@@ -228,8 +228,8 @@ tests of a project against its formal base. It shall report:
   whose requirement is withdrawn;
 - every spec declaration that a comment names and that does not exist in the
   formal base, that `checks` names and that is not a proposition, or that
-  `follows` names and that is neither linked to a term nor a definition
-  that a formalized criterion rests on;
+  `follows` names and that is neither linked to a term nor what a formalized
+  criterion rests on, such as a definition or a type;
 - every criterion whose decided verification level is `tested` that no comment
   of a test links to.
 -/
@@ -256,25 +256,25 @@ requirement TRACE_005 where
     criterion checks_proposition proved
       if "`kukw check-links` is run at the root of a project and a name after `checks` is a declaration of the {formal_base} that is neither a theorem, nor a {veil_property}, nor a {temporal_property}, nor a trusted invariant of a Veil model"
       shall "report it"
-    /-- `kukw check-links` reports each name after `follows` that is neither linked to a term by a spec, nor a definition that code can follow. -/
+    /-- `kukw check-links` reports each name after `follows` that neither represents a term nor is one that a proposition lets code follow. -/
     criterion follows_linked proved
-      if "`kukw check-links` is run at the root of a project, and a name after `follows` is a declaration of the {formal_base} that no {spec_link} links to a term, and that no {spec_link} to an acceptance criterion lets code follow, as `followed_definitions`, `followed_model` and `not_followed` state"
+      if "`kukw check-links` is run at the root of a project, and a name after `follows` is a declaration of the {formal_base} that no {spec_link} links to a term, and that no {spec_link} to an acceptance criterion lets code follow, as `followed_declarations`, `followed_model` and `not_followed` state"
       shall "report it"
-    /-- Code can follow what the propositions of a criterion are about, also a helper that only another definition uses. -/
-    criterion followed_definitions tested
+    /-- Code can follow what the propositions of a criterion are about: definitions and types, also a helper that only another definition uses. -/
+    criterion followed_declarations tested
       when "a proposition formalizes an acceptance criterion"
-      shall "let code follow the definitions that the proposition names, directly or through other definitions and types of the {formal_base}"
-    /-- Code can follow the actions of a model whose property formalizes a criterion, and what else of a model is linked to a criterion. -/
+      shall "let code follow the definitions and the types that the proposition names, directly or through other definitions and types of the {formal_base}"
+    /-- Code can follow the actions and the state of a model whose property formalizes a criterion, and what else of a model is linked to a criterion. -/
     criterion followed_model tested
       when "declarations of a Veil model are linked to an acceptance criterion"
-      shall "let code follow these declarations, except those that `not_followed` names, and, for a {linked_property} or a {linked_temporal_property}, the actions and the initializer of its model"
+      shall "let code follow these declarations, except those that `not_followed` names, and, for a {linked_property} or a {linked_temporal_property}, the actions, the initializer, and the components of the state and the theory of its model"
     /-- A component of the state or the theory of a Veil model is named below the model, and not by the field that Veil makes of it. -/
     criterion component_name tested
       shall "name a component of the state or the theory of a Veil model, after `with` in a {spec_link} to a term, after `follows` and where it shows one, by the name of the model and the name of the component, such as `Warehouse.reserved_for`"
-    /-- Code follows no claim, which a test checks, and follows a type only where a spec links it to a term. -/
+    /-- Code follows no claim, which a test checks, no part of a type, unless it represents a term, and nothing that only Veil names. -/
     criterion not_followed tested
-      if "a name after `follows` is a theorem, a {veil_property}, a {temporal_property}, a trusted invariant, a type, or a field or a constructor of a type"
-      shall "not take it as a definition that a {spec_link} to an acceptance criterion lets code follow"
+      if "a name after `follows` is a theorem, a {veil_property}, a {temporal_property}, an assumption or a trusted invariant of a Veil model, a field or a constructor of a type, or what Veil makes for a Veil model and no spec writes, such as the structure of the state or the class of an `enum`"
+      shall "not take it as a declaration that a {spec_link} to an acceptance criterion lets code follow"
     /-- `kukw check-links` reads the declarations of the modules of the formal base, and tells theorems, properties and other declarations apart. -/
     criterion reads_formal_base tested
       when "`kukw check-links` is run at the root of a project"
@@ -351,8 +351,8 @@ requirement TRACE_006 where
 
 /--
 Kukw shall report what the implementation of a project leaves out: every
-formalized acceptance criterion of whose definitions no implementation follows
-one, and every declaration of a spec that is linked to a term and that no
+formalized acceptance criterion of whose predicates, functions and actions no
+implementation follows one, and every declaration of a spec that is linked to a term and that no
 implementation follows. It shall also report every term that no acceptance
 criterion refers to, every term to which the specs link more than once, and every
 term that a criterion to be formalized refers to and that no declaration represents, or
@@ -362,14 +362,18 @@ not formalized needs no link of the implementation: its tests run the code.
 requirement TRACE_007 where
   title := "Report criteria and terms whose links are missing, repeated or not used"
   acceptance
-    /-- `kukw check-links` reports exactly the formalized criteria at `modelChecked` or `proved` of whose own definitions no well-formed `follows` comment names one. A criterion without a proposition is reported by `TRACE_003` instead. -/
+    /-- `kukw check-links` reports exactly the formalized criteria at `modelChecked` or `proved` of whose predicates, functions and actions no well-formed `follows` comment names one. A criterion without a proposition is reported by `TRACE_003` instead. -/
     criterion missing_implementation proved
       when "`kukw check-links` is run at the root of a project"
-      shall "report as not implemented exactly the acceptance criteria of the declared requirements whose decided {verification_level} is `modelChecked` or `proved`, that a proposition formalizes, and for which no well-formed `follows` comment names a definition that `own_definitions` gives"
-    /-- The definitions that show that a criterion is implemented are those that its propositions name themselves, and the actions of the model of its properties. A helper that only another definition uses is not among them. -/
-    criterion own_definitions tested
-      when "`kukw check-links` finds the definitions that show that an acceptance criterion is implemented"
-      shall "take those that `TRACE_005.followed_definitions` and `TRACE_005.followed_model` let code follow for the links to the criterion, except the ones that its propositions name only through other definitions or types"
+      shall "report as not implemented exactly the acceptance criteria of the declared requirements whose decided {verification_level} is `modelChecked` or `proved`, that a proposition formalizes, and for which no well-formed `follows` comment names a declaration that `shows_implementation` gives"
+    /-- The words of a proposition are the declarations of the formal base that its text writes. What only Lean or Veil adds to it is none, and neither is a claim, such as a theorem that it applies. A field or a constructor is a word itself only when it represents a term. -/
+    criterion written_words tested
+      when "Kukw finds the words of a proposition that formalizes an acceptance criterion"
+      shall "take the declarations of the {formal_base} that the proposition names and that its text writes as an identifier or with a notation, a field or a constructor that represents no term as its type, and one that represents a term as itself, where the proposition needs to name only its type, and, for a {linked_property} or a {linked_temporal_property}, the actions, the ghost relations, the ghost functions, and the components of the state and the theory of its model that its text writes, but nothing that `TRACE_005.not_followed` names, unless it represents a term"
+    /-- Code that follows a predicate, a function or an action shows that a criterion is implemented. A type or a record of the state does not. A proposition that writes no action of its model, such as an invariant, rests on all of them. -/
+    criterion shows_implementation tested
+      when "`kukw check-links` finds the declarations that show that an acceptance criterion is implemented"
+      shall "take among the words of its propositions the predicates, the functions and the actions, and, for a {linked_property} or a {linked_temporal_property} that writes no action, every action of its model"
     /-- `kukw check-links` reports exactly the declarations linked to a term that no well-formed `follows` comment names. A term without a declaration needs no implementation that follows it. -/
     criterion unfollowed_declaration proved
       when "`kukw check-links` is run at the root of a project"
@@ -394,10 +398,10 @@ requirement TRACE_007 where
     criterion unused_hint tested
       when "`kukw check-links` reports a term whose declaration no proposition of a criterion uses"
       shall "say in the report that the criterion may speak of another concept, which needs a term of its own"
-    /-- A proposition uses a declaration when it names it, or names a declaration in whose own type it occurs, such as a field of a structure or a function. What only the definition of a declaration contains, or another field of a structure, is not a use, and neither is what an action of a Veil model contains, or a component of its state that the proposition does not name. -/
+    /-- A proposition uses a declaration when it names it, writes it as a field or a constructor of a type that it names, or names a declaration in whose own type it occurs, such as a field of a structure or a function. What only the definition of a declaration contains, or another field of a structure, is not a use, and neither is what an action of a Veil model contains, or a component of its state that the proposition does not name. -/
     criterion declaration_use tested
       when "`kukw check-links` finds whether a proposition uses a declaration"
-      shall "take as the propositions of a criterion at `proved` what the links to it state after `as`, and as those of a criterion at `modelChecked` the expression of each {linked_property}, and take a declaration as used by a proposition when the proposition names it, or names a declaration in whose own type it occurs, such as a field of a structure, a constructor or a function, and when it is an action or a component of the state or the theory of a Veil model only when the text of the proposition writes it, but not when it occurs only in the definition of a declaration that the proposition names, in a field of a structure that the proposition does not name, in an action of a Veil model, or in a component of its state that the proposition does not name"
+      shall "take as the propositions of a criterion at `proved` what the links to it state after `as`, and as those of a criterion at `modelChecked` the expression of each {linked_property}, and take a declaration as used by a proposition when the proposition names it, or writes it as a field or a constructor of a type that it names, also where Lean does not keep it, such as a field of a structure that is written in braces, or names a declaration in whose own type it occurs, such as a field of a structure, a constructor or a function, and when it is an action or a component of the state or the theory of a Veil model only when the text of the proposition writes it, but not when it occurs only in the definition of a declaration that the proposition names, in a field of a structure that the proposition does not name, in an action of a Veil model, or in a component of its state that the proposition does not name"
     /-- The report of `kukw check-links` names what this requirement states, each criterion that is not implemented with its level, and counts the criteria and the terms whose implementation it checked. -/
     criterion report tested
       when "`kukw check-links` is run at the root of a project"

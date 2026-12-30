@@ -402,6 +402,29 @@ formalizes test_flag with Switch
 #guard_msgs in
 formalizes test_set with Switch
 
+/-- A notation that binds a variable `x` of its own. -/
+macro "for_each " p:term:max : term => `(∀ x, $p x)
+
+veil module ScopeTest
+
+individual x : Bool
+
+#gen_state
+
+-- A variable that a macro binds is another one than what the text calls by the same name,
+-- such as the `x` of `fun | …`.
+-- kukw: tests TRACE_007.declaration_use, TRACE_007.written_words
+run_cmd do
+  let some mod ← currentModel? | Lean.throwError "no model"
+  for (text, expected) in [("(fun | true => x | false => True) b", #[`ScopeTest.x]), ("for_each (fun i => x)", #[`ScopeTest.x]),
+      ("for_each (fun x => x)", #[])] do
+    let .ok written := Lean.Parser.runParserCategory (← Lean.getEnv) `term text | Lean.throwError "{text} does not parse"
+    let expanded ← expandNotations written
+    unless (← writtenParts mod expanded) == expected && (← writtenInModel mod #[`ScopeTest.x] expanded) == expected do
+      Lean.throwError "{text} is seen to write {← writtenParts mod expanded}"
+
+end ScopeTest
+
 veil module TermTest
 
 individual flag : Bool
@@ -460,15 +483,27 @@ formalizes test_set with near_refl
 
 -- The actions and the components that a text writes are found by their names, but not where
 -- Lean looks a name up elsewhere: a constructor, a field, or the name of an argument.
+-- Neither is a variable that the text binds, but outside its scope the name is one.
 -- kukw: tests TRACE_007.declaration_use
 run_cmd do
   let some mod ← currentModel? | Lean.throwError "no model"
   for (written, expected) in [(← `(near flag true ∧ TermTest.flag), #[`TermTest.near, `TermTest.flag]),
       (← `(is_set ∧ ∀ k : Kind, k = .flag), #[]), (← `(x.flag ∧ (f x).flag ∧ Kind.set_flag), #[]),
       (← `(x |>.flag near), #[`TermTest.near]), (← `(g (flag := near)), #[`TermTest.near]),
-      (← `(({ flag := near } : Kind)), #[`TermTest.near]), (← `(set_flag), #[`TermTest.set_flag])] do
-    unless writtenParts mod written == expected do
-      Lean.throwError m!"{written} is seen to write {writtenParts mod written}"
+      (← `(({ flag := near } : Kind)), #[`TermTest.near]), (← `(set_flag), #[`TermTest.set_flag]),
+      (← `(∀ set_flag, set_flag = flag), #[`TermTest.flag]), (← `(∃ set_flag : Nat, set_flag = 0), #[]),
+      (← `(∀ (n set_flag : Nat), set_flag = n), #[]), (← `((fun (set_flag : Nat) n => set_flag = n) = fun set_flag => set_flag.succ), #[]),
+      (← `((∀ set_flag, set_flag = 0) ∧ set_flag), #[`TermTest.set_flag]),
+      (← `([tlfml| □ (∀ set_flag, ⌜ set_flag ⌝)]), #[]), (← `([tlfml| ∃ set_flag : Nat, ⌜ set_flag = 0 ⌝]), #[]),
+      (← `([tlfml| □ (∀ n, (⟨ set_flag n ⟩ → ⌜ flag ⌝))]), #[`TermTest.set_flag, `TermTest.flag]),
+      -- `let`, `have` and patterns bind variables too, and what is declared is not seen in its own value.
+      (← `(let set_flag := near; set_flag), #[`TermTest.near]), (← `(have set_flag := set_flag; flag), #[`TermTest.set_flag, `TermTest.flag]),
+      (← `(let (set_flag, y) := z; set_flag), #[]), (← `(let f (set_flag : Nat) := set_flag; f), #[]),
+      (← `(match p with | (set_flag, .near) => set_flag | _ => flag), #[`TermTest.flag]),
+      (← `(match p with | .set_flag => set_flag | true => flag), #[`TermTest.set_flag, `TermTest.flag])] do
+    let written ← expandNotations written
+    let found ← writtenParts mod written
+    unless found == expected do Lean.throwError m!"{written} is seen to write {found}"
 
 -- A `ghost function` gives a type that may speak of the state of the model.
 -- kukw: tests TRACE_006.accepts_link, TRACE_006.links
@@ -824,15 +859,17 @@ public structure Named where
 public theorem named_number (x : Named) : x.number = x.number := rfl
 public theorem small_zero : isSmall 0 := by simp [isSmall]
 public theorem named_flag (n : Nat) : (Named.mk n none).flag = none := rfl
+public theorem named_braces (n : Nat) : ({ number := n, flag := none } : Named) = ⟨n, none⟩ := rfl
 
 -- kukw: tests TRACE_007.declaration_use
 formalizes LINK_002.greater as ∀ x : Named, x.number = x.number with named_number
 formalizes LINK_002.greater as isSmall 0 with small_zero
 formalizes LINK_002.greater as ∀ n : Nat, (Named.mk n none).flag = none with named_flag
+formalizes LINK_002.greater as ∀ n : Nat, ({ number := n, flag := none } : Named) = ⟨n, none⟩ with named_braces
 
 -- A proposition uses a type that it names, or that occurs in the type of what it
 -- names, such as of a field, but not one that only a definition or another field of a
--- structure names.
+-- structure names. It uses a field that it writes in braces, which Lean does not keep.
 -- kukw: tests TRACE_007.declaration_use; checks MissingLinks.uses_iff
 run_cmd do
   let env ← Lean.getEnv
@@ -841,9 +878,90 @@ run_cmd do
     let some link := (traceLinks env).find? (·.decl == decl) | Lean.throwError m!"no link of {decl}"
     return MissingLinks.uses signature link name
   for (decl, name, expected) in [(`named_number, `Named, true), (`named_number, `Option, false),
-      (`named_flag, `Option, true), (`small_zero, `Named, false), (`small_zero, `Nat, true)] do
+      (`named_flag, `Option, true), (`small_zero, `Named, false), (`small_zero, `Nat, true),
+      (`named_braces, `Named.number, true), (`named_braces, `Named.flag, true), (`named_number, `Named.number, true),
+      (`named_number, `Named.flag, false), (`named_flag, `Named.number, false)] do
     unless (← used decl name) == expected do
       Lean.throwError m!"{decl} is seen to {if expected then "not " else ""}use {name}"
+
+/-! ## What a claim writes -/
+
+namespace WrittenTest
+
+/-- A structure, whose fields are written in several ways. -/
+public structure Item where
+  number : Nat
+  label : String
+
+/-- A type with a constructor that is written without its name. -/
+public inductive Place where
+  | shelf (item : Item)
+  | gone
+
+/-- A structure with a field of the same name as one of `Item`. -/
+public structure Crate where
+  number : Nat
+
+/-- A type with a constructor of the same name as one of `Place`. -/
+public inductive Lamp where
+  | lit
+  | gone
+
+/-- A relation that a notation stands for. -/
+@[expose] public def precedes (a b : Item) : Prop := a.number < b.number
+infix:50 " ≺ " => precedes
+
+/-- A relation that an instance puts behind a symbol of Lean. -/
+@[expose] public def smaller (a b : Item) : Prop := a.number < b.number
+public instance : LT Item := ⟨smaller⟩
+
+/-- A function that a coercion adds. -/
+@[expose] public def itemNumber (i : Item) : Nat := i.number
+public instance : Coe Item Nat := ⟨itemNumber⟩
+
+/-- A predicate that is applied with a dot. -/
+@[expose] public def Item.first (i : Item) : Prop := i.number = 0
+
+/-- A constraint that only `SmallItem` has. -/
+@[expose] public def small (i : Item) : Prop := i.number < 3
+
+/-- A type with a constraint. -/
+public abbrev SmallItem := { i : Item // small i }
+
+end WrittenTest
+
+open WrittenTest in
+-- What a proposition writes is found from what Lean records for its text: an identifier,
+-- also after a dot, a field, a constructor or a structure in braces or angle brackets,
+-- and a notation, in the order of the text, each once. What Lean adds is left out: the
+-- constraint of a type, a coercion, an instance, and the type of a variable or of `_`.
+-- kukw: tests TRACE_007.written_words
+run_cmd do
+  let written (stx : Lean.Term) : Lean.Elab.Command.CommandElabM (Array Lean.Name) := do
+    let (_, written) ← Lean.Elab.Command.liftTermElabM <| withWritten do
+      let proposition ← Lean.Elab.Term.elabType stx
+      Lean.Elab.Term.synthesizeSyntheticMVarsNoPostponing
+      Lean.instantiateMVars proposition
+    return written.filter (`WrittenTest).isPrefixOf
+  let parse (text : String) : Lean.Elab.Command.CommandElabM Lean.Term := do
+    match Lean.Parser.runParserCategory (← Lean.getEnv) `term text with
+    | .ok stx => return ⟨stx⟩
+    | .error e => Lean.throwError m!"{e}"
+  for (text, expected) in [
+      ("∀ i : Item, i.first ∧ i.number = 1 ∧ Item.first i", #[`WrittenTest.Item, `WrittenTest.Item.first, `WrittenTest.Item.number]),
+      ("∀ (p : Place) (i : Item), p = .shelf i ∨ .gone = p", #[`WrittenTest.Place, `WrittenTest.Item, `WrittenTest.Place.shelf, `WrittenTest.Place.gone]),
+      ("∀ p : Place, match p with | .shelf _ => True | _ => False", #[`WrittenTest.Place, `WrittenTest.Place.shelf]),
+      ("∃ i j : Item, i ≺ j", #[`WrittenTest.Item, `WrittenTest.precedes]),
+      ("∃ i j : Item, i < j", #[`WrittenTest.Item]),
+      ("∃ i : Item, (i : Nat) = 0", #[`WrittenTest.Item]),
+      ("∃ i : SmallItem, i.1.number = 0", #[`WrittenTest.SmallItem, `WrittenTest.Item.number]),
+      ("∃ small : Nat, ∃ i : SmallItem, i.1 = i.1 ∧ small = 0", #[`WrittenTest.SmallItem]),
+      ("∀ p : Place, p = .shelf ⟨0, \"\"⟩", #[`WrittenTest.Place, `WrittenTest.Place.shelf, `WrittenTest.Item.mk]),
+      ("∀ p : Place, p = .shelf { number := 0, label := \"\" }",
+        #[`WrittenTest.Place, `WrittenTest.Place.shelf, `WrittenTest.Item.mk, `WrittenTest.Item.number, `WrittenTest.Item.label]),
+      ("∀ x, x = Item.mk 0 \"\"", #[`WrittenTest.Item.mk])] do
+    let found ← written (← parse text)
+    unless found == expected do Lean.throwError m!"`{text}` is seen to write {found}, not {expected}"
 
 /-- A type of a component of the state. -/
 public abbrev Colour := Nat
@@ -903,6 +1021,30 @@ formalizes LINK_001.one_leader with light
 formalizes LINK_002.greater as □ (∀ n, (⟨ light n ⟩ → ⌜ shining n ∨ ¬ shining n ⌝)) with always_boolean
 formalizes LINK_002.greater as □ (∀ n, (⟨ light n ⟩ → ⌜ ∀ l : Lit, shining l.1 ⌝)) with always_lit
 
+open WrittenTest in
+-- In a model, a name is found from the text: a relation behind a notation, a constructor
+-- and a field by their last part, but only among what the claim names, and no variable
+-- that the text binds.
+-- kukw: tests TRACE_007.written_words
+run_cmd do
+  let some mod ← currentModel? | Lean.throwError "no model"
+  let names := #[`NamesTest.lit, `NamesTest.shining, `NamesTest.light, `WrittenTest.precedes, `WrittenTest.Item.number, `WrittenTest.Place.shelf]
+  for (written, expected) in [(← `(shining n ∧ lit n ∧ NamesTest.shining m), #[`NamesTest.shining, `NamesTest.lit]),
+      (← `(i ≺ j ∧ lit n), #[`WrittenTest.precedes, `NamesTest.lit]), (← `(p = .shelf i ∧ i.number = 0), #[`WrittenTest.Place.shelf, `WrittenTest.Item.number]),
+      (← `(small i ∧ rest ∧ i.label = l), #[]),
+      (← `(∀ (light : Nat) (lit : WrittenTest.Item), lit.number = light), #[`WrittenTest.Item, `WrittenTest.Item.number]),
+      (← `(x = .gone), #[]), (← `(x = { number := 0, label := l }), #[])] do
+    let found ← writtenInModel mod names (← expandNotations written)
+    unless found == expected do Lean.throwError m!"{written} is seen to write {found}"
+  -- In a pattern and in braces, only the parts of what the claim builds or matches are found.
+  let names := names ++ #[`WrittenTest.Item.mk, `WrittenTest.Place.gone, `WrittenTest.Crate, `WrittenTest.Lamp]
+  for (written, expected) in [
+      (← `(match p with | .gone => True | .shelf i => lit i.number), #[`WrittenTest.Place.gone, `WrittenTest.Place.shelf, `NamesTest.lit, `WrittenTest.Item.number]),
+      (← `(match p with | WrittenTest.Place.gone => True | _ => False), #[`WrittenTest.Place.gone]),
+      (← `(x = { number := 0, label := l }), #[`WrittenTest.Item.number, `WrittenTest.Item.label])] do
+    let found ← writtenInModel mod names (← expandNotations written)
+    unless found == expected do Lean.throwError m!"{written} is seen to write {found}"
+
 end NamesTest
 
 -- A model whose state has a component with the type `Colour`.
@@ -928,13 +1070,15 @@ after_init {
 safety [boolean] shining N ∨ ¬ shining N
 safety [any_colour] painted N C ∨ ¬ painted N C
 safety [same_colour] current = current
+safety [in_braces] ({ number := 0, label := "" } : WrittenTest.Item) = ⟨0, ""⟩ ∧ ∀ c : WrittenTest.Crate, c = c
+safety [in_pattern] ∀ p : WrittenTest.Place, (match p with | .gone => True | _ => True) ∧ ∀ l : WrittenTest.Lamp, l = l
 #guard_msgs (drop warning) in
 safety [lit_shines] ∀ l : Lit, shining l.1
 
 #guard_msgs (drop warning) in
 #gen_spec
 
-formalizes LINK_001.one_leader with boolean, any_colour, same_colour, lit_shines
+formalizes LINK_001.one_leader with boolean, any_colour, same_colour, lit_shines, in_braces, in_pattern
 
 end NamesOfProperty
 
@@ -956,6 +1100,23 @@ run_cmd do
     unless named.qsort Lean.Name.lt == expected do
       Lean.throwError m!"{decl} is seen to name {named}"
 
+-- What a formula or a property writes is found in the order of its text, each once: the
+-- actions and the components, and the ghost relations and functions of the model. What
+-- Veil adds is left out, also the type of a component, such as `Colour` of `painted`, and
+-- an action that is linked itself writes nothing.
+-- kukw: tests TRACE_007.written_words
+run_cmd do
+  let env ← Lean.getEnv
+  for (decl, expected) in [(`NamesTest.always_boolean, #[`NamesTest.light, `NamesTest.shining]),
+      (`NamesTest.always_lit, #[`NamesTest.light, `NamesTest.Lit, `NamesTest.shining]), (`NamesTest.light, #[]),
+      (`NamesOfProperty.boolean, #[`NamesOfProperty.shining]), (`NamesOfProperty.any_colour, #[`NamesOfProperty.painted]),
+      (`NamesOfProperty.same_colour, #[`NamesOfProperty.current]),
+      (`NamesOfProperty.lit_shines, #[`NamesOfProperty.Lit, `NamesOfProperty.shining])] do
+    let some link := (traceLinks env).find? (·.decl == decl) | Lean.throwError m!"no link of {decl}"
+    let written := link.written.filter fun n => (`NamesTest).isPrefixOf n || (`NamesOfProperty).isPrefixOf n || n == `Colour
+    unless written == expected do
+      Lean.throwError m!"{decl} is seen to write {written}"
+
 -- What only the guard of an action contains, here `Lit`, is not used by a claim that
 -- names the action, although Veil puts it into the type of the action.
 -- kukw: tests TRACE_007.declaration_use
@@ -965,6 +1126,14 @@ run_cmd do
   unless info.type.getUsedConstants.contains `NamesTest.Lit do Lean.throwError "the type of the action does not name `Lit`"
   let some link := (traceLinks env).find? (·.decl == `NamesTest.always_boolean) | Lean.throwError "no link"
   let uses := MissingLinks.uses (MissingLinks.signatures env) link
+  -- A field in braces and a constructor in a pattern are used, but not those of the same
+  -- name of another type that the claim names.
+  for (decl, name, expected) in [(`NamesOfProperty.in_braces, `WrittenTest.Item.number, true), (`NamesOfProperty.in_braces, `WrittenTest.Crate.number, false),
+      (`NamesOfProperty.in_pattern, `WrittenTest.Place.gone, true), (`NamesOfProperty.in_pattern, `WrittenTest.Lamp.gone, false)] do
+    let some link := (traceLinks env).find? (·.decl == decl) | Lean.throwError "no link"
+    unless link.names.contains (typeOfPart env name) && MissingLinks.uses (MissingLinks.signatures env) link name == expected &&
+        link.written.contains name == expected do
+      Lean.throwError m!"{decl} is seen to {if expected then "not " else ""}use {name}: {link.names}, {link.written}"
   unless uses `NamesTest.light && uses `NamesTest.shining && !uses `NamesTest.Lit && !uses `NamesTest.lit && !uses `NamesTest.rest do
     Lean.throwError "the claim is seen to use something else"
 

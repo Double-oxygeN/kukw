@@ -131,10 +131,10 @@ The verification level of a criterion is how strongly it is guaranteed. The leve
 | `modelChecked` | Properties of a Veil model formalize it, and model checking checks them. | Only declarations of Veil models, each linked inside its model, at least one of them a property. |
 | `proved` | A spec formalizes it, and its proofs are complete. | Theorems with their propositions, and temporal properties of Veil models linked inside their models with their formulas ([Propositions in Veil's temporal logic](#temporal-propositions)), whose proofs are complete. |
 
-At `modelChecked` and `proved`, the implementation follows the definitions of the propositions, with `follows` comments ([docs/trace-links.md](trace-links.md#what-a-comment-names)). At every level, a spec links to the criterion only theorems, with their propositions, and declarations of a Veil model inside that model, as `TRACE_001` states. The declaration that represents what a term of the [glossary](#glossary) names is linked to the term instead.
+At `modelChecked` and `proved`, the implementation follows the predicates, the functions and the actions that the propositions write, with `follows` comments ([docs/trace-links.md](trace-links.md#what-a-comment-names)). At every level, a spec links to the criterion only theorems, with their propositions, and declarations of a Veil model inside that model, as `TRACE_001` states. The declaration that represents what a term of the [glossary](#glossary) names is linked to the term instead.
 
 - The level of each criterion is decided during clarification, for each criterion on its own: the project chooses how strongly each criterion is to be guaranteed (see [docs/vision.md](vision.md#formalize-what-matters)). A criterion is decided at `modelChecked` or `proved` only when a spec can formalize it.
-- `kukw check-links` reports a criterion at `proved` that no spec links to, a criterion at `modelChecked` to which no property of a Veil model is linked, and every link that the level of its criterion does not allow, as `TRACE_003` states, a criterion at `tested` that no test names, as `TRACE_005` states, and a formalized criterion at `modelChecked` or `proved` of whose definitions no implementation follows one, or whose propositions do not use the declaration of a term that it refers to ([below](#use-of-declarations)), as `TRACE_007` states.
+- `kukw check-links` reports a criterion at `proved` that no spec links to, a criterion at `modelChecked` to which no property of a Veil model is linked, and every link that the level of its criterion does not allow, as `TRACE_003` states, a criterion at `tested` that no test names, as `TRACE_005` states, and a formalized criterion at `modelChecked` or `proved` of whose predicates, functions and actions no implementation follows one, or whose propositions do not use the declaration of a term that it refers to ([below](#use-of-declarations)), as `TRACE_007` states.
 - `kukw check-axioms` checks that the proofs of what is linked to a criterion at `proved` are complete, as `TRACE_002` and `CHECK_001` state. Below `proved`, a proof may depend on `sorryAx`.
 
 <a id="ears-and-veil"></a>
@@ -275,6 +275,7 @@ formalizes ship with ship
 - A component of the state or the theory of a Veil model is named by the model and its own name, such as `Warehouse.reserved_for`, also in a `kukw:` comment, or, in a link inside the model, by its own name alone, as `TRACE_005` states.
 - A basic type of a Veil model, `type item` or `enum zone = { ambient, chilled }`, is no declaration of Lean. When a term names it, give it a name with `theory ghost function Cargo : Type := item`, and link that. A value of an `enum` gets a name too, such as with `theory ghost relation is_chilled (z : zone) := z = chilled`: a link of the value itself is an error, because the name that Veil makes for it stands in no spec.
 - A predicate serves better than a type of the values that satisfy it when propositions apply it: `¬ used n` is shorter than `¬ ∃ i : UsedId, i.1 = n`. A type serves better where propositions quantify over the values or a function takes them.
+- A value of a type often comes up as a condition, such as `o.status = .shipped`. Then define a predicate for it, `def isShipped (o : Order) : Prop := o.status = .shipped`, and link that instead of the constructor. A constructor serves where a proposition takes it as a value, such as `allows .shipped o`, or where it holds data, such as `Event.ship o`.
 
 A link does not mean that the declaration can decide whether something is what the term names.
 For example, a requirement says that a user who has not logged in for 365 days since the last login date and time is deleted, and "last login date and time" is a term.
@@ -326,6 +327,7 @@ These questions help to find where they do not:
 | --- | --- |
 | A type | What in the code stands for each value of the type? |
 | A component of the state | How is the record of the code read, to tell whether the component holds? Are the states that the code cannot record excluded by a proof? |
+| A constructor | Do the propositions take it as a value, or would a predicate say better what the term names? |
 | A predicate, a function or an action | Does the code have the same conditions, and the same result or change? Can something come in between, where the action is one step? |
 | A declaration that two specs use | Does what it names begin and end with the same events, is it under the same constraints, and does a change of one meaning always change the other? |
 
@@ -354,13 +356,14 @@ When two specs need different views of the same thing, the declaration holds wha
 
 #### The use of the declarations of terms
 
-`TRACE_007` states when a proposition uses a declaration: it names it, or it names a declaration in whose own type it occurs, such as a field of a structure, a constructor or a function.
+`TRACE_007` states when a proposition uses a declaration: it names it, it writes it as a field or a constructor of a type that it names, or it names a declaration in whose own type it occurs, such as a field of a structure, a constructor or a function.
 For example, the predicate linked to the term "in use" is `used`, and the type linked to the term "tracking number" is `TrackingNumber`:
 
 | Proposition | Uses the declaration |
 | --- | --- |
 | `¬ used next` | `used`: yes, it names it. |
 | `(find s).isSome`, with `find : String → Option TrackingNumber` | `TrackingNumber`: yes, the type of `find` names it. |
+| `receive r = { item := r.item, day := r.day + 3 }`, with the field `Order.day` linked to a term | `Order.day`: yes, it writes the field in braces. |
 | `¬ (declared next ∨ withdrawn next)` | `used`: no, it uses what `used` is defined with. |
 | `isFree next`, with `def isFree (n : Id) : Prop := ¬ used n` | `used`: no, only the definition of `isFree` names it. |
 
@@ -372,6 +375,26 @@ For example, the predicate linked to the term "in use" is `used`, and the type l
 - Of a formula or a property of a Veil model, what it writes itself counts, such as an action in `⟨ ship i o ⟩` or a component of the state, and not what an action that it names requires or does. The type of a component of the state or the theory counts when the formula or the property names the component, as that of a field does. A formula with a type that a `ghost function` gives is proved by unfolding the type before `unveil_temporal`, such as with `simp only [Area, Subtype.exists]`. Veil cannot generate a proof of a verification condition for every action or property that uses such a type itself.
 - When a proposition is written over a type with a constraint, such as `∀ p : PlainPath, …`, the constraint need not be repeated as a hypothesis, and that a value has the constraint is stated as `∃ p : PlainPath, p.1 = s`.
 - Whether the proposition says the right thing of the declaration is judged in review, such as whether a type stands only in a hypothesis that nothing needs.
+
+<a id="words"></a>
+
+#### The words of the propositions
+
+What a proof shows of the code depends on every declaration that the proposition speaks of, also on one that represents no term.
+`kukw show-requirements` shows below each criterion at `modelChecked` or `proved` the words of its propositions, as `VIEW_001` states: the declarations that their text writes, each with the term that it represents and the code that follows it.
+
+```text
+Words of the propositions:
+  Warehouse.ship: represents ship
+    followed at src/shipping.py:12-40
+  Warehouse.available: represents no term
+    followed at src/stock.py:8-15
+  Warehouse.Route: represents no term, and no code follows it
+```
+
+- `TRACE_007` states what the words are. What only Lean or Veil adds to a proposition is none, such as the constraint of a type, and a field or a constructor counts as its type, unless it represents a term itself. A type that only annotates, such as `Count` in `(size o : Count)`, is none when Lean leaves it out of the proposition. A theorem that the proposition applies is none, and neither is a value of an `enum` of a Veil model.
+- A word without a term or without code is no error. Many declarations only help to state a proposition, and words become terms step by step ([docs/vision.md](vision.md#terms)).
+- In review, ask of a word without a term whether the requirement leaves something unexplained that its reader needs to know. Ask of a word without code what in the code stands for it, and whether the proof still says something of the code when nothing does. Ask also whether it is what the system does: one predicate, function or action with code is enough for `kukw check-links`, so in `∀ o, isShipped o → isShipped (update o)`, code for `isShipped` alone hides that `update` has none.
 
 <a id="ids-and-areas"></a>
 

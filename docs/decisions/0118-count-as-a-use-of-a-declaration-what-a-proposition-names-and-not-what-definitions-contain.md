@@ -30,6 +30,7 @@ This was asked in [#159](https://github.com/Double-oxygeN/kukw/issues/159).
 Chosen option: "The proposition names the declaration, or one in whose own type it occurs, and writes an action or a component of the state", because the proposition then shows what it speaks of, and a field or a constructor of a type counts without repeating its name.
 
 - Actions and components are looked up among the names that the text of a property or a formula writes, because the definition that Veil makes of it does not tell which ones the text names.
+- A field or a constructor that the text writes counts when the proposition names its type, also where Lean does not keep it, such as `day` in `{ day := d }`. So what `kukw show-requirements` shows as a word that represents a term is a use of it too.
 - What the guards of an action need is a part of its type in Lean, and is not counted: the action contains it.
 - 0102 compared the options for types, on 85 pairs of a criterion and a term that it refers to and 1258 other pairs. The chosen rule found a use in 34 and 33 of them, and the one through definitions in 34 and 58, so that it accepts more without finding more.
 
@@ -42,7 +43,6 @@ This record supersedes 0102.
 * Good, because a proposition about a large structure or function does not use every declaration in it.
 * Bad, because a predicate that shortens a proposition hides the use of a declaration in its definition, so that the proposition is written out.
 * Bad, because Kukw depends on how Veil defines a property and a formula, which may change with Veil.
-* Bad, because a variable of a formula that has the name of an action counts as the action.
 
 ## Pros and Cons of the Options
 

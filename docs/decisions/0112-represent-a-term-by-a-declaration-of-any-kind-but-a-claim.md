@@ -32,7 +32,7 @@ Chosen option: "A declaration of any kind but a claim", because a proof speaks o
 
 - What states a claim is a theorem or another declaration whose type is a proposition, and a property, a temporal property, an assumption or a trusted invariant of a Veil model. It is linked to a criterion, if to anything.
 - An assumption is a claim too, although nothing proves it: code does not do what it says, but relies on it.
-- What 0107, 0109, "Report a term that no criterion refers to", and 0111, "Let code follow the definitions that the propositions of any criterion use", say of the type that is linked to a term holds of its declaration, whatever its kind.
+- What 0107, 0109, "Report a term that no criterion refers to", and 0121, "Let code follow the definitions and the types that the propositions of any criterion use", say of the type that is linked to a term holds of its declaration, whatever its kind.
 - Whether the kind fits the term is judged in review.
 
 The rules are stated by `TRACE_006`, and described in [docs/formal-base.md](../formal-base.md#links-to-terms).

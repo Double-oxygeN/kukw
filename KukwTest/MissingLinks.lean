@@ -134,12 +134,12 @@ meta def signature : Name → Array Name
 
 /-! ## Criteria without an implementation -/
 
-/-- What the link `link` lets code follow: `own`, which show that its criterion is implemented, and `others`. -/
-meta def following (link : TraceLink) (own : List Name) (others : List Name := []) : FollowedDefinitions.Followable :=
-  { link, all := .ofList (own ++ others), own := .ofList own }
+/-- What the link `link` lets code follow: `shows`, which show that its criterion is implemented, and `others`. -/
+meta def following (link : TraceLink) (shows : List Name) (others : List Name := []) : FollowedDeclarations.Followable :=
+  { link, all := .ofList (shows ++ others), shows := .ofList shows }
 
 /-- Links with what they let code follow: `d` has two claims, and `c` one and an action; `a` has none, and `b`, at `tested`, a theorem. -/
-meta def followableLinks : Array FollowedDefinitions.Followable := #[
+meta def followableLinks : Array FollowedDeclarations.Followable := #[
   following (claim `d `thm .theorem) [`Spec.size] [`Spec.helper], following (claim `d `always (.temporal #[] #[])) [`Spec.act, `Spec.set],
   following (claim `c `prop (.property #[])) [`Spec.act], following (claim `c `act .modelDeclaration) [`Spec.other],
   following (claim `b `thm .theorem) [`Spec.shown]]
@@ -148,10 +148,9 @@ meta def followableLinks : Array FollowedDefinitions.Followable := #[
 meta def unimplemented (lines : List String) : Array Name :=
   (missingImplementations followableLinks missingCriteria (missingComments lines)).map (·.name)
 
--- Only a criterion at `modelChecked` or `proved` needs an implementation. One definition
--- of one of the links to it is enough, also of a link that states no claim, such as one
--- of an action, but not a helper that its claims name only through others. A test follows
--- nothing.
+-- Only a criterion at `modelChecked` or `proved` needs an implementation. One declaration
+-- that shows it for one of the links to it is enough, but not a helper that its claims
+-- name only through others. A test follows nothing.
 -- kukw: tests TRACE_007.missing_implementation, VIEW_001.missing_links; checks MissingLinks.mem_missingImplementations, MissingLinks.level_of_claimsOf
 #guard unimplemented [] == #[`c, `d] && unimplemented ["-- kukw: follows Spec.size"] == #[`c] &&
   unimplemented ["-- kukw: follows Spec.gone, Spec.set"] == #[`c] && unimplemented ["-- kukw: follows Spec.act"] == #[] &&
@@ -178,8 +177,8 @@ meta def unimplemented (lines : List String) : Array Name :=
     repeated := #[(missingGlossary[1]!, #[`Spec.B, `Spec.B'])], unrepresented := #[(missingGlossary[0]!, #[missingCrit `d .proved, missingCrit `c .modelChecked])]
     unused := #[(missingGlossary[1]!, #[missingCrit `d .proved, missingCrit `c .modelChecked])] } : Result).lines == #[
   "Checked the implementation of 4 criteria at modelChecked or proved and of 1 term with a declaration.",
-  "error: MISS_001.d is at proved, but no implementation follows a definition that its propositions name, or an action of its model, with `follows`",
-  "error: MISS_001.c is at modelChecked, but no implementation follows a definition that its propositions name, or an action of its model, with `follows`",
+  "error: MISS_001.d is at proved, but no implementation follows a predicate, a function or an action that its propositions write, or an action of a model whose property writes none, with `follows`",
+  "error: MISS_001.c is at modelChecked, but no implementation follows a predicate, a function or an action that its propositions write, or an action of a model whose property writes none, with `follows`",
   "error: Spec.a is linked to the term a, but no implementation follows it with `follows`",
   "error: no acceptance criterion refers to the term a",
   "error: the term b is linked more than once, to Spec.B, Spec.B': one declaration represents a term in all specs",

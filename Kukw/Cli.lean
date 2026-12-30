@@ -43,6 +43,7 @@ def hasFormalBase (dir : System.FilePath) : IO Bool := do
     return true
   Kukw.Config.pathExists (dir / "lakefile.toml")
 
+-- kukw: follows FormalBaseDir.readBase
 /--
 The settings of the project whose root is the working directory, as
 `kukw.config.toml` there sets them, with the directory of the formal base,
@@ -77,6 +78,7 @@ def findFormalBase (command : String) : IO (Except UInt32 Kukw.Config.Settings) 
     return .error 1
   return .ok settings
 
+-- kukw: end
 /--
 The search path of the formal base in the directory `dir`, as `lake env` gives it:
 the build directories of the package and its dependencies, and the library of

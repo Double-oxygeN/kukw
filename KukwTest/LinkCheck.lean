@@ -237,7 +237,7 @@ run_cmd do
     "error: COVER_003.with_theorem is at modelChecked, but it links cover_first, which is not a declaration of a Veil model linked inside that model",
     "Checked 1 trace link comment in 1 file, and the tests of 1 criterion at tested.",
     "Checked the implementation of 8 criteria at modelChecked or proved and of 0 terms with a declaration.",
-    "error: COVER_001.third is at proved, but no implementation follows a definition that its propositions name, or an action of its model, with `follows`"] ++ "\n"
+    "error: COVER_001.third is at proved, but no implementation follows a predicate, a function or an action that its propositions write, or an action of a model whose property writes none, with `follows`"] ++ "\n"
   unless result.report == expected do
     Lean.throwError m!"unexpected report:\n{result.report}"
 

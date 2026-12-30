@@ -26,6 +26,7 @@ namespace Kukw
 
 open Lean
 
+-- kukw: follows SpecLinks.Linked
 /-- What a link of a spec links to a criterion. -/
 inductive Linked where
   /-- A theorem, linked with the proposition that it proves. -/
@@ -59,6 +60,7 @@ inductive Linked where
   | modelDeclaration
   deriving Repr, BEq, Inhabited
 
+-- kukw: follows SpecLinks.CriterionLink
 /--
 A trace link from a declaration of a spec to the acceptance criterion that it
 formalizes: a theorem, linked with the proposition that it proves, or a
@@ -85,12 +87,21 @@ structure TraceLink where
   /--
   The declarations that the claim names, as `statedNames` gives them: the
   proposition or the formula after `as`, or the expression of a property of a Veil
-  model, with the actions and the components of the model that its text writes. It
-  is empty for any other declaration, which states no claim.
+  model, with the actions and the components of the model that its text writes, and
+  the fields and the constructors that `withPartsOfTypes` adds. It is empty for any other
+  declaration, which states no claim.
   -/
   names : Array Name := #[]
+  /--
+  What the text of the claim writes itself, in the order in which it is first
+  written, each once: declarations, also as a field, a constructor or a notation, and
+  the actions and the components of the model of a property or a formula. Some of them
+  may not be among `names`.
+  -/
+  written : Array Name := #[]
   deriving Repr, BEq, Inhabited
 
+-- kukw: follows SpecLinks.TermLink
 /-- A trace link to a term of the glossary from the declaration that represents what the term names in the specs. -/
 structure TermLink where
   /-- The reference name of the term, such as `veil_property`. -/
@@ -116,7 +127,7 @@ inductive SpecLink where
   | term (link : TermLink)
   deriving Repr, BEq, Inhabited
 
--- kukw: end
+-- kukw: follows RequirementIds.linked
 /-- The trace links declared with `formalizes`, collected across imported modules. -/
 initialize specLinkExt : SimplePersistentEnvExtension SpecLink (Array SpecLink) ←
   registerSimplePersistentEnvExtension {
@@ -170,6 +181,24 @@ def componentField? (env : Environment) (component : Name) : Option Name :=
     if (componentName? env field).isSome then some field else none
   | _ => none
 
+/--
+Whether the declaration `decl` of `env` is one that Veil makes for a model, and that no
+spec writes: the structures of the state and the theory, and the class and the type of an
+`enum`, each with what is declared below it. The endings of the names are Veil's, and are written here so
+that a program that reads an environment does not import Veil; the tests check that
+they agree.
+-/
+def isVeilInternal (env : Environment) (decl : Name) : Bool :=
+  go (privateToUserName decl)
+where
+  /-- Whether `name`, or a name above it, is one that Veil makes. -/
+  go : Name → Bool
+    | .str model last =>
+      (env.contains (model ++ `State) && env.contains (model ++ `Theory) &&
+        (last == "State" || last == "Theory" || last.endsWith "_EnumClass" || last.endsWith "_IndT")) || go model
+    | .num model _ => go model
+    | .anonymous => false
+
 /-- Whether the declaration `decl` of `env` is an action of a Veil model, or what initializes it. Veil defines the transition of each below its name; the tests check that it is found. -/
 def isVeilAction (env : Environment) (decl : Name) : Bool :=
   env.contains (decl ++ `ext ++ `tr)
@@ -189,6 +218,27 @@ def veilAssumptionsName : Name := `Assumptions
 def progressTheoremName : Name := `progress ++ `_proof
 
 /-! ## What a claim names -/
+
+/--
+The type of which `name` is a field or a constructor, and `name` itself when it is
+neither.
+-/
+def typeOfPart (env : Environment) (name : Name) : Name :=
+  if let some type := env.getProjectionStructureName? name then type
+  else match env.find? name with
+    | some (.ctorInfo constructor) => constructor.induct
+    | _ => name
+
+/--
+`names`, what a claim names, with the fields and the constructors among `written`, what its text writes,
+whose type `names` has. Lean does not keep the field `number` of
+`{ number := n }` in a proposition, only the constructor of the structure.
+-/
+def withPartsOfTypes (env : Environment) (names written : Array Name) : Array Name :=
+  let types := names.foldl (fun types name => types.insert (typeOfPart env name)) ({} : NameSet)
+  names ++ written.filter fun name =>
+    let type := typeOfPart env name
+    type != name && types.contains type && !names.contains name
 
 /--
 Adds to `names` the constants of `e`, a part of a property or a formula of a Veil

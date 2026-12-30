@@ -20,8 +20,8 @@ error, or a trace link with its criteria and spec declarations, or `kukw: end`,
 for which this check reports nothing: `LinkRanges` states what it ends.
 `TraceCommentText` states how the text of a comment is read. Which files and
 lines are read (`TRACE_005.reads_comments`), and how a comment is read, are at the
-boundary of this spec, and so are the definitions that a link lets code follow
-(`TRACE_005.followed_definitions`, `TRACE_005.followed_model`,
+boundary of this spec, and so are the declarations that a link lets code follow
+(`TRACE_005.followed_declarations`, `TRACE_005.followed_model`,
 `TRACE_005.not_followed`), the report (`TRACE_005.report`) and the exit
 status (`TRACE_005.exit_status`). `FormalBases` gives the formal base,
 its criteria and its declarations, and `DeclarationKinds` what a declaration is.
@@ -70,7 +70,7 @@ inductive Problem (Loc : Type) where
   | unknownDeclaration (loc : Loc) (name : String)
   /-- A name after `checks` that is a declaration of the formal base, but neither a theorem nor a property, a temporal property or a trusted invariant. -/
   | notProposition (loc : Loc) (name : String)
-  /-- A name after `follows` that is a declaration of the formal base, but neither linked to a term nor a definition that code can follow. -/
+  /-- A name after `follows` that is a declaration of the formal base, but neither linked to a term nor one that a link to a criterion lets code follow. -/
   | unlinkedDeclaration (loc : Loc) (name : String)
   /-- A criterion at `tested` that no test links to. -/
   | missingTest (criterion : Criterion)
