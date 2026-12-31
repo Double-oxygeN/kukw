@@ -349,15 +349,15 @@ def usesColor (option : Option Bool) : IO Bool := do
   return (← (← IO.getStdout).isTty) && !noColor
 
 /--
-Shows, with `Kukw.RequirementView`, the requirements of the formal base whose
-IDs the arguments `args` give, or every requirement with `--all`, among the
-requirements and the specs that the root modules `rootModules` of the formal
-base import, as they were last built, with the trace link comments of the files
-of the implementation and the tests that `code` in `kukw.config.toml` names.
-Run at the root of the project. The output has colors as `usesColor` says. It
-reads the files after the formal base and after it checks the IDs, so that a
-formal base that cannot be read, or an ID that is not declared, is reported
-alone. Returns the exit code.
+Shows, with `Kukw.RequirementView`, the requirements and the withdrawn IDs of
+the formal base that the arguments `args` give by their IDs, or all of them with
+`--all`, among the requirements and the specs that the root modules
+`rootModules` of the formal base import, as they were last built, with the trace
+link comments of the files of the implementation and the tests that `code` in
+`kukw.config.toml` names. Run at the root of the project. The output has colors
+as `usesColor` says. It reads the files after the formal base and after it
+checks the IDs, so that a formal base that cannot be read, or an ID that is not
+in use, is reported alone. Returns the exit code.
 -/
 def showRequirements (args : List String) : IO UInt32 := do
   let some parsed := Kukw.RequirementView.Arguments.parse args
@@ -376,7 +376,7 @@ def showRequirements (args : List String) : IO UInt32 := do
   let env ← match ← importFormalBase "show-requirements" dir modules with
     | .ok env => pure env
     | .error code => return code
-  let known := (declaredRequirements env).map (·.id) ++ (withdrawnRequirements env).map (·.id)
+  let known := (declaredRequirements env).map (·.id) ++ (withdrawals env).map (·.id)
   let ids ← if parsed.all then
       pure (Kukw.RequirementView.selectAll known)
     else
@@ -384,7 +384,7 @@ def showRequirements (args : List String) : IO UInt32 := do
       | .ok ids => pure ids
       | .error unknown =>
         for id in unknown do
-          IO.eprintln s!"kukw show-requirements: {id} is neither a declared nor a withdrawn requirement"
+          IO.eprintln s!"kukw show-requirements: {id} is neither the ID of a declared requirement nor withdrawn"
         return 1
   let files ← match ← readCodeFiles "show-requirements" found.files with
     | .ok files => pure files

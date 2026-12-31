@@ -36,9 +36,9 @@ requirement TRACE_001 where
     criterion rejects_other_link tested
       if "a {spec_link} names a requirement instead of one of its criteria, names more than one declaration after `as`, states a formula of Veil's linear temporal logic in a namespace opened inside the Veil model, or has a form that neither this requirement nor `TRACE_006` accepts"
       shall "report an error"
-    /-- A link to a criterion or a declaration that does not exist, or to a criterion of a withdrawn requirement, is an error. -/
+    /-- A link to a criterion or a declaration that does not exist is an error, also when the ID before the name of the criterion is withdrawn. -/
     criterion unresolved tested
-      if "the criterion or a declaration that a {spec_link} names does not exist, or the requirement of the criterion is withdrawn"
+      if "the criterion or a declaration that a {spec_link} names does not exist, also when the ID before the name of the criterion is {withdrawn}"
       shall "report an error"
     /-- A link to a criterion of a declaration that is neither a theorem nor a declaration of a Veil model linked inside that model, such as a definition, is an error. -/
     criterion rejects_definition tested
@@ -224,8 +224,8 @@ Kukw shall check the `kukw:` trace link comments of the implementation and the
 tests of a project against its formal base. It shall report:
 
 - every comment of a wrong form;
-- every acceptance criterion that a test names and that is not declared, or
-  whose requirement is withdrawn;
+- every acceptance criterion that a test names and that is not declared, also
+  when the ID before its name is withdrawn;
 - every spec declaration that a comment names and that does not exist in the
   formal base, that `checks` names and that is not a proposition, or that
   `follows` names and that is neither linked to a term nor what a formalized
@@ -244,10 +244,10 @@ requirement TRACE_005 where
     criterion malformed proved
       if "`kukw check-links` is run at the root of a project and reads a {trace_link_comment} into an error"
       shall "report the comment with that error"
-    /-- `kukw check-links` reports each acceptance criterion after `tests` that is not declared, as withdrawn when its requirement is withdrawn. -/
+    /-- `kukw check-links` reports each acceptance criterion after `tests` that is not declared, as withdrawn when the ID before its name is withdrawn. -/
     criterion criterion_resolved proved
       if "`kukw check-links` is run at the root of a project and an acceptance criterion after `tests` is not a declared criterion of a declared requirement"
-      shall "report it, as withdrawn when its requirement is withdrawn"
+      shall "report it, as withdrawn when the ID before its name is withdrawn"
     /-- `kukw check-links` reports each name after `follows` or `checks` that is not a declaration of the formal base. -/
     criterion declaration_resolved proved
       if "`kukw check-links` is run at the root of a project and a name after `follows` or `checks` is not a declaration of a module of the {formal_base} that it reads, such as a declaration of Kukw or of another dependency of the {formal_base}"

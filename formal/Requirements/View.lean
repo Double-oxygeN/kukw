@@ -31,26 +31,29 @@ requirements of its formal base whose IDs are given, or every requirement with
   the declaration of the specs that represents what each of them names,
   the implementation that follows it, and the links that are missing.
 
+An ID that is withdrawn is shown as withdrawn, with the reason, when it is given
+and with `--all`.
+
 It shows, and does not check: checking is the task of `kukw check-links`.
 -/
 requirement VIEW_001 where
   title := "Show requirements for review"
   acceptance
-    /-- `kukw show-requirements` takes IDs of requirements or `--all`, and at most one of `--color` and `--no-color`; an option given more than once counts once. -/
+    /-- `kukw show-requirements` takes IDs or `--all`, and at most one of `--color` and `--no-color`; an option given more than once counts once. -/
     criterion accepts_arguments tested
-      shall "accept as the arguments of `kukw show-requirements` one or more IDs of requirements, or `--all`, together with at most one of `--color` and `--no-color`, and take an option that is given more than once as given once"
+      shall "accept as the arguments of `kukw show-requirements` one or more IDs, or `--all`, together with at most one of `--color` and `--no-color`, and take an option that is given more than once as given once"
     /-- With other arguments, `kukw show-requirements` prints its usage and exits with status 1. -/
     criterion rejects_other_arguments tested
       if "`kukw show-requirements` is run with arguments of another form, such as neither an ID nor `--all`, `--all` with an ID, both `--color` and `--no-color`, a {area_prefix} or a criterion"
       shall "print its usage on standard error, print nothing on standard output, and exit with status 1"
-    /-- Given IDs, it shows those requirements, each once, in the order they are first given. -/
+    /-- Given IDs, it shows the requirements with these IDs, or the withdrawn IDs, each once, in the order they are first given. -/
     criterion given_requirements proved
       when "`kukw show-requirements` is run at the root of a project with IDs as arguments that it accepts"
-      shall "show the requirements with the IDs that are given, each once, in the order in which they are first given"
-    /-- With `--all`, it shows every declared and withdrawn requirement, in the order of their IDs. -/
+      shall "show for each ID that is given the requirement with this ID, or the ID as withdrawn, each once, in the order in which the IDs are first given"
+    /-- With `--all`, it shows every declared requirement and every withdrawn ID, in the order of the IDs. -/
     criterion all_requirements proved
       when "`kukw show-requirements` is run at the root of a project with `--all`, and arguments that it accepts"
-      shall "show every declared and every withdrawn requirement, in the order of their IDs: by the {area_prefix} with which they start, then by their number"
+      shall "show every declared requirement and every withdrawn ID, in the order of the IDs: by the {area_prefix} with which they start, then by their number"
     /-- An ID that is neither declared nor withdrawn is reported, and nothing is shown. -/
     criterion undeclared_id tested
       if "`kukw show-requirements` is run at the root of a project with arguments that it accepts and an ID that is given is not {used_id}"
@@ -124,10 +127,10 @@ requirement VIEW_001 where
     criterion formal_definitions tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
       shall "show for each declaration that links with `formalizes` to a criterion or to a term that it shows its name, its doc comment if it has one, and its module, and, as written in the spec, the proposition after `as` of a theorem, the formula after `as` of a {linked_temporal_property}, the expression of a {linked_property}, a declaration that is linked to a term, without its doc comment, or the text of the declaration of an action, a transition, a procedure, the initializer, an assumption or a trusted invariant of a Veil model linked inside its model, and only its name, its doc comment and its module for any other declaration, such as a ghost relation of a Veil model that is linked to a criterion"
-    /-- A withdrawn requirement is shown as withdrawn, with the reason. -/
+    /-- A withdrawn ID is shown as withdrawn, with the reason. -/
     criterion withdrawn tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each withdrawn requirement that it shows that it is withdrawn, and the reason of its withdrawal"
+      shall "show for each ID that it shows and that is {withdrawn} that it is withdrawn, and the reason of its withdrawal"
     /-- `kukw show-requirements` reads the requirements, and the specs when the formal base has any. -/
     criterion run_at_root tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"

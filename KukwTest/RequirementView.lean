@@ -45,7 +45,7 @@ requirement SHOW_002 where
       shall "何かをする"
 
 /-- Replaced by SHOW_002. -/
-withdrawn_requirement SHOW_003
+withdrawn_id SHOW_003
 
 /-- The system shall keep a flag. -/
 requirement SHOW_004 where
@@ -125,7 +125,7 @@ meta def comments : Array TraceCommentCheck.Comment :=
   ["SHOW_001", "--no-color", "--color", "--no-color"], ["SHOW"], ["SHOW_001.first"], ["SHOW_0001"], ["show_001"], ["--verbose", "SHOW_001"]].all
   (Arguments.parse · == none)
 
-/-! ## Which requirements are shown -/
+/-! ## Which IDs are shown -/
 
 -- kukw: tests VIEW_001.given_requirements; checks RequirementView.selectGiven_eq_ok, RequirementView.mem_firstOccurrences, RequirementView.nodup_firstOccurrences, RequirementView.pairwise_firstOccurrences
 #guard selectGiven (.ofList [`A_001, `A_002, `B_001]) #[`B_001, `A_001, `B_001, `A_002, `A_001] == .ok #[`B_001, `A_001, `A_002]
@@ -411,7 +411,7 @@ SHOW_004: A flag
 -- Each requirement is shown with its summary, and each criterion with its
 -- pattern, its level and its links; each linked declaration with its doc
 -- comment, its module and what the spec writes, also the declaration of an
--- action of a Veil model; a withdrawn requirement with
+-- action of a Veil model; a withdrawn ID with
 -- its reason. Long lines are not wrapped. While a module is elaborated, the doc
 -- comments of imported declarations are not loaded, so the theorem of another
 -- module is shown without its doc comment here; `scripts/test-show-requirements.py`

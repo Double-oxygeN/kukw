@@ -104,7 +104,7 @@ meta def at_ (line : Nat) : Location := { file := "a.lean", line }
     .missingTest `REQ_001.c]
 
 -- A criterion that is not declared, of a requirement that is declared or not,
--- and a criterion of a withdrawn requirement.
+-- and a criterion whose ID is withdrawn.
 -- kukw: tests TRACE_005.criterion_resolved, TRACE_005.nothing_else; checks TraceComments.undeclaredCriterion_mem_problems, TraceComments.withdrawnCriterion_mem_problems, TraceComments.mem_criterionProblems
 #guard check ["-- kukw: tests REQ_001.b, REQ_001.c, REQ_001.x, REQ_009.b, REQ_002.b, REQ_003.d"] ==
   #[.undeclaredCriterion (at_ 1) `REQ_001.x, .undeclaredCriterion (at_ 1) `REQ_009.b,
@@ -191,7 +191,7 @@ meta def everyProblem : Array Problem :=
   "error: a.lean:2: `follows` names Spec.gone, which is not a declaration of the formal base",
   "error: a.lean:2: `follows` names Spec.helper, which is neither linked to a term by a spec, nor a definition, a type, or an action or a component of a Veil model that a proposition of an acceptance criterion rests on",
   "error: a.lean:3: `tests` names REQ_001.x, which is not an acceptance criterion of a declared requirement",
-  "error: a.lean:3: `tests` names REQ_002.b, whose requirement REQ_002 is withdrawn",
+  "error: a.lean:3: `tests` names REQ_002.b, whose ID REQ_002 is withdrawn",
   "error: a.lean:3: `checks` names Spec.Thing, which is neither a theorem nor a property or a trusted invariant of a Veil model",
   "error: a.lean:3: `checks` names Spec.missing, which is not a declaration of the formal base",
   "error: REQ_001.b is at tested, but no test links to it with `tests`",

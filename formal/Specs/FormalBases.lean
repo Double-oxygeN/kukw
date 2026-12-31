@@ -60,7 +60,7 @@ structure FormalBase where
   read : List Declaration
   /-- The IDs of the declared requirements. -/
   requirements : List String
-  /-- The IDs of the withdrawn requirements. -/
+  /-- The withdrawn IDs. -/
   withdrawn : List String
   /-- The criteria of the declared requirements. -/
   criteria : List Criterion

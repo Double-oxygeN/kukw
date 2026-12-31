@@ -204,14 +204,14 @@ structure Requirement where
   deriving Repr, Inhabited
 
 /--
-A withdrawn requirement. It is declared with the `withdrawn_requirement` command
-in the module of its area, in place of the requirement, so that its ID stays
-recorded and is never declared again.
+The withdrawal of an ID. It is declared with the `withdrawn_id` command in the
+module of the area of the ID, in place of the requirement with this ID if there
+is one, so that the ID stays recorded and is never declared again.
 -/
-structure WithdrawnRequirement where
-  /-- The ID of the requirement, such as `CORE_002`. It is the name of the declaration. -/
+structure Withdrawal where
+  /-- The withdrawn ID, such as `CORE_002`. It is the name of the declaration. -/
   id : Name
-  /-- Why the requirement was withdrawn. It is the doc comment of the declaration. -/
+  /-- Why the ID was withdrawn. It is the doc comment of the declaration. -/
   reason : String
   deriving Repr, Inhabited
 
@@ -320,10 +320,10 @@ initialize criterionExt : SimplePersistentEnvExtension Criterion (Array Criterio
   }
 
 -- kukw: follows RequirementIds.wd_in
-/-- The withdrawn requirements, with the reasons of their withdrawals. -/
-initialize withdrawnRequirementExt : SimplePersistentEnvExtension WithdrawnRequirement NameSet ←
+/-- The withdrawals: the withdrawn IDs, with the reasons. -/
+initialize withdrawalExt : SimplePersistentEnvExtension Withdrawal NameSet ←
   registerSimplePersistentEnvExtension {
-    name := `Kukw.withdrawnRequirementExt
+    name := `Kukw.withdrawalExt
     addEntryFn := fun set w => set.insert w.id
     addImportedFn := fun modules => modules.foldl (fun set entries => entries.foldl (fun set w => set.insert w.id) set) {}
   }
@@ -369,19 +369,19 @@ def requirementIds (env : Environment) : NameSet :=
 def criteria (env : Environment) : Array Criterion :=
   allEntries criterionExt env
 
-/-- The requirements withdrawn in `env`, in the order they are withdrawn, with the reasons of their withdrawals. -/
-def withdrawnRequirements (env : Environment) : Array WithdrawnRequirement :=
-  allEntries withdrawnRequirementExt env
+/-- The withdrawals in `env`, in the order they are declared: the withdrawn IDs, with the reasons. -/
+def withdrawals (env : Environment) : Array Withdrawal :=
+  allEntries withdrawalExt env
 
 -- kukw: follows RequirementIds.withdrawn
-/-- The IDs of the requirements withdrawn in `env`. -/
-def withdrawnRequirementIds (env : Environment) : NameSet :=
-  (withdrawnRequirements env).foldl (fun set w => set.insert w.id) {}
+/-- The IDs that are withdrawn in `env`. -/
+def withdrawnIds (env : Environment) : NameSet :=
+  (withdrawals env).foldl (fun set w => set.insert w.id) {}
 
 -- kukw: follows RequirementIds.used
-/-- The IDs that are in use in `env`: those of the requirements that are declared or withdrawn. -/
+/-- The IDs that are in use in `env`: those of the declared requirements, and those that are withdrawn. -/
 def usedIds (env : Environment) : NameSet :=
-  (withdrawnRequirementIds env).foldl NameSet.insert (requirementIds env)
+  (withdrawnIds env).foldl NameSet.insert (requirementIds env)
 
 -- kukw: end
 /-- The terms of the glossary declared in `env`, in the order they are declared, so that each comes after the terms that its definition refers to. -/

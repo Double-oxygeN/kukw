@@ -55,7 +55,7 @@ An arrow points from a library to a library it may import.
 ## Lean's module system
 
 - Every Lean file of the formal base uses Lean's module system: it starts with `module`.
-- The `requirement_area`, `requirement`, `withdrawn_requirement` and `glossary_term` commands make public declarations with their values exposed, so that specs can refer to them and read them. They also work in files that do not use the module system.
+- The `requirement_area`, `requirement`, `withdrawn_id` and `glossary_term` commands make public declarations with their values exposed, so that specs can refer to them and read them. They also work in files that do not use the module system.
 - A module of `Requirements` imports `Kukw.Requirement` with `public import`, and a module of `Specs` that holds a Veil model imports Veil with `public import Veil`.
 
 <a id="requirements"></a>
@@ -85,7 +85,7 @@ requirement CORE_001 where
 - A requirement has no verification level of its own: each of its criteria has one (see [Verification levels](#verification-levels)).
 - A requirement holds nothing else: no stage, no version, no origin and no links to its artifacts. Its status is tracked outside it, and its artifacts link to it.
 - The statement and the criteria explain the requirement on their own, together with the definitions of the terms that they refer to (see [Glossary](#glossary)). What was learned during clarification is written into them; the questions themselves are not recorded. A requirement that becomes complex is split into simpler requirements.
-- A requirement that is no longer wanted is withdrawn with `withdrawn_requirement`, as `REQ_002` states. A withdrawal is never removed, and a requirement leaves the module of its area only by being withdrawn; Kukw cannot detect a violation of either rule.
+- When a requirement is no longer wanted, its ID is withdrawn with `withdrawn_id`, which takes the place of the requirement, as `REQ_002` states. What is withdrawn is the ID, which stays recorded; the requirement is gone. A withdrawal is never removed, and a requirement leaves the module of its area only when its ID is withdrawn; Kukw cannot detect a violation of either rule.
 
 <a id="acceptance-criteria"></a>
 

@@ -94,7 +94,7 @@ requirement NEXT_002 where
   title := "Two"
 
 /-- Withdrawn for the tests: its number is the highest of the area. -/
-withdrawn_requirement NEXT_005
+withdrawn_id NEXT_005
 
 /-- A fictional area without requirements. -/
 requirement_area EMPTY
