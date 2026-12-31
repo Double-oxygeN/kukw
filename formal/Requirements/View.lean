@@ -37,9 +37,9 @@ It shows, and does not check: checking is the task of `kukw check-links`.
 requirement VIEW_001 where
   title := "Show requirements for review"
   acceptance
-    /-- `kukw show-requirements` takes IDs of requirements or `--all`, and at most one of `--color` and `--no-color`; an option given more than once counts once. -/
+    /-- `kukw show-requirements` takes IDs or `--all`, and at most one of `--color` and `--no-color`; an option given more than once counts once. -/
     criterion accepts_arguments tested
-      shall "accept as the arguments of `kukw show-requirements` one or more IDs of requirements, or `--all`, together with at most one of `--color` and `--no-color`, and take an option that is given more than once as given once"
+      shall "accept as the arguments of `kukw show-requirements` one or more IDs, or `--all`, together with at most one of `--color` and `--no-color`, and take an option that is given more than once as given once"
     /-- With other arguments, `kukw show-requirements` prints its usage and exits with status 1. -/
     criterion rejects_other_arguments tested
       if "`kukw show-requirements` is run with arguments of another form, such as neither an ID nor `--all`, `--all` with an ID, both `--color` and `--no-color`, a {area_prefix} or a criterion"

@@ -349,15 +349,15 @@ def usesColor (option : Option Bool) : IO Bool := do
   return (← (← IO.getStdout).isTty) && !noColor
 
 /--
-Shows, with `Kukw.RequirementView`, the requirements of the formal base whose
-IDs the arguments `args` give, or every requirement with `--all`, among the
-requirements and the specs that the root modules `rootModules` of the formal
-base import, as they were last built, with the trace link comments of the files
-of the implementation and the tests that `code` in `kukw.config.toml` names.
-Run at the root of the project. The output has colors as `usesColor` says. It
-reads the files after the formal base and after it checks the IDs, so that a
-formal base that cannot be read, or an ID that is not declared, is reported
-alone. Returns the exit code.
+Shows, with `Kukw.RequirementView`, the requirements and the withdrawn IDs of
+the formal base that the arguments `args` give by their IDs, or all of them with
+`--all`, among the requirements and the specs that the root modules
+`rootModules` of the formal base import, as they were last built, with the trace
+link comments of the files of the implementation and the tests that `code` in
+`kukw.config.toml` names. Run at the root of the project. The output has colors
+as `usesColor` says. It reads the files after the formal base and after it
+checks the IDs, so that a formal base that cannot be read, or an ID that is not
+in use, is reported alone. Returns the exit code.
 -/
 def showRequirements (args : List String) : IO UInt32 := do
   let some parsed := Kukw.RequirementView.Arguments.parse args

@@ -38,7 +38,7 @@ open Kukw.TraceCommentCheck (Comment)
 
 /-- The arguments of `kukw show-requirements`. -/
 structure Arguments where
-  /-- The IDs of the requirements to show, in the order given; empty with `--all`. -/
+  /-- The IDs to show, in the order given; empty with `--all`. -/
   ids : Array Name := #[]
   /-- Whether `--all` is given: every requirement is shown. -/
   all : Bool := false

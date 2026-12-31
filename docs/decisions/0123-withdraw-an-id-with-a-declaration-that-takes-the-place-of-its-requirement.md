@@ -38,7 +38,6 @@ This was asked in [#160](https://github.com/Double-oxygeN/kukw/issues/160).
 Chosen option: "A declaration that withdraws the ID, in place of the requirement", because it removes the content of the requirement, records the ID where Lean and Kukw see it, and says of the ID what holds of it.
 
 - The command is `withdrawn_id`. It replaces `withdrawn_requirement`.
-- "Withdrawn" is a term of its own, said of an ID, as "in use" is.
 - The withdrawal is stated by `REQ_002`, and the next ID of an area counts withdrawn IDs, as `REQ_001` states.
 
 This record supersedes 0011.
