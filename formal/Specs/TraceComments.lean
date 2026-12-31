@@ -350,7 +350,7 @@ theorem commentProblems_follows_eq_nil {fb : FormalBase} {c : Comment Loc} {ds :
     · exact ht l hm he
     · exact hl l hm he
 
-/-- A comment of `tests` whose references are names of acceptance criteria, and whose names after `checks` are theorems, properties, temporal properties or trusted invariants of the formal base, is not reported. -/
+/-- A comment of `tests` whose references are names of acceptance criteria whose IDs are not withdrawn, and whose names after `checks` are theorems, properties, temporal properties or trusted invariants of the formal base, is not reported. -/
 theorem commentProblems_tests_eq_nil {fb : FormalBase} {c : Comment Loc} {crs : List (String × String)}
     {ds : List String} (h : c.read = some (.ok (.tests crs ds)))
     (hr : ∀ r ∈ crs, r.1 ∉ fb.withdrawn ∧ fb.declares r.1 r.2)

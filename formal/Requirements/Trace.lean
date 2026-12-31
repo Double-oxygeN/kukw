@@ -36,9 +36,9 @@ requirement TRACE_001 where
     criterion rejects_other_link tested
       if "a {spec_link} names a requirement instead of one of its criteria, names more than one declaration after `as`, states a formula of Veil's linear temporal logic in a namespace opened inside the Veil model, or has a form that neither this requirement nor `TRACE_006` accepts"
       shall "report an error"
-    /-- A link to a criterion or a declaration that does not exist is an error, also when the ID before the name of the criterion is withdrawn. -/
+    /-- A link with a name that no criterion has, also when the ID in it is withdrawn, or to a declaration that does not exist is an error. -/
     criterion unresolved tested
-      if "a {spec_link} names an {acceptance_criterion} or a declaration that does not exist, also when the {requirement_id} before the name of the criterion is {withdrawn}"
+      if "a {spec_link} gives a name `<ID>.<name>` that no {acceptance_criterion} has, also when the {requirement_id} in it is {withdrawn}, or names a declaration that does not exist"
       shall "report an error"
     /-- A link to a criterion of a declaration that is neither a theorem nor a declaration of a Veil model linked inside that model, such as a definition, is an error. -/
     criterion rejects_definition tested
@@ -197,12 +197,12 @@ requirement TRACE_004 where
     criterion not_a_link proved
       if "the text of a line comment does not start with the marker `kukw:` after leading whitespace"
       shall "not read it as a {trace_link_comment}, and report no error for it"
-    /-- After the marker, `tests` stands before one or more acceptance criteria, separated by commas. -/
+    /-- After the marker, `tests` stands before one or more names of acceptance criteria, separated by commas. -/
     criterion references proved
-      shall "accept after the marker the kind `tests` followed by the names of one or more acceptance criteria in the form `<ID>.<name>`, such as `REQ_001.shows_next`, separated by commas, whether or not these are declared"
-    /-- The full Lean names of spec declarations, separated by commas, stand after the kind `follows`, or after the criteria of `tests`, a semicolon and `checks`. -/
+      shall "accept after the marker the kind `tests` followed by one or more names of the form `<ID>.<name>`, such as `REQ_001.shows_next`, separated by commas, whether or not an acceptance criterion has them"
+    /-- The full Lean names of spec declarations, separated by commas, stand after the kind `follows`, or after the names that follow `tests`, a semicolon and `checks`. -/
     criterion spec_declarations proved
-      shall "accept one or more full Lean names of spec declarations separated by commas, each written as identifiers separated by dots without `«»`, such as `RequirementIdText.lt_nextNumber`, after the marker and the kind `follows`, and after the acceptance criteria of `tests`, a semicolon and `checks`"
+      shall "accept one or more full Lean names of spec declarations separated by commas, each written as identifiers separated by dots without `«»`, such as `RequirementIdText.lt_nextNumber`, after the marker and the kind `follows`, and after the names that follow `tests`, a semicolon and `checks`"
     /-- After the marker, `end` stands alone. It ends the ranges of links, and links nothing. -/
     criterion range_end proved
       shall "accept after the marker the word `end` alone, without a reference and without a spec declaration"
@@ -320,7 +320,7 @@ requirement TRACE_006 where
     criterion rejects_other_link tested
       if "a {spec_link} to a term has `as`, names more than one declaration after `with`, or has another form"
       shall "report an error"
-    /-- A link to a term or a declaration that does not exist is an error. -/
+    /-- A link with a reference name that no term has, or to a declaration that does not exist, is an error. -/
     criterion unresolved tested
       if "a {spec_link} gives a reference name that no {term} has, or the spec does not import the glossary, or a declaration that the {spec_link} names does not exist"
       shall "report an error"

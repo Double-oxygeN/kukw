@@ -103,8 +103,8 @@ meta def at_ (line : Nat) : Location := { file := "a.lean", line }
   #[.malformed (at_ 1) "malformed trace link comment: unknown kind `follow`: expected `follows`, `tests` or `end`",
     .missingTest `REQ_001.c]
 
--- A criterion that is not declared, of a requirement that is declared or not,
--- and a criterion whose ID is withdrawn.
+-- Names that no criterion has, with the ID of a requirement, with an ID that no
+-- requirement has, and with an ID that is withdrawn.
 -- kukw: tests TRACE_005.criterion_resolved, TRACE_005.nothing_else; checks TraceComments.undeclaredCriterion_mem_problems, TraceComments.withdrawnCriterion_mem_problems, TraceComments.mem_criterionProblems
 #guard check ["-- kukw: tests REQ_001.b, REQ_001.c, REQ_001.x, REQ_009.b, REQ_002.b, REQ_003.d"] ==
   #[.undeclaredCriterion (at_ 1) `REQ_001.x, .undeclaredCriterion (at_ 1) `REQ_009.b,

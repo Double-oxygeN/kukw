@@ -82,7 +82,7 @@ requirement REQ_002 where
       shall "report an error"
     /-- Withdrawing an ID whose requirement is still declared, in the same module or in one that it imports, is an error. -/
     criterion not_declared proved
-      if "a withdrawal names an ID that is declared as a requirement in its module or in a module that its module imports"
+      if "a withdrawal names an ID with which a requirement is declared in its module or in a module that its module imports"
       shall "report an error"
     /-- A `formalizes` link that names a withdrawn ID, alone or with the name of a criterion, is an error. -/
     criterion no_link_to_withdrawn proved
@@ -139,9 +139,9 @@ requirement REQ_004 where
     /-- The prefix of an area is an upper-case letter from `A` to `Z`, followed by such letters and digits, such as `CORE`. -/
     criterion accepts_prefix proved
       shall "accept as the {area_prefix} an upper-case letter from `A` to `Z`, followed by such letters and the digits `0` to `9`, such as `CORE`"
-    /-- A prefix of an area that is not an upper-case letter followed by upper-case letters and digits, such as `Core` or `CO_RE`, is an error. -/
+    /-- A text that is given as the prefix of an area and is not an upper-case letter followed by upper-case letters and digits, such as `Core` or `CO_RE`, is an error. -/
     criterion rejects_other_prefix proved
-      if "the {area_prefix} is not an upper-case letter from `A` to `Z` followed by such letters and the digits `0` to `9`"
+      if "the text that is given as the {area_prefix} is not an upper-case letter from `A` to `Z` followed by such letters and the digits `0` to `9`"
       shall "report an error"
     /-- Declaring an area twice is an error, also in two different modules. -/
     criterion declared_once proved
@@ -224,17 +224,17 @@ requirement REQ_007 where
     /-- The reference name of a term is one identifier that does not look like the ID of a requirement, such as `plain_path`. -/
     criterion accepts_name proved
       shall "accept as the reference name of a term one identifier, without dots and `«»`, that does not have the form of the ID of a requirement, such as `plain_path`"
-    /-- A reference name of another form, such as `REQ_001` or `a.b`, is an error. -/
+    /-- A text of another form in the place of the reference name, such as `REQ_001` or `a.b`, is an error. -/
     criterion rejects_other_name proved
-      if "the reference name of a term is not one identifier, without dots and `«»`, or has the form of the ID of a requirement, such as `a.b` or `REQ_001`"
+      if "the text in the place of the reference name in the declaration of a term is not one identifier, without dots and `«»`, or has the form of the ID of a requirement, such as `a.b` or `REQ_001`"
       shall "report an error"
-    /-- A term declared outside the module `Requirements.Glossary` is an error. -/
+    /-- A declaration of a term outside the module `Requirements.Glossary` is an error. -/
     criterion in_glossary proved
-      if "a {term} is declared in a module other than `Requirements.Glossary`"
+      if "the declaration of a {term} is written in a module other than `Requirements.Glossary`"
       shall "report an error"
     /-- Declaring a term twice is an error. -/
     criterion declared_once proved
-      if "a {term} is declared with a reference name that another one already has"
+      if "a {term} is declared with a reference name that is already declared"
       shall "report an error"
     /-- In a slot of a criterion and in the definition of a term, `{<name>}` refers to a term, and `\{` is the character `{`. -/
     criterion accepts_reference tested

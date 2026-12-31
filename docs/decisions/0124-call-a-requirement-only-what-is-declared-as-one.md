@@ -34,6 +34,8 @@ Chosen option: "Only what is declared, and "draft requirement" for what has no I
 - That a requirement is clarified is what its declaration says (0005, "Give a requirement its ID when it is clarified"). Kukw cannot check it.
 - What is withdrawn is an ID (0123, "Withdraw an ID with a declaration that takes the place of its requirement").
 
+The words are defined in [docs/vision.md](../vision.md#terminology), and where a requirement is declared is described in [docs/formal-base.md](../formal-base.md#requirements).
+
 ### Consequences
 
 * Good, because "clarified" and "declared" are no longer needed to say which requirements are meant.

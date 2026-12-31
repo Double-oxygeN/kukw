@@ -105,9 +105,9 @@ When the owner accepts it, the requirement reaches the stage "validated", and it
 
 A finding, from validation or later, sends the requirement back as far as its cause, also when it was validated:
 
-- If the requirement or the spec is wrong or incomplete, including when every criterion holds and the owner does not accept the requirement, it goes back to clarification, as stage "clarified". A wrong or incomplete requirement is changed under the same ID, unless clarification splits off a separate behavior as a new requirement or withdraws its ID; a spec that does not match the requirement is changed. The steps after it are repeated for what the change makes stale.
+- If the requirement or the spec is wrong or incomplete, including when every criterion holds and the owner does not accept the requirement, it goes back to clarification, as stage "clarified". A wrong or incomplete requirement is changed under the same ID, unless clarification splits off a separate behavior as a new draft requirement or withdraws its ID; a spec that does not match the requirement is changed. The steps after it are repeated for what the change makes stale.
 - If a criterion does not hold because the implementation or the tests are wrong, it goes back to stage "implemented", and they are fixed.
-- An observation that no criterion covers, that was not left out on purpose, and that the owner does not want in the requirement, is fixed as a defect or becomes a new requirement. The stage does not change.
+- An observation that no criterion covers, that was not left out on purpose, and that the owner does not want in the requirement, is fixed as a defect or becomes a new draft requirement. The stage does not change.
 - While the cause is not known, the requirement goes back to stage "implemented" if a criterion does not hold, and otherwise keeps its stage. Once the cause is known, it follows the case of that cause.
 
 A requirement that goes back no longer counts as done.
@@ -120,7 +120,7 @@ After it goes back, the requirement is validated again.
 ### 1. Incremental, not waterfall
 
 Requirements do not need to be complete before work starts.
-A requirement moves through the steps of the cycle as soon as it is clear enough, and feedback from finished parts shapes the requirements that are still open.
+A requirement moves through the steps of the cycle as soon as it is clear enough, and feedback from finished parts shapes the draft requirements that are still open.
 Each requirement progresses on its own, so different parts of a project can be at different stages at the same time.
 
 <a id="formalize-what-matters"></a>
@@ -199,12 +199,12 @@ The current level is stated in the [current state](../ROADMAP.md#current-state),
 
 | Term | Meaning |
 | --- | --- |
-| Requirement | What a project has declared that its system must do or satisfy, under a stable ID: a statement in natural language, with acceptance criteria. Before it is declared, it is a draft requirement, and when its ID is withdrawn, there is none any more. |
+| Requirement | What a project has declared that its system must do or satisfy, in natural language and under a stable ID. Before it is declared, it is a draft requirement, and when its ID is withdrawn, there is none any more. |
 | Draft requirement | What is to become a requirement and has no ID yet, wherever a project keeps it, such as in an issue tracker or in the minutes of a meeting. It becomes a requirement when it is clarified and declared. Kukw does not see it. |
 | Acceptance criterion | One of the statements of a requirement, each with a name, that tell whether the requirement is met. |
 | ID | A text of the form of the ID of a requirement, such as `CORE_001`, also when no requirement has it. It is in use when a requirement is declared with it or when it is withdrawn. |
-| Clarification | A question about a requirement and its answer. |
-| Term | A word or phrase that one or more requirements use, defined once in the glossary of the formal base. A spec links to it the declaration that represents what it names, and code follows this declaration, but a word is a term also without them (see [Terms connect the steps](#terms)). |
+| Clarification | A question about a draft requirement, or about a requirement that goes back, and its answer. |
+| Term | A word or phrase that the glossary of the formal base defines, once for all requirements. A spec links to it the declaration that represents what it names, and code follows this declaration, but a word is a term also without them (see [Terms connect the steps](#terms)). |
 | Specification (spec) | A formal description of a requirement, written in Veil or Lean 4. |
 | Property | A statement about a spec that must hold, such as an invariant or a temporal property. |
 | Formal base | The requirements and specs of a target project, which Kukw builds and checks as a Lean package of their own. They live in `formal/` at the root of the project, or in the directory that `kukw.config.toml` sets (see [docs/formal-base.md](formal-base.md)). |

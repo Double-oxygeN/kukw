@@ -234,7 +234,7 @@ glossary_term not_built where
 
 A criterion refers to it in a slot, such as `if "the {formal_base} is {not_built}"`.
 
-- The terms are Lean declarations in the module `Requirements/Glossary.lean`. The modules of the areas import it, and it imports none of them. No area has a module of this name. A term declared in another module is an error.
+- The terms are Lean declarations in the module `Requirements/Glossary.lean`. The modules of the areas import it, and it imports none of them. No area has a module of this name. A declaration of a term in another module is an error.
 - A term has a reference name, a definition, and optionally a display name. References and links use the reference name, which is one identifier of Lean without `«»`; the display name and the definition may be in any language. `kukw show-requirements` shows a reference as the display name, or as the reference name when there is none, and with a color of its own when it shows colors. It also shows the terms that the criteria of a requirement refer to, with their definitions, as `VIEW_001` states.
 - A definition may refer to other terms, as a slot does. A term is declared before the definitions that refer to it.
 - The display name is put into the sentence as it is, so it is worded to fit there, and a criterion is worded so that it needs no inflection.
