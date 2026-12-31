@@ -17,7 +17,7 @@ them against the formal base of a project, as an environment shows it:
 
 * a comment of a wrong form is reported with its error;
 * an acceptance criterion that a test names and that is not declared, or whose
-  requirement is withdrawn, is reported;
+  ID is withdrawn, is reported;
 * a name after `follows` or `checks` that is not a declaration of the formal
   base is reported, and so is a name after `checks` that is neither a theorem
   nor a property or a trusted invariant of a Veil model;
@@ -101,7 +101,7 @@ and which declarations belong to the formal base with `AxiomCheck.isInFormalBase
 structure FormalBase where
   /-- The IDs of the declared requirements. -/
   requirements : NameSet := {}
-  /-- The IDs of the withdrawn requirements. -/
+  /-- The withdrawn IDs. -/
   withdrawn : NameSet := {}
   /-- The criteria of the declared requirements, in the order they are declared. -/
   criteria : Array Criterion := #[]
@@ -145,7 +145,7 @@ def FormalBase.ofEnv (env : Environment) : FormalBase :=
       (componentName? env name).elim map (map.insert · .other)
     else map
   { requirements := requirementIds env
-    withdrawn := withdrawnRequirementIds env
+    withdrawn := withdrawnIds env
     criteria := Kukw.criteria env
     termDeclarations := (termLinks env).foldl (fun set l => set.insert (privateToUserName l.decl)) {}
     followable := (FollowedDeclarations.ofLinks env (traceLinks env)).foldl (fun set f => f.all.foldl NameSet.insert set) {}
@@ -160,7 +160,7 @@ inductive Problem where
   | malformed (loc : Location) (error : String)
   /-- A criterion after `tests` that is not a declared criterion of a declared requirement. -/
   | undeclaredCriterion (loc : Location) (criterion : Name)
-  /-- A criterion of a withdrawn requirement after `tests`. -/
+  /-- A criterion after `tests` whose ID is withdrawn. -/
   | withdrawnCriterion (loc : Location) (criterion : Name)
   /-- A name that is not a declaration of the formal base, after the word `word`, `follows` or `checks`. -/
   | unknownDeclaration (loc : Location) (word : String) (name : Name)
@@ -281,7 +281,7 @@ def Problem.message : Problem → String
   | .undeclaredCriterion loc c =>
     s!"error: {loc.file}:{loc.line}: `tests` names {c}, which is not an acceptance criterion of a declared requirement"
   | .withdrawnCriterion loc c =>
-    s!"error: {loc.file}:{loc.line}: `tests` names {c}, whose requirement {c.getPrefix} is withdrawn"
+    s!"error: {loc.file}:{loc.line}: `tests` names {c}, whose ID {c.getPrefix} is withdrawn"
   | .unknownDeclaration loc word name =>
     s!"error: {loc.file}:{loc.line}: `{word}` names {name}, which is not a declaration of the formal base"
   | .notProposition loc name =>

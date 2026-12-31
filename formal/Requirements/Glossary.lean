@@ -32,9 +32,12 @@ glossary_term spec_modules where
   display := "modules of the specs"
   definition := "the root module `Specs` of the {formal_base}, and every module that it imports, directly or through other modules, when the {formal_base_dir} has the file `Specs.lean`, and no module otherwise"
 
+glossary_term withdrawn where
+  definition := "said of an ID: `withdrawn_id` records that no requirement is ever declared with it again, whether or not one was"
+
 glossary_term used_id where
   display := "in use"
-  definition := "said of the ID of a requirement: a requirement is declared with it, or it is withdrawn"
+  definition := "said of an ID: a requirement is declared with it, or it is {withdrawn}"
 
 glossary_term veil_property where
   display := "property of a Veil model"

@@ -292,12 +292,12 @@ formalizes LINK_001 with LinkTest.single_leader
 
 -- `TEST_005` is withdrawn in `KukwTest.Requirement`.
 -- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.unresolved; checks RequirementIds.links_not_withdrawn
-/-- error: requirement 'TEST_005' is withdrawn: a spec does not link to it -/
+/-- error: ID 'TEST_005' is withdrawn: a spec does not link to it -/
 #guard_msgs in
 formalizes TEST_005 with LinkTest.single_leader
 
 -- kukw: tests REQ_002.no_link_to_withdrawn, TRACE_001.unresolved; checks RequirementIds.links_not_withdrawn
-/-- error: requirement 'TEST_005' is withdrawn: a spec does not link to it -/
+/-- error: ID 'TEST_005' is withdrawn: a spec does not link to it -/
 #guard_msgs in
 formalizes TEST_005.it_is_done with LinkTest.single_leader
 

@@ -64,7 +64,7 @@ inductive Problem (Loc : Type) where
   | malformed (loc : Loc) (error : String)
   /-- A criterion after `tests` that is not a declared criterion of a declared requirement. -/
   | undeclaredCriterion (loc : Loc) (id name : String)
-  /-- A criterion of a withdrawn requirement after `tests`. -/
+  /-- A criterion after `tests` whose ID is withdrawn. -/
   | withdrawnCriterion (loc : Loc) (id name : String)
   /-- A name after `follows` or `checks` that is not a declaration of the formal base. -/
   | unknownDeclaration (loc : Loc) (name : String)
@@ -145,7 +145,7 @@ theorem mem_followProblems {fb : FormalBase} {loc : Loc} {ds : List String} {p :
   · rintro ⟨d, hd, rfl, hn, h⟩
     exact ⟨d, ⟨hd, hn, h⟩, rfl⟩
 
-/-- A criterion that a comment names is reported as withdrawn when its requirement is withdrawn, and as not declared when its requirement is not withdrawn and it is not declared. -/
+/-- A criterion that a comment names is reported as withdrawn when its ID is withdrawn, and as not declared when its ID is not withdrawn and it is not declared. -/
 theorem mem_criterionProblems {fb : FormalBase} {loc : Loc} {r : String × String} {p : Problem Loc} :
     p ∈ criterionProblems fb loc r ↔
       (p = .withdrawnCriterion loc r.1 r.2 ∧ r.1 ∈ fb.withdrawn) ∨
@@ -227,7 +227,7 @@ theorem malformed_mem_problems {fb : FormalBase} {comments : List (Comment Loc)}
   · rintro ⟨c, hc, rfl, hr⟩
     exact ⟨c, hc, _, hr, rfl, rfl⟩
 
-/-- A criterion that a comment names is reported as not declared exactly when its requirement is not withdrawn and it is not a declared criterion of a declared requirement. -/
+/-- A criterion that a comment names is reported as not declared exactly when its ID is not withdrawn and it is not a declared criterion of a declared requirement. -/
 theorem undeclaredCriterion_mem_problems {fb : FormalBase} {comments : List (Comment Loc)} {loc : Loc}
     {id name : String} :
     .undeclaredCriterion loc id name ∈ problems fb comments ↔
@@ -239,7 +239,7 @@ theorem undeclaredCriterion_mem_problems {fb : FormalBase} {comments : List (Com
   · rintro ⟨c, hc, rfl, ⟨crs, ds, hr, hi⟩, hw, hd⟩
     exact ⟨c, hc, crs, ds, hr, (id, name), hi, ⟨rfl, rfl, rfl⟩, hw, hd⟩
 
-/-- A criterion that a comment names is reported as withdrawn exactly when its requirement is withdrawn. -/
+/-- A criterion that a comment names is reported as withdrawn exactly when its ID is withdrawn. -/
 theorem withdrawnCriterion_mem_problems {fb : FormalBase} {comments : List (Comment Loc)} {loc : Loc}
     {id name : String} :
     .withdrawnCriterion loc id name ∈ problems fb comments ↔
@@ -350,7 +350,7 @@ theorem commentProblems_follows_eq_nil {fb : FormalBase} {c : Comment Loc} {ds :
     · exact ht l hm he
     · exact hl l hm he
 
-/-- A comment of `tests` whose references are declared criteria of requirements that are not withdrawn, and whose names after `checks` are theorems, properties, temporal properties or trusted invariants of the formal base, is not reported. -/
+/-- A comment of `tests` whose references are declared criteria whose IDs are not withdrawn, and whose names after `checks` are theorems, properties, temporal properties or trusted invariants of the formal base, is not reported. -/
 theorem commentProblems_tests_eq_nil {fb : FormalBase} {c : Comment Loc} {crs : List (String × String)}
     {ds : List String} (h : c.read = some (.ok (.tests crs ds)))
     (hr : ∀ r ∈ crs, r.1 ∉ fb.withdrawn ∧ fb.declares r.1 r.2)

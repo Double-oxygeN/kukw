@@ -17,13 +17,13 @@ open Kukw
 -- kukw: tests REQ_002.never_redeclared
 run_cmd do
   let env ← Lean.getEnv
-  unless (withdrawnRequirementIds env).contains `TEST_005 do
+  unless (withdrawnIds env).contains `TEST_005 do
     Lean.throwError "the withdrawal TEST_005 of the imported module is not read"
   unless (requirementIds env).contains `TEST_001 do
     Lean.throwError "the requirement TEST_001 of the imported module is not read"
 
 -- kukw: tests REQ_002.never_redeclared; checks RequirementIds.never_redeclared
-/-- error: requirement 'TEST_005' is withdrawn: its ID is never declared again -/
+/-- error: ID 'TEST_005' is withdrawn: no requirement is declared with it again -/
 #guard_msgs in
 /-- Kukw shall do something with an ID withdrawn in another module. -/
 requirement TEST_005 where
@@ -44,10 +44,10 @@ run_cmd do
     Lean.throwError m!"the area TEST of the imported module is not read: {repr areas}"
 
 -- kukw: tests REQ_002.in_area_module; checks RequirementIds.withdrawals_in_area_module
-/-- error: requirement 'TEST_006' must be withdrawn in the module that declares its area 'TEST', KukwTest.Requirement -/
+/-- error: ID 'TEST_006' must be withdrawn in the module that declares its area 'TEST', KukwTest.Requirement -/
 #guard_msgs in
 /-- Withdrawn outside the module of its area. -/
-withdrawn_requirement TEST_006
+withdrawn_id TEST_006
 
 -- The form of requirement IDs, read by the `kukw` command as well as by the commands.
 #guard (AreaPrefix.read? "CORE").isSome && (AreaPrefix.read? "A2").isSome && (AreaPrefix.read? "Core").isNone && (AreaPrefix.read? "").isNone

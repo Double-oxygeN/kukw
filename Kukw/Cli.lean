@@ -376,7 +376,7 @@ def showRequirements (args : List String) : IO UInt32 := do
   let env ← match ← importFormalBase "show-requirements" dir modules with
     | .ok env => pure env
     | .error code => return code
-  let known := (declaredRequirements env).map (·.id) ++ (withdrawnRequirements env).map (·.id)
+  let known := (declaredRequirements env).map (·.id) ++ (withdrawals env).map (·.id)
   let ids ← if parsed.all then
       pure (Kukw.RequirementView.selectAll known)
     else
@@ -384,7 +384,7 @@ def showRequirements (args : List String) : IO UInt32 := do
       | .ok ids => pure ids
       | .error unknown =>
         for id in unknown do
-          IO.eprintln s!"kukw show-requirements: {id} is neither a declared nor a withdrawn requirement"
+          IO.eprintln s!"kukw show-requirements: {id} is neither the ID of a declared requirement nor withdrawn"
         return 1
   let files ← match ← readCodeFiles "show-requirements" found.files with
     | .ok files => pure files

@@ -7,9 +7,9 @@ public import Requirements.Req
 /-!
 # Spec: the IDs of requirements
 
-A model of how the requirements of a project are declared, withdrawn and linked
-in the Lean modules of its formal base, and of the ID that `kukw next-id`
-shows for an area. It formalizes `REQ_001`, `REQ_002` and `REQ_004`, together
+A model of how the requirements of a project are declared and linked, and how
+their IDs are withdrawn, in the Lean modules of its formal base, and of the ID
+that `kukw next-id` shows for an area. It formalizes `REQ_001`, `REQ_002` and `REQ_004`, together
 with `Specs.RequirementIdText`, which gives the numbers and the text of IDs.
 
 Each transition is one change to the modules that leaves every module building
@@ -46,7 +46,7 @@ Assumptions, which Kukw cannot detect when they are broken:
   requirement stays declared.
 - A withdrawal is never removed, so there is no action that removes one.
   `REQ_002` keeps an ID only as long as its withdrawal is not removed.
-- A requirement leaves its module only by being withdrawn, so there is no action
+- A requirement leaves its module only when its ID is withdrawn, so there is no action
   that removes a declaration without a withdrawal.
 - The root module imports every module of requirements (`root_sees_all`).
   Without it, two modules that no module imports together can declare the same
@@ -69,12 +69,12 @@ The invariants of the model support the proofs, and are linked to no criterion.
 The formulas speak of the infinite runs of the model. No state is left out,
 because every state has a next one: a link can always be removed.
 
-Four declarations of the model represent terms: the ghost relation `used` the term
-"in use", which is said of an ID that is declared or withdrawn, the ghost function
-`Area` the areas that are declared, the ghost relation `requirement_module` the modules
-of the requirements, which the root module sees, and the action `show_next` what `kukw
-next-id` does. That an area is told apart from the others by its prefix is not in the
-model, whose areas have no prefix.
+Five declarations of the model represent terms: the ghost relation `withdrawn` the
+term "withdrawn" and the ghost relation `used` the term "in use", which are both said
+of an ID, the ghost function `Area` the areas that are declared, the ghost relation
+`requirement_module` the modules of the requirements, which the root module sees, and
+the action `show_next` what `kukw next-id` does. That an area is told apart from the
+others by its prefix is not in the model, whose areas have no prefix.
 -/
 
 veil module RequirementIds
@@ -154,8 +154,8 @@ action declare (a : area) (n : num) (f : file) {
 -- there is one, is removed from the module that has it. The withdrawal is
 -- rejected in a module that does not declare the area, and for an ID that is
 -- withdrawn in a module that a module seeing `f` also sees. `formalizes`
--- rejects a link to a withdrawn requirement, so the links to it are removed
--- before, with `unlink`. An ID that is not declared can also be withdrawn.
+-- rejects a link to a withdrawn ID, so the links to it are removed before,
+-- with `unlink`. An ID that is not declared can also be withdrawn.
 action withdraw (a : area) (n : num) (f : file) {
   require area_in a f
   require ∀ x g, sees x f ∧ sees x g → ¬ wd_in a n g
@@ -366,7 +366,7 @@ prove_temporal_by [withdrawal_area_declared]
   unveil_temporal
   grind
 
--- A link never names a withdrawn requirement.
+-- A link never names a withdrawn ID.
 temporal (only := verify) [links_not_withdrawn]
   □ ⌜ linked A N → ¬ withdrawn A N ⌝
 prove_temporal_by [links_not_withdrawn]
@@ -417,6 +417,7 @@ prove_temporal_by [requirements_see_area]
   grind
 
 -- The declarations that represent what the terms of the glossary name.
+formalizes withdrawn with withdrawn
 formalizes used_id with used
 formalizes area with Area
 formalizes requirement_modules with requirement_module

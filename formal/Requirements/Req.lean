@@ -6,12 +6,12 @@ public import Requirements.Glossary
 /-!
 # Requirements: management of requirements
 
-The requirements on how Kukw declares requirement areas, declares, identifies
-and withdraws requirements, and declares their acceptance criteria and the terms
-that they use.
+The requirements on how Kukw declares requirement areas, declares and identifies
+requirements, withdraws their IDs, and declares their acceptance criteria and
+the terms that they use.
 -/
 
-/-- The management of requirements: how they, their areas, their acceptance criteria and the terms that these use are declared, and how requirements are identified and withdrawn. -/
+/-- The management of requirements: how they, their areas, their acceptance criteria and the terms that these use are declared, how requirements are identified, and how their IDs are withdrawn. -/
 requirement_area REQ
 
 /--
@@ -48,16 +48,17 @@ requirement REQ_001 where
       shall "print an error on standard error, print nothing on standard output, and exit with status 1"
 
 /--
-Kukw shall let a clarified requirement be withdrawn: its content is removed, and
-its ID stays recorded in the module of its area, so that the ID is never
-declared again as long as the withdrawal is not removed.
+Kukw shall let an ID be withdrawn, such as that of a requirement that is no
+longer wanted: the requirement is removed, and its ID stays recorded in the
+module of its area, so that no requirement is declared with it again as long as
+the withdrawal is not removed.
 -/
 requirement REQ_002 where
-  title := "Withdraw a requirement and keep its ID"
+  title := "Withdraw an ID and keep it recorded"
   acceptance
-    /-- A requirement is withdrawn with `withdrawn_requirement <ID>`, written in place of its declaration in the module of its area, with the reason in its doc comment. -/
+    /-- An ID is withdrawn with `withdrawn_id <ID>`, written in the module of its area, in place of the requirement with this ID if there is one, with the reason in its doc comment. -/
     criterion accepts_withdrawal tested
-      shall "accept as the withdrawal of a requirement `withdrawn_requirement` followed by its ID, with a doc comment that gives the reason, written in place of the declaration of the requirement in the module that declares its {area}"
+      shall "accept as the withdrawal of an ID `withdrawn_id` followed by the ID, with a doc comment that gives the reason, written in the module that declares its {area}, in place of the declaration of the requirement with this ID if there is one"
     /-- A withdrawal outside the module that declares the area of its ID is an error. -/
     criterion in_area_module proved
       if "a withdrawal is written in a module other than the one that declares the {area} of its ID"
@@ -70,22 +71,22 @@ requirement REQ_002 where
     criterion declared_area proved
       if "a withdrawal names an ID whose {area} is not declared"
       shall "report an error"
-    /-- As long as no withdrawal is removed, and requirements leave their module only by being withdrawn, an ID that is declared or withdrawn is never declared again, in any module. -/
+    /-- As long as no withdrawal is removed, and a requirement leaves its module only when its ID is withdrawn, an ID that is declared or withdrawn is never declared again, in any module. -/
     criterion never_redeclared proved
-      while "no withdrawal has been removed, and every requirement that left its module was withdrawn"
+      while "no withdrawal has been removed, and the ID of every requirement that left its module was withdrawn"
       if "a requirement is declared with an ID that is {used_id}, in the same module or in another one"
       shall "report an error"
     /-- Withdrawing an ID that is already withdrawn is an error. -/
     criterion withdrawn_once proved
-      if "an ID that is withdrawn is withdrawn again"
+      if "an ID that is {withdrawn} is withdrawn again"
       shall "report an error"
     /-- Withdrawing an ID whose requirement is still declared, in the same module or in one that it imports, is an error. -/
     criterion not_declared proved
       if "a withdrawal names an ID that is declared as a requirement in its module or in a module that its module imports"
       shall "report an error"
-    /-- A `formalizes` link to a withdrawn requirement, or to one of its criteria, is an error. -/
+    /-- A `formalizes` link that names a withdrawn ID, alone or with the name of a criterion, is an error. -/
     criterion no_link_to_withdrawn proved
-      if "`formalizes` names a withdrawn requirement or a criterion of it"
+      if "`formalizes` names an ID that is {withdrawn}, alone or followed by the name of a criterion"
       shall "report an error"
 
 /--

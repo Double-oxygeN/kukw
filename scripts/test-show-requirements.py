@@ -111,7 +111,7 @@ requirement FIX_001 where
       shall "report it"
 
 /-- Replaced by FIX_001, which covers it. -/
-withdrawn_requirement FIX_002
+withdrawn_id FIX_002
 """,
     "Requirements/Alt.lean": """\
 module
@@ -495,7 +495,7 @@ ALT_001: Something else
         self.assertIn("  Criteria: 1 modelChecked, 1 untested\n", result.stdout)
 
     # kukw: tests VIEW_001.withdrawn
-    def test_a_withdrawn_requirement(self) -> None:
+    def test_a_withdrawn_id(self) -> None:
         result = show(self.project, "FIX_002")
         self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "FIX_002: withdrawn\n  Replaced by FIX_001, which covers it.\n", ""))
 
@@ -507,8 +507,8 @@ ALT_001: Something else
             (
                 1,
                 "",
-                "kukw show-requirements: FIX_009 is neither a declared nor a withdrawn requirement\n"
-                "kukw show-requirements: NOPE_001 is neither a declared nor a withdrawn requirement\n",
+                "kukw show-requirements: FIX_009 is neither the ID of a declared requirement nor withdrawn\n"
+                "kukw show-requirements: NOPE_001 is neither the ID of a declared requirement nor withdrawn\n",
             ),
         )
 

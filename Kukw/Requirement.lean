@@ -51,12 +51,13 @@ glossary_term semantic_version where
 A slot, or the definition of a later term, refers to a term as
 `{semantic_version}`, and the character `{` is written `\{` there.
 
-A clarified requirement is withdrawn with `withdrawn_requirement`, which replaces
-its declaration and keeps its ID, so that the ID is never declared again:
+The ID of a requirement that is no longer wanted is withdrawn with
+`withdrawn_id`, which replaces the declaration of the requirement, so that the ID
+is never declared again:
 
 ```lean
 /-- Replaced by CORE_005, which covers both cases. -/
-withdrawn_requirement CORE_002
+withdrawn_id CORE_002
 ```
 
 The declarations they make are public, with their values exposed. A `module`
@@ -348,8 +349,8 @@ meta def elabRequirement : CommandElab := fun stx => do
     throwErrorAt id "requirement area '{area.text}' is not declared: declare it with `requirement_area {area.text}`"
   if (requirementIds env).contains name then
     throwErrorAt id "requirement '{name}' is already declared"
-  if (withdrawnRequirementIds env).contains name then
-    throwErrorAt id "requirement '{name}' is withdrawn: its ID is never declared again"
+  if (withdrawnIds env).contains name then
+    throwErrorAt id "ID '{name}' is withdrawn: no requirement is declared with it again"
   let (doc, statement) ← requireDocComment (stx[0].getOptional?.map (⟨·⟩)) id "a requirement needs its statement in the doc comment"
   let mut criteria : Array (Ident × Criterion) := #[]
   for criterionStx in criterionStxs do
@@ -392,22 +393,23 @@ meta def elabRequirement : CommandElab := fun stx => do
 
 -- kukw: end
 /--
-Withdraws a clarified requirement. It replaces the declaration of the
-requirement, in the module that declares its area, and its doc comment gives
-the reason. The ID stays recorded: a requirement with this ID is never declared
-again, and `formalizes` does not link to it. A withdrawal is never removed.
+Withdraws an ID, such as that of a requirement that is no longer wanted. It
+replaces the declaration of the requirement, if there is one, in the module that
+declares the area of the ID, and its doc comment gives the reason. The ID stays
+recorded: a requirement with this ID is never declared again, and `formalizes`
+does not link to it. A withdrawal is never removed.
 
 ```lean
 /-- Replaced by CORE_005, which covers both cases. -/
-withdrawn_requirement CORE_002
+withdrawn_id CORE_002
 ```
 -/
-syntax (name := withdrawnRequirementCmd) (docComment)? "withdrawn_requirement " ident : command
+syntax (name := withdrawnIdCmd) (docComment)? "withdrawn_id " ident : command
 
 -- kukw: follows RequirementIds.withdraw
-@[command_elab withdrawnRequirementCmd, inherit_doc withdrawnRequirementCmd]
-meta def elabWithdrawnRequirement : CommandElab := fun stx => do
-  let `($[$doc?:docComment]? withdrawn_requirement $id:ident) := stx
+@[command_elab withdrawnIdCmd, inherit_doc withdrawnIdCmd]
+meta def elabWithdrawnId : CommandElab := fun stx => do
+  let `($[$doc?:docComment]? withdrawn_id $id:ident) := stx
     | throwUnsupportedSyntax
   let name := id.getId
   let some (area, _) := (if name.isAtomic then splitRequirementId? name.toString else none)
@@ -416,18 +418,18 @@ meta def elabWithdrawnRequirement : CommandElab := fun stx => do
   unless (requirementAreas env).contains area.name do
     throwErrorAt id "requirement area '{area.text}' is not declared: declare it with `requirement_area {area.text}`"
   if let some idx := env.getModuleIdxFor? (`Kukw.RequirementArea ++ area.name) then
-    throwErrorAt id "requirement '{name}' must be withdrawn in the module that declares its area '{area.text}', {env.header.moduleNames[idx.toNat]!}"
-  if (withdrawnRequirementIds env).contains name then
-    throwErrorAt id "requirement '{name}' is already withdrawn"
+    throwErrorAt id "ID '{name}' must be withdrawn in the module that declares its area '{area.text}', {env.header.moduleNames[idx.toNat]!}"
+  if (withdrawnIds env).contains name then
+    throwErrorAt id "ID '{name}' is already withdrawn"
   if (requirementIds env).contains name then
     throwErrorAt id "requirement '{name}' is declared: replace its declaration with the withdrawal"
-  let (doc, reason) ← requireDocComment doc? id "a withdrawn requirement needs the reason in the doc comment"
+  let (doc, reason) ← requireDocComment doc? id "a withdrawn ID needs the reason in the doc comment"
   let declId := mkIdentFrom id (`_root_ ++ name)
   elabCommand (← `(
     $doc:docComment
-    @[expose] public def $declId : Kukw.WithdrawnRequirement :=
+    @[expose] public def $declId : Kukw.Withdrawal :=
       { id := $(quote name), reason := $(quote reason) }))
-  modifyEnv (withdrawnRequirementExt.addEntry · { id := name, reason })
+  modifyEnv (withdrawalExt.addEntry · { id := name, reason })
 
 end Kukw
 

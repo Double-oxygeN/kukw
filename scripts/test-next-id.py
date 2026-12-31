@@ -71,7 +71,7 @@ requirement FIX_002 where
   title := "Two"
 
 /-- Withdrawn in the fixture: its number is the highest of the area. -/
-withdrawn_requirement FIX_005
+withdrawn_id FIX_005
 """,
     "Requirements/Empty.lean": """\
 module
@@ -250,7 +250,7 @@ class NextIdTest(unittest.TestCase):
     def test_reads_the_last_build(self) -> None:
         self.build()
         with (self.package / "Requirements" / "Fix.lean").open("a", encoding="utf-8") as file:
-            file.write("\n/-- Withdrawn after the build. -/\nwithdrawn_requirement FIX_009\n")
+            file.write("\n/-- Withdrawn after the build. -/\nwithdrawn_id FIX_009\n")
         self.assert_prints("FIX", "FIX_006")
         self.build()
         self.assert_prints("FIX", "FIX_010")

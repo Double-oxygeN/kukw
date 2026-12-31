@@ -42,7 +42,7 @@ def usedNumbers (env : Environment) (area : AreaPrefix) : List Nat :=
 
 -- kukw: follows RequirementIds.show_next
 /--
-The next ID of the area `area` among the requirements declared and withdrawn in
+The next ID of the area `area`, after the IDs that are declared or withdrawn in
 `env`, or an error message if the area is not declared there.
 -/
 def nextId (env : Environment) (area : String) : Except String String :=

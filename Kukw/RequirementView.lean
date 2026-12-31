@@ -84,10 +84,10 @@ def firstOccurrences (ids : Array Name) : Array Name := Id.run do
 
 -- kukw: follows RequirementView.selectGiven
 /--
-The requirements that are shown for the IDs `args`, among the IDs `known` of
-the declared and withdrawn requirements: each given ID once, in the order in
-which it is first given, or, when an ID is not known, the IDs that are not
-known, each once, which are reported instead.
+The IDs that are shown for the IDs `args`, among `known`, the IDs of the declared
+requirements and the withdrawn IDs: each given ID once, in the order in which it
+is first given, or, when an ID is not known, the IDs that are not known, each
+once, which are reported instead.
 -/
 def selectGiven (known : NameSet) (args : Array Name) : Except (Array Name) (Array Name) :=
   let unknown := args.filter (!known.contains ·)
@@ -108,7 +108,7 @@ def idLe (a b : Name) : Bool :=
   decide (areaA < areaB) || (areaA == areaB && numberA ≤ numberB)
 
 -- kukw: follows RequirementView.selectAll
-/-- The requirements that `--all` shows, among the IDs `ids` of the declared and withdrawn requirements: all of them, in the order of `idLe`. -/
+/-- The IDs that `--all` shows, among `ids`, the IDs of the declared requirements and the withdrawn IDs: all of them, in the order of `idLe`. -/
 def selectAll (ids : Array Name) : Array Name :=
   (ids.toList.mergeSort idLe).toArray
 
@@ -261,8 +261,8 @@ inductive Entry where
   refer to, directly or through definitions.
   -/
   | declared (requirement : Requirement) (criteria : Array CriterionEntry) (terms : Array TermEntry := #[])
-  /-- A withdrawn requirement, with the reason of its withdrawal. -/
-  | withdrawn (withdrawal : WithdrawnRequirement)
+  /-- A withdrawn ID, with the reason of its withdrawal. -/
+  | withdrawn (withdrawal : Withdrawal)
   deriving Repr, Inhabited
 
 /-- The declaration `decl` of `env`, as it is shown, with its doc comment, its module, and the text `text`, which is a declaration when `isDeclaration` holds. Lean knows a component of a Veil model by its field. -/
@@ -273,14 +273,14 @@ def declaration (env : Environment) (decl : Name) (text : Option String) (isDecl
   return { name := privateToUserName decl, doc := ← findDocString? env constant, module, text, isDeclaration }
 
 /--
-What is shown of the requirements with the IDs `ids`, in this order, among the
-requirements of `env`, with the trace link comments `comments` of the
+What is shown for the IDs `ids`, in this order, among the requirements and the
+withdrawals of `env`, with the trace link comments `comments` of the
 implementation and the tests. An ID that is neither declared nor withdrawn is
 left out.
 -/
 def entries (env : Environment) (ids : Array Name) (comments : Array Comment) : IO (Array Entry) := do
   let requirements := declaredRequirements env
-  let withdrawals := withdrawnRequirements env
+  let withdrawals := Kukw.withdrawals env
   let criteria := Kukw.criteria env
   let links := traceLinks env
   let termLinks := Kukw.termLinks env

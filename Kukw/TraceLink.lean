@@ -850,16 +850,16 @@ meta def elabFormulaLink (link : TraceLink) (formula : TSyntax `tlfml) (declStx 
 /-! ## The links -/
 
 -- kukw: follows RequirementIds.link
-/-- The acceptance criterion written at `criterionStx`, which must be declared and not withdrawn. -/
+/-- The acceptance criterion written at `criterionStx`, which must be declared, with an ID that is not withdrawn. -/
 meta def resolveCriterion (criterionStx : Ident) : CommandElabM Criterion := do
-  let withdrawn := withdrawnRequirementIds (← getEnv)
+  let withdrawn := withdrawnIds (← getEnv)
   for name in [criterionStx.getId, criterionStx.getId.getPrefix] do
     if withdrawn.contains name then
-      throwErrorAt criterionStx "requirement '{name}' is withdrawn: a spec does not link to it"
+      throwErrorAt criterionStx "ID '{name}' is withdrawn: a spec does not link to it"
   let criterion ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo criterionStx
   let env ← getEnv
   if withdrawn.contains criterion then
-    throwErrorAt criterionStx "requirement '{criterion}' is withdrawn: a spec does not link to it"
+    throwErrorAt criterionStx "ID '{criterion}' is withdrawn: a spec does not link to it"
   if (requirementIds env).contains criterion then
     throwErrorAt criterionStx "'{criterion}' is a requirement: link one of its acceptance criteria, `{criterion}.<name>`"
   let some entry := (criteria env).find? (·.fullName == criterion)

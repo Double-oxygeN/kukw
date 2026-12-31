@@ -4,7 +4,7 @@ public import Kukw.Requirement
 meta import Kukw.Requirement
 
 /-!
-Tests for the `requirement_area`, `requirement` and `withdrawn_requirement` commands.
+Tests for the `requirement_area`, `requirement` and `withdrawn_id` commands.
 The area and the requirements are fictional.
 -/
 
@@ -409,11 +409,11 @@ run_cmd do
   if (← Lean.getEnv).contains `TEST_008.it_is_done then
     Lean.throwError "a criterion of a rejected requirement is declared"
 
-/-! ## Withdrawn requirements -/
+/-! ## Withdrawn IDs -/
 
 -- kukw: tests REQ_002.accepts_withdrawal
 /-- Replaced by TEST_001. -/
-withdrawn_requirement TEST_005
+withdrawn_id TEST_005
 
 -- The withdrawal records the ID and the reason.
 -- kukw: tests REQ_002.accepts_withdrawal
@@ -424,52 +424,52 @@ withdrawn_requirement TEST_005
 -- kukw: tests REQ_002.accepts_withdrawal, REQ_002.not_declared; checks RequirementIds.never_declared_and_withdrawn
 run_cmd do
   let env ← Lean.getEnv
-  unless (withdrawnRequirementIds env).contains `TEST_005 do
+  unless (withdrawnIds env).contains `TEST_005 do
     Lean.throwError "TEST_005 is not registered as withdrawn"
   if (requirementIds env).contains `TEST_005 then
     Lean.throwError "TEST_005 is registered as a requirement"
 
 -- kukw: tests REQ_002.never_redeclared; checks RequirementIds.never_redeclared
-/-- error: requirement 'TEST_005' is withdrawn: its ID is never declared again -/
+/-- error: ID 'TEST_005' is withdrawn: no requirement is declared with it again -/
 #guard_msgs in
 /-- Kukw shall do something with a withdrawn ID. -/
 requirement TEST_005 where
   title := "x"
 
 -- kukw: tests REQ_002.withdrawn_once; checks RequirementIds.withdrawn_once
-/-- error: requirement 'TEST_005' is already withdrawn -/
+/-- error: ID 'TEST_005' is already withdrawn -/
 #guard_msgs in
 /-- Withdrawn twice. -/
-withdrawn_requirement TEST_005
+withdrawn_id TEST_005
 
 -- kukw: tests REQ_002.not_declared; checks RequirementIds.never_declared_and_withdrawn
 /-- error: requirement 'TEST_001' is declared: replace its declaration with the withdrawal -/
 #guard_msgs in
 /-- Withdrawn while it is still declared. -/
-withdrawn_requirement TEST_001
+withdrawn_id TEST_001
 
 -- kukw: tests REQ_002.reason_required
-/-- error: a withdrawn requirement needs the reason in the doc comment -/
+/-- error: a withdrawn ID needs the reason in the doc comment -/
 #guard_msgs in
 /--   -/
-withdrawn_requirement TEST_006
+withdrawn_id TEST_006
 
 -- kukw: tests REQ_002.reason_required
-/-- error: a withdrawn requirement needs the reason in the doc comment -/
+/-- error: a withdrawn ID needs the reason in the doc comment -/
 #guard_msgs in
-withdrawn_requirement TEST_006
+withdrawn_id TEST_006
 
 -- kukw: tests REQ_002.declared_area; checks RequirementIds.withdrawal_area_declared
 /-- error: requirement area 'NOPE' is not declared: declare it with `requirement_area NOPE` -/
 #guard_msgs in
 /-- Undeclared area. -/
-withdrawn_requirement NOPE_001
+withdrawn_id NOPE_001
 
 -- kukw: tests REQ_004.rejects_other_id, REQ_004.form_message
 /-- error: invalid requirement ID 'TEST_06': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000 -/
 #guard_msgs in
 /-- Not in the form of an ID. -/
-withdrawn_requirement TEST_06
+withdrawn_id TEST_06
 
 /-! ## The glossary -/
 

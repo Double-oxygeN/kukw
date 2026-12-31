@@ -95,7 +95,7 @@ requirement FIX_001 where
       shall "note {thing}"
 
 /-- Replaced by FIX_001. -/
-withdrawn_requirement FIX_002
+withdrawn_id FIX_002
 """,
     "Specs.lean": """\
 module
@@ -266,7 +266,7 @@ class TraceCommentsTest(unittest.TestCase):
                 "error: src/Main.lean:9: malformed trace link comment: unknown kind `implements`: expected `follows`, `tests` or `end`",
                 "error: src/Main.lean:11: malformed trace link comment: a semicolon after `follows`: it names the declarations of the specs that the code corresponds to, and nothing else",
                 "error: tests/test_main.py:5: `tests` names FIX_001.gone, which is not an acceptance criterion of a declared requirement",
-                "error: tests/test_main.py:5: `tests` names FIX_002.shown, whose requirement FIX_002 is withdrawn",
+                "error: tests/test_main.py:5: `tests` names FIX_002.shown, whose ID FIX_002 is withdrawn",
                 "error: tests/test_main.py:7: malformed trace link comment: `FIX_001` is not an acceptance criterion: `tests` names criteria, such as `REQ_001.name`",
             ]
         )
@@ -346,7 +346,7 @@ class TraceCommentsTest(unittest.TestCase):
                 "error: src/Main.lean:3: `follows` names Fix.gone, which is not a declaration of the formal base",
                 "error: src/Main.lean:3: `follows` names Fix.helper, which is neither linked to a term by a spec, nor a definition, a type, or an action or a component of a Veil model that a proposition of an acceptance criterion rests on",
                 "error: tests/test_main.py:2: `tests` names FIX_001.gone, which is not an acceptance criterion of a declared requirement",
-                "error: tests/test_main.py:2: `tests` names FIX_002.shown, whose requirement FIX_002 is withdrawn",
+                "error: tests/test_main.py:2: `tests` names FIX_002.shown, whose ID FIX_002 is withdrawn",
                 "error: tests/test_main.py:2: `checks` names Fix.helper, which is neither a theorem nor a property or a trusted invariant of a Veil model",
                 "error: FIX_001.printed is at tested, but no test links to it with `tests`",
                 NO_CODE.format("src/Main.lean:3"),
