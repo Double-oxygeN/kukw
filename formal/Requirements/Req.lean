@@ -58,7 +58,7 @@ requirement REQ_002 where
   acceptance
     /-- An ID is withdrawn with `withdrawn_id <ID>`, written in the module of its area, in place of the requirement with this ID if there is one, with the reason in its doc comment. -/
     criterion accepts_withdrawal tested
-      shall "accept as the withdrawal of an ID `withdrawn_id` followed by the ID, with a doc comment that gives the reason, written in the module that declares its {area}, in place of the declaration of the requirement with this ID if there is one"
+      shall "accept as the withdrawal of an {requirement_id} `withdrawn_id` followed by the {requirement_id}, with a doc comment that gives the reason, written in the module that declares its {area}, in place of the declaration of the requirement with this ID if there is one"
     /-- A withdrawal outside the module that declares the area of its ID is an error. -/
     criterion in_area_module proved
       if "a withdrawal is written in a module other than the one that declares the {area} of its ID"
@@ -90,23 +90,23 @@ requirement REQ_002 where
       shall "report an error"
 
 /--
-Kukw shall let a clarified requirement be declared with its statement, and each
+Kukw shall let a requirement be declared with its statement, and each
 of its acceptance criteria with a statement and a name, so that links can name
 a single criterion.
 -/
 requirement REQ_003 where
   title := "Declare a requirement with its statement and acceptance criteria"
   acceptance
-    /-- A requirement without a statement in its doc comment is an error. -/
+    /-- A declaration of a requirement without a statement in its doc comment is an error. -/
     criterion rejects_no_statement tested
-      if "a requirement has no doc comment, or one that is {blank}"
+      if "the declaration of a requirement has no doc comment, or one that is {blank}"
       shall "report an error"
     /-- A criterion is written in the `acceptance` section with a doc comment that states it, and a name after `criterion` that is one identifier, without `«»`, and not a field of a requirement. -/
     criterion accepts_criterion tested
       shall "accept as the statement of a criterion, in the `acceptance` section of `requirement`, a doc comment that is not {blank}, and as its name, after the keyword `criterion`, one identifier, without dots and `«»`, other than the name of a field of a requirement"
     /-- A criterion without a statement, or whose name has several components, is written with `«»`, as Lean asks for characters that it does not take in an identifier, or is a field of a requirement, is an error. -/
     criterion rejects_other_criterion tested
-      if "a criterion has no doc comment or one that is {blank}, or a name of several components, a name with `«»`, or the name of a field of a requirement"
+      if "the declaration of a criterion has no doc comment or one that is {blank}, or a name of several components, a name with `«»`, or the name of a field of a requirement"
       shall "report an error"
     /-- A criterion `<name>` of the requirement `<ID>` is declared as `<ID>.<name>`. -/
     criterion declared_as tested
@@ -114,11 +114,11 @@ requirement REQ_003 where
       shall "declare the criterion as `<ID>.<name>`"
     /-- Two criteria of one requirement with the same name are an error. -/
     criterion unique_name tested
-      if "two criteria of one requirement have the same name"
+      if "a requirement is declared with two criteria of the same name"
       shall "report an error"
     /-- The `kukw` command can read the criteria of each requirement, with their names, from the built environment. -/
     criterion readable tested
-      shall "let the `kukw` command read from the built environment the criteria of each requirement, with their names"
+      shall "let the `kukw` command read from the built environment each {acceptance_criterion} of every {declared_requirement}, with its name"
 
 /--
 Kukw shall let a project declare its requirement areas, each once, with a prefix
@@ -147,20 +147,20 @@ requirement REQ_004 where
     criterion declared_once proved
       if "an {area} is declared that is already declared, in the same module or in another one"
       shall "report an error"
-    /-- The ID of a requirement or a withdrawal is the prefix of its area, an underscore and a number from 1, padded with zeros to three digits, such as `CORE_001` or `CORE_1000`. -/
+    /-- What a requirement is declared with, or a withdrawal names, as an ID is the prefix of its area, an underscore and a number from 1, padded with zeros to three digits, such as `CORE_001` or `CORE_1000`. -/
     criterion accepts_id proved
-      shall "accept as the ID of a requirement or of a withdrawal a prefix that it accepts as the {area_prefix}, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`"
-    /-- An ID of another form, such as `CORE_01`, `CORE_0001` or `CORE_000`, is an error, so that an area and a number have only one ID. -/
+      shall "accept as the ID in the declaration of a requirement or in a withdrawal a prefix that it accepts as the {area_prefix}, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_001` or `CORE_1000`"
+    /-- A text of another form in the place of the ID, such as `CORE_01`, `CORE_0001` or `CORE_000`, is an error, so that an area and a number have only one ID. -/
     criterion rejects_other_id proved
-      if "the ID of a requirement or of a withdrawal is not a prefix that it accepts as the {area_prefix}, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_0001`, `CORE_01` or `CORE_000`"
+      if "the declaration of a requirement or a withdrawal has in the place of the ID a text that is not a prefix that it accepts as the {area_prefix}, an underscore, and a number from 1 in decimal, padded with leading zeros to three digits, such as `CORE_0001`, `CORE_01` or `CORE_000`"
       shall "report an error"
-    /-- The error for a prefix or an ID of another form says which form it must have, with an example. -/
+    /-- The error for a text of another form in the place of a prefix or an ID says which form it must have, with an example. -/
     criterion form_message tested
-      if "the {area_prefix} in the declaration of an {area}, or the ID of a requirement or of a withdrawal, does not have the form that it accepts"
+      if "the text in the place of the {area_prefix} in the declaration of an {area}, or of the {requirement_id} in the declaration of a requirement or in a withdrawal, does not have the form that it accepts"
       shall "say in the error which form it accepts, with an example, such as `CORE` or `CORE_001`"
     /-- A requirement whose area is not declared in its module or in a module that it imports is an error. -/
     criterion declared_area proved
-      if "a requirement names an ID whose {area} is not declared in its module or in a module that its module imports"
+      if "a requirement is declared with an ID whose {area} is not declared in its module or in a module that its module imports"
       shall "report an error"
     /-- Specs and the `kukw` command can read the declared areas, with their descriptions, from the built environment. -/
     criterion readable tested
@@ -200,7 +200,7 @@ requirement REQ_006 where
       shall "accept as the {verification_level} of a criterion, right after its name, one of `untested`, `tested`, `modelChecked` and `proved`"
     /-- A criterion without a level, with another word in its place, or with a string after its level is an error. -/
     criterion rejects_other_level tested
-      if "a criterion gives no {verification_level} after its name, gives another word there, or gives a string after its level"
+      if "the declaration of a criterion gives no {verification_level} after its name, gives another word there, or gives a string after its level"
       shall "report an error"
     /-- The `kukw` command can read the verification level of each criterion from the built environment. -/
     criterion readable tested
@@ -230,11 +230,11 @@ requirement REQ_007 where
       shall "report an error"
     /-- A term declared outside the module `Requirements.Glossary` is an error. -/
     criterion in_glossary proved
-      if "a term is declared in a module other than `Requirements.Glossary`"
+      if "a {term} is declared in a module other than `Requirements.Glossary`"
       shall "report an error"
     /-- Declaring a term twice is an error. -/
     criterion declared_once proved
-      if "a term is declared with a reference name that is already declared"
+      if "a {term} is declared with a reference name that another one already has"
       shall "report an error"
     /-- In a slot of a criterion and in the definition of a term, `{<name>}` refers to a term, and `\{` is the character `{`. -/
     criterion accepts_reference tested
@@ -243,10 +243,10 @@ requirement REQ_007 where
     criterion rejects_other_reference tested
       if "a `\{` in a slot of a criterion or in the definition of a term is not written `\\\{`, and is not followed by a reference name and `}`"
       shall "report an error"
-    /-- A reference to a term that is not declared before it is an error. -/
+    /-- A reference with a name that no term declared before it has is an error. -/
     criterion unresolved proved
-      if "a reference names a term that is not declared before it, in its module or in a module that its module imports"
+      if "a reference names no {term} that is declared before it, in its module or in a module that its module imports"
       shall "report an error"
     /-- The `kukw` command can read the terms, and which terms each slot and each definition refer to, from the built environment. -/
     criterion readable tested
-      shall "let the `kukw` command read from the built environment each term, with its display name and its definition, and the terms that each slot of a criterion and each definition refer to"
+      shall "let the `kukw` command read from the built environment each {term}, with its display name and its definition, and the terms that each slot of a criterion and each definition refer to"

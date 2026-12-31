@@ -1,6 +1,6 @@
 # The formal base of a target project
 
-The formal base of a target project is its clarified requirements and its specs, which Kukw builds and checks as a Lean package of their own (see the [terminology](vision.md#terminology)).
+The formal base of a target project is its requirements and its specs, which Kukw builds and checks as a Lean package of their own (see the [terminology](vision.md#terminology)).
 This document describes its form for every target project, Kukw included, as far as the requirements of Kukw do not state it.
 The requirements of Kukw are in [formal/Requirements/](../formal/Requirements/), and are named below by their IDs.
 
@@ -21,7 +21,7 @@ It is ignored by version control, and nothing tracked is stored in it.
 | Path in the directory | Holds |
 | --- | --- |
 | `lakefile.toml`, `lean-toolchain`, `lake-manifest.json` | The configuration of the Lake package. It depends on Kukw, which also provides Veil. |
-| `Requirements.lean`, `Requirements/` | The library `Requirements`: the clarified requirements of the project, one module `Requirements/<Area>.lean` for each requirement area (see [Requirements](#requirements)), and the glossary, `Requirements/Glossary.lean` (see [Glossary](#glossary)). A project without terms has no glossary. |
+| `Requirements.lean`, `Requirements/` | The library `Requirements`: the requirements of the project, one module `Requirements/<Area>.lean` for each requirement area (see [Requirements](#requirements)), and the glossary, `Requirements/Glossary.lean` (see [Glossary](#glossary)). A project without terms has no glossary. |
 | `Specs.lean`, `Specs/` | The library `Specs`: the specs of the project (see [Specs](#specs)). A project without specs has no `Specs.lean`. |
 
 - `Requirements` and `Specs` are the default targets of the package, and each builds every module in its directory, also one that its root module does not import. So building the formal base runs every model check and every proof.
@@ -62,7 +62,8 @@ An arrow points from a library to a library it may import.
 
 ## Requirements
 
-A clarified requirement is a Lean declaration made with the `requirement` command of `Kukw.Requirement`, in the module of its area:
+What is not declared, such as a [draft requirement](vision.md#terminology), is not part of the formal base, and Kukw does not see it.
+A requirement is a Lean declaration made with the `requirement` command of `Kukw.Requirement`, in the module of its area:
 
 ```lean
 /-- Kukw shall print its version with `kukw --version`. -/
@@ -224,7 +225,7 @@ A term is declared with the `glossary_term` command of `Kukw.Requirement`, as `R
 ```lean
 glossary_term formal_base where
   display := "formal base"
-  definition := "the clarified requirements and the specs of a project"
+  definition := "the requirements and the specs of a project"
 
 glossary_term not_built where
   display := "not built"

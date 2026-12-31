@@ -190,7 +190,7 @@ meta def everyProblem : Array Problem :=
   "error: a.lean:1: malformed trace link comment: unknown kind `follow`: expected `follows`, `tests` or `end`",
   "error: a.lean:2: `follows` names Spec.gone, which is not a declaration of the formal base",
   "error: a.lean:2: `follows` names Spec.helper, which is neither linked to a term by a spec, nor a definition, a type, or an action or a component of a Veil model that a proposition of an acceptance criterion rests on",
-  "error: a.lean:3: `tests` names REQ_001.x, which is not an acceptance criterion of a declared requirement",
+  "error: a.lean:3: `tests` names REQ_001.x, which is not an acceptance criterion of a requirement",
   "error: a.lean:3: `tests` names REQ_002.b, whose ID REQ_002 is withdrawn",
   "error: a.lean:3: `checks` names Spec.Thing, which is neither a theorem nor a property or a trusted invariant of a Veil model",
   "error: a.lean:3: `checks` names Spec.missing, which is not a declaration of the formal base",

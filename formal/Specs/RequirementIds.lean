@@ -164,7 +164,7 @@ action withdraw (a : area) (n : num) (f : file) {
   wd_in a n f := true
 }
 
--- A spec links to the requirement `(a, n)`. `formalizes` accepts only a declared requirement.
+-- A spec links to the requirement `(a, n)`. `formalizes` accepts only an ID with which one is declared.
 action link (a : area) (n : num) {
   require declared a n
   linked a n := true

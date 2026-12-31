@@ -25,8 +25,9 @@ identifier of Lean, which Lean gives and the spec takes as
 `TraceCommentText.IdentChars`. The theorems on the dot and on `«»` assume that
 these are not among them.
 
-The links at the end of the module state, for each theorem that formalizes an
-acceptance criterion of `REQ_007`, the proposition that it proves.
+The links at the end of the module link `Term` to the term "term", and state, for
+each theorem that formalizes an acceptance criterion of `REQ_007`, the proposition
+that it proves.
 -/
 
 public section
@@ -288,6 +289,8 @@ end
 
 section
 open Glossary TraceCommentText
+
+formalizes term with Term
 
 formalizes REQ_007.accepts_name
   as ∀ (ic : IdentChars) (c : Char) (cs : List Char), ic.first c = true → (∀ d ∈ cs, ic.rest d = true) →

@@ -507,8 +507,8 @@ ALT_001: Something else
             (
                 1,
                 "",
-                "kukw show-requirements: FIX_009 is neither the ID of a declared requirement nor withdrawn\n"
-                "kukw show-requirements: NOPE_001 is neither the ID of a declared requirement nor withdrawn\n",
+                "kukw show-requirements: FIX_009 is neither the ID of a requirement nor withdrawn\n"
+                "kukw show-requirements: NOPE_001 is neither the ID of a requirement nor withdrawn\n",
             ),
         )
 

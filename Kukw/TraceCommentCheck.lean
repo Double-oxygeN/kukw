@@ -16,8 +16,8 @@ of the implementation or the tests, and `Kukw.TraceCommentCheck.check` checks
 them against the formal base of a project, as an environment shows it:
 
 * a comment of a wrong form is reported with its error;
-* an acceptance criterion that a test names and that is not declared, or whose
-  ID is withdrawn, is reported;
+* a name after `tests` that is not that of an acceptance criterion is reported,
+  as withdrawn when the ID in it is withdrawn;
 * a name after `follows` or `checks` that is not a declaration of the formal
   base is reported, and so is a name after `checks` that is neither a theorem
   nor a property or a trusted invariant of a Veil model;
@@ -99,11 +99,11 @@ the rest from the environment, such as the links with `traceLinks` and `termLink
 and which declarations belong to the formal base with `AxiomCheck.isInFormalBase`.
 -/
 structure FormalBase where
-  /-- The IDs of the declared requirements. -/
+  /-- The IDs of the requirements. -/
   requirements : NameSet := {}
   /-- The withdrawn IDs. -/
   withdrawn : NameSet := {}
-  /-- The criteria of the declared requirements, in the order they are declared. -/
+  /-- The criteria of the requirements, in the order they are declared. -/
   criteria : Array Criterion := #[]
   /-- The declarations that the specs link to terms, by their names as a `kukw:` comment writes them. -/
   termDeclarations : NameSet := {}
@@ -113,7 +113,7 @@ structure FormalBase where
   declarations : NameMap DeclarationKind := {}
 
 -- kukw: follows FormalBases.FormalBase.declares
-/-- Whether `criterion`, such as `REQ_001.prints_id`, is a declared criterion of a declared requirement. -/
+/-- Whether `criterion`, such as `REQ_001.prints_id`, is the name of an acceptance criterion. -/
 def FormalBase.declares (fb : FormalBase) (criterion : Name) : Bool :=
   fb.requirements.contains criterion.getPrefix && fb.criteria.any (·.fullName == criterion)
 
@@ -158,9 +158,9 @@ def FormalBase.ofEnv (env : Environment) : FormalBase :=
 inductive Problem where
   /-- A trace link comment of a wrong form, with its error. -/
   | malformed (loc : Location) (error : String)
-  /-- A criterion after `tests` that is not a declared criterion of a declared requirement. -/
+  /-- A name after `tests` that is not that of an acceptance criterion. -/
   | undeclaredCriterion (loc : Location) (criterion : Name)
-  /-- A criterion after `tests` whose ID is withdrawn. -/
+  /-- A name after `tests` whose ID is withdrawn. -/
   | withdrawnCriterion (loc : Location) (criterion : Name)
   /-- A name that is not a declaration of the formal base, after the word `word`, `follows` or `checks`. -/
   | unknownDeclaration (loc : Location) (word : String) (name : Name)
@@ -279,7 +279,7 @@ private def count (n : Nat) (singular plural : String) : String :=
 def Problem.message : Problem → String
   | .malformed loc e => s!"error: {loc.file}:{loc.line}: {e}"
   | .undeclaredCriterion loc c =>
-    s!"error: {loc.file}:{loc.line}: `tests` names {c}, which is not an acceptance criterion of a declared requirement"
+    s!"error: {loc.file}:{loc.line}: `tests` names {c}, which is not an acceptance criterion of a requirement"
   | .withdrawnCriterion loc c =>
     s!"error: {loc.file}:{loc.line}: `tests` names {c}, whose ID {c.getPrefix} is withdrawn"
   | .unknownDeclaration loc word name =>

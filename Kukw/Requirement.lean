@@ -7,7 +7,7 @@ public meta import Kukw.Requirement.Basic
 /-!
 # Requirements
 
-A requirement area is declared once with `requirement_area`, and a clarified
+A requirement area is declared once with `requirement_area`, and a
 requirement with `requirement`, with its acceptance criteria:
 
 ```lean
@@ -127,7 +127,7 @@ name, its verification level, and its pattern of EARS.
 syntax criterionDecl := (docComment)? &"criterion " ident verificationLevel criterionPattern
 
 /--
-Declares a clarified requirement. The doc comment is its statement, and the
+Declares a requirement. The doc comment is its statement, and the
 name is its ID, made of the prefix of a declared area and a number padded with
 leading zeros to three digits. It has a short title and its acceptance
 criteria, if there are any.

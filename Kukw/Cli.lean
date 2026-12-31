@@ -384,7 +384,7 @@ def showRequirements (args : List String) : IO UInt32 := do
       | .ok ids => pure ids
       | .error unknown =>
         for id in unknown do
-          IO.eprintln s!"kukw show-requirements: {id} is neither the ID of a declared requirement nor withdrawn"
+          IO.eprintln s!"kukw show-requirements: {id} is neither the ID of a requirement nor withdrawn"
         return 1
   let files ← match ← readCodeFiles "show-requirements" found.files with
     | .ok files => pure files
