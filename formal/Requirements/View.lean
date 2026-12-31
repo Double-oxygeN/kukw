@@ -41,7 +41,7 @@ requirement VIEW_001 where
   acceptance
     /-- `kukw show-requirements` takes IDs or `--all`, and at most one of `--color` and `--no-color`; an option given more than once counts once. -/
     criterion accepts_arguments tested
-      shall "accept as the arguments of `kukw show-requirements` one or more IDs, or `--all`, together with at most one of `--color` and `--no-color`, and take an option that is given more than once as given once"
+      shall "accept as the arguments of `kukw show-requirements` an {requirement_id}, or several, or `--all`, together with at most one of `--color` and `--no-color`, and take an option that is given more than once as given once"
     /-- With other arguments, `kukw show-requirements` prints its usage and exits with status 1. -/
     criterion rejects_other_arguments tested
       if "`kukw show-requirements` is run with arguments of another form, such as neither an ID nor `--all`, `--all` with an ID, both `--color` and `--no-color`, a {area_prefix} or a criterion"
@@ -50,22 +50,22 @@ requirement VIEW_001 where
     criterion given_requirements proved
       when "`kukw show-requirements` is run at the root of a project with IDs as arguments that it accepts"
       shall "show for each ID that is given the requirement with this ID, or the ID as withdrawn, each once, in the order in which the IDs are first given"
-    /-- With `--all`, it shows every declared requirement and every withdrawn ID, in the order of the IDs. -/
+    /-- With `--all`, it shows every requirement and every withdrawn ID, in the order of the IDs. -/
     criterion all_requirements proved
       when "`kukw show-requirements` is run at the root of a project with `--all`, and arguments that it accepts"
-      shall "show every declared requirement and every withdrawn ID, in the order of the IDs: by the {area_prefix} with which they start, then by their number"
+      shall "show every requirement and every withdrawn ID, in the order of the IDs: by the {area_prefix} with which they start, then by their number"
     /-- An ID that is neither declared nor withdrawn is reported, and nothing is shown. -/
     criterion undeclared_id tested
-      if "`kukw show-requirements` is run at the root of a project with arguments that it accepts and an ID that is given is not {used_id}"
+      if "`kukw show-requirements` is run at the root of a project with arguments that it accepts and an {requirement_id} that is given is not {used_id}"
       shall "print every such ID on standard error, or the error that another criterion states, such as `PROJ_003.not_built`, when that applies too, print nothing on standard output, and exit with status 1"
-    /-- Each declared requirement is shown with its ID, title and statement, and the numbers of its criteria at each verification level and of its missing links. -/
+    /-- Each requirement is shown with its ID, title and statement, and the numbers of its criteria at each verification level and of its missing links. -/
     criterion summary tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each declared requirement that it shows its ID, its title, its statement, the number of its criteria at each {verification_level}, and the number of its missing links, where a criterion or a term that lacks two links counts twice"
+      shall "show for each {declared_requirement} that it shows its {requirement_id}, its title, its statement, the number of its criteria at each {verification_level}, and the number of its missing links, where a criterion or a term that lacks two links counts twice"
     /-- Each criterion is shown with its name, doc comment, pattern of EARS and verification level. -/
     criterion criterion_shown tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each criterion that it shows its name, its doc comment, its {ears_pattern} and its {verification_level}"
+      shall "show for each {acceptance_criterion} that it shows its name, its doc comment, its {ears_pattern} and its {verification_level}"
     /-- The pattern of a criterion is written out as one English sentence in upper case, with the subject `THE SYSTEM`. -/
     criterion pattern_sentence tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
@@ -75,14 +75,14 @@ requirement VIEW_001 where
       while "the output has colors"
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
       shall "show each reference to a term in the {ears_pattern} of a criterion in a color that nothing else in the sentence has"
-    /-- Each declared requirement is shown with exactly the terms that its criteria refer to, directly or through definitions. -/
+    /-- Each requirement is shown with exactly the terms that its criteria refer to, directly or through definitions. -/
     criterion terms_shown proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each declared requirement that it shows exactly the terms that its criteria refer to, directly or through the definitions of other terms, each once"
+      shall "show for each requirement that it shows exactly the terms that its criteria refer to, directly or through the definitions of other terms, each once"
     /-- Each term is shown with its reference name, its display name and its definition. -/
     criterion term_shown tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each term that it shows its reference name, its display name if it has one, and its definition"
+      shall "show for each {term} that it shows its reference name, its display name if it has one, and its definition"
     /-- Each term is shown with exactly the declarations that link to it with `formalizes`. -/
     criterion term_links proved
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
@@ -130,7 +130,7 @@ requirement VIEW_001 where
     /-- A withdrawn ID is shown as withdrawn, with the reason. -/
     criterion withdrawn tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"
-      shall "show for each ID that it shows and that is {withdrawn} that it is withdrawn, and the reason of its withdrawal"
+      shall "show for each {requirement_id} that it shows and that is {withdrawn} that it is withdrawn, and the reason of its withdrawal"
     /-- `kukw show-requirements` reads the requirements, and the specs when the formal base has any. -/
     criterion run_at_root tested
       when "`kukw show-requirements` is run at the root of a project with arguments that it accepts"

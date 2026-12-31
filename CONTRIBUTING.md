@@ -15,8 +15,8 @@ Information is separated by how often it changes.
 
 | Category | What | Where |
 | --- | --- | --- |
-| A: Fluid | Unclarified requirements, themes, open questions, bugs, tasks, and their status; the scope of a milestone, the order of its work and its own exit criteria (the exit criteria that every milestone has are in [Planning](#planning)); decisions that are not recorded in a decision record (see [Moving information from A to B](#moving-information-from-a-to-b)) | GitHub: Issues, sub-issues, labels, milestones and their descriptions, pull request descriptions |
-| B: Stable | Vision, rules, the cases that clarification goes through, the form of the formal base and of trace links from code, decision records, clarified requirements, specs, proofs | This repository: [docs/vision.md](docs/vision.md), this file, [AGENTS.md](AGENTS.md), [docs/clarification.md](docs/clarification.md), [docs/formal-base.md](docs/formal-base.md), [docs/trace-links.md](docs/trace-links.md), [docs/decisions/](docs/decisions/), templates, and the requirement and spec files |
+| A: Fluid | Draft requirements, themes, open questions, bugs, tasks, and their status; the scope of a milestone, the order of its work and its own exit criteria (the exit criteria that every milestone has are in [Planning](#planning)); decisions that are not recorded in a decision record (see [Moving information from A to B](#moving-information-from-a-to-b)) | GitHub: Issues, sub-issues, labels, milestones and their descriptions, pull request descriptions |
+| B: Stable | Vision, rules, the cases that clarification goes through, the form of the formal base and of trace links from code, decision records, requirements, specs, proofs | This repository: [docs/vision.md](docs/vision.md), this file, [AGENTS.md](AGENTS.md), [docs/clarification.md](docs/clarification.md), [docs/formal-base.md](docs/formal-base.md), [docs/trace-links.md](docs/trace-links.md), [docs/decisions/](docs/decisions/), templates, and the requirement and spec files |
 | C: Time-bound | The v1.0 goal, the goal of the current milestone and of the next milestone, the current state, interim arrangements, decisions to revisit | [ROADMAP.md](ROADMAP.md) only |
 
 Rules:
@@ -37,18 +37,18 @@ Information moves into the repository when its ambiguity is resolved:
 ```mermaid
 flowchart LR
     subgraph A["A: GitHub"]
-        issue["Requirement Issue"]
+        issue["Requirement Issue<br/>(draft requirement)"]
         q["Open question Issue"]
     end
     subgraph B["B: Repository"]
-        req["Clarified requirement<br/>(+ spec, proof)"]
+        req["Requirement<br/>(+ spec, proof)"]
         dr["Decision record"]
     end
     issue -- "clarified" --> req
     q -- "decided" --> dr
 ```
 
-- **Requirements.** When a requirement reaches `stage: clarified`, its content moves into the repository, whether or not it will be formalized (see [Writing a requirement](#writing-a-requirement)). The pull request that adds the requirement links the Issue it was clarified from, and the requirement records the verification level decided for each of its acceptance criteria during clarification. From then on, the repository is the source of truth for the content. See the [interim arrangements](ROADMAP.md#interim-arrangements) for any gaps in this process.
+- **Requirements.** When a draft requirement is clarified, its Issue gets `stage: clarified`, and its content moves into the repository, whether or not it will be formalized (see [Writing a requirement](#writing-a-requirement)). The pull request that adds the requirement links the Issue it was clarified from, and the requirement records the verification level decided for each of its acceptance criteria during clarification. From then on, the repository is the source of truth for the content. See the [interim arrangements](ROADMAP.md#interim-arrangements) for any gaps in this process.
 - **Status.** The status of a requirement is tracked with the `stage:` label of its Issue, also after its content has moved into the repository. A maintainer closes the Issue by hand when the requirement has `stage: validated` and each of its criteria has reached its decided verification level, and reopens it when a finding sends the requirement back (see [Validating a requirement](#validating-a-requirement)). When the ID of a requirement is withdrawn (see [Writing a requirement](#writing-a-requirement)), a maintainer closes the Issue of the requirement with the `wontfix` label and a comment that links to the pull request that withdraws the ID.
 - **Open questions.** When an open question is decided, the decision is recorded in a decision record if it falls under [Decisions](#decisions), and in the Issue otherwise. The Issue is then closed with a link to where the decision is recorded.
 - **Decisions in pull requests.** A decision made while working on or reviewing a pull request, and not coming from an open-question Issue, is recorded in a decision record if it falls under [Decisions](#decisions), and in the pull request description (or in the linked Issue) otherwise. Review threads alone are not a record.
@@ -113,7 +113,7 @@ An open question is an Issue of any type labeled `needs: decision`.
 | Group | Meaning |
 | --- | --- |
 | `type:` | Kind of Issue. Exactly one per Issue. |
-| `stage:` | How far a requirement has progressed toward delivery: `draft`, `clarified`, `implemented`, `validated`. Only on requirement Issues. Exactly one. `implemented` is set only when implementation and tests exist and each acceptance criterion of the requirement has reached its decided verification level. A requirement goes back to an earlier stage as described in [Validating a requirement](#validating-a-requirement). |
+| `stage:` | How far a requirement has progressed toward delivery: `draft`, `clarified`, `implemented`, `validated`. `draft` is the stage of a [draft requirement](docs/vision.md#terminology), which has no ID yet. Only on requirement Issues. Exactly one. `implemented` is set only when implementation and tests exist and each acceptance criterion of the requirement has reached its decided verification level. A requirement goes back to an earlier stage as described in [Validating a requirement](#validating-a-requirement). |
 | `scope:` | Whether an Issue is about Kukw as a product (`scope: product`) or about how this repository is developed (`scope: repository`). Exactly one per Issue. See [Scope](#scope). |
 | `area:` | Part of the project affected. The list of areas is maintained on GitHub. |
 | `needs:`, `blocked` | What is needed to move on. |
@@ -133,7 +133,7 @@ Kukw is developed with Kukw, so work on Kukw as a product and work on this repos
 - `scope: product`: Kukw as every [target project](docs/vision.md#terminology) uses it, Kukw itself included. For example: its behavior, the cycle and the formats and rules it reads or enforces, its code and its user documentation.
 - `scope: repository`: how this repository is developed. For example: the rules in this file, the Issue and pull request templates, the labels and milestones on GitHub, the CI workflows and scripts that check only this repository, and releases.
 
-The examples do not decide by file: a change to [docs/vision.md](docs/vision.md), [ROADMAP.md](ROADMAP.md) or a decision record can be either. To choose, ask: does it change what Kukw does or decides for a target project, or would a target project other than Kukw need Kukw to provide it too? If so, it is `scope: product`, even when the need comes from Kukw's own development. For example, a check that every trace link names a declared requirement is something every target project needs from Kukw, so it is product work, although Kukw's own links are the first to be checked. A check of the release tag of this repository is not, although other projects make releases too.
+The examples do not decide by file: a change to [docs/vision.md](docs/vision.md), [ROADMAP.md](ROADMAP.md) or a decision record can be either. To choose, ask: does it change what Kukw does or decides for a target project, or would a target project other than Kukw need Kukw to provide it too? If so, it is `scope: product`, even when the need comes from Kukw's own development. For example, a check that every trace link names something that exists is something every target project needs from Kukw, so it is product work, although Kukw's own links are the first to be checked. A check of the release tag of this repository is not, although other projects make releases too.
 
 - Each Issue has exactly one `scope:` label. The requirement template sets it; for other Issues, the author adds it, or a maintainer when triaging the Issue. If any part of an Issue is product work, the Issue is `scope: product`, and the work in this repository that follows from it, such as moving Kukw's own trace links to a new form or running a new check in CI, belongs to the same Issue.
 - New or changed behavior of Kukw is a requirement Issue and goes through the cycle, also when it comes up in a task, and a decision that falls under [Decisions](#decisions) is recorded in a decision record. Requirement Issues are always `scope: product`.
@@ -215,7 +215,7 @@ Kukw is laid out like any other target project, as [docs/formal-base.md](docs/fo
 
 | Path | Holds |
 | --- | --- |
-| `formal/Requirements/` | Kukw's own clarified requirements, one module per requirement area, and the glossary (see [Writing a requirement](#writing-a-requirement)). |
+| `formal/Requirements/` | Kukw's own requirements, one module per requirement area, and the glossary (see [Writing a requirement](#writing-a-requirement)). |
 | `formal/Specs/` | Kukw's own specs. Each module holds one Veil model, its properties, its model checks and the proofs of its properties, or the Lean definitions of one part of the system and the theorems about them ([docs/formal-base.md](docs/formal-base.md#specs)), and is named after what it models, not after a requirement area. |
 | `Kukw/` | The implementation, which projects that depend on Kukw use. |
 | `Main.lean` | The `kukw` executable, which runs the command of `Kukw/Cli.lean`. |
@@ -234,12 +234,12 @@ Kukw is laid out like any other target project, as [docs/formal-base.md](docs/fo
 
 ### Writing a requirement
 
-Clarified requirements are written as [docs/formal-base.md](docs/formal-base.md#requirements) describes. In this repository:
+Requirements are written as [docs/formal-base.md](docs/formal-base.md#requirements) describes. In this repository:
 
 - Each requirement area has one module, `formal/Requirements/<Area>.lean`, named after the prefix of the area with only its first letter in upper case, such as `Req.lean` for `REQ`. It declares the area with `requirement_area` and then its requirements with `requirement`. A new area module is imported from `formal/Requirements.lean`. Requirement areas are independent of the `area:` labels on GitHub.
-- `lake exe kukw next-id <AREA>`, run at the root of the repository after `lake build` in `formal/`, prints the ID of the next requirement of an area. A requirement that is not clarified yet has no ID and is referred to by the number of its Issue, such as `#123`.
+- `lake exe kukw next-id <AREA>`, run at the root of the repository after `lake build` in `formal/`, prints the ID of the next requirement of an area. A draft requirement has no ID and is referred to by the number of its Issue, such as `#123`.
 - `lake exe kukw show-requirements <ID>...`, run at the root of the repository after `lake build` in `formal/`, shows requirements with their criteria, their links and the links that are missing, for review.
-- A term is defined in the glossary, `formal/Requirements/Glossary.lean`, also when a single requirement uses it, as [docs/formal-base.md](docs/formal-base.md#glossary) describes. The words "requirement", "acceptance criterion", "ID" and "term" themselves are not terms of the glossary, although types of the implementation represent them: they stand in most criteria, and `REQ_002` to `REQ_007` state their form.
+- A term is defined in the glossary, `formal/Requirements/Glossary.lean`, also when a single requirement uses it, as [docs/formal-base.md](docs/formal-base.md#glossary) describes. The words "requirement", "acceptance criterion", "ID" and "term" are terms too. They stand in most criteria, so a criterion refers to them only where the meaning matters, such as where a requirement and its ID are told apart. In plain words, they mean the same.
 - Names of criteria are short, in `snake_case`, and say what the criterion is about, such as `prints_id`.
 - During clarification, each criterion of Kukw's own requirements is decided at the strongest verification level that it can reach: `proved` when a spec can formalize it in Lean or in a Veil model and its proofs can be completed, `modelChecked` when a Veil model can formalize it and its properties can be model checked but not proved, `tested` when it cannot be formalized well, such as behavior at the boundary of the model, and `untested` only when it cannot be tested either. A weaker level is never decided because it is easier to reach.
 - Write only what the requirement demands, and keep it short.

@@ -1,8 +1,8 @@
 # Clarifying a requirement of a target project
 
-Clarification is the step of the [Kukw cycle](vision.md#the-kukw-cycle) that turns a requirement in natural language into a clarified requirement, by asking questions.
+Clarification is the step of the [Kukw cycle](vision.md#the-kukw-cycle) that turns a [draft requirement](vision.md#terminology) into a requirement, by asking questions.
 This document describes, for every target project, Kukw included, the cases outside the normal use of the system that clarification goes through.
-What clarification produces is listed in [the cycle](vision.md#the-kukw-cycle), and how a clarified requirement is written is described in [docs/formal-base.md](formal-base.md#requirements).
+What clarification produces is listed in [the cycle](vision.md#the-kukw-cycle), and how a requirement is written is described in [docs/formal-base.md](formal-base.md#requirements).
 
 <a id="cases-outside-normal-use"></a>
 

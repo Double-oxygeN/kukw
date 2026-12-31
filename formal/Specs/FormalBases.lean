@@ -9,8 +9,8 @@ public import Specs.VerificationLevels
 /-!
 # Spec: the formal base of a project
 
-What the commands of Kukw see of the formal base of a project. `FormalBase`
-represents a term, and the specs of the commands share it: `FormalBaseDir` for
+What the commands of Kukw see of the formal base of a project. `FormalBase` and
+`Criterion` represent terms, and the specs of the commands share them: `FormalBaseDir` for
 the directory from which it is read, `DeclarationAxioms` for the axioms of its
 declarations, and `TraceComments` for the comments that name them.
 
@@ -18,7 +18,7 @@ Lean reads the modules of the formal base together with everything that they imp
 such as Kukw, Veil and other dependencies. Only the declarations of the modules
 `Requirements` and `Specs`, and of the modules below them, belong to the formal base.
 Which modules are read (`CHECK_001.run_at_root`, `TRACE_003.run_at_root`,
-`VIEW_001.run_at_root`), which criteria the declared requirements have, with their
+`VIEW_001.run_at_root`), which criteria the requirements have, with their
 levels (`REQ_003.readable`, `REQ_006.readable`), what Lean records for a declaration
 (`TRACE_005.reads_formal_base`), and which declarations a link lets code follow
 (`TRACE_005.followed_declarations`, `TRACE_005.followed_model`,
@@ -58,11 +58,11 @@ structure Declaration where
 structure FormalBase where
   /-- The declarations that are read, also those of the dependencies of the formal base. -/
   read : List Declaration
-  /-- The IDs of the declared requirements. -/
+  /-- The IDs of the requirements. -/
   requirements : List String
   /-- The withdrawn IDs. -/
   withdrawn : List String
-  /-- The criteria of the declared requirements. -/
+  /-- The criteria of the requirements. -/
   criteria : List Criterion
   /-- The links of the specs. -/
   links : List SpecLink
@@ -82,7 +82,7 @@ structure FormalBase where
 @[expose] def FormalBase.declaration (fb : FormalBase) (name : String) : Option Kind :=
   (fb.declarations.find? fun d => ".".intercalate d.name == name).map (·.kind)
 
-/-- Whether `id.name` is a declared criterion of a declared requirement. -/
+/-- Whether `id.name` is the name of an acceptance criterion. -/
 @[expose] def FormalBase.declares (fb : FormalBase) (id name : String) : Prop :=
   id ∈ fb.requirements ∧ ∃ c ∈ fb.criteria, c.requirementId = id ∧ c.name = name
 
@@ -109,5 +109,6 @@ section
 open FormalBases
 
 formalizes formal_base with FormalBase
+formalizes acceptance_criterion with Criterion
 
 end

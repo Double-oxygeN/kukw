@@ -20,7 +20,7 @@ representative values.
 
 The formal base and the comments are those of `TraceComments`, and the glossary is that
 of `Glossary`. That the references of the criteria are those of every slot of each
-criterion of a declared requirement (`REQ_007.readable`), that a link to a term links no
+criterion of a requirement (`REQ_007.readable`), that a link to a term links no
 claim, as `formalizes` checks (`TRACE_006.rejects_claim`), and the report
 (`TRACE_007.report`, `TRACE_007.unused_hint`), are at the boundary of the spec. So are the declarations that the
 claim of a link names (`names`) and those that the type of a declaration names

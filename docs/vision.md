@@ -22,7 +22,7 @@ Kukw is written in Lean 4, but the projects it supports may be written in **any 
 
 ```mermaid
 flowchart LR
-    req["Requirements<br/>(natural language)"]
+    req["Draft requirements<br/>(natural language)"]
     clar["Clarification<br/>(Q&A with agent)"]
     spec["Formal spec<br/>(Veil or Lean 4)"]
     mc["Model checking<br/>(Veil)"]
@@ -44,13 +44,13 @@ flowchart LR
 
 | Step | Input | Output | Main actor |
 | --- | --- | --- | --- |
-| Requirements | Stakeholder intent, existing docs or code | Requirements in natural language | Human |
-| Clarification | Requirements in natural language | Clarified requirements with stable IDs, their acceptance criteria, the verification level of each criterion, the accepted decisions they touch, and the cases outside normal use that they leave out on purpose | Agent asks, human answers |
-| Formal spec | Clarified requirements | Veil models of the system and its properties, or Lean definitions and theorems | Agent drafts, human reviews |
+| Draft requirements | Stakeholder intent, existing docs or code | Draft requirements in natural language | Human |
+| Clarification | Draft requirements | Requirements with stable IDs, their acceptance criteria, the verification level of each criterion, the accepted decisions they touch, and the cases outside normal use that they leave out on purpose | Agent asks, human answers |
+| Formal spec | Requirements | Veil models of the system and its properties, or Lean definitions and theorems | Agent drafts, human reviews |
 | Model checking | Veil models | Checked models or counterexamples | Tool (Veil) |
 | Proof | Model-checked Veil models, and Lean specs | Lean 4 proofs of the properties | Agent drafts, Lean checks |
-| Implementation & tests | Clarified requirements, and their specs where they exist | Code and tests in the target language, the code linked to the spec that it follows, and the tests to the acceptance criteria that they check | Agent drafts, human reviews |
-| Validation & feedback | Implemented requirements and the running system | Validated requirements, or the cause for which a requirement goes back; observations that become new or changed requirements | Agent checks, human decides |
+| Implementation & tests | Requirements, and their specs where they exist | Code and tests in the target language, the code linked to the spec that it follows, and the tests to the acceptance criteria that they check | Agent drafts, human reviews |
+| Validation & feedback | Implemented requirements and the running system | Validated requirements, or the cause for which a requirement goes back; observations that become draft requirements or change requirements | Agent checks, human decides |
 
 The cases outside normal use that clarification goes through, such as errors of the user and an environment that is not set up, are listed in [docs/clarification.md](clarification.md#cases-outside-normal-use).
 
@@ -74,7 +74,7 @@ Terms come up in every step of the cycle, one after another:
 
 | Step | What happens to terms | Example |
 | --- | --- | --- |
-| Requirements, clarification | A word that people may understand in different ways is defined as a term. | Is an item that is "reserved" still in stock? |
+| Draft requirements, clarification | A word that people may understand in different ways is defined as a term. | Is an item that is "reserved" still in stock? |
 | Formal spec | A declaration is chosen for each term, and shows what the definition left open. A word that a proposition needs and that no requirement explains becomes a term. A word that stands for two things becomes two terms. | An action needs "available": in stock, and reserved for no order. |
 | Model checking, proof | A counterexample or a failed proof shows that a term means something else than was thought. | Two orders reserve one item, because "reserved" said nothing of a second order. |
 | Implementation & tests | The code follows the declarations of the terms. A term that nothing in the code corresponds to asks a question. | No code knows of a "broken truck", only of a report that one is broken. |
@@ -105,9 +105,9 @@ When the owner accepts it, the requirement reaches the stage "validated", and it
 
 A finding, from validation or later, sends the requirement back as far as its cause, also when it was validated:
 
-- If the requirement or the spec is wrong or incomplete, including when every criterion holds and the owner does not accept the requirement, it goes back to clarification, as stage "clarified". A wrong or incomplete requirement is changed under the same ID, unless clarification splits off a separate behavior as a new requirement or withdraws its ID; a spec that does not match the requirement is changed. The steps after it are repeated for what the change makes stale.
+- If the requirement or the spec is wrong or incomplete, including when every criterion holds and the owner does not accept the requirement, it goes back to clarification, as stage "clarified". A wrong or incomplete requirement is changed under the same ID, unless clarification splits off a separate behavior as a new draft requirement or withdraws its ID; a spec that does not match the requirement is changed. The steps after it are repeated for what the change makes stale.
 - If a criterion does not hold because the implementation or the tests are wrong, it goes back to stage "implemented", and they are fixed.
-- An observation that no criterion covers, that was not left out on purpose, and that the owner does not want in the requirement, is fixed as a defect or becomes a new requirement. The stage does not change.
+- An observation that no criterion covers, that was not left out on purpose, and that the owner does not want in the requirement, is fixed as a defect or becomes a new draft requirement. The stage does not change.
 - While the cause is not known, the requirement goes back to stage "implemented" if a criterion does not hold, and otherwise keeps its stage. Once the cause is known, it follows the case of that cause.
 
 A requirement that goes back no longer counts as done.
@@ -120,7 +120,7 @@ After it goes back, the requirement is validated again.
 ### 1. Incremental, not waterfall
 
 Requirements do not need to be complete before work starts.
-A requirement moves through the steps of the cycle as soon as it is clear enough, and feedback from finished parts shapes the requirements that are still open.
+A requirement moves through the steps of the cycle as soon as it is clear enough, and feedback from finished parts shapes the draft requirements that are still open.
 Each requirement progresses on its own, so different parts of a project can be at different stages at the same time.
 
 <a id="formalize-what-matters"></a>
@@ -144,7 +144,7 @@ Code without a link is allowed. It may serve no requirement, or one whose criter
 
 ### 4. Language-agnostic targets
 
-Clarified requirements and specs are written in Lean 4 and Veil, whatever language the target project is implemented in.
+Requirements and specs are written in Lean 4 and Veil, whatever language the target project is implemented in.
 This lets Kukw check by machine that a model satisfies the properties that formalize its requirements, which specifications in natural language cannot offer.
 Review is then focused on two questions: whether a formalized requirement captures the intent, and whether the implementation follows the verified model.
 Implementations and tests are produced in whatever language the target project uses.
@@ -199,15 +199,18 @@ The current level is stated in the [current state](../ROADMAP.md#current-state),
 
 | Term | Meaning |
 | --- | --- |
-| Requirement | A statement of what the system must do or satisfy, written in natural language. It gets a stable ID when it is clarified. |
-| Clarification | A question about a requirement and its answer. |
-| Term | A word or phrase that one or more requirements use, defined once in the glossary of the formal base. A spec links to it the declaration that represents what it names, and code follows this declaration (see [Terms connect the steps](#terms)). |
+| Requirement | What a project has declared that its system must do or satisfy, in natural language and under a stable ID. Before it is declared, it is a draft requirement, and when its ID is withdrawn, there is none any more. |
+| Draft requirement | What is to become a requirement and has no ID yet, wherever a project keeps it, such as in an issue tracker or in the minutes of a meeting. It becomes a requirement when it is clarified and declared. Kukw does not see it. |
+| Acceptance criterion | One of the statements of a requirement, each with a name, that tell whether the requirement is met. |
+| ID | A text of the form of the ID of a requirement, such as `CORE_001`, also when no requirement has it. It is in use when a requirement is declared with it or when it is withdrawn. |
+| Clarification | A question about a draft requirement, or about a requirement that goes back, and its answer. |
+| Term | A word or phrase that the glossary of the formal base defines, once for all requirements. A spec links to it the declaration that represents what it names, and code follows this declaration, but a word is a term also without them (see [Terms connect the steps](#terms)). |
 | Specification (spec) | A formal description of a requirement, written in Veil or Lean 4. |
 | Property | A statement about a spec that must hold, such as an invariant or a temporal property. |
 | Formal base | The requirements and specs of a target project, which Kukw builds and checks as a Lean package of their own. They live in `formal/` at the root of the project, or in the directory that `kukw.config.toml` sets (see [docs/formal-base.md](formal-base.md)). |
 | Target project | A project whose development is supported by Kukw. Kukw itself is one. |
 | Adapter | The component that connects Kukw to a target language: code layout, test runner and test generation. |
 | Step | One activity of the Kukw cycle, such as clarification or model checking. |
-| Stage | How far a single requirement has progressed toward delivery: draft, clarified, implemented, validated. A requirement goes back to an earlier stage when a finding shows that it, its spec or its implementation is wrong (see [Validation and the way back](#validation)). |
+| Stage | How far a single requirement has progressed toward delivery: draft, clarified, implemented, validated. Draft is the stage of a draft requirement, which only the project tracks. A requirement goes back to an earlier stage when a finding shows that it, its spec or its implementation is wrong (see [Validation and the way back](#validation)). |
 | Verification level | How strongly an acceptance criterion is guaranteed: untested, tested, modelChecked, proved. The level a criterion should reach is decided during clarification, and the level it has reached is tracked separately from the stage of its requirement. A requirement has no level of its own. |
 | `.kukw/` | Local working state and cache of Kukw. It is not tracked by git. Requirements and specs are stored in tracked locations instead. |

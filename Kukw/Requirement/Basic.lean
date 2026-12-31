@@ -191,7 +191,7 @@ structure Criterion where
 def Criterion.fullName (c : Criterion) : Name :=
   c.requirementId ++ c.name
 
-/-- A clarified requirement. It is declared with the `requirement` command. -/
+/-- A requirement. It is declared with the `requirement` command. -/
 structure Requirement where
   /-- The stable ID, such as `CORE_001`. It is the name of the declaration. -/
   id : Name
@@ -299,7 +299,7 @@ initialize requirementAreaExt : SimplePersistentEnvExtension RequirementArea Nam
 
 -- kukw: follows RequirementIds.decl_in
 /--
-The declared requirements, with their statements and titles, and without their
+The requirements, with their statements and titles, and without their
 acceptance criteria, which `criterionExt` records.
 -/
 initialize requirementExt : SimplePersistentEnvExtension Requirement NameSet ←
@@ -311,7 +311,7 @@ initialize requirementExt : SimplePersistentEnvExtension Requirement NameSet ←
   }
 
 -- kukw: end
-/-- The acceptance criteria of the declared requirements, with their verification levels. -/
+/-- The acceptance criteria of the requirements, with their verification levels. -/
 initialize criterionExt : SimplePersistentEnvExtension Criterion (Array Criterion) ←
   registerSimplePersistentEnvExtension {
     name := `Kukw.criterionExt
@@ -379,7 +379,7 @@ def withdrawnIds (env : Environment) : NameSet :=
   (withdrawals env).foldl (fun set w => set.insert w.id) {}
 
 -- kukw: follows RequirementIds.used
-/-- The IDs that are in use in `env`: those of the declared requirements, and those that are withdrawn. -/
+/-- The IDs that are in use in `env`: those of the requirements, and those that are withdrawn. -/
 def usedIds (env : Environment) : NameSet :=
   (withdrawnIds env).foldl NameSet.insert (requirementIds env)
 

@@ -62,7 +62,7 @@ open LinkRanges (Line Range range)
   | x :: xs => x :: (firstOccurrences xs).filter (· ≠ x)
 
 /--
-The IDs that are shown for the IDs `args`, among `known`, the IDs of the declared
+The IDs that are shown for the IDs `args`, among `known`, the IDs of the
 requirements and the withdrawn IDs: each given ID once, in the order in which it
 is first given, or, when an ID is not known, the IDs that are not known, which
 are reported instead.
@@ -82,7 +82,7 @@ structure Id where
 @[expose] def Id.le (a b : Id) : Bool :=
   decide (a.area.1 < b.area.1) || (decide (a.area = b.area) && decide (a.number ≤ b.number))
 
-/-- The IDs that `--all` shows, among `ids`, the IDs of the declared requirements and the withdrawn IDs: all of them, in the order of `Id.le`. -/
+/-- The IDs that `--all` shows, among `ids`, the IDs of the requirements and the withdrawn IDs: all of them, in the order of `Id.le`. -/
 @[expose] def selectAll (ids : List Id) : List Id :=
   ids.mergeSort Id.le
 
@@ -242,7 +242,7 @@ theorem Id.le_total (a b : Id) : Id.le a b || Id.le b a := by
   · exact .inl (.inr ⟨h, h'⟩)
   · exact .inr (.inr ⟨h.symm, h'⟩)
 
-/-- With `--all`, the ID of every declared requirement and every withdrawn ID is shown once for each time it is known. -/
+/-- With `--all`, the ID of every requirement and every withdrawn ID is shown once for each time it is known. -/
 theorem selectAll_perm (ids : List Id) : (selectAll ids).Perm ids :=
   List.mergeSort_perm ids _
 

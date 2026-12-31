@@ -84,7 +84,7 @@ def firstOccurrences (ids : Array Name) : Array Name := Id.run do
 
 -- kukw: follows RequirementView.selectGiven
 /--
-The IDs that are shown for the IDs `args`, among `known`, the IDs of the declared
+The IDs that are shown for the IDs `args`, among `known`, the IDs of the
 requirements and the withdrawn IDs: each given ID once, in the order in which it
 is first given, or, when an ID is not known, the IDs that are not known, each
 once, which are reported instead.
@@ -108,7 +108,7 @@ def idLe (a b : Name) : Bool :=
   decide (areaA < areaB) || (areaA == areaB && numberA ≤ numberB)
 
 -- kukw: follows RequirementView.selectAll
-/-- The IDs that `--all` shows, among `ids`, the IDs of the declared requirements and the withdrawn IDs: all of them, in the order of `idLe`. -/
+/-- The IDs that `--all` shows, among `ids`, the IDs of the requirements and the withdrawn IDs: all of them, in the order of `idLe`. -/
 def selectAll (ids : Array Name) : Array Name :=
   (ids.toList.mergeSort idLe).toArray
 
@@ -257,7 +257,7 @@ structure TermEntry where
 /-- What is shown for an ID. -/
 inductive Entry where
   /--
-  A declared requirement, with its criteria, and the terms that its criteria
+  A requirement, with its criteria, and the terms that its criteria
   refer to, directly or through definitions.
   -/
   | declared (requirement : Requirement) (criteria : Array CriterionEntry) (terms : Array TermEntry := #[])
@@ -476,7 +476,7 @@ def TermEntry.lines (style : Style) (term : Name → String) (e : TermEntry) : A
     (if e.unrepresented then #[missingLine style 6 "no spec links a declaration to it with `formalizes`"] else #[]) ++
     e.unfollowed.map fun decl => missingLine style 6 s!"no implementation follows {decl} with `follows`"
 
-/-- The lines that show the requirement `e`. -/
+/-- The lines that show the requirement or the withdrawn ID `e`. -/
 def Entry.lines (style : Style) : Entry → Array String
   | .withdrawn w =>
     #[s!"{style.bold w.id.toString}: {style.yellow "withdrawn"}"] ++ indented 2 w.reason
