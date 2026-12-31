@@ -385,6 +385,7 @@ requirement TEST_008 where
     criterion it_is_done untested
       shall ""
 
+-- kukw: end
 /-- Whether the parser accepts `src` as a whole command. -/
 meta def parsesCommand (src : String) : Lean.CoreM Bool := do
   match Lean.Parser.runParserCategory (← Lean.getEnv) `command src with
@@ -421,6 +422,7 @@ run_cmd Lean.Elab.Command.liftCoreM do
     if ← parsesRequirement parts then
       throwError m!"the requirement is accepted: {parts}"
 
+-- kukw: end
 /-- A requirement with one criterion, `criterion it_is_done` followed by `rest`, as a command for the parser. -/
 meta def withCriterion (rest : String) : String :=
   "/-- A criterion. -/\nrequirement TEST_008 where\n  title := \"x\"\n" ++
