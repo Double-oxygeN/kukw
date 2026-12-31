@@ -492,7 +492,7 @@ def Entry.lines (style : Style) : Entry → Array String
         s!"{style.boldRed "Missing links:"} {style.red (toString missingCount)}"
       else s!"{style.bold "Missing links:"} {missingCount}"
     let mut lines := #[s!"{style.bold s!"{r.id}: {r.title}"}",
-      s!"  {style.bold "Criteria:"} {if criteria.isEmpty then "none" else ", ".intercalate levels}",
+      s!"  {style.bold "Criteria:"} {", ".intercalate levels}",
       s!"  {missingText}",
       ""]
     lines := lines ++ indented 2 r.statement

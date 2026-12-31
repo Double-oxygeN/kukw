@@ -129,8 +129,8 @@ syntax criterionDecl := (docComment)? &"criterion " ident verificationLevel crit
 /--
 Declares a requirement. The doc comment is its statement, and the
 name is its ID, made of the prefix of a declared area and a number padded with
-leading zeros to three digits. It has a short title and its acceptance
-criteria, if there are any.
+leading zeros to three digits. It has a short title and one or more acceptance
+criteria.
 
 ```lean
 /-- Kukw shall print its version with `kukw --version`. -/
@@ -149,7 +149,7 @@ right after its name (`verificationLevel`), followed by its pattern of EARS
 -/
 syntax (name := requirementCmd) (docComment)? "requirement " ident " where"
   ppIndent(ppLine &"title" " := " str
-    (ppLine &"acceptance" ppIndent((ppLine atomic(criterionDecl))+))?) : command
+    ppLine &"acceptance" ppIndent((ppLine atomic(criterionDecl))+)) : command
 
 /--
 The doc comment `doc?` of a command and its text, without the whitespace around
@@ -340,7 +340,7 @@ meta def readCriterion (id : Name) (stx : Syntax) : CommandElabM (Ident × Crite
 meta def elabRequirement : CommandElab := fun stx => do
   let id : Ident := ⟨stx[2]⟩
   let title : StrLit := ⟨stx[6]⟩
-  let criterionStxs := if stx[7].getNumArgs == 0 then #[] else stx[7][1].getArgs
+  let criterionStxs := stx[8].getArgs
   let name := id.getId
   let some (area, _) := (if name.isAtomic then splitRequirementId? name.toString else none)
     | throwErrorAt id "invalid requirement ID '{name}': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000"

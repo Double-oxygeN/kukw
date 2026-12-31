@@ -15,7 +15,7 @@ requirement_area TEST
 
 /-- Kukw shall do something
 that takes two lines to state. -/
--- kukw: tests REQ_003.accepts_criterion, REQ_003.declared_as, REQ_006.accepts_level, REQ_005.accepts_pattern
+-- kukw: tests REQ_003.accepts_requirement, REQ_003.accepts_criterion, REQ_003.declared_as, REQ_006.accepts_level, REQ_005.accepts_pattern
 requirement TEST_001 where
   title := "An example"
   acceptance
@@ -49,12 +49,17 @@ requirement TEST_007 where
 /-- Kukw shall do something else. -/
 requirement TEST_1000 where
   title := "A requirement with a four-digit number"
+  acceptance
+    /-- It is done. -/
+    criterion holds untested
+      shall "do it"
 
 -- The fields are filled in from the declaration.
+-- kukw: tests REQ_003.accepts_requirement
 #guard TEST_001.id == `TEST_001
 #guard TEST_001.statement == "Kukw shall do something\nthat takes two lines to state."
 #guard TEST_001.title == "An example"
-#guard TEST_1000.acceptance == []
+#guard TEST_1000.acceptance == [TEST_1000.holds]
 
 -- Each criterion is declared as `<ID>.<name>`, with its statement, its pattern and
 -- its level, and the requirement lists its criteria in order.
@@ -199,6 +204,10 @@ run_cmd do
 /-- Too few digits. -/
 requirement TEST_01 where
   title := "x"
+  acceptance
+    /-- It is done. -/
+    criterion holds untested
+      shall "do it"
 
 -- kukw: tests REQ_004.rejects_other_id, REQ_004.form_message
 /-- error: invalid requirement ID 'TEST_0002': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000 -/
@@ -206,19 +215,31 @@ requirement TEST_01 where
 /-- Padded to more than three digits. -/
 requirement TEST_0002 where
   title := "x"
+  acceptance
+    /-- It is done. -/
+    criterion holds untested
+      shall "do it"
 
--- kukw: tests REQ_003.rejects_no_statement
+-- kukw: tests REQ_003.rejects_other_requirement
 /-- error: a requirement needs its statement in the doc comment -/
 #guard_msgs in
 /--   -/
 requirement TEST_002 where
   title := "x"
+  acceptance
+    /-- It is done. -/
+    criterion holds untested
+      shall "do it"
 
--- kukw: tests REQ_003.rejects_no_statement
+-- kukw: tests REQ_003.rejects_other_requirement
 /-- error: a requirement needs its statement in the doc comment -/
 #guard_msgs in
 requirement TEST_002 where
   title := "x"
+  acceptance
+    /-- It is done. -/
+    criterion holds untested
+      shall "do it"
 
 -- kukw: tests REQ_004.rejects_other_id, REQ_004.form_message
 /-- error: invalid requirement ID 'Foo.TEST_002': use an area prefix, an underscore and a number from 001, padded with leading zeros to three digits, such as CORE_001 or CORE_1000 -/
@@ -226,6 +247,10 @@ requirement TEST_002 where
 /-- Not atomic. -/
 requirement Foo.TEST_002 where
   title := "x"
+  acceptance
+    /-- It is done. -/
+    criterion holds untested
+      shall "do it"
 
 -- kukw: tests REQ_004.declared_area; checks RequirementIds.requirements_see_area
 /-- error: requirement area 'NOPE' is not declared: declare it with `requirement_area NOPE` -/
@@ -233,6 +258,10 @@ requirement Foo.TEST_002 where
 /-- Undeclared area. -/
 requirement NOPE_001 where
   title := "x"
+  acceptance
+    /-- It is done. -/
+    criterion holds untested
+      shall "do it"
 
 -- kukw: tests REQ_002.never_redeclared
 /-- error: requirement 'TEST_001' is already declared -/
@@ -240,6 +269,10 @@ requirement NOPE_001 where
 /-- Declared twice. -/
 requirement TEST_001 where
   title := "x"
+  acceptance
+    /-- It is done. -/
+    criterion holds untested
+      shall "do it"
 
 /-! ## Acceptance criteria -/
 
@@ -352,17 +385,52 @@ requirement TEST_008 where
     criterion it_is_done untested
       shall ""
 
+-- kukw: end
+/-- Whether the parser accepts `src` as a whole command. -/
+meta def parsesCommand (src : String) : Lean.CoreM Bool := do
+  match Lean.Parser.runParserCategory (← Lean.getEnv) `command src with
+  | .ok stx => return stx.getPos?.isSome && (stx.getTailPos?.map (·.byteIdx)) == some src.trimAsciiEnd.toString.utf8ByteSize
+  | .error _ => return false
+
+/-- Whether the parser accepts a requirement with the lines `parts` after `where`. -/
+meta def parsesRequirement (parts : List String) : Lean.CoreM Bool :=
+  parsesCommand ("/-- A requirement. -/\nrequirement TEST_008 where\n" ++ "\n".intercalate parts ++ "\n")
+
+/-- The line of a requirement that gives its title. -/
+meta def titleLine : String := "  title := \"x\""
+
+/-- The lines of a criterion named `name`. -/
+meta def criterionLines (name : String) : String :=
+  "    /-- One. -/\n    criterion " ++ name ++ " untested\n      shall \"x\""
+
+-- A requirement has a title and `acceptance` with one or more criteria, in this order.
+-- kukw: tests REQ_003.accepts_requirement
+run_cmd Lean.Elab.Command.liftCoreM do
+  for criteria in [[criterionLines "a"], [criterionLines "a", criterionLines "b"]] do
+    unless ← parsesRequirement ([titleLine, "  acceptance"] ++ criteria) do
+      throwError m!"the requirement is not accepted with the criteria: {criteria}"
+
+-- A requirement without a title, without `acceptance` or without a criterion in it,
+-- or with a part twice, in another order, or that it does not know, is not accepted.
+-- kukw: tests REQ_003.rejects_other_requirement
+run_cmd Lean.Elab.Command.liftCoreM do
+  let acceptance := ["  acceptance", criterionLines "a"]
+  for parts in [[], acceptance, [titleLine], [titleLine, "  acceptance"], [titleLine, criterionLines "a"],
+      [titleLine, titleLine] ++ acceptance, [titleLine] ++ acceptance ++ ["  acceptance", criterionLines "b"],
+      acceptance ++ [titleLine], [titleLine, "  version := \"1\""] ++ acceptance,
+      [titleLine] ++ acceptance ++ ["  version := \"1\""]] do
+    if ← parsesRequirement parts then
+      throwError m!"the requirement is accepted: {parts}"
+
+-- kukw: end
 /-- A requirement with one criterion, `criterion it_is_done` followed by `rest`, as a command for the parser. -/
 meta def withCriterion (rest : String) : String :=
   "/-- A criterion. -/\nrequirement TEST_008 where\n  title := \"x\"\n" ++
     "  acceptance\n    /-- One. -/\n    criterion it_is_done " ++ rest ++ "\n"
 
 /-- Whether the parser accepts the requirement of `withCriterion rest` as a whole command. -/
-meta def parsesCriterion (rest : String) : Lean.CoreM Bool := do
-  let src := withCriterion rest
-  match Lean.Parser.runParserCategory (← Lean.getEnv) `command src with
-  | .ok stx => return stx.getPos?.isSome && (stx.getTailPos?.map (·.byteIdx)) == some src.trimAsciiEnd.toString.utf8ByteSize
-  | .error _ => return false
+meta def parsesCriterion (rest : String) : Lean.CoreM Bool :=
+  parsesCommand (withCriterion rest)
 
 /-- Whether the parser accepts the criterion `pattern`, at the level `untested`, as a whole command. -/
 meta def parsesPattern (pattern : String) : Lean.CoreM Bool :=
@@ -435,6 +503,10 @@ run_cmd do
 /-- Kukw shall do something with a withdrawn ID. -/
 requirement TEST_005 where
   title := "x"
+  acceptance
+    /-- It is done. -/
+    criterion holds untested
+      shall "do it"
 
 -- kukw: tests REQ_002.withdrawn_once; checks RequirementIds.withdrawn_once
 /-- error: ID 'TEST_005' is already withdrawn -/
@@ -504,12 +576,6 @@ in_glossary_module glossary_term test_set where
   name := `test_set, display := some "set flag",
   definition := { parts := [.text "a ", .term `test_flag, .text " that is on, written `{on}`"] } } : GlossaryTerm)
 #guard Glossary.test_flag.shownName == "test_flag" && Glossary.test_set.shownName == "set flag"
-
-/-- Whether the parser accepts `src` as a whole command. -/
-meta def parsesCommand (src : String) : Lean.CoreM Bool := do
-  match Lean.Parser.runParserCategory (← Lean.getEnv) `command src with
-  | .ok stx => return (stx.getTailPos?.map (·.byteIdx)) == some src.utf8ByteSize
-  | .error _ => return false
 
 -- kukw: tests REQ_007.accepts_term, REQ_007.rejects_other_term
 run_cmd Lean.Elab.Command.liftCoreM do

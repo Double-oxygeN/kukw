@@ -65,10 +65,18 @@ requirement_area FIX
 /-- The system shall do one thing. -/
 requirement FIX_001 where
   title := "One"
+  acceptance
+    /-- It is done. -/
+    criterion holds untested
+      shall "do it"
 
 /-- The system shall do another thing. -/
 requirement FIX_002 where
   title := "Two"
+  acceptance
+    /-- It is done. -/
+    criterion holds untested
+      shall "do it"
 
 /-- Withdrawn in the fixture: its number is the highest of the area. -/
 withdrawn_id FIX_005

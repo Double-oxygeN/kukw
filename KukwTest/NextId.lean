@@ -88,10 +88,18 @@ requirement_area NEXT
 /-- Kukw shall do one thing. -/
 requirement NEXT_001 where
   title := "One"
+  acceptance
+    /-- It is done. -/
+    criterion holds untested
+      shall "do it"
 
 /-- Kukw shall do another thing. -/
 requirement NEXT_002 where
   title := "Two"
+  acceptance
+    /-- It is done. -/
+    criterion holds untested
+      shall "do it"
 
 /-- Withdrawn for the tests: its number is the highest of the area. -/
 withdrawn_id NEXT_005
