@@ -125,7 +125,7 @@ meta def comments : Array TraceCommentCheck.Comment :=
   ["SHOW_001", "--no-color", "--color", "--no-color"], ["SHOW"], ["SHOW_001.first"], ["SHOW_0001"], ["show_001"], ["--verbose", "SHOW_001"]].all
   (Arguments.parse · == none)
 
-/-! ## Which requirements are shown -/
+/-! ## Which IDs are shown -/
 
 -- kukw: tests VIEW_001.given_requirements; checks RequirementView.selectGiven_eq_ok, RequirementView.mem_firstOccurrences, RequirementView.nodup_firstOccurrences, RequirementView.pairwise_firstOccurrences
 #guard selectGiven (.ofList [`A_001, `A_002, `B_001]) #[`B_001, `A_001, `B_001, `A_002, `A_001] == .ok #[`B_001, `A_001, `A_002]

@@ -16,8 +16,7 @@ requirement_area VIEW
 /--
 With `kukw show-requirements`, run at the root of a project, Kukw shall show the
 requirements of its formal base whose IDs are given, or every requirement with
-`--all`, and likewise the IDs that are withdrawn, in a form that is easy to read
-in review, in a terminal:
+`--all`, in a form that is easy to read in review, in a terminal:
 
 - its summary: its ID, its title, its statement, and the number of its criteria
   at each verification level and of its missing links;
@@ -31,6 +30,9 @@ in review, in a terminal:
 - the terms of the glossary that its criteria refer to, with their definitions,
   the declaration of the specs that represents what each of them names,
   the implementation that follows it, and the links that are missing.
+
+An ID that is withdrawn is shown as withdrawn, with the reason, when it is given
+and with `--all`.
 
 It shows, and does not check: checking is the task of `kukw check-links`.
 -/

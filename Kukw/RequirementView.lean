@@ -16,11 +16,11 @@ the terms that these refer to, with the declarations of the specs that are linke
 to them, the implementation and the tests of the criteria, the links that are
 missing, the declarations that formalize the criteria, as the specs write them, and
 the words of their propositions, with the terms that they represent and the code that
-follows them.
+follows them. An ID that is withdrawn is shown as withdrawn, with the reason.
 
 `Kukw.RequirementView.Arguments.parse` reads the arguments of the command,
-`selectGiven` and `selectAll` choose the requirements, `entries` collects what
-is shown of them, and `render` writes it out as text.
+`selectGiven` and `selectAll` choose the IDs, `entries` collects what is shown
+for them, and `render` writes it out as text.
 
 Which links are missing is decided as `kukw check-links` decides it, with
 `Kukw.LinkCheck.unlinkedCriteria`, `Kukw.LinkCheck.criteriaWithoutProperty`,
@@ -40,16 +40,16 @@ open Kukw.TraceCommentCheck (Comment)
 structure Arguments where
   /-- The IDs to show, in the order given; empty with `--all`. -/
   ids : Array Name := #[]
-  /-- Whether `--all` is given: every requirement is shown. -/
+  /-- Whether `--all` is given: every requirement and every withdrawn ID is shown. -/
   all : Bool := false
   /-- `some true` with `--color`, `some false` with `--no-color`, and `none` without either. -/
   color : Option Bool := none
   deriving Repr, BEq, Inhabited
 
 /--
-Reads the arguments `args` of `kukw show-requirements`: one or more IDs of
-requirements, or `--all`, together with at most one of `--color` and
-`--no-color`, in any order. An option given more than once counts once.
+Reads the arguments `args` of `kukw show-requirements`: one or more IDs, or
+`--all`, together with at most one of `--color` and `--no-color`, in any order.
+An option given more than once counts once.
 Returns `none` for arguments of any other form,
 such as no ID and no `--all`, `--all` with an ID, both `--color` and
 `--no-color`, an area prefix or a criterion.
@@ -69,7 +69,7 @@ def Arguments.parse (args : List String) : Option Arguments := do
       parsed := { parsed with ids := parsed.ids.push (.mkSimple arg) }
   if parsed.all == parsed.ids.isEmpty then some parsed else none
 
-/-! ## Which requirements are shown -/
+/-! ## Which IDs are shown -/
 
 -- kukw: follows RequirementView.firstOccurrences
 /-- Each element of `ids` once, at the place where it first appears. -/
@@ -254,7 +254,7 @@ structure TermEntry where
   unrepresented : Bool := false
   deriving Repr, Inhabited
 
-/-- A requirement, as it is shown. -/
+/-- What is shown for an ID. -/
 inductive Entry where
   /--
   A declared requirement, with its criteria, and the terms that its criteria
@@ -506,7 +506,7 @@ def Entry.lines (style : Style) : Entry → Array String
     return lines
 
 /--
-The text that `kukw show-requirements` prints for the requirements `shown`, with
+The text that `kukw show-requirements` prints for the entries `shown`, with
 colors when `color` holds. `commentsRead` is false when `code` in
 `kukw.config.toml` is missing or empty, so that no comments were read; the
 text then says so first. Lines are not wrapped.

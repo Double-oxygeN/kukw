@@ -11,9 +11,9 @@ public import Specs.TraceComments
 /-!
 # Spec: what `kukw show-requirements` shows
 
-Which requirements `kukw show-requirements` shows, in which order, which links
-and which terms it shows for each requirement and each criterion, and which
-links it shows for each term, as Lean functions on the IDs of the requirements,
+Which requirements and which withdrawn IDs `kukw show-requirements` shows, in
+which order, which links and which terms it shows for each requirement and each
+criterion, and which links it shows for each term, as Lean functions on the IDs,
 the links of the specs, the comments of the implementation and the tests, and
 the glossary. It formalizes `VIEW_001`. The tests of the implementation check
 the claim of each theorem with representative values.
@@ -54,7 +54,7 @@ namespace RequirementView
 open FormalBases SpecLinks TraceComments
 open LinkRanges (Line Range range)
 
-/-! ## Which requirements are shown -/
+/-! ## Which IDs are shown -/
 
 /-- Each element of `l` once, at the place where it first appears. -/
 @[expose] def firstOccurrences : List String → List String
@@ -152,7 +152,7 @@ level asks for: those at
       (c.level = .modelChecked ∧ ∀ l ∈ linksToCriteria links, l.criterion = (c.requirementId, c.name) → l.linked ≠ .property) ∨
       (c.level = .tested ∧ ∀ x ∈ comments, (c.requirementId, c.name) ∉ testedBy x)
 
-/-! ## Which requirements are shown -/
+/-! ## Which IDs are shown -/
 
 /-- An element appears among the first occurrences exactly when it appears in the list. -/
 theorem mem_firstOccurrences {l : List String} {x : String} : x ∈ firstOccurrences l ↔ x ∈ l := by
@@ -183,7 +183,7 @@ theorem pairwise_firstOccurrences (l : List String) :
       rw [List.mem_filter, decide_eq_true_eq] at ha hb
       simp [List.idxOf_cons, Ne.symm ha.2, Ne.symm hb.2, h]
 
-/-- Given IDs that are all known, the requirements with those IDs are shown, each once, in the order in which they are first given; otherwise none is shown. -/
+/-- Given IDs that are all known, they are shown, each once, in the order in which they are first given; otherwise none is shown. -/
 theorem selectGiven_eq_ok {known args shown : List String} :
     selectGiven known args = .ok shown ↔ (∀ x ∈ args, x ∈ known) ∧ shown = firstOccurrences args := by
   unfold selectGiven
@@ -246,7 +246,7 @@ theorem Id.le_total (a b : Id) : Id.le a b || Id.le b a := by
 theorem selectAll_perm (ids : List Id) : (selectAll ids).Perm ids :=
   List.mergeSort_perm ids _
 
-/-- With `--all`, the requirements are shown in the order of their IDs: by the prefix of their area, then by their number. -/
+/-- With `--all`, what is shown is in the order of the IDs: by the prefix of their area, then by their number. -/
 theorem selectAll_pairwise (ids : List Id) :
     (selectAll ids).Pairwise fun a b =>
       a.area.1 < b.area.1 ∨ (a.area = b.area ∧ a.number ≤ b.number) := by
