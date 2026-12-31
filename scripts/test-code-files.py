@@ -58,6 +58,10 @@ requirement_area FIX
 /-- The system shall hold. -/
 requirement FIX_001 where
   title := "Hold"
+  acceptance
+    /-- It is done. -/
+    criterion holds untested
+      shall "do it"
 """,
 }
 

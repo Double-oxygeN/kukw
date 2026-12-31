@@ -81,7 +81,7 @@ requirement CORE_001 where
 
 - The doc comment is the statement of the requirement. The commands reject a requirement without a statement.
 - `title` is a short title.
-- `acceptance` declares the acceptance criteria, with their names, verification levels and patterns, as `REQ_003`, `REQ_005` and `REQ_006` state (see [Acceptance criteria](#acceptance-criteria)). The name of a criterion is one identifier of Lean without `«»`, because links use it, also in `kukw:` comments. Lean takes there Latin letters, also with the accents of many languages, most Greek letters, digits after the first character, `_` and `'`, but not, for example, spaces, hyphens, or Arabic, Chinese, Cyrillic, Japanese or Korean characters. Its statement and the slots of its pattern may be in any language.
+- `acceptance` declares one or more acceptance criteria, with their names, verification levels and patterns, as `REQ_003`, `REQ_005` and `REQ_006` state (see [Acceptance criteria](#acceptance-criteria)). The name of a criterion is one identifier of Lean without `«»`, because links use it, also in `kukw:` comments. Lean takes there Latin letters, also with the accents of many languages, most Greek letters, digits after the first character, `_` and `'`, but not, for example, spaces, hyphens, or Arabic, Chinese, Cyrillic, Japanese or Korean characters. Its statement and the slots of its pattern may be in any language.
 - `title` and `acceptance` are written in this order.
 - A requirement has no verification level of its own: each of its criteria has one (see [Verification levels](#verification-levels)).
 - A requirement holds nothing else: no stage, no version, no origin and no links to its artifacts. Its status is tracked outside it, and its artifacts link to it.

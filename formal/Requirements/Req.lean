@@ -97,9 +97,12 @@ a single criterion.
 requirement REQ_003 where
   title := "Declare a requirement with its statement and acceptance criteria"
   acceptance
-    /-- A declaration of a requirement without a statement in its doc comment is an error. -/
-    criterion rejects_no_statement tested
-      if "the declaration of a requirement has no doc comment, or one that is {blank}"
+    /-- A requirement is declared with its statement in the doc comment, its ID, a title, and one or more acceptance criteria, in this order. -/
+    criterion accepts_requirement tested
+      shall "accept as the declaration of a requirement a doc comment that is not {blank}, as its statement, `requirement`, an {requirement_id}, `where`, `title :=` with a string, and `acceptance` with one or more criteria, in this order"
+    /-- A declaration of a requirement without a statement, a title or a criterion, or with its parts repeated, in another order or with others among them, is an error. -/
+    criterion rejects_other_requirement tested
+      if "the declaration of a requirement has no doc comment or one that is {blank}, no title, no `acceptance` or no criterion in it, or has a part twice, in another order, or one that `requirement` does not know"
       shall "report an error"
     /-- A criterion is written in the `acceptance` section with a doc comment that states it, and a name after `criterion` that is one identifier, without `«»`, and not a field of a requirement. -/
     criterion accepts_criterion tested

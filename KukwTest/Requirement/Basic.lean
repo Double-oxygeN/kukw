@@ -28,6 +28,10 @@ run_cmd do
 /-- Kukw shall do something with an ID withdrawn in another module. -/
 requirement TEST_005 where
   title := "x"
+  acceptance
+    /-- It is done. -/
+    criterion holds untested
+      shall "do it"
 
 -- An area that an imported module declares is not declared again.
 -- kukw: tests REQ_004.declared_once; checks RequirementIds.area_not_redeclared, RequirementIds.areas_in_one_module
